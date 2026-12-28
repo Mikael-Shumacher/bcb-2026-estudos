@@ -1,11 +1,29 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
+import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { REAL_EXAM_QUESTIONS } from './realExams';
 import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
+import { balanceQuestionOptions } from './questionBalancer';
 import { ALL_SUBJECTS, SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
 
-const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions();
+function shuffleCuratedDeterministic(q: Question, idx: number): Question {
+  const opts = [...q.options];
+  const correctText = opts[q.correctIndex];
+  let s = (idx + 1) * 2654435761;
+  for (let i = opts.length - 1; i > 0; i--) {
+    s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1) >>> 0;
+    const j = s % (i + 1);
+    [opts[i], opts[j]] = [opts[j], opts[i]];
+  }
+  return { ...q, options: opts, correctIndex: opts.indexOf(correctText) };
+}
+
+const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
+const ALL_CURATED_QUESTIONS = [
+  ...CURATED_QUESTIONS,
+  ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
+].map(balanceQuestionOptions);
 
 /**
  * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + Nacional)
@@ -1937,7 +1955,7 @@ export function generateQuestionAt(subjectId: SubjectId, localIndex: number): Qu
 
   const seed = SUBJECT_SEED_OFFSET[subjectId] + safeIdx * 7919 + 1337;
   const rng = mulberry32(seed);
-  const q = GENERATORS[subjectId](safeIdx, rng);
+  const q = balanceQuestionOptions(GENERATORS[subjectId](safeIdx, rng));
   if (generatedCache.size > 1500) {
     generatedCache.clear();
   }
@@ -1952,7 +1970,7 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   if (real) return real;
   const vade = VADE_LAW_QUESTIONS.find((q) => q.id === id);
   if (vade) return vade;
-  const curated = CURATED_QUESTIONS.find((q) => q.id === id);
+  const curated = ALL_CURATED_QUESTIONS.find((q) => q.id === id);
   if (curated) return curated;
 
   const match = /^GEN-([A-Z]+)-(\d{4})$/.exec(id);
@@ -1972,7 +1990,7 @@ export function getTotalBankSize(
 ): number {
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSet = new Set(activeSubjects.map((s) => s.id));
-  const curatedCount = CURATED_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
+  const curatedCount = ALL_CURATED_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
   const realCount = REAL_EXAM_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
   const vadeCount = VADE_LAW_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
   const customCount = customQuestions.filter((q) => activeSet.has(q.subjectId)).length;
@@ -2045,7 +2063,7 @@ export function queryQuestionPage(
     ? VADE_LAW_QUESTIONS.filter(matches)
     : [];
   const curatedMatches = (filter.source === 'all' || filter.source === 'curada')
-    ? CURATED_QUESTIONS.filter(matches)
+    ? ALL_CURATED_QUESTIONS.filter(matches)
     : [];
   const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
     ? customQuestions.filter(matches)
@@ -2163,7 +2181,7 @@ export function buildSimuladoQuestions(
   if (mode === 'materia' && focusSubject) {
     const real = REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === focusSubject);
     const vade = VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject);
-    const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject);
+    const curated = ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject);
     const custom = customQuestions.filter((q) => q.subjectId === focusSubject);
     [...custom.slice(0, 3), ...real, ...vade, ...curated.slice(0, 5)].forEach((q) => {
       if (result.length < 20) tryAdd(q);
@@ -2183,7 +2201,7 @@ export function buildSimuladoQuestions(
     const pool = [
       ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
       ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id),
-      ...CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
+      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
     ];
     let added = 0;
 
@@ -2211,7 +2229,7 @@ export function getSubjectQuestionCounts(
   for (const s of targetSubjects) {
     counts[s.id] =
       GENERATED_PER_SUBJECT +
-      CURATED_QUESTIONS.filter((q) => q.subjectId === s.id).length +
+      ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === s.id).length +
       customQuestions.filter((q) => q.subjectId === s.id).length;
   }
   return counts;
