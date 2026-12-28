@@ -39,7 +39,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [subjectId, setSubjectId] = useState<SubjectId | 'all'>(initialSubject);
   const [topicId, setTopicId] = useState<string>('all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
-  const [source, setSource] = useState<'all' | 'curada' | 'gerada' | 'propria' | 'importada'>('all');
+  const [source, setSource] = useState<'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real'>('all');
   const [status, setStatus] = useState<'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites'>('all');
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -290,8 +290,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 }}
               >
                 <option value="all">Origem: Todo o acervo</option>
-                <option value="curada">Curadas FGV</option>
-                <option value="gerada">Motor Paramétrico (12.000)</option>
+                <option value="prova_real">★ Provas Reais Anteriores (FGV/FCC/Cebraspe)</option>
+                <option value="curada">Curadas Editoriais</option>
+                <option value="gerada">Motor Paramétrico (21.600)</option>
                 <option value="propria">Minhas Questões</option>
                 <option value="importada">Importadas</option>
               </select>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -51,15 +51,15 @@ import { SUBJECT_MAP } from './data/syllabus';
 import { BUILTIN_BCB_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
 import { getContestConfig } from './data/contestEngine';
 import { DashboardView } from './components/DashboardView';
-import { QuestionsView } from './components/QuestionsView';
-import { SimuladosView } from './components/SimuladosView';
-import { StudyLibraryView } from './components/StudyLibraryView';
-import { VideosView } from './components/VideosView';
-import { ReviewView } from './components/ReviewView';
-import { EditalView } from './components/EditalView';
-import { EssayView } from './components/EssayView';
-import { SyncDialog } from './components/SyncDialog';
-import { ContestDialog } from './components/ContestDialog';
+const QuestionsView = lazy(() => import('./components/QuestionsView').then((m) => ({ default: m.QuestionsView })));
+const SimuladosView = lazy(() => import('./components/SimuladosView').then((m) => ({ default: m.SimuladosView })));
+const StudyLibraryView = lazy(() => import('./components/StudyLibraryView').then((m) => ({ default: m.StudyLibraryView })));
+const VideosView = lazy(() => import('./components/VideosView').then((m) => ({ default: m.VideosView })));
+const ReviewView = lazy(() => import('./components/ReviewView').then((m) => ({ default: m.ReviewView })));
+const EditalView = lazy(() => import('./components/EditalView').then((m) => ({ default: m.EditalView })));
+const EssayView = lazy(() => import('./components/EssayView').then((m) => ({ default: m.EssayView })));
+const SyncDialog = lazy(() => import('./components/SyncDialog').then((m) => ({ default: m.SyncDialog })));
+const ContestDialog = lazy(() => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog })));
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -467,6 +467,18 @@ export const App: React.FC = () => {
           ...prev,
           bookReadChapters: { ...(prev.bookReadChapters ?? {}), [bookId]: next },
         };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleToggleVadeHighlight = useCallback(
+    (articleId: string, color: 'yellow' | 'green' | 'blue') => {
+      mutateState((prev) => {
+        const cur = { ...(prev.vadeHighlights ?? {}) };
+        if (cur[articleId] === color) delete cur[articleId];
+        else cur[articleId] = color;
+        return { ...prev, vadeHighlights: cur };
       });
     },
     [mutateState]
@@ -1001,6 +1013,7 @@ export const App: React.FC = () => {
         </header>
 
         <main className="page-wrap">
+          <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando módulo...</div>}>
           {/* 1. PAINEL & EVOLUÇÃO */}
           {section === 'painel' && (
             <DashboardView
@@ -1043,6 +1056,7 @@ export const App: React.FC = () => {
                   onToggleFavoriteBook={handleToggleFavoriteBook}
                   onToggleBookChapter={handleToggleBookChapter}
                   onAddCustomBook={handleAddCustomBook}
+                  onToggleVadeHighlight={handleToggleVadeHighlight}
                   onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
                 />
               )}
@@ -1135,6 +1149,7 @@ export const App: React.FC = () => {
               )}
             </div>
           )}
+          </Suspense>
         </main>
       </div>
 
@@ -1244,33 +1259,35 @@ export const App: React.FC = () => {
       </dialog>
 
       {/* Multi-Concursos Dialog */}
-      <ContestDialog
-        open={contestDialogOpen}
-        onClose={() => setContestDialogOpen(false)}
-        contests={contests}
-        activeContestId={activeContest.id}
-        onSelectContest={handleSelectContest}
-        onAddContest={handleAddContest}
-        onDeleteContest={handleDeleteContest}
-        onToggleContestTopic={handleToggleContestTopic}
-        onAddContestTopic={handleAddContestTopic}
-      />
+      <Suspense fallback={null}>
+        <ContestDialog
+          open={contestDialogOpen}
+          onClose={() => setContestDialogOpen(false)}
+          contests={contests}
+          activeContestId={activeContest.id}
+          onSelectContest={handleSelectContest}
+          onAddContest={handleAddContest}
+          onDeleteContest={handleDeleteContest}
+          onToggleContestTopic={handleToggleContestTopic}
+          onAddContestTopic={handleAddContestTopic}
+        />
 
-      {/* Multi-Backend Cloud Sync Dialog */}
-      <SyncDialog
-        open={syncDialogOpen}
-        onClose={() => setSyncDialogOpen(false)}
-        auth={auth}
-        isOnline={isOnline}
-        isSyncing={isSyncing}
-        syncError={syncError}
-        pendingCount={pendingCount}
-        state={state}
-        onConnect={handleConnectBackend}
-        onSyncNow={() => performSync()}
-        onDisconnect={handleDisconnectBackend}
-        onImportBackup={handleImportBackup}
-      />
+        {/* Multi-Backend Cloud Sync Dialog */}
+        <SyncDialog
+          open={syncDialogOpen}
+          onClose={() => setSyncDialogOpen(false)}
+          auth={auth}
+          isOnline={isOnline}
+          isSyncing={isSyncing}
+          syncError={syncError}
+          pendingCount={pendingCount}
+          state={state}
+          onConnect={handleConnectBackend}
+          onSyncNow={() => performSync()}
+          onDisconnect={handleDisconnectBackend}
+          onImportBackup={handleImportBackup}
+        />
+      </Suspense>
     </div>
   );
 };

@@ -1,16 +1,16 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
+import { REAL_EXAM_QUESTIONS } from './realExams';
 import { ALL_SUBJECTS, SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
 
 /**
- * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + Nacional)
- * 1.200 questões determinísticas por disciplina × 16 disciplinas = 19.200 questões geradas
- * + 50 questões editoriais curadas + questões importadas/próprias do usuário.
- * Cada questão possui ID estável (ex.: GEN-PREV-0001, GEN-RLM-0001), 5 alternativas únicas e gabarito comentado.
+ * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + Nacional)
+ * 1.200 questões determinísticas por disciplina × 18 disciplinas = 21.600 questões geradas
+ * + questões editoriais curadas + questões de Provas Reais (FGV, FCC, Cebraspe, Cesgranrio, IBFC) + próprias.
  */
 export const GENERATED_PER_SUBJECT = 1200;
-export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * ALL_SUBJECTS.length; // 19.200
+export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * ALL_SUBJECTS.length; // 21.600
 
 const SUBJECT_PREFIX: Record<SubjectId, string> = {
   portugues: 'PT',
@@ -29,6 +29,8 @@ const SUBJECT_PREFIX: Record<SubjectId, string> = {
   penal_processual: 'PCP',
   controle_externo: 'CE',
   legislacao_transito: 'TR',
+  ibge_tecnicos: 'IBGE',
+  geografia_geral: 'GEO',
 };
 
 const PREFIX_TO_SUBJECT: Record<string, SubjectId> = Object.fromEntries(
@@ -1897,6 +1899,8 @@ const GENERATORS: Record<SubjectId, (idx: number, rng: () => number) => Question
   penal_processual: (idx, rng) => generateExtraSubjectQuestion('penal_processual', idx, rng),
   controle_externo: (idx, rng) => generateExtraSubjectQuestion('controle_externo', idx, rng),
   legislacao_transito: (idx, rng) => generateExtraSubjectQuestion('legislacao_transito', idx, rng),
+  ibge_tecnicos: (idx, rng) => generateExtraSubjectQuestion('ibge_tecnicos', idx, rng),
+  geografia_geral: (idx, rng) => generateExtraSubjectQuestion('geografia_geral', idx, rng),
 };
 
 const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
@@ -1916,6 +1920,8 @@ const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
   penal_processual: 1400143,
   controle_externo: 1500157,
   legislacao_transito: 1600169,
+  ibge_tecnicos: 1700179,
+  geografia_geral: 1800191,
 };
 
 const generatedCache = new Map<string, Question>();
@@ -1939,6 +1945,8 @@ export function generateQuestionAt(subjectId: SubjectId, localIndex: number): Qu
 export function getQuestionById(id: string, customQuestions: Question[] = []): Question | null {
   const custom = customQuestions.find((q) => q.id === id);
   if (custom) return custom;
+  const real = REAL_EXAM_QUESTIONS.find((q) => q.id === id);
+  if (real) return real;
   const curated = CURATED_QUESTIONS.find((q) => q.id === id);
   if (curated) return curated;
 
@@ -1960,15 +1968,16 @@ export function getTotalBankSize(
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSet = new Set(activeSubjects.map((s) => s.id));
   const curatedCount = CURATED_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
+  const realCount = REAL_EXAM_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
   const customCount = customQuestions.filter((q) => activeSet.has(q.subjectId)).length;
-  return curatedCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
+  return curatedCount + realCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
 }
 
 export interface QuestionFilter {
   subjectId: SubjectId | 'all';
   topicId: string | 'all';
   difficulty: Difficulty | 'all';
-  source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada';
+  source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real';
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
   search: string;
   page: number;
@@ -2003,7 +2012,7 @@ export function queryQuestionPage(
     if (filter.status === 'favorites' && !favSet.has(q.id)) return false;
 
     if (searchLower) {
-      const hay = `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''}`.toLowerCase();
+      const hay = `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''} ${q.banca}`.toLowerCase();
       if (!hay.includes(searchLower)) return false;
     }
     return true;
@@ -2017,13 +2026,16 @@ export function queryQuestionPage(
     !searchLower &&
     (filter.source === 'all' || filter.source === 'gerada');
 
+  const realMatches = (filter.source === 'all' || filter.source === 'prova_real')
+    ? REAL_EXAM_QUESTIONS.filter(matches)
+    : [];
   const curatedMatches = (filter.source === 'all' || filter.source === 'curada')
     ? CURATED_QUESTIONS.filter(matches)
     : [];
   const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
     ? customQuestions.filter(matches)
     : [];
-  const staticItems = [...customMatches, ...curatedMatches];
+  const staticItems = [...realMatches, ...customMatches, ...curatedMatches];
 
   const subjectsToScan: SubjectId[] =
     filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];

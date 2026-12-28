@@ -15,7 +15,17 @@ import {
   ZoomOut,
 } from 'lucide-react';
 
-type LabSceneId = 'database' | 'neural' | 'security' | 'law_budget' | 'finance' | 'logistics';
+type LabSceneId =
+  | 'database'
+  | 'neural'
+  | 'security'
+  | 'law_budget'
+  | 'finance'
+  | 'logistics'
+  | 'seguridade_rpps'
+  | 'maranhao_geo'
+  | 'cpc_prazos'
+  | 'ibge_censo';
 
 interface LabSceneMeta {
   id: LabSceneId;
@@ -29,6 +39,70 @@ interface LabSceneMeta {
 }
 
 const LAB_SCENES: LabSceneMeta[] = [
+  {
+    id: 'seguridade_rpps',
+    shortLabel: 'Seguridade / RPPS',
+    title: 'Tripé da Seguridade Social & Fluxo RPPS (IPREV-MA / FEPA)',
+    subjectLabel: 'Direito Previdenciário • IPREV-MA & INSS',
+    description:
+      'Visualize os 3 pilares da Seguridade (Saúde, Assistência e Previdência) convergindo no núcleo contributivo e na gestão do IPREV-MA / FEPA.',
+    fgvTip:
+      'Saúde e Assistência independem de contribuição; Previdência Social tem caráter contributivo e filiação obrigatória (CF art. 201 e art. 40).',
+    legend: [
+      { color: '#10b981', title: 'Esfera Saúde — Universal', detail: 'Direito de todos, independe de contribuição.' },
+      { color: '#f59e0b', title: 'Esfera Assistência — Seletiva', detail: 'A quem dela necessitar, independe de contribuição (BPC/LOAS).' },
+      { color: '#38bdf8', title: 'Núcleo Previdência & RPPS (FEPA)', detail: 'Caráter contributivo e solidário; equilíbrio financeiro e atuarial.' },
+    ],
+    icon: <ShieldCheck size={16} />,
+  },
+  {
+    id: 'maranhao_geo',
+    shortLabel: 'Maranhão 3D',
+    title: 'Geografia & História do Maranhão: Biomas, Bacias & Cronologia',
+    subjectLabel: 'Conhecimentos Regionais • Concurso MA',
+    description:
+      'Blocos espaciais representando a transição Amazônia–Cocais–Cerrado, as bacias genuínas Itapecuru/Mearim e os marcos 1612, 1684 e 1838.',
+    fgvTip:
+      'Itapecuru e Mearim são bacias genuinamente maranhenses; na divisão oficial do IBGE, o Maranhão pertence à Região Nordeste.',
+    legend: [
+      { color: '#16a34a', title: 'Oeste — Amazônia & Gurupi', detail: 'Floresta Amazônica e Estrada de Ferro Carajás até o Porto do Itaqui.' },
+      { color: '#eab308', title: 'Centro/Sul — Cocais & Cerrado', detail: 'Babaçuais de transição e fronteira agrícola do MATOPIBA (Balsas).' },
+      { color: '#0ea5e9', title: 'Norte — São Luís & Bacias', detail: '1612 França Equinocial, 1684 Beckman, 1838 Balaiada; rios Itapecuru e Mearim.' },
+    ],
+    icon: <Box size={16} />,
+  },
+  {
+    id: 'cpc_prazos',
+    shortLabel: 'CPC & Crimes',
+    title: 'Prazos em Dias Úteis (CPC/2015) & Crimes contra a Adm. Pública',
+    subjectLabel: 'Direito Penal & Processual Civil • TJ-MA / MP-MA',
+    description:
+      'Linha temporal 3D comparando os 15 dias úteis dos recursos gerais, os 5 dias úteis dos Embargos e o núcleo dos crimes funcionais.',
+    fgvTip:
+      'Embargos de Declaração = 5 dias úteis; demais recursos (Apelação, Agravo, REsp/RE) = 15 dias úteis. Concussão = EXIGIR; Corrupção Passiva = SOLICITAR/RECEBER.',
+    legend: [
+      { color: '#7c3aed', title: 'Torre 15d — Recursos Gerais', detail: 'Apelação, Agravo de Instrumento e Interno em 15 dias úteis (art. 1.003 § 5º).' },
+      { color: '#f43f5e', title: 'Torre 5d — Embargos de Declaração', detail: 'Único recurso típico com prazo de 5 dias úteis (art. 1.023 CPC).' },
+      { color: '#f59e0b', title: 'Núcleo Penal — Arts. 312–319', detail: 'Peculato, Concussão, Corrupção Passiva e Prevaricação.' },
+    ],
+    icon: <Scale size={16} />,
+  },
+  {
+    id: 'ibge_censo',
+    shortLabel: 'IBGE & Censo',
+    title: 'Hierarquia Territorial do IBGE: UF → Município → Setor Censitário',
+    subjectLabel: 'Conhecimentos Técnicos IBGE • APM & Técnico',
+    description:
+      'Visualize a divisão territorial de coleta do IBGE: do Posto de Coleta aos Setores Censitários urbanos e rurais protegidos pelo sigilo da Lei 5.534/68.',
+    fgvTip:
+      'Setor Censitário é a menor unidade territorial de coleta; dados têm sigilo absoluto e jamais servem como prova fiscal ou judicial.',
+    legend: [
+      { color: '#0d9488', title: 'Posto de Coleta (Base)', detail: 'Unidade operacional de apoio e supervisão do APM e Recenseadores.' },
+      { color: '#38bdf8', title: 'Setores Censitários (Células)', detail: 'Áreas contínuas com limites físicos identificáveis em campo.' },
+      { color: '#f59e0b', title: 'Escudo Lei 5.534/68', detail: 'Obrigatoriedade de resposta + sigilo estatístico absoluto.' },
+    ],
+    icon: <TrendingUp size={16} />,
+  },
   {
     id: 'database',
     shortLabel: 'Banco de Dados',
@@ -725,6 +799,65 @@ export const ThreeVisualLab: React.FC = () => {
         docPacket.position.y += 0.35;
       });
     }
+    if (sceneId === 'seguridade_rpps' || sceneId === 'maranhao_geo' || sceneId === 'cpc_prazos' || sceneId === 'ibge_censo') {
+      const palette: Record<string, number[]> = {
+        seguridade_rpps: [0x10b981, 0xf59e0b, 0x38bdf8],
+        maranhao_geo: [0x16a34a, 0xeab308, 0x0ea5e9],
+        cpc_prazos: [0x7c3aed, 0xf43f5e, 0xf59e0b],
+        ibge_censo: [0x0d9488, 0x38bdf8, 0xf59e0b],
+      };
+      const cols = palette[sceneId];
+      const coreGeo = track(new THREE.OctahedronGeometry(0.95, 1));
+      const coreMat = track(
+        new THREE.MeshStandardMaterial({
+          color: cols[2],
+          emissive: cols[2],
+          emissiveIntensity: 0.35,
+          metalness: 0.55,
+          roughness: 0.2,
+          wireframe: sceneId === 'ibge_censo',
+        })
+      );
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      root.add(coreMesh);
+
+      const satellites: THREE.Mesh[] = [];
+      const satGeo = track(new THREE.BoxGeometry(0.72, 0.72, 0.72));
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const mat = track(
+          new THREE.MeshStandardMaterial({
+            color: cols[i % cols.length],
+            emissive: cols[i % cols.length],
+            emissiveIntensity: 0.28,
+            metalness: 0.4,
+            roughness: 0.3,
+          })
+        );
+        const m = new THREE.Mesh(satGeo, mat);
+        m.position.set(Math.cos(angle) * 2.35, Math.sin(i * 1.1) * 0.45, Math.sin(angle) * 2.35);
+        root.add(m);
+        satellites.push(m);
+      }
+
+      const ringGeo = track(new THREE.TorusGeometry(2.35, 0.04, 10, 48));
+      const ringMat = track(new THREE.MeshBasicMaterial({ color: cols[0], transparent: true, opacity: 0.55 }));
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = Math.PI / 2;
+      root.add(ring);
+
+      tickCallbacks.push((t) => {
+        coreMesh.rotation.y = t * 0.65;
+        coreMesh.rotation.x = Math.sin(t * 0.5) * 0.25;
+        satellites.forEach((s, idx) => {
+          const a = (idx / 6) * Math.PI * 2 + t * 0.35;
+          s.position.x = Math.cos(a) * 2.35;
+          s.position.z = Math.sin(a) * 2.35;
+          s.position.y = Math.sin(t * 1.5 + idx) * 0.35;
+          s.rotation.y = t * 0.8 + idx;
+        });
+      });
+    }
 
     const updateSize = () => {
       const width = Math.max(1, container.clientWidth);
@@ -805,7 +938,7 @@ export const ThreeVisualLab: React.FC = () => {
         <div className="header-top-row">
           <div>
             <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Box size={18} color="var(--brand)" /> Laboratório Visual 3D Interativo (6 Modelos • Three.js)
+              <Box size={18} color="var(--brand)" /> Laboratório Visual 3D Interativo (10 Modelos • Three.js)
             </h2>
             <p className="page-sub">
               Arraste em 360° e dê zoom para fixar visualmente Banco de Dados, IA, Segurança/LGPD, Direito/AFO, SAC×Price e Curva ABC/Arquivos.

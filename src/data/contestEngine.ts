@@ -329,12 +329,45 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       },
     ],
   },
+
+  'ibge-apm-2026': {
+    id: 'ibge-apm-2026',
+    name: 'IBGE — Agente de Pesquisas e Mapeamento (APM)',
+    orgao: 'Instituto Brasileiro de Geografia e Estatística (IBGE)',
+    cargo: 'Agente de Pesquisas e Mapeamento / Técnico IBGE (Nível Médio)',
+    banca: 'FGV / IBFC',
+    estado: 'Nacional (com vagas em todo o Maranhão)',
+    escolaridade: 'Nível Médio',
+    remuneracao: 'R$ 2.676,24 + Auxílio-Alimentação',
+    statusLabel: 'PSS / Concurso Nacional (MA e Brasil)',
+    examDate: '2027-06-20',
+    durationMin: 240,
+    totalQuestions: 60,
+    maxScore: 60,
+    hasDiscursiva: false,
+    discursivaMaxPoints: 0,
+    minGeraisPct: 30,
+    minEspecificosPct: 30,
+    portalUrl: 'https://conhecimento.fgv.br/concursos/pssibge25',
+    color: '#0d9488',
+    subjects: [
+      customizeSubject('portugues', { module: 'gerais', examQuestions: 20, weight: 1.0 }),
+      customizeSubject('rlm', { name: 'Matemática e Raciocínio Lógico', shortName: 'Mat./RLM', module: 'gerais', examQuestions: 15, weight: 1.0 }),
+      customizeSubject('cidadania', { name: 'Ética no Serviço Público & Código do IBGE', shortName: 'Ética IBGE', module: 'gerais', examQuestions: 5, weight: 1.0 }),
+      customizeSubject('ibge_tecnicos', { module: 'especificos', examQuestions: 10, weight: 1.0 }),
+      customizeSubject('geografia_geral', { module: 'especificos', examQuestions: 10, weight: 1.0 }),
+    ],
+    essayPrompts: [],
+  },
 };
 
-function inferSubjectFromLabel(raw: string): SubjectId {
+export function inferSubjectFromLabel(raw: string): SubjectId {
   const s = raw.toLowerCase();
+  if (s.includes('ibge') || s.includes('censo') || s.includes('pnad') || s.includes('setor censit')) return 'ibge_tecnicos';
   if (s.includes('previden') || s.includes('rpps') || s.includes('rgps') || s.includes('inss') || s.includes('iprev')) return 'previdenciario';
-  if (s.includes('maranh') || s.includes('hist') || s.includes('geograf')) return 'historia_geo_ma';
+  if (s.includes('maranh') || (s.includes('hist') && s.includes('ma'))) return 'historia_geo_ma';
+  if (s.includes('geograf') || s.includes('cartograf') || s.includes('bioma')) return 'geografia_geral';
+  if (s.includes('hist')) return 'historia_geo_ma';
   if (s.includes('bancar') || s.includes('sfn') || s.includes('mercado financ') || s.includes('vendas')) return 'conhecimentos_bancarios';
   if (s.includes('penal') || s.includes('civil') || s.includes('process')) return 'penal_processual';
   if (s.includes('controle') || s.includes('auditor') || s.includes('contab')) return 'controle_externo';

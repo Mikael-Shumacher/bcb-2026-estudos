@@ -619,6 +619,194 @@ export function generateExtraSubjectQuestion(
   }
 
   // legislacao_transito (DETRAN-MA)
+  if (subjectId === 'ibge_tecnicos') {
+    const id = `GEN-IBGE-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 4;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'O Setor Censitário é a menor unidade territorial de coleta, de área contínua e limites físicos identificáveis em campo.',
+        [
+          'O Setor Censitário abrange sempre um Estado inteiro da Federação.',
+          'O Posto de Coleta é sinônimo de Área de Ponderação municipal.',
+          'O APM não utiliza mapas ou croquis em campo, apenas entrevistas telefônicas.',
+          'Cada município brasileiro possui obrigatoriamente apenas um único setor censitário.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ibge-1',
+        topicTitle: 'Setor Censitário e Posto de Coleta',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / IBFC (IBGE)',
+        statement: `(${city}) Na estrutura operacional de coleta do IBGE, sobre a unidade territorial de trabalho em campo, assinale a afirmativa correta:`,
+        options,
+        correctIndex,
+        explanation: 'O setor censitário é a unidade territorial de coleta do IBGE, contínua e com limites identificáveis em campo, gerenciada a partir do Posto de Coleta.',
+        lawRef: 'Manual Técnico do IBGE',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'O Censo Demográfico é uma pesquisa universal (todos os domicílios), enquanto a PNAD Contínua é uma pesquisa amostral periódica.',
+        [
+          'A PNAD Contínua visita 100% dos domicílios brasileiros todos os meses.',
+          'O Censo Demográfico é realizado por amostragem semestral apenas nas capitais.',
+          'O IPCA é calculado pelo Banco Central com base exclusiva no Censo Agropecuário.',
+          'Domicílio coletivo é aquele ocupado exclusivamente por uma única família nuclear.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ibge-2',
+        topicTitle: 'Censo Demográfico vs. PNAD Contínua',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV (IBGE)',
+        statement: `Quanto às pesquisas realizadas pelo IBGE, assinale a distinção correta entre o Censo Demográfico e a PNAD Contínua:`,
+        options,
+        correctIndex,
+        explanation: 'O Censo é exaustivo/universal (decenal, cobrindo todo o universo de domicílios), já a PNAD Contínua utiliza amostra probabilística contínua.',
+        lawRef: 'Metodologia IBGE — Censo & PNAD',
+      };
+    }
+    if (kind === 2) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'As informações prestadas ao IBGE são obrigatórias e têm sigilo absoluto, não podendo servir de prova em processo fiscal, administrativo ou judicial.',
+        [
+          'As respostas ao IBGE são facultativas e podem ser repassadas à Receita Federal.',
+          'Os dados nominais coletados em campo são publicados no Diário Oficial da União.',
+          'O sigilo estatístico aplica-se apenas a pessoas jurídicas, não a cidadãos.',
+          'O APM pode divulgar dados individuais de moradores caso haja pedido de vereador local.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ibge-3',
+        topicTitle: 'Sigilo Estatístico (Lei nº 5.534/68)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV (IBGE)',
+        statement: `${person}, atuando como Agente de Pesquisas e Mapeamento do IBGE em ${city}, deve esclarecer ao informante que, segundo a Lei nº 5.534/1968:`,
+        options,
+        correctIndex,
+        explanation: 'Art. 1º da Lei nº 5.534/1968: prestação obrigatória e sigilo absoluto para fins exclusivamente estatísticos.',
+        lawRef: 'Lei nº 5.534/1968, art. 1º',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'A Comissão de Ética do IBGE pode aplicar a penalidade de censura ao servidor que infringir o Código de Ética.',
+      [
+        'A Comissão de Ética do IBGE aplica diretamente pena de demissão e prisão.',
+        'O Código de Ética do IBGE permite recusar atendimento por convicção pessoal.',
+        'É permitido ao servidor do IBGE usar informações privilegiadas de pesquisas antes da divulgação oficial.',
+        'O Código de Ética aplica-se somente aos diretores, isentando os agentes temporários.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'ibge-3',
+      topicTitle: 'Código de Ética do IBGE',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'FGV / IBFC (IBGE)',
+      statement: `À luz do Código de Ética Profissional do Servidor Público do IBGE, assinale a alternativa correta:`,
+      options,
+      correctIndex,
+      explanation: 'A Comissão de Ética aplica a penalidade de censura, fundamentada em parecer assinado por todos os integrantes.',
+      lawRef: 'Código de Ética do IBGE',
+    };
+  }
+
+  if (subjectId === 'geografia_geral') {
+    const id = `GEN-GEO-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'Na escala 1:100.000, cada 1 cm no mapa corresponde a 1 km no terreno real.',
+        [
+          'Na escala 1:100.000, cada 1 cm no mapa corresponde a 100 metros no terreno.',
+          'Quanto maior o denominador da escala, maior o nível de detalhamento da carta.',
+          'A projeção de Mercator preserva fielmente a área proporcional dos continentes.',
+          'O Brasil possui apenas um único fuso horário oficial em todo o território.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'geo-1',
+        topicTitle: 'Cartografia, Escalas e Projeções',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / IBFC (IBGE)',
+        statement: `Sobre conceitos fundamentais de Cartografia exigidos nas provas do IBGE, assinale a alternativa correta:`,
+        options,
+        correctIndex,
+        explanation: '100.000 cm = 1.000 m = 1 km. Quanto menor o denominador (ex.: 1:10.000 vs 1:100.000), maior é a escala e o detalhamento.',
+        lawRef: 'Cartografia Básica — IBGE',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'A divisão oficial do IBGE adota 5 Grandes Regiões (Norte, Nordeste, Centro-Oeste, Sudeste e Sul), respeitando os limites estaduais.',
+        [
+          'A divisão oficial do IBGE divide o Brasil em 3 complexos geoeconômicos que cortam fronteiras estaduais.',
+          'O Tocantins integra oficialmente a Região Centro-Oeste na divisão do IBGE.',
+          'A transição demográfica brasileira atual caracteriza-se por aumento acelerado da natalidade.',
+          'O Maranhão pertence oficialmente à Região Norte na divisão do IBGE.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'geo-2',
+        topicTitle: 'Regionalização IBGE e Demografia',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / IBFC (IBGE)',
+        statement: `Acerca da regionalização brasileira e da dinâmica demográfica estudadas pelo IBGE, é correto afirmar:`,
+        options,
+        correctIndex,
+        explanation: 'Desde a CF/88, o IBGE adota 5 macrorregiões que respeitam integralmente as divisas estaduais (Tocantins no Norte; Maranhão no Nordeste).',
+        lawRef: 'Divisão Regional Oficial — IBGE',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'O Cerrado é o segundo maior bioma brasileiro, com vegetação adaptada ao fogo e solos naturalmente ácidos corrigidos por calagem.',
+      [
+        'A Caatinga é um bioma exclusivo da Região Sul do Brasil.',
+        'O Pantanal caracteriza-se por clima semiárido com rios temporários durante todo o ano.',
+        'A Mata Atlântica ocupa hoje mais de 85% de sua cobertura vegetal original intacta.',
+        'O Pampa ocorre predominantemente no norte do Amazonas e no Maranhão.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'geo-3',
+      topicTitle: 'Biomas Brasileiros',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'FGV (IBGE)',
+      statement: `Sobre os biomas e domínios morfoclimáticos do Brasil, assinale a alternativa correta:`,
+      options,
+      correctIndex,
+      explanation: 'O Cerrado (savana brasileira) é o 2º maior bioma do país, com estações bem definidas (seca/chuvosa) e grande expansão agrícola (incluindo o sul do MA/MATOPIBA).',
+      lawRef: 'Biomas do Brasil — IBGE',
+    };
+  }
+
   const id = `GEN-TR-${String(index + 1).padStart(4, '0')}`;
   const kind = index % 3;
   if (kind === 0) {

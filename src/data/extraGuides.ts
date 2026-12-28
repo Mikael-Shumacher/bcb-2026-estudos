@@ -561,4 +561,93 @@ export const EXTRA_DETAILED_GUIDES: StudyArticle[] = [
       },
     ],
   },
+  {
+    id: 'guide-ibge-1',
+    subjectId: 'ibge_tecnicos',
+    topicId: 'ibge-1',
+    editalCode: 'IBGE 1-3',
+    title: 'Conhecimentos Técnicos do IBGE: Setor Censitário, PNAD e Sigilo Estatístico',
+    subtitle: 'Organização territorial de coleta, Censo vs. PNAD Contínua, Lei nº 5.534/68 e Código de Ética do IBGE',
+    readTimeMin: 12,
+    tags: ['IBGE', 'APM', 'Setor Censitário', 'Sigilo Estatístico'],
+    sections: [
+      {
+        heading: '1. Estrutura de Campo: Posto de Coleta e Setor Censitário',
+        body: 'O Setor Censitário é a menor unidade territorial contínua usada pelo IBGE para planejar e executar a coleta em campo, respeitando limites físicos identificáveis (ruas, rios, estradas). Já o Posto de Coleta é o espaço físico de apoio operacional onde o Agente de Pesquisas e Mapeamento (APM) recebe orientações, sincroniza o Dispositivo Móvel de Coleta (DMC) e presta contas à supervisão.',
+        keyPoints: [
+          'Setor Censitário: área contínua, urbana ou rural, percorrida por um agente/recenseador.',
+          'Área de Ponderação: agrupamento de setores contíguos para divulgação de resultados amostrais.',
+          'Domicílio Particular (permanente ou improvisado) vs. Domicílio Coletivo (hotéis, quartéis, hospitais, presídios).',
+        ],
+      },
+      {
+        heading: '2. Censo Demográfico vs. PNAD Contínua & Sigilo (Lei nº 5.534/68)',
+        body: 'O Censo Demográfico é uma pesquisa universal (visita 100% dos domicílios) realizada decenalmente. A PNAD Contínua é amostral e permanente (acompanha trabalho, rendimento e habitação). Pela Lei nº 5.534/1968, o informante é obrigado a prestar as informações, mas o IBGE garante sigilo absoluto: os dados jamais podem servir de prova fiscal, administrativa ou judicial.',
+      },
+    ],
+    glossary: [
+      { term: 'Morador Habitual', definition: 'Pessoa que tem o domicílio como local habitual de residência na data de referência, mesmo ausente temporariamente (até 12 meses).' },
+      { term: 'Comissão de Ética do IBGE', definition: 'Órgão responsável por orientar, aconselhar e aplicar a penalidade de censura mediante parecer fundamentado.' },
+    ],
+    concreteExample: {
+      title: 'Exemplo FGV — Recusa de Informante em Campo',
+      scenario: 'Um comerciante teme fornecer o faturamento na pesquisa do IBGE com receio de autuação pela Receita Federal.',
+      resolution: 'O APM deve explicar que a Lei nº 5.534/68 torna a resposta obrigatória, mas assegura sigilo absoluto e proíbe o uso das informações como prova fiscal ou judicial.',
+    },
+    fgvTrap: 'O Código de Ética do IBGE aplica-se tanto a servidores efetivos quanto a contratados temporários (APM, ACS, ACM, Recenseador), dentro ou fora do expediente!',
+    activities: [
+      {
+        id: 'act-ibge-1',
+        type: 'quiz',
+        prompt: 'Qual a única penalidade que a Comissão de Ética do IBGE pode aplicar diretamente por infração ética?',
+        options: ['Demissão sumária.', 'Suspensão de 30 dias.', 'Censura.', 'Multa pecuniária.'],
+        correctIndex: 2,
+        feedback: 'Perfeito! A Comissão de Ética aplica apenas a penalidade de censura.',
+      },
+    ],
+  },
+  {
+    id: 'guide-geo-1',
+    subjectId: 'geografia_geral',
+    topicId: 'geo-1',
+    editalCode: 'GEO 1-3',
+    title: 'Cartografia, Escalas, Fusos Horários e Regionalização Oficial do IBGE',
+    subtitle: 'Cálculo de escalas (E = d/D), projeções cartográficas, 5 Grandes Regiões e biomas brasileiros',
+    readTimeMin: 11,
+    tags: ['Geografia', 'IBGE', 'Cartografia', 'Escalas'],
+    sections: [
+      {
+        heading: '1. Escala Cartográfica e Projeções',
+        body: 'A escala numérica (E = d / D) indica quantas vezes a realidade foi reduzida no mapa. Para converter centímetros em quilômetros rapidamente, corte 5 zeros do denominador! Ex.: 1:50.000 → 1 cm = 0,5 km (500 m); 1:250.000 → 1 cm = 2,5 km. Nas projeções, Mercator é conforme (preserva ângulos/formas, distorce áreas nos polos) e Peters é equivalente (preserva áreas, distorce formas).',
+        keyPoints: [
+          'Escala GRANDE (ex.: 1:10.000) = denominador pequeno = MUITO detalhe (planta urbana).',
+          'Escala PEQUENA (ex.: 1:5.000.000) = denominador grande = POUCO detalhe (mapa-múndi).',
+          'Brasil tem 4 fusos horários (todos a oeste de Greenwich): -2h (ilhas), -3h (Brasília/MA), -4h (MT/MS/AM leste) e -5h (AC e oeste do AM).',
+        ],
+      },
+      {
+        heading: '2. Regionalização Oficial do IBGE vs. Complexos Geoeconômicos',
+        body: 'O IBGE divide o Brasil em 5 Grandes Regiões respeitando os limites dos estados (o Maranhão é oficialmente Região Nordeste; o Tocantins é Região Norte). Já a divisão geoeconômica (Amazônia, Nordeste e Centro-Sul) não respeita divisas estaduais (ex.: oeste do Maranhão na Amazônia e sul de MG/GO no Centro-Sul).',
+      },
+    ],
+    glossary: [
+      { term: 'Latitude e Longitude', definition: 'Latitude (0° a 90° N/S) mede distância ao Equador (paralelos); Longitude (0° a 180° L/O) mede distância a Greenwich (meridianos).' },
+    ],
+    concreteExample: {
+      title: 'Cálculo Rápido de Escala — IBGE',
+      scenario: 'Em um mapa na escala 1:200.000, uma avenida mede 4 cm. Qual sua extensão real?',
+      resolution: '1 cm = 2 km (cortando 5 zeros de 200.000). Logo, 4 cm × 2 km = 8 km.',
+    },
+    fgvTrap: 'Cuidado com a pegadinha clássica: "Meio-Norte" NÃO é região oficial do IBGE — oficialmente o Maranhão pertence à Região Nordeste!',
+    activities: [
+      {
+        id: 'act-geo-1',
+        type: 'quiz',
+        prompt: 'Em uma carta topográfica na escala 1:50.000, uma estrada reta de 8 cm no papel equivale no terreno a:',
+        options: ['400 metros.', '4 quilômetros.', '40 quilômetros.', '8 quilômetros.'],
+        correctIndex: 1,
+        feedback: 'Exato! 1 cm = 500 m (0,5 km), portanto 8 cm × 0,5 km = 4 km.',
+      },
+    ],
+  },
 ];

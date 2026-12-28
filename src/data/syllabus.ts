@@ -324,6 +324,38 @@ export const EXTRA_SUBJECTS: SubjectInfo[] = [
       { id: 'tr-3', code: 'CTB 3', title: 'Infrações, Penalidades, Medidas Administrativas e Processo', details: 'Infrações leves a gravíssimas, advertência, multa, suspensão, cassação, retenção/remoção de veículo e recursos à JARI.' },
     ],
   },
+  {
+    id: 'ibge_tecnicos',
+    name: 'Conhecimentos Técnicos do IBGE (Censo, PNAD & Sigilo)',
+    shortName: 'Téc. IBGE',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 1.0,
+    maxPoints: 10,
+    color: '#0d9488',
+    summary: 'Atribuições do APM/Recenseador, Censo Demográfico, PNAD Contínua, setor censitário, posto de coleta e sigilo estatístico (Lei nº 5.534/68).',
+    topics: [
+      { id: 'ibge-1', code: 'IBGE 1', title: 'Organização Territorial: Setor Censitário, Área de Ponderação e Posto de Coleta', details: 'Conceitos de setor censitário (unidade de coleta), mapa/croqui, DMC, Posto de Coleta e hierarquia APM/ACS/ACM.' },
+      { id: 'ibge-2', code: 'IBGE 2', title: 'Pesquisas Estruturais e Conjunturais: Censo Demográfico, PNAD Contínua e IPCA', details: 'Diferença entre Censo (universo decenal) e PNAD Contínua (amostral trimestral/mensal), domicílio particular vs. coletivo, morador habitual.' },
+      { id: 'ibge-3', code: 'IBGE 3', title: 'Sigilo Estatístico (Lei nº 5.534/68) e Código de Ética do IBGE', details: 'Obrigatoriedade de prestação de informações e sigilo absoluto para fins exclusivamente estatísticos (não fiscal/judicial); deveres e vedações do Código de Ética.' },
+    ],
+  },
+  {
+    id: 'geografia_geral',
+    name: 'Geografia Geral, do Brasil e Cartografia (IBGE)',
+    shortName: 'Geografia',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 1.0,
+    maxPoints: 10,
+    color: '#16a34a',
+    summary: 'Cartografia (escalas, coordenadas, fusos horários), regionalização oficial do IBGE, biomas brasileiros, demografia e urbanização.',
+    topics: [
+      { id: 'geo-1', code: 'GEO 1', title: 'Cartografia: Escalas Numérica/Gráfica, Coordenadas Geográficas e Projeções', details: 'Cálculo de escala (E = d/D), latitude/longitude, projeções cilíndrica/cônica/azimutal (Mercator vs. Peters) e fusos horários do Brasil.' },
+      { id: 'geo-2', code: 'GEO 2', title: 'Regionalização do Brasil (IBGE vs. Geoeconômica) e Dinâmica Populacional', details: 'As 5 macrorregiões do IBGE, regiões intermediárias e imediatas, transição demográfica, pirâmide etária e urbanização brasileira.' },
+      { id: 'geo-3', code: 'GEO 3', title: 'Biomas, Domínios Morfoclimáticos, Climas e Hidrografia do Brasil', details: 'Amazônia, Cerrado, Caatinga, Mata Atlântica, Pampa, Pantanal; bacias hidrográficas brasileiras e matriz energética.' },
+    ],
+  },
 ];
 
 export const ALL_SUBJECTS: SubjectInfo[] = [...SUBJECTS, ...EXTRA_SUBJECTS];

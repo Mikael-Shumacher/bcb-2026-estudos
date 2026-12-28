@@ -383,6 +383,34 @@ export const BOOK_RESOURCES: BookResource[] = [
       { title: 'Habilitação, Pontuação e Penalidades', content: 'Validade CNH: 10 anos (< 50 anos), 5 anos (50 a 69 anos) e 3 anos (≥ 70 anos). Suspensão por pontos em 12 meses: 20 pontos (≥ 2 gravíssimas), 30 pontos (1 gravíssima) ou 40 pontos (nenhuma gravíssima). Penalidades (art. 256): advertência por escrito, multa, suspensão do direito de dirigir, cassação e frequência obrigatória em curso de reciclagem.' },
     ],
   },
+  {
+    id: 'book-ibge-etica-sigilo',
+    subjectId: 'ibge_tecnicos',
+    title: 'Código de Ética do IBGE & Lei do Sigilo Estatístico (Lei nº 5.534/1968)',
+    author: 'IBGE / Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Normas oficiais cobradas em 100% das provas de APM, ACS/ACM e Recenseador do IBGE: deveres, vedações, Comissão de Ética (censura) e sigilo absoluto das informações.',
+    url: 'https://biblioteca.ibge.gov.br/',
+    offlineExcerpt: 'Art. 1º Toda pessoa natural ou jurídica de direito público ou privado é obrigada a prestar as informações solicitadas pelo IBGE para a execução do Plano Nacional de Estatísticas.',
+    offlineChapters: [
+      { title: 'Código de Ética do Servidor do IBGE', content: 'Dignidade, decoro, zelo, eficácia e consciência dos princípios morais norteiam o servidor no exercício do cargo ou fora dele. A Comissão de Ética pode aplicar a penalidade de CENSURA (mediante parecer fundamentado).' },
+      { title: 'Sigilo Estatístico (Lei nº 5.534/68)', content: 'As informações prestadas ao IBGE têm caráter sigiloso, destinam-se exclusivamente a fins estatísticos e não podem ser objeto de certidão nem servir de prova em processo administrativo, fiscal ou judicial.' },
+    ],
+  },
+  {
+    id: 'book-ibge-manual-apm',
+    subjectId: 'geografia_geral',
+    title: 'Manual Técnico do IBGE — Setor Censitário, Cartografia & Regionalização',
+    author: 'IBGE — Diretoria de Geociências (Material Gratuito)',
+    type: 'manual_oficial',
+    description: 'Conceitos de setor censitário, posto de coleta, Censo vs. PNAD Contínua, escalas cartográficas (E = d/D), projeções e divisão regional oficial do Brasil.',
+    url: 'https://www.ibge.gov.br/geociencias/',
+    offlineExcerpt: 'O Setor Censitário é a menor unidade territorial, formada por área contínua e com limites físicos identificáveis em campo, dimensionada para coleta por um agente.',
+    offlineChapters: [
+      { title: 'Organização Territorial & Pesquisas', content: 'Censo Demográfico: pesquisa universal (100% dos domicílios) a cada 10 anos. PNAD Contínua: pesquisa amostral periódica que acompanha força de trabalho e rendimento. IPCA: índice oficial de inflação medido pelo IBGE.' },
+      { title: 'Cartografia Prática para Provas', content: 'Escala E = d / D. Ex.: na escala 1:50.000, 1 cm = 500 m; na escala 1:100.000, 1 cm = 1 km. Quanto menor o denominador, maior a escala e maior o nível de detalhe.' },
+    ],
+  },
 ];
 
 export const INITIAL_VIDEOS: VideoLesson[] = [
@@ -551,4 +579,14 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-ce-1', youtubeId: 'QwsJdwtG234', subjectId: 'controle_externo', title: 'Controle Externo na CF/88 (Arts. 70–75) e Competências dos Tribunais de Contas', channel: 'Controle Externo Pro', topicTag: 'Arts. 70–75 CF', durationHint: 'Aula completa' },
   { id: 'vid-ce-2', youtubeId: 'WLIy7ra1Ze4', subjectId: 'controle_externo', title: 'Auditoria Governamental, Fiscalização Contábil e Parecer Prévio vs. Julgamento', channel: 'TCE em Foco', topicTag: 'Auditoria & TCE', durationHint: 'Aula completa' },
   { id: 'vid-ce-3', youtubeId: '2erHSbBEm-s', subjectId: 'controle_externo', title: 'Contabilidade Aplicada ao Setor Público (MCASP): Receitas, Despesas e Balanços', channel: 'CASP Concursos', topicTag: 'CASP / MCASP', durationHint: 'Aula completa' },
+
+  // IBGE — Conhecimentos Técnicos, Ética e Geografia (8 aulas)
+  { id: 'vid-ibge-1', youtubeId: 'Dq_kS25HeGI', subjectId: 'ibge_tecnicos', title: 'Conhecimentos Técnicos do IBGE do Zero — Setor Censitário, Posto de Coleta e Pesquisas', channel: 'IBGE Concursos', topicTag: 'Setor & Coleta', durationHint: 'Aula 01' },
+  { id: 'vid-ibge-2', youtubeId: 'eYL07-h2nkE', subjectId: 'ibge_tecnicos', title: 'Reta Final IBGE Pós-Edital: Conhecimentos Técnicos (APM / SCQ)', channel: 'Reta Final IBGE', topicTag: 'Conhecimentos Técnicos', durationHint: 'Simulado & Teoria' },
+  { id: 'vid-ibge-3', youtubeId: 'npHGtf448z4', subjectId: 'ibge_tecnicos', title: 'Simulado Especial IBGE — Agente de Pesquisas e Mapeamento (APM)', channel: 'Prof. Leandro', topicTag: 'Simulado APM', durationHint: 'Resolução' },
+  { id: 'vid-ibge-4', youtubeId: '1pNgdy3CAKA', subjectId: 'ibge_tecnicos', title: 'Correção Completa e Comentada — Simulado IBGE APM', channel: 'Concurso IBGE', topicTag: 'Questões APM', durationHint: 'Correção' },
+  { id: 'vid-ibge-5', youtubeId: 'uqzLgPcKo2c', subjectId: 'ibge_tecnicos', title: 'Código de Ética do IBGE — Aula Completa Esquematizada (Petronio Castro)', channel: 'Petronio Castro', topicTag: 'Código de Ética IBGE', durationHint: 'Aula completa' },
+  { id: 'vid-ibge-6', youtubeId: 'eJcucUJBIyc', subjectId: 'ibge_tecnicos', title: 'Ética no Serviço Público — IBGE (Revisão Final + Lei 8.112)', channel: 'Faz Questão', topicTag: 'Ética IBGE', durationHint: 'Revisão final' },
+  { id: 'vid-ibge-7', youtubeId: '1DJEhMXyyT4', subjectId: 'geografia_geral', title: 'Reta Final IBGE Pós-Edital: Geografia do Brasil e Cartografia (Prof. Leandro Signori)', channel: 'Prof. Leandro Signori', topicTag: 'Geografia IBGE', durationHint: 'Aula completa' },
+  { id: 'vid-ibge-8', youtubeId: 'T9nXJ5NhYt0', subjectId: 'geografia_geral', title: 'Como Gabaritar Geografia no Concurso IBGE (APM / SCQ)', channel: 'Projeto IBGE', topicTag: 'Cartografia & Biomas', durationHint: 'Estratégia' },
 ];

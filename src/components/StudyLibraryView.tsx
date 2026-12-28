@@ -26,6 +26,8 @@ import {
 import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
 import { BOOK_RESOURCES, STUDY_ARTICLES } from '../data/studyLibrary';
 import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { VADE_MECUM_LAWS } from '../data/vadeMecum';
+import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
 
 const ThreeVisualLab = lazy(() =>
   import('./ThreeVisualLab').then((m) => ({ default: m.ThreeVisualLab }))
@@ -42,6 +44,7 @@ interface StudyLibraryViewProps {
   onToggleFavoriteBook: (bookId: string) => void;
   onToggleBookChapter: (bookId: string, chapterIdx: number) => void;
   onAddCustomBook: (book: BookResource) => void;
+  onToggleVadeHighlight?: (articleId: string, color: 'yellow' | 'green' | 'blue') => void;
   onGoToQuestions: (subjectId: SubjectId) => void;
 }
 
@@ -58,9 +61,16 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   onToggleFavoriteBook,
   onToggleBookChapter,
   onAddCustomBook,
+  onToggleVadeHighlight,
   onGoToQuestions,
 }) => {
-  const [tab, setTab] = useState<'apostilas' | 'livros' | 'lab3d'>('apostilas');
+  const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'lab3d'>('apostilas');
+  const [vadeLawId, setVadeLawId] = useState<string>(VADE_MECUM_LAWS[0].id);
+  const [vadeQuery, setVadeQuery] = useState('');
+  const [vadeOnlyHighYield, setVadeOnlyHighYield] = useState(false);
+  const [localPdfs, setLocalPdfs] = useState<StoredPdfMeta[]>([]);
+  const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
+  const [activePdfName, setActivePdfName] = useState<string>('');
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>(initialSubject);
   const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -682,7 +692,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           <p className="page-sub">
             <strong>{state.readArticles.length}/{STUDY_ARTICLES.length} apostilas</strong> detalhadas •{' '}
             <strong>{state.readBooks.length}/{allBooks.length} livros/leis</strong> •{' '}
-            <strong>6 Laboratórios 3D Interativos</strong>.
+            <strong>10 Laboratórios 3D Interativos</strong>.
           </p>
         </div>
 
@@ -709,11 +719,32 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
+            aria-selected={tab === 'vademecum'}
+            onClick={() => setTab('vademecum')}
+          >
+            Vade Mecum ({VADE_MECUM_LAWS.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
+            aria-selected={tab === 'pdfs'}
+            onClick={() => {
+              setTab('pdfs');
+              listLocalPdfs().then(setLocalPdfs);
+            }}
+          >
+            PDFs Offline ({localPdfs.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
             aria-selected={tab === 'lab3d'}
             onClick={() => setTab('lab3d')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
-            <Box size={14} /> Lab 3D (6)
+            <Box size={14} /> Lab 3D (10)
           </button>
         </div>
 
@@ -1069,7 +1100,200 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         </div>
       )}
 
-      {/* ABA 3: LABORATÓRIO VISUAL 3D (6 CENAS THREE.JS) */}
+      {/* ABA 3: VADE MECUM INTERATIVO (LEI SECA + MARCA-TEXTO) */}
+      {tab === 'vademecum' && (() => {
+        const currentLaw = VADE_MECUM_LAWS.find((l) => l.id === vadeLawId) ?? VADE_MECUM_LAWS[0];
+        const q = vadeQuery.trim().toLowerCase();
+        const filteredArts = currentLaw.articles.filter((art) => {
+          if (vadeOnlyHighYield && !art.highYield) return false;
+          if (!q) return true;
+          return `${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`.toLowerCase().includes(q);
+        });
+        const highlights = state.vadeHighlights ?? {};
+        const hlBg: Record<'yellow' | 'green' | 'blue', string> = {
+          yellow: 'rgba(250, 204, 21, 0.18)',
+          green: 'rgba(34, 197, 94, 0.16)',
+          blue: 'rgba(56, 189, 248, 0.18)',
+        };
+        return (
+          <div className="view-stack">
+            <div className="card" style={{ display: 'grid', gap: 10 }}>
+              <div className="filter-bar">
+                <select
+                  className="select"
+                  value={vadeLawId}
+                  onChange={(e) => setVadeLawId(e.target.value)}
+                  aria-label="Selecionar lei do Vade Mecum"
+                >
+                  {VADE_MECUM_LAWS.map((law) => (
+                    <option key={law.id} value={law.id}>
+                      {law.shortTitle} — {law.contests}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className="input"
+                  placeholder="Buscar artigo ou palavra-chave (ex.: art. 37, posse, sigilo)..."
+                  value={vadeQuery}
+                  onChange={(e) => setVadeQuery(e.target.value)}
+                />
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={vadeOnlyHighYield}
+                    onChange={(e) => setVadeOnlyHighYield(e.target.checked)}
+                  />
+                  Só mais cobrados
+                </label>
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                <strong>{currentLaw.title}</strong> • {filteredArts.length} artigo(s) • Use os botões de marca-texto para grifar e salvar na sua conta.
+              </div>
+            </div>
+
+            {filteredArts.map((art) => {
+              const hl = highlights[art.id];
+              return (
+                <article
+                  key={art.id}
+                  className="card"
+                  style={{
+                    display: 'grid',
+                    gap: 8,
+                    background: hl ? hlBg[hl] : undefined,
+                    borderLeft: art.highYield ? '4px solid var(--brand)' : undefined,
+                  }}
+                >
+                  <div className="header-top-row">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="tag" style={{ color: 'var(--brand)' }}>{art.number}</span>
+                      <strong>{art.title}</strong>
+                      {art.highYield && <span className="tag" style={{ color: 'var(--accent)' }}>★ Mais Cobrado</span>}
+                    </div>
+                    {onToggleVadeHighlight && (
+                      <div className="btn-row">
+                        {(['yellow', 'green', 'blue'] as const).map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            className={`btn btn-sm ${hl === c ? 'btn-primary' : ''}`}
+                            onClick={() => onToggleVadeHighlight(art.id, c)}
+                            title={`Grifar em ${c === 'yellow' ? 'Amarelo' : c === 'green' ? 'Verde' : 'Azul'}`}
+                          >
+                            {c === 'yellow' ? '🟡' : c === 'green' ? '🟢' : '🔵'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <p style={{ margin: 0, lineHeight: 1.65, fontSize: '0.92rem' }}>{art.text}</p>
+                  {art.examTip && (
+                    <div className="callout-box" style={{ fontSize: '0.82rem' }}>
+                      <strong>Dica de Prova:</strong> {art.examTip}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        );
+      })()}
+
+      {/* ABA 4: MEUS PDFs OFFLINE (INDEXEDDB) */}
+      {tab === 'pdfs' && (
+        <div className="view-stack">
+          <div className="card" style={{ display: 'grid', gap: 10 }}>
+            <div className="header-top-row">
+              <div>
+                <h2 className="section-h2">Leitor de Editais &amp; Apostilas em PDF (Offline)</h2>
+                <p className="page-sub">
+                  Importe qualquer PDF de edital, prova anterior ou apostila. Os arquivos ficam salvos no IndexedDB do seu dispositivo (100% gratuito e offline).
+                </p>
+              </div>
+              <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
+                + Importar PDF
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    await saveLocalPdf(f, activeContestId);
+                    setLocalPdfs(await listLocalPdfs());
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+
+            {localPdfs.length === 0 ? (
+              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+                Nenhum PDF importado ainda. Clique em <strong>+ Importar PDF</strong> para guardar editais e provas reais no seu aparelho.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gap: 8 }}>
+                {localPdfs.map((pdf) => (
+                  <div key={pdf.id} className="subject-row-card">
+                    <div className="header-top-row">
+                      <div>
+                        <strong>{pdf.name}</strong>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                          {(pdf.sizeBytes / 1024 / 1024).toFixed(2)} MB • Salvo offline
+                        </div>
+                      </div>
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={async () => {
+                            const url = await getLocalPdfUrl(pdf.id);
+                            if (url) {
+                              setActivePdfUrl(url);
+                              setActivePdfName(pdf.name);
+                            }
+                          }}
+                        >
+                          Abrir PDF
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={async () => {
+                            await deleteLocalPdf(pdf.id);
+                            if (activePdfName === pdf.name) setActivePdfUrl(null);
+                            setLocalPdfs(await listLocalPdfs());
+                          }}
+                        >
+                          Excluir
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {activePdfUrl && (
+            <div className="card" style={{ display: 'grid', gap: 8 }}>
+              <div className="header-top-row">
+                <strong>Visualizando: {activePdfName}</strong>
+                <button type="button" className="btn btn-sm" onClick={() => setActivePdfUrl(null)}>
+                  Fechar Leitor
+                </button>
+              </div>
+              <iframe
+                src={activePdfUrl}
+                title={activePdfName}
+                style={{ width: '100%', height: '72vh', border: '1px solid var(--border)', borderRadius: 10 }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ABA 5: LABORATÓRIO VISUAL 3D (THREE.JS) */}
       {tab === 'lab3d' && (
         <Suspense
           fallback={

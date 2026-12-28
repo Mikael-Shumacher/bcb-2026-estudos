@@ -14,7 +14,9 @@ export type SubjectId =
   | 'conhecimentos_bancarios'
   | 'penal_processual'
   | 'controle_externo'
-  | 'legislacao_transito';
+  | 'legislacao_transito'
+  | 'ibge_tecnicos'
+  | 'geografia_geral';
 
 export type ModuleType = 'gerais' | 'especificos';
 
@@ -194,13 +196,20 @@ export interface Question {
   topicId: string;
   topicTitle: string;
   difficulty: Difficulty;
-  source: 'curada' | 'gerada' | 'importada' | 'propria';
+  source: 'curada' | 'gerada' | 'importada' | 'propria' | 'prova_real';
   banca: string;
   statement: string;
   options: [string, string, string, string, string];
   correctIndex: number;
   explanation: string;
   lawRef?: string;
+  examInfo?: {
+    banca: string;
+    orgao: string;
+    ano: number;
+    cargo: string;
+    contestId?: string;
+  };
 }
 
 export interface AnswerRecord {
@@ -309,6 +318,7 @@ export interface UserStudyState {
   bookReadChapters: Record<string, number[]>;
   favoriteBooks: string[];
   customBooks: BookResource[];
+  vadeHighlights?: Record<string, 'yellow' | 'green' | 'blue'>;
   watchedVideos: string[];
   favoriteVideos: string[];
   videoNotes: Record<string, string>;

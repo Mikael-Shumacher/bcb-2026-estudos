@@ -111,6 +111,12 @@ export const INITIAL_FLASHCARDS: Flashcard[] = [
   { id: 'fc-cb-1', subjectId: 'conhecimentos_bancarios', tag: 'SFN', front: 'Diferencie CMN, BCB e CVM no Sistema Financeiro Nacional.', back: 'CMN = órgão normativo máximo (define diretrizes). BCB = supervisor e executor da política monetária/cambial. CVM = fiscaliza o mercado de valores mobiliários (ações, debêntures, fundos).' },
   { id: 'fc-ce-1', subjectId: 'controle_externo', tag: 'TCE-MA', front: 'Qual a diferença entre Parecer Prévio e Julgamento de Contas pelos Tribunais de Contas (art. 71 CF)?', back: 'Contas do Chefe do Executivo (Governador/Prefeito): TCE emite PARECER PRÉVIO (julgamento político cabe ao Legislativo). Demais administradores/ordenadores: TCE JULGA diretamente as contas.' },
   { id: 'fc-tr-1', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Quais são os prazos de validade da CNH e o teto de pontuação em 12 meses (Lei 14.071/20)?', back: 'Validade: 10 anos (<50), 5 anos (50–69), 3 anos (≥70). Pontos p/ suspensão: 20 pts (≥2 gravíssimas), 30 pts (1 gravíssima) ou 40 pts (zero gravíssima).' },
+
+  // IBGE (CONHECIMENTOS TÉCNICOS & GEOGRAFIA)
+  { id: 'fc-ibge-1', subjectId: 'ibge_tecnicos', tag: 'Território', front: 'O que é Setor Censitário e qual a diferença para Área de Ponderação?', back: 'Setor Censitário é a menor unidade territorial de coleta (área contínua percorrida por 1 agente). Área de Ponderação é o agrupamento de setores contíguos para divulgação de resultados da amostra.' },
+  { id: 'fc-ibge-2', subjectId: 'ibge_tecnicos', tag: 'Sigilo', front: 'O que garante a Lei nº 5.534/1968 sobre os dados coletados pelo IBGE?', back: 'Prestação obrigatória pelo cidadão/empresa e sigilo absoluto: dados não servem como prova fiscal, administrativa ou judicial.' },
+  { id: 'fc-ibge-3', subjectId: 'geografia_geral', tag: 'Cartografia', front: 'Como calcular distância real com Escala Numérica (ex.: 1:50.000)?', back: 'E = d / D (distância no mapa / distância real). Na escala 1:50.000, 1 cm no mapa = 50.000 cm = 500 m = 0,5 km.' },
+  { id: 'fc-ibge-4', subjectId: 'geografia_geral', tag: 'Regionalização', front: 'Na divisão oficial do IBGE, a qual região pertence o Maranhão e a qual pertence o Tocantins?', back: 'Maranhão = Região Nordeste; Tocantins = Região Norte (a divisão oficial do IBGE respeita divisas estaduais, diferente dos complexos geoeconômicos).' },
 ];
 
 export const CHEAT_SHEETS: CheatSheet[] = [
@@ -192,6 +198,18 @@ export const CHEAT_SHEETS: CheatSheet[] = [
       { label: 'Biomas & Bacias MA', value: 'Amazônia + Cerrado + Cocais | Itapecuru e Mearim', tip: 'Bacias genuinamente maranhenses; Tocantins e Parnaíba são interestaduais' },
       { label: 'Concussão vs. Corrupção Passiva', value: 'Concussão: EXIGIR | Corrupção: SOLICITAR/RECEBER', tip: 'Arts. 316 e 317 do Código Penal' },
       { label: 'Prazos CPC/2015', value: '15 dias úteis (geral) | 5 dias úteis (Embargos)', tip: 'Contagem exclusiva em dias úteis (art. 219 CPC)' },
+    ],
+  },
+  {
+    id: 'cs-ibge-apm',
+    subjectId: 'ibge_tecnicos',
+    title: 'Tabela de Ouro — IBGE (APM / Técnico): Sigilo, Ética & Escalas',
+    subtitle: 'Regras campeãs de cobrança da FGV e IBFC nas provas do IBGE',
+    rows: [
+      { label: 'Sigilo Estatístico (Lei 5.534/68)', value: 'Obrigatório + Sigilo Absoluto', tip: 'Não serve como prova fiscal, administrativa ou judicial' },
+      { label: 'Comissão de Ética do IBGE', value: 'Penalidade: Censura', tip: 'Aplica-se a efetivos e temporários (dentro ou fora do cargo)' },
+      { label: 'Censo vs. PNAD Contínua', value: 'Censo = Universal | PNAD = Amostral', tip: 'Censo cobre 100% dos domicílios; PNAD usa amostra contínua' },
+      { label: 'Escalas (1 cm no mapa)', value: '1:50.000 = 500 m | 1:100.000 = 1 km', tip: 'Basta cortar 5 zeros do denominador para achar em km!' },
     ],
   },
 ];

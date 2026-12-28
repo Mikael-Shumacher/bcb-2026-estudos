@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, Clock, Flag, Play, RotateCcw, XCircle } from 'lucide-react';
+import { Award, Bookmark, CheckCircle2, Clock, ExternalLink, Flag, Play, RotateCcw, XCircle } from 'lucide-react';
 import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { buildSimuladoQuestions } from '../data/questionEngine';
+import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
 
 interface SimuladosViewProps {
   state: UserStudyState;
@@ -23,6 +24,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const [focusSubject, setFocusSubject] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'direito');
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selections, setSelections] = useState<Record<string, number>>({});
+  const [markedForReview, setMarkedForReview] = useState<Record<string, boolean>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
 
@@ -39,6 +41,20 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   }, [activeQuestions, finishedResult]);
 
   const contestSubjMap = Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s]));
+  const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
+  const contestRealQuestions = REAL_EXAM_QUESTIONS.filter((q) => activeSubjectIds.has(q.subjectId));
+
+  const startRealExamSimulado = () => {
+    const pool = contestRealQuestions.length > 0 ? contestRealQuestions : REAL_EXAM_QUESTIONS;
+    setSimMode('rapido_20');
+    setSimTitle(`Caderno de Provas Reais — ${contestConfig.name} (${pool.length} Questões)`);
+    setActiveQuestions(pool);
+    setCurrentIdx(0);
+    setSelections({});
+    setMarkedForReview({});
+    setElapsedSec(0);
+    setFinishedResult(null);
+  };
 
   const startSimulado = (mode: SimuladoRecord['mode']) => {
     const qs = buildSimuladoQuestions(
@@ -60,6 +76,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     setActiveQuestions(qs);
     setCurrentIdx(0);
     setSelections({});
+    setMarkedForReview({});
     setElapsedSec(0);
     setFinishedResult(null);
   };
@@ -125,9 +142,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   const formatDuration = (sec: number) => {
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = sec % 60;
+    const safe = Math.max(0, sec);
+    const h = Math.floor(safe / 3600);
+    const m = Math.floor((safe % 3600) / 60);
+    const s = safe % 60;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
@@ -137,17 +155,19 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     const espCount = contestConfig.subjects.filter((s) => s.module === 'especificos').reduce((a, s) => a + s.examQuestions, 0);
     const halfCount = Math.round(contestConfig.totalQuestions / 2);
     const distSummary = contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ');
+    const relatedPapers = PAST_EXAM_PAPERS.filter((p) => p.contestIds.includes(contestConfig.id));
+    const displayPapers = relatedPapers.length > 0 ? relatedPapers : PAST_EXAM_PAPERS.slice(0, 4);
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div className="card">
           <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Award size={20} color="var(--brand)" /> Simulados Oficiais — {contestConfig.name} ({contestConfig.banca})
+            <Award size={20} color="var(--brand)" /> Simulados Oficiais &amp; Provas Reais — {contestConfig.name}
           </h1>
           <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>
-            Reproduz a distribuição oficial deste concurso: <strong>{geraisCount} Gerais (mín. {contestConfig.minGeraisPct}%)</strong> +{' '}
-            <strong>{espCount} Específicos (mín. {contestConfig.minEspecificosPct}%)</strong> = <strong>{contestConfig.maxScore} pontos</strong>.
-            Funciona 100% offline e salva cada resultado no seu histórico sincronizado.
+            Distribuição oficial: <strong>{geraisCount} Gerais (mín. {contestConfig.minGeraisPct}%)</strong> +{' '}
+            <strong>{espCount} Específicos (mín. {contestConfig.minEspecificosPct}%)</strong> = <strong>{contestConfig.maxScore} pontos</strong> • Duração:{' '}
+            <strong>{Math.floor(contestConfig.durationMin / 60)}h{String(contestConfig.durationMin % 60).padStart(2, '0')}</strong>.
           </p>
         </div>
 
@@ -166,24 +186,26 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </div>
 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent)' }}>★ Questões Oficiais Anteriores</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+              Caderno de Provas Reais ({contestRealQuestions.length || REAL_EXAM_QUESTIONS.length} Questões Reais)
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              Questões reais cobradas em provas anteriores da <strong>FGV, FCC, Cebraspe, Cesgranrio e IBFC</strong> com gabarito comentado.
+            </p>
+            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={startRealExamSimulado}>
+              <Play size={16} /> Resolver Provas Reais
+            </button>
+          </div>
+
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span className="tag" style={{ alignSelf: 'flex-start' }}>Treino Intermediário</span>
             <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Meio Simulado Proporcional ({halfCount} Questões)</h2>
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
               Metade proporcional das {contestConfig.subjects.length} matérias com os pesos exatos do edital ({contestConfig.banca}).
             </p>
-            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('meio_40')}>
+            <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('meio_40')}>
               <Play size={16} /> Iniciar Meio Simulado ({halfCount}q)
-            </button>
-          </div>
-
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="tag" style={{ alignSelf: 'flex-start' }}>Sprint Diário</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Rápido Multidisciplinar</h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-              Bateria expressa cobrindo todas as {contestConfig.subjects.length} matérias do edital para revisão rápida no celular.
-            </p>
-            <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('rapido_20')}>
-              <Play size={16} /> Iniciar Sprint Rápido
             </button>
           </div>
 
@@ -203,6 +225,30 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('materia')}>
               <Play size={16} /> Iniciar Simulado da Matéria (20q)
             </button>
+          </div>
+        </div>
+
+        {/* Cadernos Oficiais de Provas Reais (PDF + Gabarito) */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Provas Reais Anteriores em PDF (Bancas Oficiais)</h2>
+          <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>
+            Baixe os cadernos originais e gabaritos oficiais e, se quiser, importe o PDF na aba <strong>Estudar → PDFs Offline</strong> para ler sem internet.
+          </p>
+          <div className="grid-2">
+            {displayPapers.map((p) => (
+              <div key={p.id} className="subject-row-card">
+                <div className="header-top-row">
+                  <strong style={{ fontSize: '0.88rem' }}>{p.title}</strong>
+                  <span className="tag">{p.banca} • {p.ano}</span>
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                  {p.orgao} • {p.cargo} ({p.escolaridade})
+                </div>
+                <a href={p.provaUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                  <ExternalLink size={13} /> Baixar Prova &amp; Gabarito
+                </a>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -337,41 +383,67 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="pill tabular">
-            <Clock size={14} /> {formatDuration(elapsedSec)}
-            {simMode === 'completo_80' && ` / 05:30:00`}
-          </span>
+          {(() => {
+            const totalLimitSec = contestConfig.durationMin * 60;
+            const remainingSec = Math.max(0, totalLimitSec - elapsedSec);
+            const isLow = simMode === 'completo_80' && remainingSec <= 900;
+            return (
+              <span
+                className="pill tabular"
+                style={{ color: isLow ? 'var(--danger)' : undefined }}
+                title="Cronômetro oficial regressivo no modo completo"
+              >
+                <Clock size={14} />{' '}
+                {simMode === 'completo_80'
+                  ? `Restante: ${formatDuration(remainingSec)}`
+                  : formatDuration(elapsedSec)}
+              </span>
+            );
+          })()}
           <button type="button" className="btn btn-success btn-sm" onClick={handleFinish}>
             <Flag size={14} /> Finalizar e Corrigir
           </button>
         </div>
       </div>
 
-      {/* Mapa rápido das questões */}
-      <div className="card" style={{ padding: '12px 14px' }}>
+      {/* Cartão-Resposta Rápido (com marcação de revisão) */}
+      <div className="card" style={{ padding: '12px 14px', display: 'grid', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '0.78rem', color: 'var(--muted)' }}>
+          <span>Cartão-Resposta ({answeredCount}/{activeQuestions.length} respondidas)</span>
+          <button
+            type="button"
+            className={`btn btn-sm ${markedForReview[q.id] ? 'btn-primary' : ''}`}
+            onClick={() => setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
+          >
+            <Bookmark size={13} /> {markedForReview[q.id] ? 'Marcada p/ Revisar' : 'Marcar p/ Revisar'}
+          </button>
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {activeQuestions.map((item, idx) => {
             const isAns = selections[item.id] !== undefined;
             const isCur = idx === currentIdx;
+            const isRev = Boolean(markedForReview[item.id]);
             return (
               <button
                 key={item.id}
                 type="button"
                 className="btn btn-sm tabular"
                 style={{
-                  minWidth: 34,
+                  minWidth: 36,
                   padding: '4px 6px',
                   background: isCur
                     ? 'var(--brand)'
-                    : isAns
-                      ? 'color-mix(in srgb, var(--success) 18%, transparent)'
-                      : 'var(--surface)',
+                    : isRev
+                      ? 'color-mix(in srgb, var(--accent) 22%, transparent)'
+                      : isAns
+                        ? 'color-mix(in srgb, var(--success) 18%, transparent)'
+                        : 'var(--surface)',
                   color: isCur ? 'var(--brand-contrast)' : 'var(--text)',
-                  borderColor: isCur ? 'var(--brand)' : isAns ? 'var(--success)' : 'var(--border)',
+                  borderColor: isCur ? 'var(--brand)' : isRev ? 'var(--accent)' : isAns ? 'var(--success)' : 'var(--border)',
                 }}
                 onClick={() => setCurrentIdx(idx)}
               >
-                {idx + 1}
+                {idx + 1}{isRev ? '⚑' : ''}
               </button>
             );
           })}

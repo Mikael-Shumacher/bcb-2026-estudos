@@ -182,4 +182,24 @@ export const FUTURE_CONTEST_TEMPLATES: ContestTemplate[] = [
       { subject: 'Matemática Financeira', title: 'Juros, Taxas Equivalentes, SAC e Price' },
     ],
   },
+  {
+    templateId: 'ibge-apm-2026',
+    idOverride: 'ibge-apm-2026',
+    name: 'IBGE — Agente de Pesquisas e Mapeamento (APM)',
+    orgao: 'Instituto Brasileiro de Geografia e Estatística (IBGE)',
+    cargo: 'Agente de Pesquisas e Mapeamento / Técnico IBGE (Nível Médio)',
+    banca: 'FGV / IBFC',
+    estado: 'Nacional (vagas em todo o Maranhão)',
+    escolaridade: 'Nível Médio',
+    statusLabel: 'Edital IBGE • Nível Médio',
+    color: '#0d9488',
+    examDate: '2027-06-20',
+    description:
+      'Concurso completo do IBGE (60 questões): Português (20), Matemática/RLM (15), Ética no Serviço Público/IBGE (5), Conhecimentos Técnicos IBGE (10) e Geografia/Cartografia (10).',
+    topics: [
+      { subject: 'Conhecimentos Técnicos IBGE', title: 'Setor Censitário, PNAD Contínua, Censo e Sigilo (Lei 5.534/68)' },
+      { subject: 'Geografia & Cartografia', title: 'Escalas, Fusos Horários, Regionalização IBGE e Biomas' },
+      { subject: 'Ética IBGE', title: 'Código de Ética do IBGE e Lei nº 8.112/90' },
+    ],
+  },
 ];

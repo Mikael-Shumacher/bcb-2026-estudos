@@ -41,7 +41,26 @@ export const EssayView: React.FC<EssayViewProps> = ({
     const explicitLines = trimmed ? trimmed.split(/\r?\n/).length : 0;
     const estHandwrittenLines = trimmed ? Math.max(explicitLines, Math.ceil(words / 11)) : 0;
     const totalScore = Math.round((abordagem + progressao + vocabulario + normaCulta) * 10) / 10;
-    return { words, estHandwrittenLines, totalScore };
+
+    // Analisador offline de estrutura dissertativa
+    const lower = trimmed.toLowerCase();
+    const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter((p) => p.trim().length > 0).length : 0;
+    const connectives = [
+      'portanto', 'contudo', 'entretanto', 'todavia', 'além disso', 'ademais',
+      'logo', 'assim', 'embora', 'conquanto', 'visto que', 'dessa forma', 'nesse sentido', 'diante disso',
+    ];
+    const usedConnectives = connectives.filter((c) => lower.includes(c));
+    const stopWords = new Set(['para', 'como', 'mais', 'sobre', 'entre', 'pelo', 'pela', 'seus', 'suas', 'essa', 'esse', 'isso', 'este', 'esta', 'como', 'onde', 'qual', 'pode', 'deve', 'sido']);
+    const freq: Record<string, number> = {};
+    for (const w of lower.replace(/[^a-zà-ú\s]/g, ' ').split(/\s+/)) {
+      if (w.length >= 4 && !stopWords.has(w)) freq[w] = (freq[w] ?? 0) + 1;
+    }
+    const repeatedWords = Object.entries(freq)
+      .filter(([, count]) => count >= 4)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4);
+
+    return { words, estHandwrittenLines, totalScore, paragraphs, usedConnectives, repeatedWords };
   }, [text, abordagem, progressao, vocabulario, normaCulta]);
 
   const handleSave = () => {
@@ -157,6 +176,23 @@ export const EssayView: React.FC<EssayViewProps> = ({
           {savedNotice && (
             <div style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
               <CheckCircle2 size={15} /> {savedNotice}
+            </div>
+          )}
+
+          {text.trim().length > 20 && (
+            <div className="callout-box" style={{ display: 'grid', gap: 6, fontSize: '0.82rem' }}>
+              <strong>Analisador Offline de Redação</strong>
+              <div>
+                Parágrafos: <strong>{stats.paragraphs}</strong> (ideal: 4) • Conectivos detectados:{' '}
+                <strong>{stats.usedConnectives.length}</strong>{' '}
+                {stats.usedConnectives.length > 0 ? `(${stats.usedConnectives.slice(0, 5).join(', ')})` : '(use conectivos como "portanto", "contudo", "além disso")'}
+              </div>
+              {stats.repeatedWords.length > 0 && (
+                <div style={{ color: 'var(--warning)' }}>
+                  Palavras muito repetidas:{' '}
+                  {stats.repeatedWords.map(([w, c]) => `${w} (${c}x)`).join(', ')} — considere usar sinônimos.
+                </div>
+              )}
             </div>
           )}
         </div>

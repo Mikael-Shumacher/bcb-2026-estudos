@@ -3,6 +3,7 @@ import {
   Award,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   FolderPlus,
   Plus,
   Sparkles,
@@ -11,6 +12,8 @@ import {
 } from 'lucide-react';
 import { ContestProfile } from '../types';
 import { ContestTemplate, FUTURE_CONTEST_TEMPLATES } from '../data/contestTemplates';
+import { BUILTIN_CONTEST_CONFIGS, inferSubjectFromLabel } from '../data/contestEngine';
+import { SUBJECT_MAP } from '../data/syllabus';
 
 interface ContestDialogProps {
   open: boolean;
@@ -38,7 +41,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   onAddContestTopic,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<'meus' | 'modelos' | 'novo'>('meus');
+  const [tab, setTab] = useState<'meus' | 'modelos' | 'radar' | 'novo'>('meus');
 
   // Form Novo Concurso Personalizado
   const [name, setName] = useState('');
@@ -179,11 +182,14 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
           </button>
           <button type="button" role="tab" className="tab-item" aria-selected={tab === 'modelos'} onClick={() => setTab('modelos')}>
             <Sparkles size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            Modelos Prontos ({FUTURE_CONTEST_TEMPLATES.length})
+            Modelos ({FUTURE_CONTEST_TEMPLATES.length})
+          </button>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'radar'} onClick={() => setTab('radar')}>
+            Radar MA &amp; Brasil
           </button>
           <button type="button" role="tab" className="tab-item" aria-selected={tab === 'novo'} onClick={() => setTab('novo')}>
             <FolderPlus size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            Criar Novo Edital
+            Importar Edital
           </button>
         </div>
 
@@ -418,7 +424,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
             </div>
 
             <label className="field-label">
-              Tópicos do Edital (1 por linha no formato Matéria: Tópico)
+              Cole aqui os tópicos ou conteúdo programático do Edital (1 por linha)
               <textarea
                 className="textarea"
                 rows={4}
@@ -427,12 +433,97 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
               />
             </label>
 
+            {(() => {
+              const detected = Array.from(
+                new Set(
+                  rawTopics
+                    .split('\n')
+                    .map((l) => l.trim())
+                    .filter(Boolean)
+                    .map((l) => inferSubjectFromLabel(l))
+                )
+              );
+              return detected.length > 0 ? (
+                <div className="callout-box" style={{ fontSize: '0.8rem', display: 'grid', gap: 6 }}>
+                  <strong>Disciplinas detectadas automaticamente ({detected.length}):</strong>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {detected.map((id) => (
+                      <span key={id} className="tag" style={{ color: 'var(--brand)' }}>
+                        {SUBJECT_MAP[id]?.shortName ?? id}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null;
+            })()}
+
             <div>
               <button type="submit" className="btn btn-primary">
                 <Plus size={15} /> Criar Concurso e Ativar Agora
               </button>
             </div>
           </form>
+        )}
+
+        {/* ABA 4: RADAR DE CONCURSOS ABERTOS & PREVISTOS (MA & BRASIL) */}
+        {tab === 'radar' && (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>
+              Concursos com foco no <strong>Maranhão</strong>, <strong>Nível Médio</strong> e carreiras de <strong>Direito / IBGE</strong> já mapeados na plataforma:
+            </p>
+            {Object.values(BUILTIN_CONTEST_CONFIGS).map((cfg) => {
+              const exists = contests.some((c) => c.id === cfg.id);
+              const isAct = activeContestId === cfg.id;
+              return (
+                <div key={cfg.id} className="subject-row-card">
+                  <div className="header-top-row">
+                    <strong>{cfg.name}</strong>
+                    <span className="tag">{cfg.banca}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="tag" style={{ color: 'var(--brand)' }}>{cfg.estado}</span>
+                    <span className="tag">{cfg.escolaridade}</span>
+                    <span className="tag" style={{ color: 'var(--success)' }}>{cfg.remuneracao}</span>
+                    <span className="tag">{cfg.statusLabel}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isAct ? 'btn-soft' : 'btn-primary'}`}
+                      disabled={isAct}
+                      onClick={() => {
+                        if (exists) {
+                          onSelectContest(cfg.id);
+                        } else {
+                          onAddContest({
+                            id: cfg.id,
+                            name: cfg.name,
+                            orgao: cfg.orgao,
+                            cargo: cfg.cargo,
+                            banca: cfg.banca,
+                            examDate: cfg.examDate,
+                            color: cfg.color,
+                            notes: cfg.statusLabel,
+                            customTopics: [],
+                            createdAt: Date.now(),
+                          });
+                          onSelectContest(cfg.id);
+                        }
+                        setTab('meus');
+                      }}
+                    >
+                      {isAct ? 'Ativo na Plataforma ✓' : exists ? 'Ativar Modo' : 'Adicionar & Ativar'}
+                    </button>
+                    {cfg.portalUrl && (
+                      <a href={cfg.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
+                        <ExternalLink size={13} /> Edital / Banca
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </dialog>
