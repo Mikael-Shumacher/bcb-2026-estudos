@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  Award,
   Calendar,
   Clock,
   Download,
@@ -12,16 +13,24 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
+import { ContestProfile, DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
 import { SUBJECTS } from '../data/syllabus';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
 
 const ThreeHeroScene = lazy(() =>
   import('./ThreeHeroScene').then((m) => ({ default: m.ThreeHeroScene }))
 );
+const ThreeProgressGlobe = lazy(() =>
+  import('./ThreeProgressGlobe').then((m) => ({ default: m.ThreeProgressGlobe }))
+);
+const ThreeFocusOrb = lazy(() =>
+  import('./ThreeFocusOrb').then((m) => ({ default: m.ThreeFocusOrb }))
+);
 
 interface DashboardViewProps {
   state: UserStudyState;
+  activeContest: ContestProfile;
+  onOpenContests: () => void;
   onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
@@ -29,6 +38,8 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
+  activeContest,
+  onOpenContests,
   onNavigate,
   onLogStudyMinutes,
   onUpdateGoals,
@@ -37,7 +48,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [chartMetric, setChartMetric] = useState<'answered' | 'minutes'>('answered');
   const [moduleFilter, setModuleFilter] = useState<'all' | 'gerais' | 'especificos'>('all');
 
-  // Pomodoro compacto
+  // Pomodoro compacto com Orbe 3D respiratório
   const [pomoSubject, setPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>('geral');
   const [pomoPresetMin, setPomoPresetMin] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
@@ -60,13 +71,43 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const analytics = useMemo(() => computeStudyAnalytics(state), [state]);
 
+  const activeDaysToExam = useMemo(() => {
+    const target = new Date(`${activeContest.examDate}T09:00:00-03:00`).getTime();
+    if (Number.isNaN(target)) return analytics.daysToExam;
+    return Math.max(0, Math.ceil((target - Date.now()) / (24 * 60 * 60 * 1000)));
+  }, [activeContest.examDate, analytics.daysToExam]);
+
+  const subjectMasteryVec = useMemo(
+    () =>
+      analytics.bySubject.map((s) => {
+        const acc = s.accuracy !== null ? s.accuracy / 100 : 0;
+        const cov = s.topicsTotal > 0 ? s.topicsSeen / s.topicsTotal : 0;
+        return Math.max(0.15, Math.min(1, acc * 0.65 + cov * 0.35));
+      }),
+    [analytics.bySubject]
+  );
+
+  const radarItems = useMemo(
+    () =>
+      analytics.bySubject.map((s) => {
+        const acc = s.accuracy ?? 0;
+        const cov = s.topicsTotal > 0 ? Math.round((s.topicsSeen / s.topicsTotal) * 100) : 0;
+        return {
+          label: s.shortName,
+          pct: Math.round(acc * 0.65 + cov * 0.35),
+          color: s.color,
+        };
+      }),
+    [analytics.bySubject]
+  );
+
   const handleExportCSV = () => {
     const csv = exportAnalyticsCSV(state);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bcb-2026-relatorio-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `concursos-relatorio-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -78,46 +119,81 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ...analytics.last14Days.map((d) => (chartMetric === 'answered' ? d.answered : d.minutes))
   );
 
-  const todayQProgress = Math.min(100, Math.round((analytics.todayQuestions / Math.max(1, state.dailyGoalQuestions)) * 100));
-  const todayMinProgress = Math.min(100, Math.round((analytics.todayMinutes / Math.max(1, state.dailyGoalMinutes)) * 100));
+  const todayQProgress = Math.min(
+    100,
+    Math.round((analytics.todayQuestions / Math.max(1, state.dailyGoalQuestions)) * 100)
+  );
+  const todayMinProgress = Math.min(
+    100,
+    Math.round((analytics.todayMinutes / Math.max(1, state.dailyGoalMinutes)) * 100)
+  );
+
+  const customDone = activeContest.customTopics.filter((t) => t.done).length;
+  const customTotal = activeContest.customTopics.length;
 
   return (
     <div className="view-stack">
-      {/* Cabeçalho compacto + Navegação em 3 abas limpas */}
+      {/* Cabeçalho compacto Multi-Concurso + Navegação em 3 abas limpas */}
       <div className="card compact-header">
         <div className="header-top-row">
           <div>
-            <h1 className="page-h1">Painel BCB 2026</h1>
-            <p className="page-sub">Edital nº 02/2026 • Prova provável em 11/04/2027</p>
+            <h1 className="page-h1">{activeContest.name}</h1>
+            <p className="page-sub">
+              {activeContest.orgao} • Banca {activeContest.banca} • Prova em{' '}
+              {activeContest.examDate.split('-').reverse().join('/')}
+            </p>
           </div>
-          <span className="pill countdown-pill tabular">
-            <Calendar size={14} /> Faltam {analytics.daysToExam} dias
-          </span>
+          <div className="btn-row">
+            <span className="pill countdown-pill tabular">
+              <Calendar size={14} /> Faltam {activeDaysToExam} dias
+            </span>
+            <button type="button" className="btn btn-sm" onClick={onOpenContests}>
+              <Award size={14} /> Concursos ({state.contests.length})
+            </button>
+          </div>
         </div>
 
         <div className="tablist-row" role="tablist" aria-label="Visões do painel">
-          <button type="button" role="tab" className="tab-item" aria-selected={subTab === 'hoje'} onClick={() => setSubTab('hoje')}>
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
+            aria-selected={subTab === 'hoje'}
+            onClick={() => setSubTab('hoje')}
+          >
             Resumo de Hoje
           </button>
-          <button type="button" role="tab" className="tab-item" aria-selected={subTab === 'evolucao'} onClick={() => setSubTab('evolucao')}>
-            Evolução &amp; Nota
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
+            aria-selected={subTab === 'evolucao'}
+            onClick={() => setSubTab('evolucao')}
+          >
+            Evolução &amp; 3D
           </button>
-          <button type="button" role="tab" className="tab-item" aria-selected={subTab === 'plano'} onClick={() => setSubTab('plano')}>
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
+            aria-selected={subTab === 'plano'}
+            onClick={() => setSubTab('plano')}
+          >
             Plano &amp; Relatórios
           </button>
         </div>
       </div>
 
-      {/* ================= ABA 1: RESUMO DE HOJE (ZERO POLUIÇÃO) ================= */}
+      {/* ================= ABA 1: RESUMO DE HOJE ================= */}
       {subTab === 'hoje' && (
         <div className="view-stack">
-          {/* Próximo Passo Inteligente + Cena 3D Institucional (Three.js) */}
+          {/* Próximo Passo Inteligente + Constelação 3D Dinâmica (Three.js) */}
           <section className="card hero-card">
             <Suspense fallback={null}>
-              <ThreeHeroScene />
+              <ThreeHeroScene subjectMastery={subjectMasteryVec} />
             </Suspense>
             <div className="hero-content">
-              <span className="tag hero-tag">Próximo Passo • 3D</span>
+              <span className="tag hero-tag">Próximo Passo • Constelação 3D</span>
               <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
               <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem', maxWidth: 560 }}>
                 {analytics.nextRecommendedAction.subtitle}
@@ -135,45 +211,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 >
                   Começar Agora <ArrowRight size={16} />
                 </button>
-                <button
-                  type="button"
-                  className="btn hero-ghost"
-                  onClick={() => onNavigate('estudar')}
-                >
+                <button type="button" className="btn hero-ghost" onClick={() => onNavigate('estudar')}>
                   Apostilas &amp; Lab 3D
                 </button>
               </div>
             </div>
           </section>
 
+          {/* Resumo de Concurso Personalizado (quando usuário ativa um futuro concurso) */}
+          {!activeContest.isBuiltin && (
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="header-top-row">
+                <div>
+                  <h2 className="section-h2">Edital Personalizado: {activeContest.name}</h2>
+                  <p className="page-sub">
+                    {customDone}/{customTotal} tópicos concluídos • Você também pode usar toda a biblioteca de livros, aulas e 12k+ questões de base comum.
+                  </p>
+                </div>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onOpenContests}>
+                  Gerenciar Tópicos
+                </button>
+              </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : 0}%`,
+                    background: activeContest.color,
+                  }}
+                />
+              </div>
+            </section>
+          )}
+
           {/* 3 KPIs Essenciais */}
           <section className="grid-3">
             <div className="card kpi-card">
-              <div className="stat-label"><Target size={14} /> Prontidão / Nota Projetada</div>
-              <div className="stat-value tabular">{analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ 90 pts</span></div>
+              <div className="stat-label">
+                <Target size={14} /> Prontidão / Nota Projetada
+              </div>
+              <div className="stat-value tabular">
+                {analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ 90 pts</span>
+              </div>
               <div className="kpi-sub">
                 Acerto geral: <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
               </div>
             </div>
 
             <div className="card kpi-card">
-              <div className="stat-label"><Flame size={14} /> Constância &amp; Hoje</div>
-              <div className="stat-value tabular">{analytics.streak} <span className="stat-unit">{analytics.streak === 1 ? 'dia' : 'dias'}</span></div>
+              <div className="stat-label">
+                <Flame size={14} /> Constância &amp; Hoje
+              </div>
+              <div className="stat-value tabular">
+                {analytics.streak}{' '}
+                <span className="stat-unit">{analytics.streak === 1 ? 'dia' : 'dias'}</span>
+              </div>
               <div className="kpi-sub">
-                Hoje: <strong>{analytics.todayQuestions}/{state.dailyGoalQuestions}q</strong> • <strong>{analytics.todayMinutes} min</strong>
+                Hoje: <strong>{analytics.todayQuestions}/{state.dailyGoalQuestions}q</strong> •{' '}
+                <strong>{analytics.todayMinutes} min</strong>
               </div>
             </div>
 
             <div className="card kpi-card">
-              <div className="stat-label"><Activity size={14} /> Conteúdo Visto &amp; Revisões</div>
+              <div className="stat-label">
+                <Activity size={14} /> Conteúdo Visto &amp; Revisões
+              </div>
               <div className="stat-value tabular">{analytics.overallProgressPct}%</div>
               <div className="kpi-sub">
-                Edital: {analytics.editalSeenTopics}/{analytics.editalTotalTopics} • Pendentes hoje: <strong>{analytics.dueReviewsCount}</strong>
+                Edital: {analytics.editalSeenTopics}/{analytics.editalTotalTopics} • Pendentes hoje:{' '}
+                <strong>{analytics.dueReviewsCount}</strong>
               </div>
             </div>
           </section>
 
-          {/* Metas do Dia + Pomodoro lado a lado no desktop, empilhados no celular */}
+          {/* Metas do Dia + Pomodoro com Orbe 3D Respiratório */}
           <section className="grid-2">
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
@@ -181,20 +292,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="goal-block">
                 <div className="goal-row">
                   <span>Questões respondidas</span>
-                  <strong className="tabular">{analytics.todayQuestions} / {state.dailyGoalQuestions}</strong>
+                  <strong className="tabular">
+                    {analytics.todayQuestions} / {state.dailyGoalQuestions}
+                  </strong>
                 </div>
                 <div className="progress-track">
-                  <div className="progress-fill" style={{ width: `${todayQProgress}%`, background: todayQProgress >= 100 ? 'var(--success)' : 'var(--brand)' }} />
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${todayQProgress}%`,
+                      background: todayQProgress >= 100 ? 'var(--success)' : 'var(--brand)',
+                    }}
+                  />
                 </div>
               </div>
 
               <div className="goal-block">
                 <div className="goal-row">
                   <span>Tempo ativo de estudo</span>
-                  <strong className="tabular">{analytics.todayMinutes} / {state.dailyGoalMinutes} min</strong>
+                  <strong className="tabular">
+                    {analytics.todayMinutes} / {state.dailyGoalMinutes} min
+                  </strong>
                 </div>
                 <div className="progress-track">
-                  <div className="progress-fill" style={{ width: `${todayMinProgress}%`, background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent)' }} />
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${todayMinProgress}%`,
+                      background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent)',
+                    }}
+                  />
                 </div>
               </div>
 
@@ -209,7 +336,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       max={300}
                       className="input"
                       value={state.dailyGoalQuestions}
-                      onChange={(e) => onUpdateGoals(Math.max(5, Number(e.target.value) || 25), state.dailyGoalMinutes)}
+                      onChange={(e) =>
+                        onUpdateGoals(Math.max(5, Number(e.target.value) || 25), state.dailyGoalMinutes)
+                      }
                     />
                   </label>
                   <label className="field-label">
@@ -220,7 +349,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       max={720}
                       className="input"
                       value={state.dailyGoalMinutes}
-                      onChange={(e) => onUpdateGoals(state.dailyGoalQuestions, Math.max(15, Number(e.target.value) || 90))}
+                      onChange={(e) =>
+                        onUpdateGoals(state.dailyGoalQuestions, Math.max(15, Number(e.target.value) || 90))
+                      }
                     />
                   </label>
                 </div>
@@ -229,7 +360,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="header-top-row">
-                <h2 className="section-h2"><Clock size={16} /> Foco Pomodoro</h2>
+                <h2 className="section-h2">
+                  <Clock size={16} /> Foco Pomodoro 3D
+                </h2>
                 <div className="btn-row">
                   {[25, 50].map((m) => (
                     <button
@@ -254,14 +387,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onChange={(e) => setPomoSubject(e.target.value as SubjectId | 'redacao' | 'geral')}
                 aria-label="Matéria do Pomodoro"
               >
-                <option value="geral">Estudo Geral BCB 2026</option>
-                <option value="redacao">Redação FGV</option>
+                <option value="geral">Estudo Geral ({activeContest.name})</option>
+                <option value="redacao">Redação / Discursiva</option>
                 {SUBJECTS.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
                 ))}
               </select>
 
-              <div className="pomo-display tabular">{mm}:{ss}</div>
+              <div className="pomo-hero-row">
+                <Suspense fallback={null}>
+                  <ThreeFocusOrb active={running} />
+                </Suspense>
+                <div>
+                  <div className="pomo-display tabular" style={{ textAlign: 'left', padding: 0 }}>
+                    {mm}:{ss}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                    {running ? 'Orbe em ritmo 4s/4s de foco profundo' : 'Inicie o foco para ativar o orbe 3D'}
+                  </div>
+                </div>
+              </div>
 
               <div className="btn-row" style={{ justifyContent: 'center' }}>
                 <button type="button" className="btn btn-primary" onClick={() => setRunning((r) => !r)}>
@@ -297,15 +444,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* ================= ABA 2: EVOLUÇÃO & PREVISÃO DE NOTA ================= */}
+      {/* ================= ABA 2: EVOLUÇÃO & RADAR 3D ================= */}
       {subTab === 'evolucao' && (
         <div className="view-stack">
-          {/* Previsão de Nota Oficial */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Projeção de Nota + Radar 3D Interativo */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="header-top-row">
               <div>
-                <h2 className="section-h2">Projeção de Nota Oficial (Edital 02/2026)</h2>
-                <p className="page-sub">Calculada em tempo real usando os pesos 1,0 (Gerais) e 1,2 (Específicos)</p>
+                <h2 className="section-h2">Mapa 3D de Evolução &amp; Projeção de Nota</h2>
+                <p className="page-sub">
+                  Cada torre 3D cresce em tempo real conforme seus acertos e cobertura do edital (pesos 1,0 e 1,2)
+                </p>
               </div>
               <span
                 className="pill"
@@ -316,6 +465,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {analytics.projectedCutoffPass ? 'Acima do Corte' : 'Em Evolução'}
               </span>
             </div>
+
+            <Suspense
+              fallback={
+                <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
+                  Carregando Radar 3D...
+                </div>
+              }
+            >
+              <ThreeProgressGlobe items={radarItems} overallPct={analytics.overallProgressPct} />
+            </Suspense>
 
             <div className="grid-4">
               <div className="mini-stat">
@@ -332,7 +491,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="mini-stat">
                 <span className="stat-label">Tempo Médio / Questão</span>
-                <strong className="tabular">{analytics.avgTimeSec > 0 ? `${analytics.avgTimeSec}s` : '—'}</strong>
+                <strong className="tabular">
+                  {analytics.avgTimeSec > 0 ? `${analytics.avgTimeSec}s` : '—'}
+                </strong>
               </div>
             </div>
           </section>
@@ -340,7 +501,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Gráfico 14 dias */}
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="header-top-row">
-              <h2 className="section-h2"><TrendingUp size={16} /> Evolução dos Últimos 14 Dias</h2>
+              <h2 className="section-h2">
+                <TrendingUp size={16} /> Evolução dos Últimos 14 Dias
+              </h2>
               <div className="btn-row">
                 <button
                   type="button"
@@ -365,7 +528,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 const hPct = Math.round((val / maxChartVal) * 100);
                 const acc = day.answered > 0 ? Math.round((day.correct / day.answered) * 100) : 0;
                 return (
-                  <div key={day.iso} className="chart-col" title={`${day.label}: ${day.answered}q (${acc}%) • ${day.minutes} min`}>
+                  <div
+                    key={day.iso}
+                    className="chart-col"
+                    title={`${day.label}: ${day.answered}q (${acc}%) • ${day.minutes} min`}
+                  >
                     <span className="chart-val tabular">{val > 0 ? val : ''}</span>
                     <div
                       className="chart-bar"
@@ -414,7 +581,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="header-top-row">
                       <strong style={{ fontSize: '0.9rem' }}>{s.shortName}</strong>
                       <span className="tag tabular">
-                        {s.accuracy !== null ? `${s.accuracy}%` : 'Novo'} • {s.projectedPoints.toFixed(1)}/{s.maxPoints} pts
+                        {s.accuracy !== null ? `${s.accuracy}%` : 'Novo'} • {s.projectedPoints.toFixed(1)}/
+                        {s.maxPoints} pts
                       </span>
                     </div>
                     <div className="progress-track">
@@ -422,7 +590,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         className="progress-fill"
                         style={{
                           width: `${s.accuracy ?? 0}%`,
-                          background: s.accuracy === null ? 'var(--muted)' : s.accuracy >= 70 ? 'var(--success)' : s.accuracy >= 50 ? 'var(--warning)' : 'var(--danger)',
+                          background:
+                            s.accuracy === null
+                              ? 'var(--muted)'
+                              : s.accuracy >= 70
+                                ? 'var(--success)'
+                                : s.accuracy >= 50
+                                  ? 'var(--warning)'
+                                  : 'var(--danger)',
                         }}
                       />
                     </div>
@@ -431,7 +606,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {s.correct}/{s.answered}q • Edital {s.topicsSeen}/{s.topicsTotal}
                         {s.avgTimeSec > 0 ? ` • ${s.avgTimeSec}s/q` : ''}
                       </span>
-                      <button type="button" className="btn btn-sm" onClick={() => onNavigate('questoes', s.subjectId)}>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onNavigate('questoes', s.subjectId)}
+                      >
                         Treinar
                       </button>
                     </div>
@@ -450,7 +629,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ================= ABA 3: PLANO SEMANAL & TELEMETRIA ================= */}
       {subTab === 'plano' && (
         <div className="view-stack">
-          {/* Plano Semanal Dinâmico */}
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="header-top-row">
               <div>
@@ -467,7 +645,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div key={day.dayLabel} className="subject-row-card">
                   <div className="header-top-row">
                     <strong>{day.dayLabel}</strong>
-                    <span className="tag">{day.primarySubject.shortName} + {day.secondarySubject.shortName}</span>
+                    <span className="tag">
+                      {day.primarySubject.shortName} + {day.secondarySubject.shortName}
+                    </span>
                   </div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{day.focusAction}</div>
                 </div>
@@ -475,23 +655,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </section>
 
-          {/* Histórico de Simulados */}
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <h2 className="section-h2">Simulados Realizados ({state.simulados.length})</h2>
             {state.simulados.length === 0 ? (
-              <p className="page-sub">Nenhum simulado concluído ainda. Acesse a aba Questões → Simulados para fazer seu diagnóstico inicial.</p>
+              <p className="page-sub">
+                Nenhum simulado concluído ainda. Acesse Questões → Simulados Oficiais para seu diagnóstico inicial.
+              </p>
             ) : (
               <div style={{ display: 'grid', gap: 8 }}>
                 {state.simulados.slice(0, 8).map((sim) => (
                   <div key={sim.id} className="subject-row-card">
                     <div className="header-top-row">
                       <strong>{sim.title}</strong>
-                      <span className="tag" style={{ color: sim.passedCutoff ? 'var(--success)' : 'var(--danger)' }}>
+                      <span
+                        className="tag"
+                        style={{ color: sim.passedCutoff ? 'var(--success)' : 'var(--danger)' }}
+                      >
                         {sim.score.toFixed(1)}/{sim.maxScore.toFixed(1)} pts
                       </span>
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                      {new Date(sim.createdAt).toLocaleDateString('pt-BR')} • Gerais {sim.geraisCorrect}/{sim.geraisTotal} • Específicos {sim.especificosCorrect}/{sim.especificosTotal}
+                      {new Date(sim.createdAt).toLocaleDateString('pt-BR')} • Gerais {sim.geraisCorrect}/
+                      {sim.geraisTotal} • Específicos {sim.especificosCorrect}/{sim.especificosTotal}
                     </div>
                   </div>
                 ))}
@@ -499,11 +684,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </section>
 
-          {/* Feed de Telemetria Recente */}
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <h2 className="section-h2">Atividades Recentes Capturadas ({state.eventLog.length})</h2>
             {state.eventLog.length === 0 ? (
-              <p className="page-sub">Suas respostas, sessões, leituras e revisões aparecerão aqui automaticamente com carimbo de data e dispositivo.</p>
+              <p className="page-sub">
+                Suas respostas, sessões, leituras e revisões aparecerão aqui automaticamente com carimbo de data e dispositivo.
+              </p>
             ) : (
               <div style={{ display: 'grid', gap: 6 }}>
                 {state.eventLog.slice(0, 12).map((ev) => (
@@ -511,7 +697,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="tag">{ev.type}</span>
                     <span style={{ flex: 1, fontSize: '0.84rem' }}>{ev.label}</span>
                     <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }} className="tabular">
-                      {new Date(ev.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(ev.timestamp).toLocaleTimeString('pt-BR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </span>
                   </div>
                 ))}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   Brain,
   Cloud,
@@ -14,7 +15,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  BookResource,
   CloudBackendConfig,
+  ContestProfile,
   EssayDraft,
   Flashcard,
   MainSection,
@@ -45,6 +48,7 @@ import {
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { getTotalBankSize } from './data/questionEngine';
 import { SUBJECT_MAP } from './data/syllabus';
+import { BUILTIN_BCB_CONTEST } from './data/contestTemplates';
 import { DashboardView } from './components/DashboardView';
 import { QuestionsView } from './components/QuestionsView';
 import { SimuladosView } from './components/SimuladosView';
@@ -54,6 +58,7 @@ import { ReviewView } from './components/ReviewView';
 import { EditalView } from './components/EditalView';
 import { EssayView } from './components/EssayView';
 import { SyncDialog } from './components/SyncDialog';
+import { ContestDialog } from './components/ContestDialog';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -88,6 +93,7 @@ export const App: React.FC = () => {
   const [pendingCount, setPendingCount] = useState(0);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
+  const [contestDialogOpen, setContestDialogOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(loadThemePref);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -437,6 +443,47 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
+  const handleToggleFavoriteBook = useCallback(
+    (bookId: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        favoriteBooks: (prev.favoriteBooks ?? []).includes(bookId)
+          ? (prev.favoriteBooks ?? []).filter((id) => id !== bookId)
+          : [...(prev.favoriteBooks ?? []), bookId],
+      }));
+    },
+    [mutateState]
+  );
+
+  const handleToggleBookChapter = useCallback(
+    (bookId: string, chapterIdx: number) => {
+      mutateState((prev) => {
+        const cur = prev.bookReadChapters?.[bookId] ?? [];
+        const next = cur.includes(chapterIdx)
+          ? cur.filter((i) => i !== chapterIdx)
+          : [...cur, chapterIdx].sort((a, b) => a - b);
+        return {
+          ...prev,
+          bookReadChapters: { ...(prev.bookReadChapters ?? {}), [bookId]: next },
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleAddCustomBook = useCallback(
+    (book: BookResource) => {
+      mutateState(
+        (prev) => ({
+          ...prev,
+          customBooks: [book, ...(prev.customBooks ?? [])],
+        }),
+        { type: 'book', subjectId: book.subjectId, label: `Adicionou livro pessoal: ${book.title}` }
+      );
+    },
+    [mutateState]
+  );
+
   const handleToggleWatchedVideo = useCallback(
     (videoId: string) => {
       mutateState(
@@ -452,6 +499,18 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
+  const handleToggleFavoriteVideo = useCallback(
+    (videoId: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        favoriteVideos: (prev.favoriteVideos ?? []).includes(videoId)
+          ? (prev.favoriteVideos ?? []).filter((id) => id !== videoId)
+          : [...(prev.favoriteVideos ?? []), videoId],
+      }));
+    },
+    [mutateState]
+  );
+
   const handleSaveVideoNote = useCallback(
     (videoId: string, note: string) => {
       mutateState((prev) => ({
@@ -462,11 +521,90 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
-  const handleAddCustomVideo = useCallback(
-    (video: VideoLesson) => {
+  const handleAddCustomVideos = useCallback(
+    (videos: VideoLesson[]) => {
+      mutateState(
+        (prev) => ({
+          ...prev,
+          customVideos: [...videos, ...prev.customVideos],
+        }),
+        { type: 'video', subjectId: 'geral', label: `Adicionou ${videos.length} aula(s) à videoteca` }
+      );
+    },
+    [mutateState]
+  );
+
+  const handleSelectContest = useCallback(
+    (contestId: string) => {
+      mutateState((prev) => ({ ...prev, activeContestId: contestId }));
+    },
+    [mutateState]
+  );
+
+  const handleAddContest = useCallback(
+    (contest: ContestProfile) => {
+      mutateState(
+        (prev) => ({
+          ...prev,
+          contests: [...(prev.contests ?? [BUILTIN_BCB_CONTEST]), contest],
+        }),
+        { type: 'contest', subjectId: 'geral', label: `Criou perfil de concurso: ${contest.name}` }
+      );
+    },
+    [mutateState]
+  );
+
+  const handleDeleteContest = useCallback(
+    (contestId: string) => {
+      mutateState((prev) => {
+        const remaining = (prev.contests ?? [BUILTIN_BCB_CONTEST]).filter(
+          (c) => c.id !== contestId || c.isBuiltin
+        );
+        return {
+          ...prev,
+          contests: remaining,
+          activeContestId:
+            prev.activeContestId === contestId ? BUILTIN_BCB_CONTEST.id : prev.activeContestId,
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleToggleContestTopic = useCallback(
+    (contestId: string, topicId: string) => {
       mutateState((prev) => ({
         ...prev,
-        customVideos: [video, ...prev.customVideos],
+        contests: (prev.contests ?? [BUILTIN_BCB_CONTEST]).map((c) =>
+          c.id !== contestId
+            ? c
+            : {
+                ...c,
+                customTopics: c.customTopics.map((t) =>
+                  t.id === topicId ? { ...t, done: !t.done } : t
+                ),
+              }
+        ),
+      }));
+    },
+    [mutateState]
+  );
+
+  const handleAddContestTopic = useCallback(
+    (contestId: string, subject: string, title: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        contests: (prev.contests ?? [BUILTIN_BCB_CONTEST]).map((c) =>
+          c.id !== contestId
+            ? c
+            : {
+                ...c,
+                customTopics: [
+                  ...c.customTopics,
+                  { id: `ct-${Date.now().toString(36)}`, subject, title, done: false },
+                ],
+              }
+        ),
       }));
     },
     [mutateState]
@@ -716,16 +854,21 @@ export const App: React.FC = () => {
   };
 
   const bankTotal = getTotalBankSize(state.customQuestions);
+  const contests = state.contests?.length ? state.contests : [BUILTIN_BCB_CONTEST];
+  const activeContest =
+    contests.find((c) => c.id === state.activeContestId) ?? contests[0] ?? BUILTIN_BCB_CONTEST;
 
   return (
     <div className="app-shell">
       {/* Desktop & Tablet Sidebar */}
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="brand-box">
-          <img src="./icon.svg" alt="BCB 2026" className="brand-logo" />
+          <img src="./icon.svg" alt={activeContest.name} className="brand-logo" />
           <div className="brand-copy">
-            <div className="brand-title">BCB 2026</div>
-            <div className="brand-sub">Edital nº 02/2026 • FGV</div>
+            <div className="brand-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {activeContest.name}
+            </div>
+            <div className="brand-sub">Banca {activeContest.banca} • Multi-Concursos</div>
           </div>
         </div>
 
@@ -749,6 +892,16 @@ export const App: React.FC = () => {
         </nav>
 
         <div className="sidebar-footer">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setContestDialogOpen(true)}
+            aria-label="Gerenciar e trocar concursos"
+            title="Meus Concursos (adicionar ou trocar edital)"
+          >
+            <Award size={15} /> <span className="nav-label">Concursos ({contests.length})</span>
+          </button>
+
           <button
             type="button"
             className="btn btn-sm"
@@ -788,6 +941,17 @@ export const App: React.FC = () => {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setContestDialogOpen(true)}
+              title="Trocar ou adicionar novos concursos"
+              aria-label="Meus Concursos"
+            >
+              <Award size={14} />
+              <span className="hide-xs">{activeContest.name.split('—')[0].trim()}</span>
+            </button>
+
             <span className={`pill ${isOnline ? 'online' : 'offline'}`} title={isOnline ? 'Conectado' : 'Modo Offline Ativo'}>
               {isOnline ? <Cloud size={13} /> : <CloudOff size={13} />}
               <span className="hide-xs">{isOnline ? 'Online' : 'Offline'}</span>
@@ -835,6 +999,8 @@ export const App: React.FC = () => {
           {section === 'painel' && (
             <DashboardView
               state={state}
+              activeContest={activeContest}
+              onOpenContests={() => setContestDialogOpen(true)}
               onNavigate={handleNavigate}
               onLogStudyMinutes={handleLogStudyMinutes}
               onUpdateGoals={handleUpdateGoals}
@@ -861,10 +1027,14 @@ export const App: React.FC = () => {
               {studyTab === 'livros' && (
                 <StudyLibraryView
                   state={state}
+                  activeContestId={activeContest.id}
                   initialSubject={librarySubjectFilter}
                   onToggleReadArticle={handleToggleReadArticle}
                   onSaveArticleNote={handleSaveArticleNote}
                   onToggleReadBook={handleToggleReadBook}
+                  onToggleFavoriteBook={handleToggleFavoriteBook}
+                  onToggleBookChapter={handleToggleBookChapter}
+                  onAddCustomBook={handleAddCustomBook}
                   onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
                 />
               )}
@@ -872,10 +1042,12 @@ export const App: React.FC = () => {
               {studyTab === 'videos' && (
                 <VideosView
                   state={state}
+                  activeContestId={activeContest.id}
                   isOnline={isOnline}
                   onToggleWatched={handleToggleWatchedVideo}
+                  onToggleFavoriteVideo={handleToggleFavoriteVideo}
                   onSaveVideoNote={handleSaveVideoNote}
-                  onAddCustomVideo={handleAddCustomVideo}
+                  onAddCustomVideos={handleAddCustomVideos}
                   onOpenStudyLibrary={handleOpenStudyLibrary}
                 />
               )}
@@ -1028,6 +1200,18 @@ export const App: React.FC = () => {
 
           <button
             type="button"
+            className="btn"
+            style={{ width: '100%' }}
+            onClick={() => {
+              setDrawerOpen(false);
+              setContestDialogOpen(true);
+            }}
+          >
+            <Award size={16} /> Meus Concursos ({contests.length})
+          </button>
+
+          <button
+            type="button"
             className="btn btn-primary"
             style={{ width: '100%' }}
             onClick={() => {
@@ -1045,6 +1229,19 @@ export const App: React.FC = () => {
           )}
         </div>
       </dialog>
+
+      {/* Multi-Concursos Dialog */}
+      <ContestDialog
+        open={contestDialogOpen}
+        onClose={() => setContestDialogOpen(false)}
+        contests={contests}
+        activeContestId={activeContest.id}
+        onSelectContest={handleSelectContest}
+        onAddContest={handleAddContest}
+        onDeleteContest={handleDeleteContest}
+        onToggleContestTopic={handleToggleContestTopic}
+        onAddContestTopic={handleAddContestTopic}
+      />
 
       {/* Multi-Backend Cloud Sync Dialog */}
       <SyncDialog

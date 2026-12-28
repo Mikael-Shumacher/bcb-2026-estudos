@@ -1179,6 +1179,69 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 
+/* Radar 3D de Evolução & Orbe 3D Pomodoro */
+.three-radar-wrap {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #071526;
+}
+
+.three-radar-canvas {
+  width: 100%;
+  height: clamp(230px, 34vw, 310px);
+  cursor: grab;
+  touch-action: none;
+}
+
+.three-radar-canvas:active {
+  cursor: grabbing;
+}
+
+.pomo-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 0;
+}
+
+.three-focus-orb {
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+}
+
+/* Temas Confortáveis de Leitura (Sépia & Noturno OLED) */
+.reader-theme-sepia {
+  background: #f8f1e3 !important;
+  color: #3a2d1b !important;
+  border-color: #dfd1b6 !important;
+}
+
+.reader-theme-sepia .glossary-card,
+.reader-theme-sepia .activity-card,
+.reader-theme-sepia .explanation-box {
+  background: #efe5d1 !important;
+  border-color: #dac8a8 !important;
+  color: #3a2d1b !important;
+}
+
+.reader-theme-oled {
+  background: #000000 !important;
+  color: #e8eef5 !important;
+  border-color: #1f2937 !important;
+}
+
+.reader-theme-oled .glossary-card,
+.reader-theme-oled .activity-card,
+.reader-theme-oled .explanation-box {
+  background: #0b111a !important;
+  border-color: #1f2937 !important;
+  color: #e8eef5 !important;
+}
+
 .error-banner {
   padding: 10px 12px;
   border-radius: 10px;

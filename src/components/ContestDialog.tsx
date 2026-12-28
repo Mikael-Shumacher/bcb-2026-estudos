@@ -1,0 +1,422 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Award,
+  Calendar,
+  CheckCircle2,
+  FolderPlus,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { ContestProfile } from '../types';
+import { ContestTemplate, FUTURE_CONTEST_TEMPLATES } from '../data/contestTemplates';
+
+interface ContestDialogProps {
+  open: boolean;
+  onClose: () => void;
+  contests: ContestProfile[];
+  activeContestId: string;
+  onSelectContest: (contestId: string) => void;
+  onAddContest: (contest: ContestProfile) => void;
+  onDeleteContest: (contestId: string) => void;
+  onToggleContestTopic: (contestId: string, topicId: string) => void;
+  onAddContestTopic: (contestId: string, subject: string, title: string) => void;
+}
+
+const COLOR_SWATCHES = ['#0b4f8a', '#0d9488', '#ca8a04', '#7c3aed', '#dc2626', '#0284c7'];
+
+export const ContestDialog: React.FC<ContestDialogProps> = ({
+  open,
+  onClose,
+  contests,
+  activeContestId,
+  onSelectContest,
+  onAddContest,
+  onDeleteContest,
+  onToggleContestTopic,
+  onAddContestTopic,
+}) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState<'meus' | 'modelos' | 'novo'>('meus');
+
+  // Form Novo Concurso Personalizado
+  const [name, setName] = useState('');
+  const [orgao, setOrgao] = useState('');
+  const [cargo, setCargo] = useState('');
+  const [banca, setBanca] = useState('FGV');
+  const [examDate, setExamDate] = useState('2027-08-15');
+  const [color, setColor] = useState(COLOR_SWATCHES[1]);
+  const [rawTopics, setRawTopics] = useState(
+    'Português: Interpretação e Gramática\nRLM: Lógica e Matemática Financeira\nDireito: Constitucional e Administrativo'
+  );
+
+  // Adicionar tópico rápido em concurso customizado
+  const [quickSubject, setQuickSubject] = useState('');
+  const [quickTitle, setQuickTitle] = useState('');
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (open && !dlg.open) dlg.showModal();
+    else if (!open && dlg.open) dlg.close();
+  }, [open]);
+
+  const activeContest = contests.find((c) => c.id === activeContestId) ?? contests[0];
+
+  const handleCloneTemplate = (tpl: ContestTemplate) => {
+    const created: ContestProfile = {
+      id: `contest-${tpl.templateId}-${Date.now().toString(36)}`,
+      name: tpl.name,
+      orgao: tpl.orgao,
+      cargo: tpl.cargo,
+      banca: tpl.banca,
+      examDate: '2027-09-20',
+      color: tpl.color,
+      notes: tpl.description,
+      customTopics: tpl.topics.map((t, idx) => ({
+        id: `ct-${Date.now().toString(36)}-${idx}`,
+        subject: t.subject,
+        title: t.title,
+        done: false,
+      })),
+      createdAt: Date.now(),
+    };
+    onAddContest(created);
+    onSelectContest(created.id);
+    setTab('meus');
+  };
+
+  const handleCreateCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const parsedTopics = rawTopics
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line, idx) => {
+        const colonIdx = line.indexOf(':');
+        if (colonIdx > 0) {
+          return {
+            id: `ct-${Date.now().toString(36)}-${idx}`,
+            subject: line.slice(0, colonIdx).trim(),
+            title: line.slice(colonIdx + 1).trim(),
+            done: false,
+          };
+        }
+        return {
+          id: `ct-${Date.now().toString(36)}-${idx}`,
+          subject: 'Edital',
+          title: line,
+          done: false,
+        };
+      });
+
+    const created: ContestProfile = {
+      id: `contest-custom-${Date.now().toString(36)}`,
+      name: name.trim(),
+      orgao: orgao.trim() || 'Órgão Público',
+      cargo: cargo.trim() || 'Cargo Alvo',
+      banca: banca.trim() || 'A definir',
+      examDate: examDate || '2027-10-01',
+      color,
+      customTopics: parsedTopics,
+      createdAt: Date.now(),
+    };
+    onAddContest(created);
+    onSelectContest(created.id);
+    setName('');
+    setOrgao('');
+    setCargo('');
+    setTab('meus');
+  };
+
+  const handleQuickAddTopic = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeContest || activeContest.isBuiltin || !quickTitle.trim()) return;
+    onAddContestTopic(activeContest.id, quickSubject.trim() || 'Geral', quickTitle.trim());
+    setQuickSubject('');
+    setQuickTitle('');
+  };
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="modal-dialog"
+      style={{ width: 'min(740px, 95vw)' }}
+      aria-labelledby="contest-dialog-title"
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="dialog-head">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Award size={20} color="var(--brand)" />
+          <h1 id="contest-dialog-title">Meus Concursos (Plataforma Multi-Editais)</h1>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Fechar janela de concursos">
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="dialog-body">
+        <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+          Estude para o <strong>BCB 2026</strong> hoje e já adicione seus próximos concursos (BB, Caixa, INSS, Receita, PF, Tribunais ou qualquer edital próprio). Tudo fica salvo offline e sincronizado no GitHub!
+        </p>
+
+        <div className="tablist-row" role="tablist" aria-label="Seções de concursos">
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'meus'} onClick={() => setTab('meus')}>
+            Meus Concursos ({contests.length})
+          </button>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'modelos'} onClick={() => setTab('modelos')}>
+            <Sparkles size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            Modelos Prontos ({FUTURE_CONTEST_TEMPLATES.length})
+          </button>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'novo'} onClick={() => setTab('novo')}>
+            <FolderPlus size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            Criar Novo Edital
+          </button>
+        </div>
+
+        {/* ABA 1: MEUS CONCURSOS */}
+        {tab === 'meus' && (
+          <div style={{ display: 'grid', gap: 12 }}>
+            {contests.map((c) => {
+              const isActive = c.id === activeContestId;
+              const doneCount = c.customTopics.filter((t) => t.done).length;
+              const totalCount = c.customTopics.length;
+              return (
+                <div
+                  key={c.id}
+                  className="subject-row-card"
+                  style={{
+                    borderColor: isActive ? 'var(--brand)' : 'var(--border)',
+                    background: isActive ? 'color-mix(in srgb, var(--brand) 6%, var(--surface))' : 'var(--surface)',
+                  }}
+                >
+                  <div className="header-top-row">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span
+                        style={{
+                          width: 11,
+                          height: 11,
+                          borderRadius: 999,
+                          background: c.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <strong>{c.name}</strong>
+                      {isActive && (
+                        <span className="tag" style={{ color: 'var(--success)' }}>
+                          Ativo ✓
+                        </span>
+                      )}
+                    </div>
+                    <div className="btn-row">
+                      {!isActive && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onSelectContest(c.id)}
+                        >
+                          Ativar Concurso
+                        </button>
+                      )}
+                      {!c.isBuiltin && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => onDeleteContest(c.id)}
+                          aria-label={`Remover ${c.name}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--muted)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <span>{c.orgao} • {c.cargo}</span>
+                    <span>Banca: <strong>{c.banca}</strong></span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Calendar size={12} /> Prova: {c.examDate.split('-').reverse().join('/')}
+                    </span>
+                  </div>
+
+                  {!c.isBuiltin && isActive && (
+                    <div style={{ display: 'grid', gap: 8, marginTop: 6, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
+                        Checklist Próprio deste Concurso ({doneCount}/{totalCount} concluídos)
+                      </div>
+                      {c.customTopics.map((tp) => (
+                        <label
+                          key={tp.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: '0.84rem',
+                            cursor: 'pointer',
+                            textDecoration: tp.done ? 'line-through' : 'none',
+                            color: tp.done ? 'var(--muted)' : 'var(--text)',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={tp.done}
+                            onChange={() => onToggleContestTopic(c.id, tp.id)}
+                          />
+                          <span className="tag">{tp.subject}</span>
+                          <span>{tp.title}</span>
+                        </label>
+                      ))}
+                      <form onSubmit={handleQuickAddTopic} className="filter-bar" style={{ marginTop: 4 }}>
+                        <input
+                          className="input"
+                          placeholder="Matéria (ex.: Direito Tributário)"
+                          value={quickSubject}
+                          onChange={(e) => setQuickSubject(e.target.value)}
+                        />
+                        <input
+                          className="input"
+                          placeholder="Novo tópico do edital..."
+                          value={quickTitle}
+                          onChange={(e) => setQuickTitle(e.target.value)}
+                          required
+                        />
+                        <button type="submit" className="btn btn-primary btn-sm" style={{ flex: '0 0 auto' }}>
+                          <Plus size={14} /> Adicionar Tópico
+                        </button>
+                      </form>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ABA 2: MODELOS PRONTOS DE FUTUROS CONCURSOS */}
+        {tab === 'modelos' && (
+          <div className="grid-2">
+            {FUTURE_CONTEST_TEMPLATES.map((tpl) => (
+              <div key={tpl.templateId} className="subject-row-card">
+                <div className="header-top-row">
+                  <strong style={{ fontSize: '0.92rem' }}>{tpl.name}</strong>
+                  <span className="tag">{tpl.banca}</span>
+                </div>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.5 }}>
+                  {tpl.description}
+                </p>
+                <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                  Inclui {tpl.topics.length} blocos iniciais prontos no checklist.
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ marginTop: 'auto' }}
+                  onClick={() => handleCloneTemplate(tpl)}
+                >
+                  <CheckCircle2 size={14} /> Adicionar aos Meus Concursos
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ABA 3: CRIAR CONCURSO PERSONALIZADO */}
+        {tab === 'novo' && (
+          <form onSubmit={handleCreateCustom} style={{ display: 'grid', gap: 10 }}>
+            <div className="grid-2">
+              <label className="field-label">
+                Nome do Concurso *
+                <input
+                  className="input"
+                  placeholder="Ex.: Caixa 2027 ou TJ-SP Escrevente"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="field-label">
+                Órgão / Instituição
+                <input
+                  className="input"
+                  placeholder="Ex.: Tribunal de Justiça / Banco do Brasil"
+                  value={orgao}
+                  onChange={(e) => setOrgao(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="grid-3">
+              <label className="field-label">
+                Cargo
+                <input
+                  className="input"
+                  placeholder="Ex.: Técnico / Analista"
+                  value={cargo}
+                  onChange={(e) => setCargo(e.target.value)}
+                />
+              </label>
+              <label className="field-label">
+                Banca
+                <input
+                  className="input"
+                  placeholder="FGV, Cebraspe, FCC..."
+                  value={banca}
+                  onChange={(e) => setBanca(e.target.value)}
+                />
+              </label>
+              <label className="field-label">
+                Data Prevista da Prova
+                <input
+                  type="date"
+                  className="input"
+                  value={examDate}
+                  onChange={(e) => setExamDate(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Cor do Perfil:</span>
+              {COLOR_SWATCHES.map((sw) => (
+                <button
+                  key={sw}
+                  type="button"
+                  onClick={() => setColor(sw)}
+                  aria-label={`Cor ${sw}`}
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 999,
+                    background: sw,
+                    border: color === sw ? '3px solid var(--text)' : '2px solid transparent',
+                    cursor: 'pointer',
+                  }}
+                />
+              ))}
+            </div>
+
+            <label className="field-label">
+              Tópicos do Edital (1 por linha no formato Matéria: Tópico)
+              <textarea
+                className="textarea"
+                rows={4}
+                value={rawTopics}
+                onChange={(e) => setRawTopics(e.target.value)}
+              />
+            </label>
+
+            <div>
+              <button type="submit" className="btn btn-primary">
+                <Plus size={15} /> Criar Concurso e Ativar Agora
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </dialog>
+  );
+};

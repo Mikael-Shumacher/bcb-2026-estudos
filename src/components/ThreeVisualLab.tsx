@@ -1,8 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Box, Cpu, Database, Pause, Play, RotateCcw, Scale, ShieldCheck } from 'lucide-react';
+import {
+  Archive,
+  Box,
+  Cpu,
+  Database,
+  Pause,
+  Play,
+  RotateCcw,
+  Scale,
+  ShieldCheck,
+  TrendingUp,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 
-type LabSceneId = 'database' | 'neural' | 'security' | 'law_budget';
+type LabSceneId = 'database' | 'neural' | 'security' | 'law_budget' | 'finance' | 'logistics';
 
 interface LabSceneMeta {
   id: LabSceneId;
@@ -18,13 +31,13 @@ interface LabSceneMeta {
 const LAB_SCENES: LabSceneMeta[] = [
   {
     id: 'database',
-    shortLabel: 'Banco de Dados (SQL)',
+    shortLabel: 'Banco de Dados',
     title: 'Modelo Relacional 3D: Tabelas, Chaves PK/FK e INNER JOIN',
     subjectLabel: 'Letramento em Tecnologia • Tópicos 1.1–1.2',
     description:
       'Visualize como um SGBD relacional liga tabelas normalizadas (1FN/2FN/3FN) usando Chave Primária (PK) e Chave Estrangeira (FK) sem duplicar dados.',
     fgvTip:
-      'FGV adora cobrar: Chave Primária (PK) NUNCA aceita NULL nem duplicata; Chave Estrangeira (FK) garante integridade referencial e PODE aceitar NULL se o relacionamento for opcional.',
+      'Chave Primária (PK) NUNCA aceita NULL nem duplicata; Chave Estrangeira (FK) garante integridade referencial e PODE aceitar NULL quando o vínculo é opcional.',
     legend: [
       {
         color: '#f59e0b',
@@ -52,7 +65,7 @@ const LAB_SCENES: LabSceneMeta[] = [
     description:
       'Observe o fluxo de dados em uma rede neural profunda (Deep Learning): camada de entrada (dados/prompt), camadas ocultas (pesos ajustados no treino) e saída probabilística.',
     fgvTip:
-      'FGV distingue: ML Supervisionado (dados rotulados), Não Supervisionado (agrupamento sem rótulo), Overfitting (decorou o treino e erra no teste) e Alucinação em LLMs (resposta plausível porém falsa).',
+      'FGV distingue: ML Supervisionado (rotulado), Não Supervisionado (agrupamento), Overfitting (decora o treino e falha no teste) e Alucinação em LLMs (falsa porém plausível).',
     legend: [
       {
         color: '#38bdf8',
@@ -67,20 +80,20 @@ const LAB_SCENES: LabSceneMeta[] = [
       {
         color: '#fbbf24',
         title: 'Camada 4 (Dourado) — Saída (Classificação / Tokens LLM)',
-        detail: 'Produz probabilidades (ex.: detectar fraude ou prever o próximo token) — exige supervisão humana.',
+        detail: 'Produz probabilidades (ex.: detectar fraude ou prever próximo token) — exige supervisão humana.',
       },
     ],
     icon: <Cpu size={15} />,
   },
   {
     id: 'security',
-    shortLabel: 'Segurança (CID & LGPD)',
+    shortLabel: 'Segurança & LGPD',
     title: 'Defesa em Profundidade 3D: Tríade CID, Criptografia e LGPD',
     subjectLabel: 'Letramento em Tecnologia & Segurança Institucional',
     description:
-      'O núcleo central representa o ativo/dado pessoal protegido pelos 3 anéis da Tríade CID (Confidencialidade, Integridade e Disponibilidade) mais controles de autenticidade e LGPD.',
+      'O núcleo central representa o ativo/dado pessoal protegido pelos 3 anéis da Tríade CID (Confidencialidade, Integridade e Disponibilidade) + controles de autenticidade e LGPD.',
     fgvTip:
-      'FGV testa direto: Criptografia Simétrica (AES — 1 chave, rápida) vs. Assimétrica (RSA — par pública/privada; assinatura usa chave PRIVADA do remetente para garantir autenticidade e não repúdio).',
+      'Criptografia Simétrica (AES — 1 chave, rápida) vs. Assimétrica (RSA — par pública/privada; assinatura usa chave PRIVADA do remetente para garantir autenticidade e não repúdio).',
     legend: [
       {
         color: '#f59e0b',
@@ -90,7 +103,7 @@ const LAB_SCENES: LabSceneMeta[] = [
       {
         color: '#38bdf8',
         title: 'Anel Azul — Confidencialidade (Criptografia / MFA)',
-        detail: 'Impede acesso por pessoas não autorizadas (ex.: cifragem AES/RSA e controle de privilégio mínimo).',
+        detail: 'Impede acesso por não autorizados (cifragem AES/RSA e privilégio mínimo).',
       },
       {
         color: '#10b981',
@@ -107,13 +120,13 @@ const LAB_SCENES: LabSceneMeta[] = [
   },
   {
     id: 'law_budget',
-    shortLabel: 'Pirâmide Legal & AFO',
+    shortLabel: 'Pirâmide & AFO',
     title: 'Pirâmide Normativa (Kelsen / CF-88) + Órbita Orçamentária (PPA → LDO → LOA)',
     subjectLabel: 'Direito Constitucional/Adm & Gestão Orçamentária (AFO)',
     description:
-      'Veja a hierarquia das normas jurídicas no topo-base da pirâmide (nenhuma norma inferior contraria a superior) rodeada pelo ciclo orçamentário integrado (PPA → LDO → LOA).',
+      'Veja a hierarquia das normas jurídicas (nenhuma norma inferior contraria a superior) rodeada pelo ciclo orçamentário integrado (PPA → LDO → LOA).',
     fgvTip:
-      'Atenção FGV: Lei Complementar (ex.: LRF LC 101/00 e Autonomia BCB LC 179/21) exige MAIORIA ABSOLUTA; Lei Ordinária (ex.: Lei 8.112/90 e 14.133/21) exige MAIORIA SIMPLES. Decreto (1.171/94) não cria nem extingue direito contra a lei!',
+      'Lei Complementar (LC 101/00 LRF, LC 179/21 BCB) exige MAIORIA ABSOLUTA; Lei Ordinária (8.112/90, 14.133/21) exige MAIORIA SIMPLES. Decreto (1.171/94) não contraria a lei!',
     legend: [
       {
         color: '#f59e0b',
@@ -123,7 +136,7 @@ const LAB_SCENES: LabSceneMeta[] = [
       {
         color: '#38bdf8',
         title: 'Nível 2 (Azul) — Leis Complementares & Ordinárias',
-        detail: 'LC 101/00 (LRF), LC 179/21 (BCB), Lei 8.112/90 (Servidores), Lei 8.429/92 (Improbidade), Lei 14.133/21.',
+        detail: 'LC 101/00 (LRF), LC 179/21 (BCB), Lei 8.112/90, Lei 8.429/92 e Lei 14.133/21.',
       },
       {
         color: '#10b981',
@@ -133,28 +146,93 @@ const LAB_SCENES: LabSceneMeta[] = [
       {
         color: '#c084fc',
         title: 'Órbita Violeta — Ciclo PPA (4 anos) → LDO (Anual) → LOA (Anual)',
-        detail: 'Planejamento de médio prazo conectado às metas anuais e à execução (Empenho → Liquidação → Pagamento).',
+        detail: 'Planejamento conectado às metas anuais e à execução (Empenho → Liquidação → Pagamento).',
       },
     ],
     icon: <Scale size={15} />,
+  },
+  {
+    id: 'finance',
+    shortLabel: 'SAC × Price 3D',
+    title: 'Matemática Financeira 3D: SAC vs. Tabela Price & Juros Compostos',
+    subjectLabel: 'RLM & Matemática Financeira • BCB 2026',
+    description:
+      'Compare em 3D as 8 parcelas do sistema SAC (caem linearmente em PA) com as parcelas constantes da Tabela Price, enquanto o feixe azul mostra a curva exponencial dos Juros Compostos.',
+    fgvTip:
+      'Na 1ª prestação, o SAC é MAIS CARO que a Price, porém o SAC amortiza mais rápido e paga MENOS JUROS TOTAIS ao final! Na Price, a amortização cresce em PG à razão (1 + i).',
+    legend: [
+      {
+        color: '#10b981',
+        title: 'Fileira Verde — Prestações SAC (Decrescentes em PA)',
+        detail: 'Amortização fixa (PV/n); juros e parcelas caem a cada mês por valor constante igual a A × i.',
+      },
+      {
+        color: '#f59e0b',
+        title: 'Fileira Dourada — Prestações Tabela Price (Constantes)',
+        detail: 'Valor da parcela permanece idêntico do 1º ao último mês; juros caem e amortização sobe em PG.',
+      },
+      {
+        color: '#38bdf8',
+        title: 'Arco Azul Elevado — Curva Exponencial de Juros Compostos',
+        detail: 'M = C·(1 + i)^t acelera a cada período (juros sobre juros), superando rapidamente os juros simples.',
+      },
+    ],
+    icon: <TrendingUp size={15} />,
+  },
+  {
+    id: 'logistics',
+    shortLabel: 'Curva ABC & Arquivos',
+    title: 'Curva ABC de Estoques (Pareto 80/20) + 3 Idades Arquivísticas',
+    subjectLabel: 'Gestão Logística, Patrimonial e Arquivologia',
+    description:
+      'À frente, os 3 blocos de Pareto (Classe A concentra ~80% do valor com poucos itens); ao fundo, o fluxo documental passando pelas 3 Idades (Corrente → Intermediário → Permanente).',
+    fgvTip:
+      'Pegadinha FGV: Classe A NÃO tem a maior quantidade física de itens — ela tem o MAIOR VALOR MONETÁRIO! E no Arquivo Permanente (3ª idade), documentos JAMAIS são eliminados.',
+    legend: [
+      {
+        color: '#f59e0b',
+        title: 'Torre Dourada — Classe A (~20% itens / ~80% valor)',
+        detail: 'Controle rigoroso, inventário frequente e reposição monitorada (Ponto de Pedido + Estoque de Segurança).',
+      },
+      {
+        color: '#38bdf8',
+        title: 'Torre Azul — Classe B (~30% itens / ~15% valor)',
+        detail: 'Itens intermediários com controle moderado e revisão periódica.',
+      },
+      {
+        color: '#94a3b8',
+        title: 'Torre Cinza — Classe C (~50% itens / ~5% valor)',
+        detail: 'Grande volume físico, baixo valor unitário — controle simplificado.',
+      },
+      {
+        color: '#a78bfa',
+        title: 'Câmaras Violeta — 3 Idades Arquivísticas (Lei 8.159/91)',
+        detail: 'Corrente (uso diário) → Intermediário (guarda temporária) → Permanente (valor histórico imprescritível).',
+      },
+    ],
+    icon: <Archive size={15} />,
   },
 ];
 
 export const ThreeVisualLab: React.FC = () => {
   const [sceneId, setSceneId] = useState<LabSceneId>('database');
   const [autoRotate, setAutoRotate] = useState(true);
+  const [zoomZ, setZoomZ] = useState(8.2);
   const [webglFailed, setWebglFailed] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const autoRotateRef = useRef(autoRotate);
+  const zoomRef = useRef(zoomZ);
   const rotRef = useRef({ x: 0.25, y: 0.45 });
 
   autoRotateRef.current = autoRotate;
+  zoomRef.current = zoomZ;
 
   const activeMeta = LAB_SCENES.find((s) => s.id === sceneId) ?? LAB_SCENES[0];
 
   const handleResetView = () => {
     rotRef.current = { x: 0.25, y: 0.45 };
+    setZoomZ(8.2);
   };
 
   useEffect(() => {
@@ -177,25 +255,23 @@ export const ThreeVisualLab: React.FC = () => {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x071526, 0.045);
+    scene.fog = new THREE.FogExp2(0x071526, 0.042);
 
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.set(0, 1.3, 8.2);
+    camera.position.set(0, 1.35, zoomRef.current);
     camera.lookAt(0, 0, 0);
 
-    // Lighting
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.75));
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.8));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
     dirLight.position.set(6, 9, 7);
     scene.add(dirLight);
-    const accentLight = new THREE.PointLight(0x38bdf8, 1.6, 22);
+    const accentLight = new THREE.PointLight(0x38bdf8, 1.65, 22);
     accentLight.position.set(-5, 3, 5);
     scene.add(accentLight);
-    const goldLight = new THREE.PointLight(0xf59e0b, 1.1, 18);
+    const goldLight = new THREE.PointLight(0xf59e0b, 1.15, 18);
     goldLight.position.set(4, -3, 3);
     scene.add(goldLight);
 
-    // Subtle floor grid
     const grid = new THREE.GridHelper(14, 18, 0x1e3a5f, 0x0f2540);
     grid.position.y = -2.35;
     scene.add(grid);
@@ -212,7 +288,6 @@ export const ThreeVisualLab: React.FC = () => {
     const tickCallbacks: ((t: number) => void)[] = [];
 
     if (sceneId === 'database') {
-      // 3 relational table prisms: Lotação (left), Servidor (center), Processo (right)
       const tableConfigs = [
         { x: -2.7, y: 0.4, z: 0.2, rows: 3, color: 0x10b981 },
         { x: 0, y: -0.1, z: 0.6, rows: 4, color: 0x0ea5e9 },
@@ -223,7 +298,6 @@ export const ThreeVisualLab: React.FC = () => {
         const tableGroup = new THREE.Group();
         tableGroup.position.set(cfg.x, cfg.y, cfg.z);
 
-        // Table frame glass panel
         const panelGeo = track(new THREE.BoxGeometry(1.75, cfg.rows * 0.48 + 0.65, 0.32));
         const panelMat = track(
           new THREE.MeshPhysicalMaterial({
@@ -240,7 +314,6 @@ export const ThreeVisualLab: React.FC = () => {
         const edgeMat = track(new THREE.LineBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.85 }));
         tableGroup.add(new THREE.LineSegments(edges, edgeMat));
 
-        // Header PK golden bar
         const pkGeo = track(new THREE.BoxGeometry(1.52, 0.28, 0.38));
         const pkMat = track(
           new THREE.MeshStandardMaterial({
@@ -255,7 +328,6 @@ export const ThreeVisualLab: React.FC = () => {
         pkMesh.position.y = (cfg.rows * 0.48) / 2;
         tableGroup.add(pkMesh);
 
-        // Data rows
         const rowGeo = track(new THREE.BoxGeometry(1.48, 0.22, 0.34));
         const rowMat = track(
           new THREE.MeshStandardMaterial({
@@ -277,7 +349,6 @@ export const ThreeVisualLab: React.FC = () => {
         });
       });
 
-      // Curved FK -> PK glowing beams + moving data packets
       const curves = [
         new THREE.CatmullRomCurve3([
           new THREE.Vector3(-1.82, 0.9, 0.2),
@@ -308,11 +379,7 @@ export const ThreeVisualLab: React.FC = () => {
       curves.forEach((curve, idx) => {
         const tubeGeo = track(new THREE.TubeGeometry(curve, 32, 0.035, 8, false));
         const tubeMat = track(
-          new THREE.MeshBasicMaterial({
-            color: 0x38bdf8,
-            transparent: true,
-            opacity: 0.55,
-          })
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
         );
         root.add(new THREE.Mesh(tubeGeo, tubeMat));
 
@@ -324,7 +391,6 @@ export const ThreeVisualLab: React.FC = () => {
         });
       });
     } else if (sceneId === 'neural') {
-      // 4-layer 3D Neural Network
       const layers = [
         { x: -3.0, count: 4, color: 0x38bdf8 },
         { x: -1.0, count: 6, color: 0xa78bfa },
@@ -349,27 +415,20 @@ export const ThreeVisualLab: React.FC = () => {
         for (let i = 0; i < layer.count; i++) {
           const angle = (i / layer.count) * Math.PI * 2 + lIdx * 0.4;
           const rad = layer.count > 4 ? 1.35 : 1.05;
-          const pos = new THREE.Vector3(
-            layer.x,
-            Math.cos(angle) * rad,
-            Math.sin(angle) * rad * 0.8
-          );
+          const pos = new THREE.Vector3(layer.x, Math.cos(angle) * rad, Math.sin(angle) * rad * 0.8);
           coords.push(pos);
           const mesh = new THREE.Mesh(sphereGeo, mat);
           mesh.position.copy(pos);
           root.add(mesh);
           tickCallbacks.push((t) => {
-            const pulse = 1 + Math.sin(t * 3 - lIdx * 0.9 + i * 0.6) * 0.14;
-            mesh.scale.setScalar(pulse);
+            mesh.scale.setScalar(1 + Math.sin(t * 3 - lIdx * 0.9 + i * 0.6) * 0.14);
           });
         }
         nodePositions.push(coords);
       });
 
-      // Synaptic lines + signal pulses
       const linePoints: number[] = [];
       const pulsePaths: { a: THREE.Vector3; b: THREE.Vector3; offset: number }[] = [];
-
       for (let l = 0; l < nodePositions.length - 1; l++) {
         for (let i = 0; i < nodePositions[l].length; i++) {
           for (let j = 0; j < nodePositions[l + 1].length; j++) {
@@ -391,19 +450,15 @@ export const ThreeVisualLab: React.FC = () => {
       root.add(new THREE.LineSegments(synGeo, synMat));
 
       const sigGeo = track(new THREE.SphereGeometry(0.075, 10, 10));
-      const sigMat = track(
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      );
+      const sigMat = track(new THREE.MeshBasicMaterial({ color: 0xfef08a }));
       pulsePaths.forEach((p) => {
         const dot = new THREE.Mesh(sigGeo, sigMat);
         root.add(dot);
         tickCallbacks.push((t) => {
-          const u = (t * 0.55 + p.offset) % 1;
-          dot.position.lerpVectors(p.a, p.b, u);
+          dot.position.lerpVectors(p.a, p.b, (t * 0.55 + p.offset) % 1);
         });
       });
     } else if (sceneId === 'security') {
-      // Central Data Vault Core + 3 Orthogonal CID Rings + Orbiting Guard Nodes
       const coreGeo = track(new THREE.OctahedronGeometry(0.95, 1));
       const coreMat = track(
         new THREE.MeshStandardMaterial({
@@ -431,11 +486,10 @@ export const ThreeVisualLab: React.FC = () => {
       root.add(shield);
 
       const ringsSpec = [
-        { radius: 2.05, color: 0x38bdf8, rx: Math.PI / 3, ry: 0.2, speed: 0.65 }, // Confidencialidade
-        { radius: 2.48, color: 0x10b981, rx: -Math.PI / 3, ry: 0.9, speed: -0.52 }, // Integridade
-        { radius: 2.9, color: 0xf43f5e, rx: Math.PI / 2.2, ry: -0.6, speed: 0.38 }, // Disponibilidade
+        { radius: 2.05, color: 0x38bdf8, rx: Math.PI / 3, ry: 0.2, speed: 0.65 },
+        { radius: 2.48, color: 0x10b981, rx: -Math.PI / 3, ry: 0.9, speed: -0.52 },
+        { radius: 2.9, color: 0xf43f5e, rx: Math.PI / 2.2, ry: -0.6, speed: 0.38 },
       ];
-
       const satGeo = track(new THREE.SphereGeometry(0.14, 14, 14));
 
       ringsSpec.forEach((spec, idx) => {
@@ -468,12 +522,11 @@ export const ThreeVisualLab: React.FC = () => {
         core.rotation.x = t * 0.22;
         shield.rotation.y = -t * 0.25;
       });
-    } else {
-      // Pirâmide Normativa (Kelsen / CF-88) + Órbita PPA -> LDO -> LOA
+    } else if (sceneId === 'law_budget') {
       const tiers = [
-        { y: 1.45, radiusTop: 0.06, radiusBottom: 0.82, height: 0.92, color: 0xf59e0b }, // CF/88
-        { y: 0.42, radiusTop: 0.92, radiusBottom: 1.62, height: 0.9, color: 0x38bdf8 }, // LC / Leis Ordinárias
-        { y: -0.62, radiusTop: 1.72, radiusBottom: 2.42, height: 0.9, color: 0x10b981 }, // Decretos / Atos Infralegais
+        { y: 1.45, radiusTop: 0.06, radiusBottom: 0.82, height: 0.92, color: 0xf59e0b },
+        { y: 0.42, radiusTop: 0.92, radiusBottom: 1.62, height: 0.9, color: 0x38bdf8 },
+        { y: -0.62, radiusTop: 1.72, radiusBottom: 2.42, height: 0.9, color: 0x10b981 },
       ];
 
       tiers.forEach((tier, idx) => {
@@ -496,22 +549,16 @@ export const ThreeVisualLab: React.FC = () => {
 
         const edgeGeo = track(new THREE.EdgesGeometry(geo));
         const edgeMat = track(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-        const lines = new THREE.LineSegments(edgeGeo, edgeMat);
-        mesh.add(lines);
+        mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
 
         tickCallbacks.push((t) => {
           mesh.position.y = tier.y + Math.sin(t * 1.5 + idx * 0.8) * 0.06;
         });
       });
 
-      // PPA -> LDO -> LOA orbital ring & 3 glowing spheres
       const orbitGeo = track(new THREE.TorusGeometry(3.15, 0.032, 12, 96));
       const orbitMat = track(
-        new THREE.MeshStandardMaterial({
-          color: 0xc084fc,
-          emissive: 0x9333ea,
-          emissiveIntensity: 0.55,
-        })
+        new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.55 })
       );
       const orbitRing = new THREE.Mesh(orbitGeo, orbitMat);
       orbitRing.rotation.x = Math.PI * 0.46;
@@ -522,11 +569,7 @@ export const ThreeVisualLab: React.FC = () => {
       const orbColors = [0xf59e0b, 0x38bdf8, 0xc084fc];
       const orbs = orbColors.map((hex) => {
         const m = track(
-          new THREE.MeshStandardMaterial({
-            color: hex,
-            emissive: hex,
-            emissiveIntensity: 0.65,
-          })
+          new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.65 })
         );
         const s = new THREE.Mesh(orbGeo, m);
         root.add(s);
@@ -539,9 +582,150 @@ export const ThreeVisualLab: React.FC = () => {
           orb.position.set(Math.cos(ang) * 3.15, 0.2 + Math.sin(ang) * 0.35, Math.sin(ang) * 3.15);
         });
       });
+    } else if (sceneId === 'finance') {
+      // 8 períodos comparando SAC (decrescente) x Price (constante) + Curva exponencial de Juros Compostos
+      const sacMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          emissive: 0x059669,
+          emissiveIntensity: 0.35,
+          roughness: 0.25,
+          metalness: 0.35,
+        })
+      );
+      const priceMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.35,
+          roughness: 0.25,
+          metalness: 0.45,
+        })
+      );
+
+      const curvePts: THREE.Vector3[] = [];
+      for (let i = 0; i < 8; i++) {
+        const x = -2.8 + i * 0.8;
+        // SAC: começa alto e cai linearmente
+        const sacH = 2.6 - i * 0.21;
+        const sacGeo = track(new THREE.BoxGeometry(0.42, sacH, 0.42));
+        const sacBar = new THREE.Mesh(sacGeo, sacMat);
+        sacBar.position.set(x, -2.2 + sacH / 2, 0.65);
+        root.add(sacBar);
+
+        // Price: constante em todo o prazo
+        const priceH = 1.9;
+        const priceGeo = track(new THREE.BoxGeometry(0.42, priceH, 0.42));
+        const priceBar = new THREE.Mesh(priceGeo, priceMat);
+        priceBar.position.set(x, -2.2 + priceH / 2, -0.55);
+        root.add(priceBar);
+
+        // Pontos exponenciais de juros compostos M = (1 + i)^t
+        const expY = -1.6 + Math.pow(1.24, i) * 0.72;
+        curvePts.push(new THREE.Vector3(x, expY, -1.65));
+
+        tickCallbacks.push((t) => {
+          const wave = 1 + Math.sin(t * 2 + i * 0.45) * 0.03;
+          sacBar.scale.y = wave;
+          priceBar.scale.y = 1 + Math.cos(t * 2 + i * 0.45) * 0.02;
+        });
+      }
+
+      const expCurve = new THREE.CatmullRomCurve3(curvePts);
+      const tubeGeo = track(new THREE.TubeGeometry(expCurve, 48, 0.06, 10, false));
+      const tubeMat = track(
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.75 })
+      );
+      root.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+      const trackerGeo = track(new THREE.SphereGeometry(0.16, 16, 16));
+      const trackerMat = track(
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.0 })
+      );
+      const tracker = new THREE.Mesh(trackerGeo, trackerMat);
+      root.add(tracker);
+      tickCallbacks.push((t) => {
+        tracker.position.copy(expCurve.getPointAt((t * 0.35) % 1));
+      });
+    } else {
+      // Curva ABC (Pareto) + 3 Idades Arquivísticas (Corrente -> Intermediário -> Permanente)
+      const abc = [
+        { x: -2.0, h: 3.1, w: 0.9, color: 0xf59e0b }, // Classe A (80% valor)
+        { x: -0.6, h: 1.65, w: 1.05, color: 0x38bdf8 }, // Classe B (15% valor)
+        { x: 0.95, h: 0.72, w: 1.3, color: 0x94a3b8 }, // Classe C (5% valor)
+      ];
+
+      abc.forEach((col, idx) => {
+        const geo = track(new THREE.BoxGeometry(col.w, col.h, 0.95));
+        const mat = track(
+          new THREE.MeshStandardMaterial({
+            color: col.color,
+            emissive: col.color,
+            emissiveIntensity: 0.3,
+            metalness: 0.4,
+            roughness: 0.25,
+          })
+        );
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(col.x, -2.2 + col.h / 2, 0.75);
+        root.add(mesh);
+        tickCallbacks.push((t) => {
+          mesh.position.y = -2.2 + col.h / 2 + Math.sin(t * 1.6 + idx) * 0.04;
+        });
+      });
+
+      // Pareto cumulative arc
+      const paretoCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-2.6, -2.0, 0.75),
+        new THREE.Vector3(-2.0, 1.15, 0.75),
+        new THREE.Vector3(-0.6, 1.8, 0.75),
+        new THREE.Vector3(1.1, 2.05, 0.75),
+      ]);
+      const pTubeGeo = track(new THREE.TubeGeometry(paretoCurve, 36, 0.045, 8, false));
+      const pTubeMat = track(new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      root.add(new THREE.Mesh(pTubeGeo, pTubeMat));
+
+      // 3 Idades Arquivísticas ao fundo (Corrente -> Intermediário -> Permanente)
+      const vaultPositions = [
+        new THREE.Vector3(-2.1, -0.8, -1.45),
+        new THREE.Vector3(0.0, -0.8, -1.45),
+        new THREE.Vector3(2.1, -0.8, -1.45),
+      ];
+      const vGeo = track(new THREE.CylinderGeometry(0.55, 0.55, 1.35, 6));
+      vaultPositions.forEach((pos, idx) => {
+        const vMat = track(
+          new THREE.MeshPhysicalMaterial({
+            color: idx === 2 ? 0xc084fc : 0x818cf8,
+            emissive: idx === 2 ? 0x7e22ce : 0x4338ca,
+            emissiveIntensity: idx === 2 ? 0.55 : 0.3,
+            transparent: true,
+            opacity: 0.78,
+            roughness: 0.25,
+          })
+        );
+        const vault = new THREE.Mesh(vGeo, vMat);
+        vault.position.copy(pos);
+        root.add(vault);
+        tickCallbacks.push((t) => {
+          vault.rotation.y = t * (0.4 + idx * 0.2);
+        });
+      });
+
+      const docCurve = new THREE.CatmullRomCurve3(vaultPositions);
+      const dTubeGeo = track(new THREE.TubeGeometry(docCurve, 32, 0.035, 8, false));
+      const dTubeMat = track(new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.7 }));
+      root.add(new THREE.Mesh(dTubeGeo, dTubeMat));
+
+      const docGeo = track(new THREE.BoxGeometry(0.24, 0.3, 0.08));
+      const docMat = track(new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.7 }));
+      const docPacket = new THREE.Mesh(docGeo, docMat);
+      root.add(docPacket);
+      tickCallbacks.push((t) => {
+        docPacket.position.copy(docCurve.getPointAt((t * 0.3) % 1));
+        docPacket.position.y += 0.35;
+      });
     }
 
-    // Responsive sizing
     const updateSize = () => {
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
@@ -553,7 +737,6 @@ export const ThreeVisualLab: React.FC = () => {
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
-    // Interactive pointer drag (mouse & touch)
     let isDragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -593,6 +776,7 @@ export const ThreeVisualLab: React.FC = () => {
       if (autoRotateRef.current && !isDragging) {
         rotRef.current.y += 0.0045;
       }
+      camera.position.z += (zoomRef.current - camera.position.z) * 0.1;
       root.rotation.y = rotRef.current.y;
       root.rotation.x = rotRef.current.x;
       for (const cb of tickCallbacks) cb(t);
@@ -621,24 +805,29 @@ export const ThreeVisualLab: React.FC = () => {
         <div className="header-top-row">
           <div>
             <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Box size={18} color="var(--brand)" /> Laboratório Visual 3D Interativo (Three.js)
+              <Box size={18} color="var(--brand)" /> Laboratório Visual 3D Interativo (6 Modelos • Three.js)
             </h2>
             <p className="page-sub">
-              Arraste com o dedo ou mouse para girar os modelos em 3D e fixar conceitos complexos de Informática, Legislação e AFO.
+              Arraste em 360° e dê zoom para fixar visualmente Banco de Dados, IA, Segurança/LGPD, Direito/AFO, SAC×Price e Curva ABC/Arquivos.
             </p>
           </div>
           <div className="btn-row">
+            <button type="button" className="btn btn-sm" onClick={() => setZoomZ((z) => Math.max(5.2, z - 1.0))} aria-label="Aproximar zoom 3D">
+              <ZoomIn size={14} />
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setZoomZ((z) => Math.min(11.5, z + 1.0))} aria-label="Afastar zoom 3D">
+              <ZoomOut size={14} />
+            </button>
             <button type="button" className="btn btn-sm" onClick={() => setAutoRotate((r) => !r)}>
               {autoRotate ? <Pause size={14} /> : <Play size={14} />}
-              {autoRotate ? 'Pausar Giro' : 'Girar 3D'}
+              {autoRotate ? 'Pausar' : 'Girar'}
             </button>
-            <button type="button" className="btn btn-sm" onClick={handleResetView}>
-              <RotateCcw size={14} /> Centralizar
+            <button type="button" className="btn btn-sm" onClick={handleResetView} aria-label="Centralizar câmera 3D">
+              <RotateCcw size={14} />
             </button>
           </div>
         </div>
 
-        {/* Selector de modelos 3D */}
         <div className="tablist-row" role="tablist" aria-label="Modelos 3D de estudo">
           {LAB_SCENES.map((s) => (
             <button
@@ -656,12 +845,11 @@ export const ThreeVisualLab: React.FC = () => {
           ))}
         </div>
 
-        {/* Palco 3D + Legenda Didática */}
         <div className="three-lab-layout">
           <div className="three-lab-stage-wrap">
             {webglFailed ? (
               <div className="three-lab-fallback">
-                Seu dispositivo não habilitou aceleração WebGL neste navegador, mas toda a legenda didática ao lado continua disponível offline.
+                WebGL indisponível neste dispositivo — a legenda didática ao lado continua 100% acessível offline.
               </div>
             ) : (
               <div
@@ -670,7 +858,7 @@ export const ThreeVisualLab: React.FC = () => {
                 aria-label={`Visualização 3D interativa: ${activeMeta.title}`}
               />
             )}
-            <span className="three-lab-badge">Arraste para girar em 360° • WebGL 3D</span>
+            <span className="three-lab-badge">Arraste em 360° • Zoom ± • Three.js WebGL</span>
           </div>
 
           <div className="three-lab-legend">

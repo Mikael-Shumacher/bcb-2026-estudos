@@ -7,6 +7,8 @@ import {
   Play,
   Plus,
   Search,
+  SkipForward,
+  Star,
   Subtitles,
   Video,
   VolumeX,
@@ -19,19 +21,23 @@ import { extractYouTubeId } from '../services/githubSync';
 
 interface VideosViewProps {
   state: UserStudyState;
+  activeContestId: string;
   isOnline: boolean;
   onToggleWatched: (videoId: string) => void;
+  onToggleFavoriteVideo: (videoId: string) => void;
   onSaveVideoNote: (videoId: string, note: string) => void;
-  onAddCustomVideo: (video: VideoLesson) => void;
+  onAddCustomVideos: (videos: VideoLesson[]) => void;
   onOpenStudyLibrary: (subjectId: SubjectId | 'redacao') => void;
 }
 
 export const VideosView: React.FC<VideosViewProps> = ({
   state,
+  activeContestId,
   isOnline,
   onToggleWatched,
+  onToggleFavoriteVideo,
   onSaveVideoNote,
-  onAddCustomVideo,
+  onAddCustomVideos,
   onOpenStudyLibrary,
 }) => {
   const allVideos = useMemo(
@@ -41,13 +47,14 @@ export const VideosView: React.FC<VideosViewProps> = ({
 
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [search, setSearch] = useState('');
   const [activeVideo, setActiveVideo] = useState<VideoLesson>(allVideos[0]);
   const [studyMode, setStudyMode] = useState<'video' | 'silent_read'>('video');
   const [captionsOn, setCaptionsOn] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
 
-  const [newUrl, setNewUrl] = useState('');
+  const [newUrlsText, setNewUrlsText] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newSubj, setNewSubj] = useState<SubjectId | 'redacao'>('portugues');
   const [formErr, setFormErr] = useState<string | null>(null);
@@ -57,10 +64,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
     return allVideos.filter((v) => {
       if (subjectFilter !== 'all' && v.subjectId !== subjectFilter) return false;
       if (onlyUnwatched && state.watchedVideos.includes(v.id)) return false;
+      if (onlyFavorites && !state.favoriteVideos.includes(v.id)) return false;
       if (!q) return true;
       return `${v.title} ${v.channel} ${v.topicTag}`.toLowerCase().includes(q);
     });
-  }, [allVideos, subjectFilter, onlyUnwatched, search, state.watchedVideos]);
+  }, [allVideos, subjectFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
 
   const companionArticles = useMemo(
     () => STUDY_ARTICLES.filter((a) => a.subjectId === activeVideo.subjectId),
@@ -69,27 +77,51 @@ export const VideosView: React.FC<VideosViewProps> = ({
   const [silentChapterIdx, setSilentChapterIdx] = useState(0);
   const companionArticle = companionArticles[silentChapterIdx] ?? companionArticles[0] ?? null;
 
-  const handleAddVideo = (e: React.FormEvent) => {
+  const currentIdxInFiltered = filtered.findIndex((v) => v.id === activeVideo.id);
+  const nextVideo =
+    currentIdxInFiltered >= 0 && currentIdxInFiltered < filtered.length - 1
+      ? filtered[currentIdxInFiltered + 1]
+      : filtered[0] ?? null;
+
+  const handleAddVideos = (e: React.FormEvent) => {
     e.preventDefault();
     setFormErr(null);
-    const ytId = extractYouTubeId(newUrl);
-    if (!ytId) {
-      setFormErr('Link ou ID do YouTube inválido. Ex.: https://www.youtube.com/watch?v=...');
+    const lines = newUrlsText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const created: VideoLesson[] = [];
+
+    lines.forEach((line, idx) => {
+      const [rawUrl, inlineTitle] = line.split('|').map((s) => s.trim());
+      const ytId = extractYouTubeId(rawUrl);
+      if (ytId) {
+        created.push({
+          id: `vid-usr-${Date.now()}-${idx}`,
+          youtubeId: ytId,
+          subjectId: newSubj,
+          contestId: activeContestId,
+          title:
+            inlineTitle ||
+            (lines.length === 1 && newTitle.trim()
+              ? newTitle.trim()
+              : `${newTitle.trim() || 'Aula Personalizada'} #${idx + 1}`),
+          channel: 'Minha Biblioteca',
+          topicTag: 'Personalizado',
+          durationHint: 'YouTube',
+          isCustom: true,
+        });
+      }
+    });
+
+    if (created.length === 0) {
+      setFormErr('Nenhum link ou ID do YouTube válido encontrado. Ex.: https://www.youtube.com/watch?v=...');
       return;
     }
-    const created: VideoLesson = {
-      id: `vid-usr-${Date.now()}`,
-      youtubeId: ytId,
-      subjectId: newSubj,
-      title: newTitle.trim() || 'Videoaula Personalizada do YouTube',
-      channel: 'Adicionado por você',
-      topicTag: 'Personalizado',
-      durationHint: 'YouTube',
-      isCustom: true,
-    };
-    onAddCustomVideo(created);
-    setActiveVideo(created);
-    setNewUrl('');
+
+    onAddCustomVideos(created);
+    setActiveVideo(created[0]);
+    setNewUrlsText('');
     setNewTitle('');
     setShowAddForm(false);
   };
@@ -98,23 +130,25 @@ export const VideosView: React.FC<VideosViewProps> = ({
     id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].shortName;
 
   const isWatched = state.watchedVideos.includes(activeVideo.id);
+  const isFav = state.favoriteVideos.includes(activeVideo.id);
   const watchedPct = Math.round((state.watchedVideos.length / Math.max(1, allVideos.length)) * 100);
+  const filteredWatched = filtered.filter((v) => state.watchedVideos.includes(v.id)).length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="view-stack">
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div className="header-top-row">
           <div>
-            <h1 style={{ margin: '0 0 4px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Video size={20} color="var(--brand)" /> Aulas em Vídeo &amp; Modo Sem Áudio (Leitura)
+            <h1 className="page-h1" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Video size={20} color="var(--brand)" /> Videoteca Completa ({allVideos.length} Aulas) &amp; Modo Sem Fone
             </h1>
-            <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
-              {allVideos.length} videoaulas gratuitas ({state.watchedVideos.length} já assistidas • {watchedPct}%).{' '}
-              <strong>Está sem fone?</strong> Alterne para <em>Modo Leitura Silenciosa</em> ou ligue as legendas (CC).
-            </div>
+            <p className="page-sub">
+              <strong>{state.watchedVideos.length}/{allVideos.length} assistidas ({watchedPct}%)</strong> •{' '}
+              <strong>{state.favoriteVideos.length} favoritas</strong> • Adicione playlists de futuros concursos!
+            </p>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddForm((s) => !s)}>
-            <Plus size={15} /> {showAddForm ? 'Fechar Formulário' : 'Adicionar Vídeo do YouTube'}
+            <Plus size={15} /> {showAddForm ? 'Fechar' : 'Adicionar Aulas (1 ou Lote)'}
           </button>
         </div>
 
@@ -124,22 +158,16 @@ export const VideosView: React.FC<VideosViewProps> = ({
       </div>
 
       {showAddForm && (
-        <form onSubmit={handleAddVideo} className="card" style={{ display: 'grid', gap: 10 }}>
-          <div style={{ fontWeight: 700 }}>Adicionar aula do YouTube à sua conta (sincronizada no GitHub)</div>
+        <form onSubmit={handleAddVideos} className="card" style={{ display: 'grid', gap: 10 }}>
+          <div style={{ fontWeight: 700 }}>
+            Adicionar 1 ou várias aulas do YouTube (sincronizadas no GitHub para todos os concursos)
+          </div>
           <div className="filter-bar">
             <input
               className="input"
-              placeholder="Cole a URL do YouTube (ex.: https://www.youtube.com/watch?v=...)"
-              value={newUrl}
-              onChange={(e) => setNewUrl(e.target.value)}
-              required
-            />
-            <input
-              className="input"
-              placeholder="Título da aula"
+              placeholder="Título da aula ou prefixo do lote"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              required
             />
             <select
               className="select"
@@ -147,23 +175,34 @@ export const VideosView: React.FC<VideosViewProps> = ({
               onChange={(e) => setNewSubj(e.target.value as SubjectId | 'redacao')}
             >
               {SUBJECTS.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
               ))}
-              <option value="redacao">Prova Discursiva (Redação FGV)</option>
+              <option value="redacao">Prova Discursiva (Redação)</option>
             </select>
           </div>
-          {formErr && <div style={{ color: 'var(--danger)', fontSize: '0.84rem', fontWeight: 600 }}>{formErr}</div>}
+          <textarea
+            className="textarea"
+            rows={3}
+            placeholder={'Cole 1 link do YouTube por linha (opcional: link | Título personalizado)\nEx.: https://www.youtube.com/watch?v=... | Aula 01 — Bancários'}
+            value={newUrlsText}
+            onChange={(e) => setNewUrlsText(e.target.value)}
+            required
+          />
+          {formErr && <div className="error-banner">{formErr}</div>}
           <div>
-            <button type="submit" className="btn btn-primary btn-sm">Salvar Vídeo na Biblioteca</button>
+            <button type="submit" className="btn btn-primary btn-sm">
+              Salvar na Minha Videoteca
+            </button>
           </div>
         </form>
       )}
 
-      {/* Player + Modo Sem Som + Lista */}
+      {/* Player + Modo Sem Som + Playlist Filtrável */}
       <div className="video-layout">
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-          {/* Alternador Assistir vs Ler Sem Áudio */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div className="header-top-row">
             <div className="tablist-row" role="tablist" aria-label="Modo de estudo da aula" style={{ borderBottom: 0 }}>
               <button
                 type="button"
@@ -183,7 +222,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 onClick={() => setStudyMode('silent_read')}
               >
                 <VolumeX size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                Sem Fone (Ler Resumo Offline)
+                Sem Fone (Ler Offline)
               </button>
             </div>
 
@@ -194,7 +233,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 onClick={() => setCaptionsOn((c) => !c)}
                 title="Ativar legendas automáticas no YouTube quando disponíveis"
               >
-                <Subtitles size={14} /> Legendas CC: {captionsOn ? 'ON' : 'OFF'}
+                <Subtitles size={14} /> CC: {captionsOn ? 'ON' : 'OFF'}
               </button>
             )}
           </div>
@@ -228,7 +267,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 <WifiOff size={28} />
                 <strong>Sem internet no momento</strong>
                 <span style={{ fontSize: '0.84rem', maxWidth: 380 }}>
-                  Troque para o modo <strong>Sem Fone (Ler Resumo Offline)</strong> acima para estudar esta mesma matéria em texto agora mesmo!
+                  Troque para <strong>Sem Fone (Ler Offline)</strong> acima para estudar esta matéria em texto agora!
                 </span>
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => setStudyMode('silent_read')}>
                   <BookOpen size={14} /> Abrir Resumo Offline
@@ -249,9 +288,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 overflowY: 'auto',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div className="header-top-row">
                 <span className="tag" style={{ color: 'var(--brand)' }}>
-                  <VolumeX size={12} /> Modo Leitura Silenciosa • 100% Offline
+                  <VolumeX size={12} /> Leitura Silenciosa • 100% Offline
                 </span>
                 <button
                   type="button"
@@ -286,7 +325,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
                       {sec.keyPoints && (
                         <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 5 }}>
                           {sec.keyPoints.map((kp, ki) => (
-                            <li key={ki} style={{ fontSize: '0.85rem' }}>{kp}</li>
+                            <li key={ki} style={{ fontSize: '0.85rem' }}>
+                              {kp}
+                            </li>
                           ))}
                         </ul>
                       )}
@@ -300,7 +341,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 </>
               ) : (
                 <p style={{ margin: 0, fontSize: '0.9rem' }}>
-                  Abra a biblioteca de Livros &amp; Apostilas para consultar o material completo desta disciplina.
+                  Abra a biblioteca de Apostilas para consultar o material completo desta disciplina.
                 </p>
               )}
             </div>
@@ -309,20 +350,41 @@ export const VideosView: React.FC<VideosViewProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0, flex: '1 1 240px' }}>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                <span className="tag" style={{ color: 'var(--brand)' }}>{getSubjName(activeVideo.subjectId)}</span>
+                <span className="tag" style={{ color: 'var(--brand)' }}>
+                  {getSubjName(activeVideo.subjectId)}
+                </span>
                 <span className="tag">{activeVideo.topicTag}</span>
                 <span className="tag">{activeVideo.channel}</span>
               </div>
               <h2 style={{ margin: 0, fontSize: '1.06rem' }}>{activeVideo.title}</h2>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onToggleFavoriteVideo(activeVideo.id)}
+                aria-label={isFav ? 'Remover aula dos favoritos' : 'Favoritar aula'}
+                title="Favoritar aula"
+              >
+                <Star size={14} fill={isFav ? 'currentColor' : 'none'} color={isFav ? 'var(--accent)' : 'currentColor'} />
+              </button>
               <button
                 type="button"
                 className={`btn btn-sm ${isWatched ? 'btn-success' : 'btn-primary'}`}
                 onClick={() => onToggleWatched(activeVideo.id)}
               >
-                <CheckCircle2 size={14} /> {isWatched ? 'Já Assistida ✓' : 'Marcar como Vista'}
+                <CheckCircle2 size={14} /> {isWatched ? 'Vista ✓' : 'Marcar Vista'}
               </button>
+              {nextVideo && nextVideo.id !== activeVideo.id && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setActiveVideo(nextVideo)}
+                  title="Avançar para próxima aula da fila"
+                >
+                  <SkipForward size={14} /> Próxima
+                </button>
+              )}
               <a
                 href={`https://www.youtube.com/watch?v=${activeVideo.youtubeId}`}
                 target="_blank"
@@ -339,15 +401,22 @@ export const VideosView: React.FC<VideosViewProps> = ({
             <textarea
               className="textarea"
               rows={3}
-              placeholder="Anote resumos, fórmulas, artigos ou timestamps importantes..."
+              placeholder="Anote resumos, fórmulas, artigos ou minutos importantes (ex.: 14:20 — Regra de Crase)..."
               value={state.videoNotes[activeVideo.id] || ''}
               onChange={(e) => onSaveVideoNote(activeVideo.id, e.target.value)}
             />
           </label>
         </div>
 
-        {/* Playlist Filtrável */}
+        {/* Playlist Filtrável por Trilha */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+          <div className="header-top-row">
+            <strong style={{ fontSize: '0.9rem' }}>Trilha de Aulas ({filtered.length})</strong>
+            <span className="tag tabular">
+              {filteredWatched}/{filtered.length} vistas
+            </span>
+          </div>
+
           <div className="filter-bar">
             <select
               className="select"
@@ -357,35 +426,59 @@ export const VideosView: React.FC<VideosViewProps> = ({
             >
               <option value="all">Todas as Matérias ({allVideos.length})</option>
               {SUBJECTS.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+                <option key={s.id} value={s.id}>
+                  {s.name} ({allVideos.filter((v) => v.subjectId === s.id).length})
+                </option>
               ))}
-              <option value="redacao">Prova Discursiva (Redação FGV)</option>
+              <option value="redacao">
+                Prova Discursiva / Redação ({allVideos.filter((v) => v.subjectId === 'redacao').length})
+              </option>
             </select>
             <div style={{ position: 'relative' }}>
-              <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
+              <Search
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--muted)',
+                }}
+              />
               <input
                 type="search"
                 className="input"
                 style={{ paddingLeft: 32 }}
-                placeholder="Filtrar aula..."
+                placeholder="Filtrar aula, professor, assunto..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
           </div>
 
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={onlyUnwatched}
-              onChange={(e) => setOnlyUnwatched(e.target.checked)}
-            />
-            Mostrar somente aulas ainda não vistas
-          </label>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={onlyUnwatched}
+                onChange={(e) => setOnlyUnwatched(e.target.checked)}
+              />
+              Não vistas
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={onlyFavorites}
+                onChange={(e) => setOnlyFavorites(e.target.checked)}
+              />
+              Só favoritas ★
+            </label>
+          </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 540, overflowY: 'auto', paddingRight: 4 }}>
             {filtered.map((vid) => {
               const watched = state.watchedVideos.includes(vid.id);
+              const fav = state.favoriteVideos.includes(vid.id);
               const isCurrent = vid.id === activeVideo.id;
               return (
                 <button
@@ -400,7 +493,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
                     padding: '10px 12px',
                     borderRadius: 10,
                     border: `1.5px solid ${isCurrent ? 'var(--brand)' : 'var(--border)'}`,
-                    background: isCurrent ? 'color-mix(in srgb, var(--brand) 10%, transparent)' : 'var(--surface)',
+                    background: isCurrent
+                      ? 'color-mix(in srgb, var(--brand) 10%, transparent)'
+                      : 'var(--surface)',
                     cursor: 'pointer',
                     minHeight: 52,
                   }}
@@ -413,7 +508,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: watched ? 'color-mix(in srgb, var(--success) 16%, transparent)' : 'var(--surface-2)',
+                      background: watched
+                        ? 'color-mix(in srgb, var(--success) 16%, transparent)'
+                        : 'var(--surface-2)',
                       color: watched ? 'var(--success)' : 'var(--brand)',
                       flexShrink: 0,
                     }}
@@ -421,8 +518,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
                     {watched ? <CheckCircle2 size={16} /> : <Play size={15} />}
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.86rem', lineHeight: 1.3 }}>{vid.title}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 3 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.85rem', lineHeight: 1.3 }}>
+                      {fav ? '★ ' : ''}
+                      {vid.title}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginTop: 3 }}>
                       {getSubjName(vid.subjectId)} • {vid.topicTag}
                     </div>
                   </div>

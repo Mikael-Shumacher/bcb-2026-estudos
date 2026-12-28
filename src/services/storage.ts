@@ -1,4 +1,5 @@
 import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
+import { BUILTIN_BCB_CONTEST } from '../data/contestTemplates';
 
 const DB_NAME = 'bcb2026_study_db';
 const DB_VERSION = 2;
@@ -55,15 +56,21 @@ export function getOrCreateDeviceInfo(): SyncedDeviceInfo {
 export function createInitialStudyState(): UserStudyState {
   const dev = getOrCreateDeviceInfo();
   return {
-    version: 3,
+    version: 4,
     updatedAt: Date.now(),
+    activeContestId: BUILTIN_BCB_CONTEST.id,
+    contests: [BUILTIN_BCB_CONTEST],
     answers: {},
     favorites: [],
     topicProgress: {},
     readArticles: [],
     articleNotes: {},
     readBooks: [],
+    bookReadChapters: {},
+    favoriteBooks: [],
+    customBooks: [],
     watchedVideos: [],
+    favoriteVideos: [],
     videoNotes: {},
     customVideos: [],
     customQuestions: [],
@@ -143,16 +150,30 @@ export async function loadStudyState(): Promise<UserStudyState> {
   const base = createInitialStudyState();
   const dev = getOrCreateDeviceInfo();
   if (!saved) return base;
+  const savedContests = Array.isArray(saved.contests) && saved.contests.length > 0
+    ? saved.contests
+    : [BUILTIN_BCB_CONTEST];
+  const hasBuiltin = savedContests.some((c) => c.id === BUILTIN_BCB_CONTEST.id);
+  const contests = hasBuiltin ? savedContests : [BUILTIN_BCB_CONTEST, ...savedContests];
   return {
     ...base,
     ...saved,
+    activeContestId:
+      saved.activeContestId && contests.some((c) => c.id === saved.activeContestId)
+        ? saved.activeContestId
+        : BUILTIN_BCB_CONTEST.id,
+    contests,
     answers: saved.answers ?? {},
     favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
     topicProgress: saved.topicProgress ?? {},
     readArticles: Array.isArray(saved.readArticles) ? saved.readArticles : [],
     articleNotes: saved.articleNotes ?? {},
     readBooks: Array.isArray(saved.readBooks) ? saved.readBooks : [],
+    bookReadChapters: saved.bookReadChapters ?? {},
+    favoriteBooks: Array.isArray(saved.favoriteBooks) ? saved.favoriteBooks : [],
+    customBooks: Array.isArray(saved.customBooks) ? saved.customBooks : [],
     watchedVideos: Array.isArray(saved.watchedVideos) ? saved.watchedVideos : [],
+    favoriteVideos: Array.isArray(saved.favoriteVideos) ? saved.favoriteVideos : [],
     videoNotes: saved.videoNotes ?? {},
     customVideos: Array.isArray(saved.customVideos) ? saved.customVideos : [],
     customQuestions: Array.isArray(saved.customQuestions) ? saved.customQuestions : [],
@@ -244,7 +265,14 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   const favorites = Array.from(new Set([...remote.favorites, ...local.favorites]));
   const readArticles = Array.from(new Set([...remote.readArticles, ...local.readArticles]));
   const readBooks = Array.from(new Set([...(remote.readBooks ?? []), ...(local.readBooks ?? [])]));
+  const favoriteBooks = Array.from(new Set([...(remote.favoriteBooks ?? []), ...(local.favoriteBooks ?? [])]));
   const watchedVideos = Array.from(new Set([...remote.watchedVideos, ...local.watchedVideos]));
+  const favoriteVideos = Array.from(new Set([...(remote.favoriteVideos ?? []), ...(local.favoriteVideos ?? [])]));
+
+  const bookReadChapters: Record<string, number[]> = { ...(remote.bookReadChapters ?? {}) };
+  for (const [bookId, chs] of Object.entries(local.bookReadChapters ?? {})) {
+    bookReadChapters[bookId] = Array.from(new Set([...(bookReadChapters[bookId] ?? []), ...chs])).sort((a, b) => a - b);
+  }
 
   const topicProgress = { ...remote.topicProgress };
   for (const [tid, tp] of Object.entries(local.topicProgress)) {
@@ -272,8 +300,17 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     return Array.from(map.values());
   };
 
+  const mergedContests = mergeById(
+    remote.contests?.length ? remote.contests : [BUILTIN_BCB_CONTEST],
+    local.contests?.length ? local.contests : [BUILTIN_BCB_CONTEST]
+  );
+  const contests = mergedContests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)
+    ? mergedContests
+    : [BUILTIN_BCB_CONTEST, ...mergedContests];
+
   const simulados = mergeById(remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
   const essays = mergeById(remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
+  const customBooks = mergeById(remote.customBooks ?? [], local.customBooks ?? []);
   const customVideos = mergeById(remote.customVideos, local.customVideos);
   const customQuestions = mergeById(remote.customQuestions, local.customQuestions);
   const customFlashcards = mergeById(remote.customFlashcards ?? [], local.customFlashcards ?? []);
@@ -306,16 +343,29 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     }
   }
 
+  const activeContestId =
+    local.updatedAt >= remote.updatedAt
+      ? local.activeContestId || BUILTIN_BCB_CONTEST.id
+      : remote.activeContestId || BUILTIN_BCB_CONTEST.id;
+
   return {
-    version: Math.max(local.version, remote.version, 3),
+    version: Math.max(local.version, remote.version, 4),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, Date.now()),
+    activeContestId: contests.some((c) => c.id === activeContestId)
+      ? activeContestId
+      : BUILTIN_BCB_CONTEST.id,
+    contests,
     answers,
     favorites,
     topicProgress,
     readArticles,
     articleNotes,
     readBooks,
+    bookReadChapters,
+    favoriteBooks,
+    customBooks,
     watchedVideos,
+    favoriteVideos,
     videoNotes,
     customVideos,
     customQuestions,

@@ -78,6 +78,7 @@ export interface StudyArticle {
 export interface BookResource {
   id: string;
   subjectId: SubjectId | 'redacao';
+  contestId?: string;
   title: string;
   author: string;
   type: 'legislacao' | 'manual_oficial' | 'livro_referencia' | 'apostila';
@@ -88,18 +89,41 @@ export interface BookResource {
     title: string;
     content: string;
   }[];
+  isCustom?: boolean;
 }
 
 export interface VideoLesson {
   id: string;
   youtubeId: string;
   subjectId: SubjectId | 'redacao';
+  contestId?: string;
   title: string;
   channel: string;
   topicTag: string;
   durationHint: string;
   silentSummary?: string;
   isCustom?: boolean;
+}
+
+export interface ContestTopicItem {
+  id: string;
+  subject: string;
+  title: string;
+  done: boolean;
+}
+
+export interface ContestProfile {
+  id: string;
+  name: string;
+  orgao: string;
+  cargo: string;
+  banca: string;
+  examDate: string; // YYYY-MM-DD
+  color: string;
+  notes?: string;
+  isBuiltin?: boolean;
+  customTopics: ContestTopicItem[];
+  createdAt: number;
 }
 
 export interface Flashcard {
@@ -156,7 +180,7 @@ export interface AnswerRecord {
 
 export interface StudyEvent {
   id: string;
-  type: 'answer' | 'simulado' | 'article' | 'book' | 'video' | 'flashcard' | 'topic' | 'essay' | 'session';
+  type: 'answer' | 'simulado' | 'article' | 'book' | 'video' | 'flashcard' | 'topic' | 'essay' | 'session' | 'contest';
   subjectId: SubjectId | 'redacao' | 'geral';
   label: string;
   value?: number;
@@ -237,13 +261,19 @@ export interface DailyActivity {
 export interface UserStudyState {
   version: number;
   updatedAt: number;
+  activeContestId: string;
+  contests: ContestProfile[];
   answers: Record<string, AnswerRecord>;
   favorites: string[];
   topicProgress: Record<string, TopicProgress>;
   readArticles: string[];
   articleNotes: Record<string, string>;
   readBooks: string[];
+  bookReadChapters: Record<string, number[]>;
+  favoriteBooks: string[];
+  customBooks: BookResource[];
   watchedVideos: string[];
+  favoriteVideos: string[];
   videoNotes: Record<string, string>;
   customVideos: VideoLesson[];
   customQuestions: Question[];

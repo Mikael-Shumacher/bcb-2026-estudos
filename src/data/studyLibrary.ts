@@ -153,6 +153,150 @@ export const BOOK_RESOURCES: BookResource[] = [
     description: 'Referência oficial para clareza, concisão, coesão, formalidade, impessoalidade e padrão culto da língua portuguesa cobrado pela FGV.',
     url: 'https://www.gov.br/planalto/pt-br/centrais-de-conteudo/publicacoes/manual-de-redacao-da-presidencia-da-republica',
     offlineExcerpt: 'Atributos da redação oficial e culta: clareza, precisão, objetividade, concisão, coesão, coerência, impessoalidade, formalidade e padronização.',
+    offlineChapters: [
+      { title: 'Atributos da Redação Oficial e Discursiva FGV', content: 'Clareza (entendimento imediato sem ambiguidade), Concisão (máximo de informação com mínimo de palavras), Impessoalidade (foco no interesse público, sem 1ª pessoa subjetiva), Coesão e Coerência (progressão lógica com conectores precisos).' },
+      { title: 'Emprego dos Pronomes de Tratamento e Padrão Culto', content: 'Vossa Excelência / Vossa Senhoria exigem concordância verbal na 3ª pessoa e pronomes possessivos "seu/sua" (nunca "vosso"). Evite clichês, gerundismo e redundâncias ("elo de ligação", "há anos atrás").' },
+    ],
+  },
+  {
+    id: 'book-4320',
+    subjectId: 'orcamentaria_financeira',
+    title: 'Lei nº 4.320/1964 — Normas Gerais de Direito Financeiro e Orçamento Público',
+    author: 'Planalto — Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Base clássica de AFO: exercício financeiro, regimes contábeis (art. 35), créditos adicionais (arts. 40–46), empenho/liquidação/pagamento (arts. 58–65) e restos a pagar.',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l4320.htm',
+    offlineExcerpt: 'Art. 35. Pertencem ao exercício financeiro: I - as receitas nele arrecadadas; II - as despesas nele legalmente empenhadas.',
+    offlineChapters: [
+      { title: 'Princípios Orçamentários e Exercício Financeiro', content: 'Exercício financeiro coincide com o ano civil (1º/jan a 31/dez). Unidade, Universalidade e Anualidade (art. 2º). Regime orçamentário misto: caixa para receitas (arrecadadas) e competência para despesas (empenhadas).' },
+      { title: 'Créditos Adicionais (Arts. 40 a 46)', content: 'Suplementares (reforço de dotação), Especiais (despesa nova sem dotação) e Extraordinários (urgência/imprevisibilidade — guerra, comoção, calamidade). Fontes (art. 43): superávit financeiro, excesso de arrecadação, anulação de dotações e operações de crédito.' },
+      { title: 'Estágios da Despesa e Restos a Pagar', content: 'Empenho (art. 58 — ordinário, estimativa, global), Liquidação (art. 63 — verificação do direito do credor) e Pagamento (art. 64 — ordem bancária). Restos a Pagar: processados (liquidados) e não processados (ainda não liquidados em 31/12).' },
+    ],
+  },
+  {
+    id: 'book-9784',
+    subjectId: 'direito',
+    title: 'Lei nº 9.784/1999 — Processo Administrativo no Âmbito da Administração Federal',
+    author: 'Planalto — Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Princípios do processo administrativo, competência, delegação e avocação, impedimento/suspeição, anulação/revogação/convalidação (arts. 53–55) e prazo decadencial de 5 anos.',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l9784.htm',
+    offlineExcerpt: 'Art. 54. O direito da Administração de anular os atos administrativos de que decorram efeitos favoráveis para os destinatários decai em cinco anos, salvo comprovada má-fé.',
+    offlineChapters: [
+      { title: 'Delegação vs. Avocação (Arts. 11 a 15)', content: 'NÃO podem ser objeto de delegação (CE-NO-RA): Competência Exclusiva, edição de atos de caráter Normativo e decisão de Recursos Administrativos. Avocação é temporária, excepcional e por motivos relevantes.' },
+      { title: 'Anulação, Revogação e Convalidação (Arts. 53 a 55)', content: 'A Administração deve anular seus próprios atos quando eivados de vício de legalidade e pode revogá-los por motivo de conveniência ou oportunidade, respeitados os direitos adquiridos. Defeitos sanáveis sem lesão ao interesse público nem prejuízo a terceiros podem ser convalidados.' },
+    ],
+  },
+  {
+    id: 'book-9373',
+    subjectId: 'logistica_patrimonial',
+    title: 'Decreto nº 9.373/2018 — Alienação, Cessão, Transferência e Desfazimento de Bens Móveis',
+    author: 'Planalto — Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Classificação oficial de bens móveis inservíveis na Administração Federal: ocioso, recuperável, antieconômico e irrecuperável.',
+    url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9373.htm',
+    offlineExcerpt: 'Art. 3º Para que seja considerado inservível, o bem será classificado como: I - ocioso; II - recuperável; III - antieconômico; ou IV - irrecuperável.',
+    offlineChapters: [
+      { title: 'As 4 Classificações de Bens Inservíveis (Cai Sempre na FGV)', content: 'Ocioso: em perfeitas condições de uso, mas não aproveitado. Recuperável: não está em uso e o custo de recuperação é de até 50% do valor de mercado. Antieconômico: manutenção onerosa ou rendimento precário. Irrecuperável: não pode ser utilizado para o fim a que se destina ou recuperação supera 50% do valor de mercado.' },
+    ],
+  },
+  {
+    id: 'book-8159',
+    subjectId: 'logistica_patrimonial',
+    title: 'Lei nº 8.159/1991 — Política Nacional de Arquivos Públicos e Privados',
+    author: 'Planalto — Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Gestão de documentos, Teoria das 3 Idades (corrente, intermediário, permanente), Tabela de Temporalidade e preservação do patrimônio documental.',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l8159.htm',
+    offlineExcerpt: 'Art. 8º Os documentos públicos são identificados como correntes, intermediários e permanentes. § 3º Os documentos de valor permanente são inalienáveis e imprescritíveis.',
+    offlineChapters: [
+      { title: 'Teoria das Três Idades Arquivísticas', content: '1ª Idade (Corrente): documentos em curso ou frequentemente consultados, mantidos junto aos setores produtores. 2ª Idade (Intermediário): uso pouco frequente, aguardando eliminação ou recolhimento. 3ª Idade (Permanente): valor histórico, probatório ou informativo — NUNCA são eliminados!' },
+      { title: 'Gestão Documental e Tabela de Temporalidade', content: 'A Tabela de Temporalidade define prazos de guarda nas fases corrente e intermediária e determina a destinação final (eliminação mediante autorização da instituição arquivística pública ou guarda permanente).' },
+    ],
+  },
+  {
+    id: 'book-certbr',
+    subjectId: 'tecnologia',
+    title: 'Cartilha de Segurança para Internet — CERT.br / NIC.br',
+    author: 'Centro de Estudos, Resposta e Tratamento de Incidentes (Gratuito)',
+    type: 'livro_referencia',
+    description: 'A referência brasileira mais usada pelas bancas (FGV/Cebraspe) para golpes, phishing, ransomware, criptografia, autenticação em dois fatores (MFA) e backup.',
+    url: 'https://cartilha.cert.br/',
+    offlineExcerpt: 'Segurança da Informação envolve proteger Confidencialidade, Integridade e Disponibilidade por meio de controles técnicos, processos e conscientização contra engenharia social.',
+    offlineChapters: [
+      { title: 'Códigos Maliciosos (Malware) sem Confusão', content: 'Vírus: precisa de hospedeiro e execução. Worm: propaga-se automaticamente pela rede sem hospedeiro. Trojan (Cavalo de Troia): disfarça-se de legítimo e abre brecha. Ransomware: criptografa arquivos e exige resgate. Spyware/Keylogger: espiona dados e teclas. Rootkit: oculta invasão com privilégios elevados.' },
+      { title: 'Engenharia Social, Criptografia e Backup 3-2-1', content: 'Phishing (e-mail/link falso), Vishing (ligação), Smishing (SMS). Criptografia Simétrica (AES — 1 chave) vs. Assimétrica (RSA — chave pública cifra; chave privada decifra ou assina). Backup 3-2-1: 3 cópias, 2 mídias distintas, 1 cópia offline/fora do local contra ransomware.' },
+    ],
+  },
+  {
+    id: 'book-sql-pg',
+    subjectId: 'tecnologia',
+    title: 'Guia Prático de Banco de Dados Relacional, Normalização e SQL Padrão',
+    author: 'PostgreSQL Global Development Group / Documentação Aberta',
+    type: 'livro_referencia',
+    description: 'Referência completa de comandos DDL/DML/DCL, chaves PK/FK, JOINs, agregações (GROUP BY/HAVING), transações ACID e modelagem normalizada.',
+    url: 'https://www.postgresql.org/docs/current/tutorial.html',
+    offlineExcerpt: 'Ordem lógica de execução SQL: FROM → JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT.',
+    offlineChapters: [
+      { title: 'Comandos SQL Essenciais (DDL, DML, DCL, TCL)', content: 'DDL (Estrutura): CREATE, ALTER, DROP, TRUNCATE. DML (Dados): SELECT, INSERT, UPDATE, DELETE. DCL (Permissões): GRANT, REVOKE. TCL (Transações ACID): BEGIN, COMMIT, ROLLBACK, SAVEPOINT.' },
+      { title: 'Propriedades ACID e Normalização 1FN–3FN', content: 'ACID: Atomicidade (tudo ou nada), Consistência (regras válidas), Isolamento (transações simultâneas não interferem) e Durabilidade (gravado após COMMIT). 1FN: valores atômicos; 2FN: sem dependência parcial da PK composta; 3FN: sem dependência transitiva entre colunas não-chave.' },
+    ],
+  },
+  {
+    id: 'book-ia-enap',
+    subjectId: 'tecnologia',
+    title: 'Guia de Inteligência Artificial e IA Generativa no Setor Público',
+    author: 'ENAP / TCU / Governo Digital (Domínio Público)',
+    type: 'manual_oficial',
+    description: 'Fundamentos de Machine Learning, Deep Learning, LLMs, engenharia de prompts, governança algorítmica, alucinações, viés e supervisão humana (human-in-the-loop).',
+    url: 'https://www.escolavirtual.gov.br/',
+    offlineExcerpt: 'O uso responsável de IA Generativa na Administração Pública exige proteção de dados sigilosos, validação humana obrigatória, mitigação de vieses e transparência decisória.',
+    offlineChapters: [
+      { title: 'IA, Machine Learning, Deep Learning e LLMs', content: 'IA é o campo amplo. Machine Learning aprende padrões a partir de dados (Supervisionado = rotulado; Não Supervisionado = agrupamento; Reforço = recompensas). Deep Learning usa redes neurais profundas. LLMs (Modelos de Linguagem) geram texto probabilístico por tokens.' },
+      { title: 'Riscos Críticos e Boas Práticas no BCB', content: 'Alucinação (invenção plausível de fatos/leis), Viés algorítmico (dados históricos enviesados), Vazamento de dados (jamais colar dados sigilosos/LGPD em ferramentas públicas) e Overfitting (decorar treino e falhar no teste).' },
+    ],
+  },
+  {
+    id: 'book-riscos-cgu',
+    subjectId: 'seguranca_institucional',
+    title: 'Manual de Gestão de Integridade, Riscos e Controles Internos (CGU / ISO 31000)',
+    author: 'Controladoria-Geral da União — CGU (Gratuito)',
+    type: 'manual_oficial',
+    description: 'Metodologia oficial de gestão de riscos no Executivo Federal: identificação, probabilidade × impacto, respostas ao risco, 3 Linhas de Defesa e prevenção de fraudes.',
+    url: 'https://www.gov.br/cgu/pt-br/centrais-de-conteudo/publicacoes/integridade',
+    offlineExcerpt: 'O risco é mensurado pela combinação da probabilidade de ocorrência de um evento e seu impacto sobre os objetivos institucionais.',
+    offlineChapters: [
+      { title: 'Processo ISO 31000 e Respostas ao Risco', content: 'Etapas: Estabelecer contexto → Identificar riscos → Analisar (Probabilidade × Impacto) → Avaliar → Tratar → Monitorar e Comunicar. Respostas: Evitar, Mitigar/Reduzir, Transferir/Compartilhar ou Aceitar.' },
+      { title: 'Continuidade (PCN/BIA) e Prevenção a Fraudes', content: 'BIA define RTO (tempo máximo de parada aceitável) e RPO (perda máxima de dados aceitável). Triângulo da Fraude (Cressey): Pressão + Oportunidade (combatida com segregação de funções e dupla alçada!) + Racionalização.' },
+    ],
+  },
+  {
+    id: 'book-financas-bcb',
+    subjectId: 'rlm',
+    title: 'Caderno de Educação Financeira & Metodologia da Calculadora do Cidadão (BCB)',
+    author: 'Banco Central do Brasil (Domínio Público)',
+    type: 'manual_oficial',
+    description: 'Publicação oficial do próprio Banco Central cobrindo juros compostos, taxas equivalentes, inflação/taxa real (Fisher), sistemas de amortização SAC/Price e avaliação financeira.',
+    url: 'https://www.bcb.gov.br/cidadaniafinanceira',
+    offlineExcerpt: 'A taxa real de juros desconta a inflação pela Equação de Fisher: (1 + i_aparente) = (1 + i_real) × (1 + inflação).',
+    offlineChapters: [
+      { title: 'Juros Simples, Compostos e Taxa Real', content: 'Simples: M = C(1 + i·t) — crescimento linear. Compostos: M = C(1 + i)^t — juros sobre juros (exponencial). Taxa equivalente anual composta: i_a = (1 + i_m)^12 - 1. Nunca some ou subtraia inflação diretamente da taxa nominal!' },
+      { title: 'SAC vs. Tabela Price na Prática', content: 'SAC: amortização constante (A = PV/n); juros e prestações caem linearmente (PA de razão -A·i). Price: prestações fixas; juros caem e amortizações crescem em PG de razão (1 + i). No início, a parcela do SAC é maior, mas o total de juros pagos ao final é menor!' },
+    ],
+  },
+  {
+    id: 'book-gramatica-abl',
+    subjectId: 'portugues',
+    title: 'Vocabulário Ortográfico (VOLP) & Guia Rápido de Gramática FGV',
+    author: 'Academia Brasileira de Letras / Síntese Normativa (Gratuito)',
+    type: 'livro_referencia',
+    description: 'Consulta oficial do Novo Acordo Ortográfico, crase, regência verbal/nominal, concordância, colocação pronominal e conectivos discursivos.',
+    url: 'https://www.academia.org.br/nossa-lingua/busca-no-vocabulario',
+    offlineExcerpt: 'Na FGV, a reescrita só está correta quando preserva rigorosamente a correção gramatical E o sentido lógico-semântico original.',
+    offlineChapters: [
+      { title: 'Tabela de Ouro de Conectivos FGV', content: 'Adversativos (oposição coordenada): mas, porém, contudo, todavia, entretanto. Concessivos (ressalva + subjuntivo): embora, conquanto, ainda que, posto que, malgrado. Conclusivos: logo, portanto, destarte, por conseguinte. Explicativos/Causais: pois, porquanto, visto que, já que.' },
+      { title: 'Crase e Regência Sem Erro', content: 'Regra prática da crase: troque o substantivo feminino por um masculino equivalente — se virar "ao", há crase! Ex.: "Refiro-me à norma" → "Refiro-me ao decreto" (crase obrigatória). Proibida antes de verbo, masculino e entre palavras repetidas.' },
+    ],
   },
 ];
 
@@ -169,15 +313,21 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-pt-9', youtubeId: 'GEfaIe7n3jw', subjectId: 'portugues', title: 'Exercícios de Crase — Banca FGV (Prof. Pamba)', channel: 'Prof. Pamba', topicTag: 'Questões Crase', durationHint: 'Exercícios FGV' },
   { id: 'vid-pt-10', youtubeId: 'hI1rHY_aKJg', subjectId: 'portugues', title: 'Crase para a Banca FGV — Pablo Jamilk', channel: 'Pablo Jamilk', topicTag: 'Crase FGV', durationHint: 'Aula completa' },
 
-  // RLM & Matemática Financeira (6 aulas)
+  // RLM & Matemática Financeira (12 aulas)
   { id: 'vid-rlm-1', youtubeId: 'U_ieL-a8pfo', subjectId: 'rlm', title: 'Gabaritando Raciocínio Lógico com Questões da Banca FGV', channel: 'Faz Questão Concursos', topicTag: 'Lógica FGV', durationHint: 'Aula completa' },
   { id: 'vid-rlm-2', youtubeId: 'qt1NCSeqVmo', subjectId: 'rlm', title: 'Matemática Financeira FGV — Juros, Taxas e Equivalência', channel: 'Simplifica Concursos', topicTag: 'Mat. Financeira', durationHint: 'Aula objetiva' },
   { id: 'vid-rlm-3', youtubeId: 'ZdzI0In62tc', subjectId: 'rlm', title: 'Raciocínio Lógico para FGV: Diagramas Lógicos', channel: 'Prof. Michel Vargas', topicTag: 'Diagramas Lógicos', durationHint: 'Aula completa' },
   { id: 'vid-rlm-4', youtubeId: 'qt9c5rWE73c', subjectId: 'rlm', title: 'Relações Lógicas, Sequências e Orientação Espacial e Temporal', channel: 'Simplifica Concursos', topicTag: 'Sequências', durationHint: 'Aula objetiva' },
   { id: 'vid-rlm-5', youtubeId: 'MLKCq1rJaIY', subjectId: 'rlm', title: 'Aulão de Raciocínio Lógico Matemático — Banca FGV', channel: 'Bizutemática', topicTag: 'Revisão FGV', durationHint: 'Aulão' },
   { id: 'vid-rlm-6', youtubeId: 's9Nrck5WluY', subjectId: 'rlm', title: 'Tabela Price e Sistemas de Amortização: Questões Resolvidas', channel: 'Matemática Financeira', topicTag: 'SAC & Price', durationHint: 'Questões resolvidas' },
+  { id: 'vid-rlm-7', youtubeId: 'vsa14O7Hlu4', subjectId: 'rlm', title: 'Probabilidade — 12 Questões Resolvidas da Banca FGV', channel: 'Matemática FGV', topicTag: 'Probabilidade FGV', durationHint: '12 questões' },
+  { id: 'vid-rlm-8', youtubeId: 'zho7JDMyByA', subjectId: 'rlm', title: 'Melhores Questões de Análise Combinatória e Probabilidade', channel: 'Revisão RLM', topicTag: 'Combinatória', durationHint: 'Super revisão' },
+  { id: 'vid-rlm-9', youtubeId: '0h5aYWPTkwM', subjectId: 'rlm', title: 'Análise Combinatória: 5 Questões que Mais Caem (FGV/FCC)', channel: 'RLM Concursos', topicTag: 'Combinatória', durationHint: 'Aula direta' },
+  { id: 'vid-rlm-10', youtubeId: 'Io33H7MD-N0', subjectId: 'rlm', title: 'Aprenda Probabilidade de Maneira Fácil (Concursos)', channel: 'Matemática Fácil', topicTag: 'Probabilidade', durationHint: 'Aula completa' },
+  { id: 'vid-rlm-11', youtubeId: 'M6LwZwR9js0', subjectId: 'rlm', title: '10 Questões de Análise Combinatória e Probabilidade — Prof. Douglas', channel: 'Prof. Douglas de Souza', topicTag: 'Combinatória & Prob.', durationHint: '10 questões' },
+  { id: 'vid-rlm-12', youtubeId: 'V_-AFGGG2EU', subjectId: 'rlm', title: 'FGV — Proporcionalidade e Probabilidade Resolvidas', channel: 'Exatas FGV', topicTag: 'Proporção & Prob.', durationHint: 'Resolução FGV' },
 
-  // Letramento em Tecnologia / Informática (16 aulas — reforço máximo BD, SQL, Normalização, Segurança, LGPD e IA)
+  // Letramento em Tecnologia / Informática (16 aulas)
   { id: 'vid-tec-1', youtubeId: 'LaJ3M65pb_o', subjectId: 'tecnologia', title: 'Banco de Dados para Concursos — Conceitos e Arquitetura', channel: 'Concursos TI', topicTag: 'Banco de Dados', durationHint: 'Aula completa' },
   { id: 'vid-tec-2', youtubeId: 'NkDcU4jQrTU', subjectId: 'tecnologia', title: 'Aula sobre SQL (Banco de Dados) para Concursos', channel: 'TI para Concursos', topicTag: 'Linguagem SQL', durationHint: 'DDL/DML + Questões' },
   { id: 'vid-tec-3', youtubeId: 'aa20TRygT7U', subjectId: 'tecnologia', title: 'Curso de Banco de Dados para Concursos Públicos — Prof. Emannuelle Gouveia', channel: 'Estratégia Concursos', topicTag: 'Modelagem & SGBD', durationHint: 'Curso completo' },
@@ -195,13 +345,19 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-tec-15', youtubeId: '3SDG-CJBwXA', subjectId: 'tecnologia', title: 'LGPD Aplicada à Administração Pública (Lei 13.709/2018)', channel: 'Direito Digital', topicTag: 'LGPD Setor Público', durationHint: 'Aula completa' },
   { id: 'vid-tec-16', youtubeId: '_z1lW9UzF5Y', subjectId: 'tecnologia', title: 'Segurança da Informação: Malwares, Phishing, Backup, Criptografia e Assinatura Digital', channel: 'TI para Concursos', topicTag: 'Criptografia & Malware', durationHint: 'Revisão completa' },
 
-  // Cidadania & Ética (4 aulas)
+  // Cidadania & Ética (10 aulas)
   { id: 'vid-cid-1', youtubeId: 't6hY4A7gCqw', subjectId: 'cidadania', title: 'Decreto 1.171/94 na Prática: Tudo que Cai em Prova (Ética)', channel: 'Concursos Públicos', topicTag: 'Decreto 1.171/94', durationHint: 'Aula completa' },
   { id: 'vid-cid-2', youtubeId: 'KBB1p1IXFf4', subjectId: 'cidadania', title: 'Decreto 1.171/94 — Código de Ética Atualizado', channel: 'Prof. Guilherme de Luca', topicTag: 'Código de Ética', durationHint: 'Aula completa' },
   { id: 'vid-cid-3', youtubeId: 'pc8eZwQyv9U', subjectId: 'cidadania', title: 'Aula Completa — Lei de Improbidade Administrativa (Lei 8.429/92)', channel: 'Direito Administrativo', topicTag: 'Lei 8.429/92', durationHint: 'Aula completa' },
   { id: 'vid-cid-4', youtubeId: 'aijSNepZW9U', subjectId: 'cidadania', title: 'Ética e Lei 8.112/90 — Questões FGV', channel: 'Questões FGV', topicTag: 'Regime Disciplinar', durationHint: 'Questões' },
+  { id: 'vid-cid-5', youtubeId: 'QwNcy04oq8I', subjectId: 'cidadania', title: 'Improbidade Administrativa — Lei 8.429/92 Atualizada pela Lei 14.230/21', channel: 'Direito Adm Concursos', topicTag: 'Lei 14.230/21', durationHint: 'Aula atualizada' },
+  { id: 'vid-cid-6', youtubeId: 'dJ9f4ME-sdI', subjectId: 'cidadania', title: 'Nova Lei de Improbidade (Lei 14.230/2021) — Saiba Tudo que Mudou', channel: 'Legislação Esquematizada', topicTag: 'Mudanças 14.230', durationHint: 'Resumo completo' },
+  { id: 'vid-cid-7', youtubeId: 'LvRdegIoTzQ', subjectId: 'cidadania', title: 'Questões Comentadas sobre a Nova Lei de Improbidade Administrativa', channel: 'Questões Concursos', topicTag: 'Questões LIA', durationHint: 'Questões' },
+  { id: 'vid-cid-8', youtubeId: 'SIxRBhnGt_M', subjectId: 'cidadania', title: 'Lei 14.230/21: Prescrição (8 anos) e Sanções na Improbidade', channel: 'Focus Concursos', topicTag: 'Prescrição & Sanções', durationHint: 'Aula completa' },
+  { id: 'vid-cid-9', youtubeId: 'L00sfZ35-eA', subjectId: 'cidadania', title: 'Dolo Específico na Improbidade conforme a Lei nº 14.230/2021', channel: 'Direito Administrativo', topicTag: 'Dolo Específico', durationHint: 'Conceito-chave' },
+  { id: 'vid-cid-10', youtubeId: 'zEXn7mJK1OI', subjectId: 'cidadania', title: 'Lei 8.112/90 — Regime Disciplinar e Penalidades (Arts. 127 a 142)', channel: 'Legislação Federal', topicTag: 'Penalidades 8.112', durationHint: 'Aula completa' },
 
-  // Direito Constitucional e Administrativo / Legislação (11 aulas — reforço Atos, Poderes, CF/88 e Lei 8.112)
+  // Direito Constitucional e Administrativo / Legislação (16 aulas)
   { id: 'vid-dir-1', youtubeId: '1ZMIAVX-abI', subjectId: 'direito', title: 'Curso Completo de Direito Constitucional — Direto ao Ponto', channel: 'Constitucional Sem Complicação', topicTag: 'CF/88 Completa', durationHint: 'Curso completo' },
   { id: 'vid-dir-2', youtubeId: 'YNn2K6VMS68', subjectId: 'direito', title: 'Direito Constitucional — Princípios Fundamentais (Arts. 1º a 4º)', channel: 'Direito Constitucional', topicTag: 'Princípios CF/88', durationHint: 'Aula completa' },
   { id: 'vid-dir-3', youtubeId: 'iUAN_M8Htc0', subjectId: 'direito', title: 'Aula Completa: Lei 8.112/90 Atualizada (Regime Jurídico Único)', channel: 'Legislação Federal', topicTag: 'Lei 8.112/90', durationHint: 'Aula completa' },
@@ -213,14 +369,25 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-dir-9', youtubeId: 'WQMwGFje3NE', subjectId: 'direito', title: 'Poderes e Atos Administrativos — Resumo Completo (Prof. Herbert Almeida)', channel: 'Prof. Herbert Almeida', topicTag: 'Poderes & Atos', durationHint: 'Resumo completo' },
   { id: 'vid-dir-10', youtubeId: 'zrbSAQecQrY', subjectId: 'direito', title: 'Atos Administrativos Esquematizados — Prof. Flávia Campos', channel: 'Prof. Flávia Campos', topicTag: 'Atos Administrativos', durationHint: 'Aula esquematizada' },
   { id: 'vid-dir-11', youtubeId: '0Rrk5t5nepQ', subjectId: 'direito', title: 'Atos Administrativos: Revisão Completa em Uma Aula', channel: 'Revisão Direito Adm', topicTag: 'Revisão Atos', durationHint: 'Revisão rápida' },
+  { id: 'vid-dir-12', youtubeId: 'ygPoJjgzrho', subjectId: 'direito', title: 'Poderes Administrativos — Aula Completa (Focus Concursos)', channel: 'Focus Concursos', topicTag: 'Poderes Adm.', durationHint: 'Aula completa' },
+  { id: 'vid-dir-13', youtubeId: 'rVE06eyU4UA', subjectId: 'direito', title: 'Poderes Administrativos: Vinculado, Discricionário e Hierárquico', channel: 'Direito Adm Concursos', topicTag: 'Poderes Parte 1', durationHint: 'Aula completa' },
+  { id: 'vid-dir-14', youtubeId: 'p3TskaE-9-s', subjectId: 'direito', title: 'Poderes Administrativos: Disciplinar, Regulamentar e de Polícia', channel: 'Direito Adm Concursos', topicTag: 'Poderes Parte 2', durationHint: 'Aula completa' },
+  { id: 'vid-dir-15', youtubeId: '8NnOabE2tS0', subjectId: 'direito', title: 'Direito Administrativo Banca FGV — Questões de Poderes e Atos', channel: 'Simplifica Concursos', topicTag: 'Questões FGV', durationHint: 'Foco FGV' },
+  { id: 'vid-dir-16', youtubeId: 'adDuezDTd9U', subjectId: 'direito', title: 'Regime Disciplinar na Lei 8.112/90 — Advertência, Suspensão e Demissão', channel: 'Direito Administrativo', topicTag: 'Lei 8.112 Disciplinar', durationHint: 'Aula completa' },
 
-  // Gestão Pública (4 aulas)
+  // Gestão Pública (10 aulas)
   { id: 'vid-gp-1', youtubeId: 'YnWn3rsAmYI', subjectId: 'gestao_publica', title: 'Gestão Pública — Teoria Completa para Gabaritar', channel: 'Administração Pública', topicTag: 'Teoria Completa', durationHint: 'Aula completa' },
   { id: 'vid-gp-2', youtubeId: '-nqZPjmTuNc', subjectId: 'gestao_publica', title: 'Curso de Gestão Pública — Direto ao Ponto (Prof. Elisabete Moreira)', channel: 'Prof. Elisabete Moreira', topicTag: 'Gestão Pública', durationHint: 'Curso direto' },
   { id: 'vid-gp-3', youtubeId: 'FCHp8KUKmvc', subjectId: 'gestao_publica', title: 'Administração Pública para Concursos (Aula Completa)', channel: 'Administração Pública', topicTag: 'Estado & Governo', durationHint: 'Aula completa' },
   { id: 'vid-gp-4', youtubeId: 'bNwthZ3Wskg', subjectId: 'gestao_publica', title: 'Administração Pública: Modelos e Novas Tendências', channel: 'Administração Geral', topicTag: 'Governança', durationHint: 'Aula completa' },
+  { id: 'vid-gp-5', youtubeId: 'UD0E32fK9Yg', subjectId: 'gestao_publica', title: 'Matriz SWOT (FOFA) e Planejamento Estratégico para Concursos', channel: 'Administração Concursos', topicTag: 'Matriz SWOT', durationHint: 'Teoria + Questões' },
+  { id: 'vid-gp-6', youtubeId: 'LeIYudm9zto', subjectId: 'gestao_publica', title: 'Gestão Estratégica: Análise SWOT vs. Balanced Scorecard (BSC)', channel: 'ADM Academy', topicTag: 'SWOT & BSC', durationHint: 'Aula completa' },
+  { id: 'vid-gp-7', youtubeId: 'yVl1w4liSO4', subjectId: 'gestao_publica', title: 'Decreto nº 9.203/2017 — Política de Governança Pública Federal', channel: 'Legislação & Gestão', topicTag: 'Decreto 9.203/17', durationHint: 'Aula completa' },
+  { id: 'vid-gp-8', youtubeId: 'SJdqHvexAKA', subjectId: 'gestao_publica', title: 'Princípios da Governança Pública (Teoria + Questões)', channel: 'Prof. Alan — Gestão', topicTag: 'Princípios Governança', durationHint: 'Teoria + Questões' },
+  { id: 'vid-gp-9', youtubeId: 'Svn9Jktjohs', subjectId: 'gestao_publica', title: 'Política de Governança Pública: Mecanismos (Liderança, Estratégia e Controle)', channel: 'TEC Concursos', topicTag: 'Mecanismos Governança', durationHint: 'Aula completa' },
+  { id: 'vid-gp-10', youtubeId: 'ctiCPCNBUBk', subjectId: 'gestao_publica', title: 'Governança Pública e Decisão Baseada em Evidências — Revisão Intensiva', channel: 'Administração Pública', topicTag: 'Revisão Governança', durationHint: 'Aula intensiva' },
 
-  // Gestão de Pessoas (7 aulas — reforço Avaliação de Desempenho & TD&E)
+  // Gestão de Pessoas (7 aulas)
   { id: 'vid-gpe-1', youtubeId: 'SjRwcFlFKb8', subjectId: 'gestao_pessoas', title: 'Questões FGV — Gestão de Pessoas para Concursos', channel: 'Administração FGV', topicTag: 'Questões FGV', durationHint: 'Resolução FGV' },
   { id: 'vid-gpe-2', youtubeId: 'Ibpyldtqe8o', subjectId: 'gestao_pessoas', title: 'Administração Pública e Gestão de Pessoas para Concursos', channel: 'Gestão de Pessoas', topicTag: 'Modelos & RH', durationHint: 'Aula completa' },
   { id: 'vid-gpe-3', youtubeId: 'feCLVDsVQYw', subjectId: 'gestao_pessoas', title: 'Gestão de Pessoas — Treinamento e Desenvolvimento (TD&E)', channel: 'Gestão de Pessoas', topicTag: 'TD&E', durationHint: 'Aula completa' },
@@ -229,27 +396,42 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-gpe-6', youtubeId: 'jEZ7mcdBow4', subjectId: 'gestao_pessoas', title: 'Treinamento, Desenvolvimento e Educação (TD&E) — Aula Completa', channel: 'RH Concursos', topicTag: 'Kirkpatrick & TD&E', durationHint: 'Aula completa' },
   { id: 'vid-gpe-7', youtubeId: 'fZnZ63dpRIY', subjectId: 'gestao_pessoas', title: 'Gestão de Desempenho x Avaliação de Desempenho (Diferenças-Chave)', channel: 'Administração Pública', topicTag: 'Desempenho', durationHint: 'Aula objetiva' },
 
-  // Gestão Logística e Patrimonial (4 aulas)
+  // Gestão Logística e Patrimonial (9 aulas)
   { id: 'vid-log-1', youtubeId: 'WSzViE4JOy8', subjectId: 'logistica_patrimonial', title: 'Aula Completa de Noções de Administração de Materiais', channel: 'TEC Concursos', topicTag: 'Admin. Materiais', durationHint: 'Aula completa' },
   { id: 'vid-log-2', youtubeId: 'FWlLRhzlocs', subjectId: 'logistica_patrimonial', title: 'Administração de Materiais — Prof. Ricardo Campanario', channel: 'Estratégia Concursos', topicTag: 'Estoques & ABC', durationHint: 'Aula completa' },
   { id: 'vid-log-3', youtubeId: 'ES0P0-dN4Kk', subjectId: 'logistica_patrimonial', title: 'Gestão Patrimonial para Concursos', channel: 'Administração', topicTag: 'Patrimônio', durationHint: 'Aula completa' },
   { id: 'vid-log-4', youtubeId: 'Xp-8sBopWl8', subjectId: 'logistica_patrimonial', title: 'Administração de Patrimônio, Materiais e Logística', channel: 'Concursos Públicos', topicTag: 'Logística & Patrimônio', durationHint: 'Revisão' },
+  { id: 'vid-log-5', youtubeId: 'wCPlvsppdII', subjectId: 'logistica_patrimonial', title: 'Classificação de Materiais, Curva ABC/XYZ e Gestão de Estoques', channel: 'Recursos Materiais', topicTag: 'Curva ABC & XYZ', durationHint: 'Aula completa' },
+  { id: 'vid-log-6', youtubeId: '7NyEjj_iGQI', subjectId: 'logistica_patrimonial', title: 'Ponto de Pedido, Estoque de Segurança e Recursos Patrimoniais (Questões)', channel: 'Administração Materiais', topicTag: 'Ponto de Pedido', durationHint: 'Cálculos práticos' },
+  { id: 'vid-log-7', youtubeId: '_jxbQz3ki50', subjectId: 'logistica_patrimonial', title: 'Aulão de Curva ABC — Como Calcular e Aplicar na Gestão de Estoques', channel: 'Logística Prática', topicTag: 'Curva ABC', durationHint: 'Aulão' },
+  { id: 'vid-log-8', youtubeId: 'zO4LGPUyESc', subjectId: 'logistica_patrimonial', title: 'Arquivologia para Concursos: Princípios, 3 Idades e Exercícios', channel: 'Arquivologia Concursos', topicTag: 'Arquivologia', durationHint: 'Teoria + Questões' },
+  { id: 'vid-log-9', youtubeId: 'Edxj7WOosms', subjectId: 'logistica_patrimonial', title: 'Legislação Arquivística (Lei nº 8.159/91) e Tabela de Temporalidade', channel: 'Arquivologia Federal', topicTag: 'Lei 8.159/91', durationHint: 'Aula completa' },
 
-  // Gestão Orçamentária e Financeira (5 aulas)
+  // Gestão Orçamentária e Financeira (10 aulas)
   { id: 'vid-gof-1', youtubeId: 'UF5vhHLvXbg', subjectId: 'orcamentaria_financeira', title: 'AFO para Concursos: PPA, LDO e LOA — Resumo Completo', channel: 'Diego Jacques', topicTag: 'PPA / LDO / LOA', durationHint: 'Resumo completo' },
   { id: 'vid-gof-2', youtubeId: '4r8e_bg_whU', subjectId: 'orcamentaria_financeira', title: 'PPA, LDO e LOA em 1 Aula', channel: 'Diego Jacques', topicTag: 'Ciclo Orçamentário', durationHint: 'Aula intensiva' },
   { id: 'vid-gof-3', youtubeId: 'Pecf9lc-UGo', subjectId: 'orcamentaria_financeira', title: 'Nova Lei de Licitações e Contratos — Lei 14.133/2021 Esquematizada', channel: 'Licitações & Contratos', topicTag: 'Lei 14.133/2021', durationHint: 'Aula completa' },
   { id: 'vid-gof-4', youtubeId: '2TUR6tDnVcQ', subjectId: 'orcamentaria_financeira', title: 'Lei de Responsabilidade Fiscal (LC 101/2000) do Zero — Prof. Gabriela Zavadinack', channel: 'AFO & LRF', topicTag: 'LRF (LC 101/00)', durationHint: 'Aula completa' },
   { id: 'vid-gof-5', youtubeId: 'RFMOSmqsz8A', subjectId: 'orcamentaria_financeira', title: 'Noções de AFO e Orçamento Público — Prof. Luciana Marinho', channel: 'Estratégia Concursos', topicTag: 'AFO Completa', durationHint: 'Hora da verdade' },
+  { id: 'vid-gof-6', youtubeId: 'QenNA5q3uDM', subjectId: 'orcamentaria_financeira', title: 'As 5 Modalidades de Licitação na Lei nº 14.133/2021 (Pregão ao Diálogo)', channel: 'Contratos Públicos', topicTag: 'Modalidades 14.133', durationHint: 'Aula direta' },
+  { id: 'vid-gof-7', youtubeId: 'tFoestWFnDY', subjectId: 'orcamentaria_financeira', title: 'Lei 14.133/21: Fases do Art. 17, Dispensa vs. Inexigibilidade e Julgamento', channel: 'Licitações Concursos', topicTag: 'Fases & Contratação Direta', durationHint: 'Revisão 2026' },
+  { id: 'vid-gof-8', youtubeId: 'IA14hlQRiC0', subjectId: 'orcamentaria_financeira', title: 'AFO: Restos a Pagar (Processados e Não Processados) — Aula Completa', channel: 'AFO Completa', topicTag: 'Restos a Pagar', durationHint: 'Aula completa' },
+  { id: 'vid-gof-9', youtubeId: 'EMqeOp-DE1Q', subjectId: 'orcamentaria_financeira', title: 'Despesas de Exercícios Anteriores (DEA) vs. Restos a Pagar', channel: 'AFO Completa', topicTag: 'DEA & Despesa', durationHint: 'Aula completa' },
+  { id: 'vid-gof-10', youtubeId: 'j_OxzRhNhtU', subjectId: 'orcamentaria_financeira', title: 'Suprimento de Fundos (Regime de Adiantamento) e Estágios da Despesa', channel: 'AFO Concursos', topicTag: 'Suprimento & Empenho', durationHint: 'Aula completa' },
 
-  // Segurança Institucional (4 aulas)
+  // Segurança Institucional (6 aulas)
   { id: 'vid-seg-1', youtubeId: 'TQ4yQXdSCxs', subjectId: 'seguranca_institucional', title: 'Curso de Segurança Institucional para Concursos — Prof. Alexandre Herculano', channel: 'Estratégia Concursos', topicTag: 'Seg. Institucional', durationHint: 'Curso completo' },
   { id: 'vid-seg-2', youtubeId: 'IPtSYbuicLI', subjectId: 'seguranca_institucional', title: 'Conceitos de Segurança Institucional — Wilson Garcia', channel: 'Segurança Institucional', topicTag: 'Conceitos & Crises', durationHint: 'Aula completa' },
   { id: 'vid-seg-3', youtubeId: 'eDfnWmZD8ps', subjectId: 'seguranca_institucional', title: 'Segurança da Informação: Gestão de Riscos', channel: 'Foco no Concurso', topicTag: 'Gestão de Riscos', durationHint: 'Aula completa' },
   { id: 'vid-seg-4', youtubeId: 'im-sJkT7sag', subjectId: 'seguranca_institucional', title: 'Fundamentos de Gestão de Riscos e NBR ISO 31.000', channel: 'Gestão de Riscos', topicTag: 'ISO 31000', durationHint: 'Aula especial' },
+  { id: 'vid-seg-5', youtubeId: '3jT1kgmtGMU', subjectId: 'seguranca_institucional', title: 'Plano de Continuidade de Negócios (PCN), BIA, RTO e RPO — ISO 22301', channel: 'Gestão de Riscos & PCN', topicTag: 'PCN / BIA / RTO-RPO', durationHint: 'Aula completa' },
+  { id: 'vid-seg-6', youtubeId: 'lKBmbe4yS1U', subjectId: 'seguranca_institucional', title: 'Integridade, Gestão de Riscos e Prevenção a Fraudes (Decreto 9.203/17)', channel: 'Legislação Federal', topicTag: 'Integridade & Fraudes', durationHint: 'Aula completa' },
 
-  // Prova Discursiva / Redação FGV (3 aulas)
+  // Prova Discursiva / Redação FGV (6 aulas)
   { id: 'vid-red-1', youtubeId: 'cRSqJhj19xs', subjectId: 'redacao', title: 'Como Argumentar com a Banca FGV na Redação', channel: 'Redação FGV', topicTag: 'Argumentação FGV', durationHint: 'Aula estratégica' },
   { id: 'vid-red-2', youtubeId: 'WuRGmM1RMFM', subjectId: 'redacao', title: 'Modelo Nota Máxima de Redação | Banca FGV', channel: 'Redação para Concursos', topicTag: 'Estrutura Nota 10', durationHint: 'Análise de modelo' },
   { id: 'vid-red-3', youtubeId: 'b-FdNpgGlKQ', subjectId: 'redacao', title: 'Redação e Discursivas para Concursos — Prof. Adriana Figueiredo', channel: 'Prof. Adriana Figueiredo', topicTag: 'Minicurso Discursiva', durationHint: 'Minicurso' },
+  { id: 'vid-red-4', youtubeId: 'QXrW1BYAgyQ', subjectId: 'redacao', title: 'Questão Discursiva FGV: Exemplo, Estrutura e Solução Comentada', channel: 'Prof. Alex Maia — Redação', topicTag: 'Modelo FGV', durationHint: 'Exemplo resolvido' },
+  { id: 'vid-red-5', youtubeId: 'HenrjTzb8Tc', subjectId: 'redacao', title: 'O Verbo do Comando na Discursiva FGV — Como Não Zerar a Abordagem', channel: 'Estuda com a Pat', topicTag: 'Comando FGV', durationHint: 'Dica decisiva' },
+  { id: 'vid-red-6', youtubeId: 'rJdq7v8wU2M', subjectId: 'redacao', title: 'Estratégia de Distribuição de Linhas e Critérios da Banca FGV', channel: 'Discursivas FGV', topicTag: '20 a 30 Linhas', durationHint: 'Guia rápido' },
 ];

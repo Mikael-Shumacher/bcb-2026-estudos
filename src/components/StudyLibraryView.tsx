@@ -15,9 +15,11 @@ import {
   GraduationCap,
   HelpCircle,
   Lightbulb,
+  Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Star,
   Type,
   VolumeX,
 } from 'lucide-react';
@@ -31,10 +33,14 @@ const ThreeVisualLab = lazy(() =>
 
 interface StudyLibraryViewProps {
   state: UserStudyState;
+  activeContestId: string;
   initialSubject?: SubjectId | 'redacao' | 'all';
   onToggleReadArticle: (articleId: string) => void;
   onSaveArticleNote: (articleId: string, note: string) => void;
   onToggleReadBook: (bookId: string) => void;
+  onToggleFavoriteBook: (bookId: string) => void;
+  onToggleBookChapter: (bookId: string, chapterIdx: number) => void;
+  onAddCustomBook: (book: BookResource) => void;
   onGoToQuestions: (subjectId: SubjectId) => void;
 }
 
@@ -43,24 +49,39 @@ const DISCIPLINE_ORDER: (SubjectId | 'redacao')[] = [
   'redacao',
 ];
 
+type ReaderTheme = 'default' | 'sepia' | 'oled';
+
 export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   state,
+  activeContestId,
   initialSubject = 'all',
   onToggleReadArticle,
   onSaveArticleNote,
   onToggleReadBook,
+  onToggleFavoriteBook,
+  onToggleBookChapter,
+  onAddCustomBook,
   onGoToQuestions,
 }) => {
   const [tab, setTab] = useState<'apostilas' | 'livros' | 'lab3d'>('apostilas');
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>(initialSubject);
   const [onlyUnread, setOnlyUnread] = useState(false);
+  const [onlyFavBooks, setOnlyFavBooks] = useState(false);
   const [search, setSearch] = useState('');
   const [expandedGroup, setExpandedGroup] = useState<SubjectId | 'redacao' | null>('tecnologia');
   const [openArticle, setOpenArticle] = useState<StudyArticle | null>(null);
   const [openBook, setOpenBook] = useState<BookResource | null>(null);
   const [fontScale, setFontScale] = useState<number>(100);
-  // Respostas temporárias das atividades interativas pós-leitura por activity.id
+  const [readerTheme, setReaderTheme] = useState<ReaderTheme>('default');
   const [activityAnswers, setActivityAnswers] = useState<Record<string, number>>({});
+
+  // Formulário para adicionar livro / apostila pessoal (para BCB ou futuros concursos)
+  const [showAddBook, setShowAddBook] = useState(false);
+  const [bkTitle, setBkTitle] = useState('');
+  const [bkAuthor, setBkAuthor] = useState('');
+  const [bkSubj, setBkSubj] = useState<SubjectId | 'redacao'>('direito');
+  const [bkUrl, setBkUrl] = useState('');
+  const [bkContent, setBkContent] = useState('');
 
   useEffect(() => {
     setSubjectFilter(initialSubject);
@@ -70,6 +91,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       if (match) setOpenArticle(match);
     }
   }, [initialSubject]);
+
+  const allBooks = useMemo(
+    () => [...(state.customBooks ?? []), ...BOOK_RESOURCES],
+    [state.customBooks]
+  );
 
   const filteredArticles = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -108,13 +134,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return BOOK_RESOURCES.filter((b) => {
+    return allBooks.filter((b) => {
       if (subjectFilter !== 'all' && b.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readBooks.includes(b.id)) return false;
+      if (onlyFavBooks && !(state.favoriteBooks ?? []).includes(b.id)) return false;
       if (!q) return true;
       return `${b.title} ${b.author} ${b.description} ${b.offlineExcerpt}`.toLowerCase().includes(q);
     });
-  }, [subjectFilter, onlyUnread, search, state.readBooks]);
+  }, [allBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks]);
 
   const getSubjectName = (id: SubjectId | 'redacao') =>
     id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].name;
@@ -123,6 +150,72 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     setOpenArticle(art);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const handleCreateBook = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bkTitle.trim()) return;
+    const rawBlocks = bkContent
+      .split(/\n\s*\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const chapters = rawBlocks.map((blk, i) => {
+      const lines = blk.split('\n');
+      if (lines.length > 1 && lines[0].startsWith('#')) {
+        return { title: lines[0].replace(/^#+\s*/, ''), content: lines.slice(1).join('\n').trim() };
+      }
+      return { title: `Seção ${i + 1}`, content: blk };
+    });
+
+    const created: BookResource = {
+      id: `book-usr-${Date.now()}`,
+      subjectId: bkSubj,
+      contestId: activeContestId,
+      title: bkTitle.trim(),
+      author: bkAuthor.trim() || 'Minha Biblioteca Pessoal',
+      type: 'apostila',
+      description: chapters[0]?.content.slice(0, 180) || 'Material pessoal salvo offline e sincronizado no GitHub.',
+      url: bkUrl.trim() || '#',
+      offlineExcerpt: chapters[0]?.content.slice(0, 220) || bkTitle.trim(),
+      offlineChapters: chapters.length > 0 ? chapters : [{ title: 'Conteúdo Principal', content: bkTitle.trim() }],
+      isCustom: true,
+    };
+    onAddCustomBook(created);
+    setBkTitle('');
+    setBkAuthor('');
+    setBkUrl('');
+    setBkContent('');
+    setShowAddBook(false);
+    setOpenBook(created);
+  };
+
+  const readerThemeClass =
+    readerTheme === 'sepia' ? 'reader-theme-sepia' : readerTheme === 'oled' ? 'reader-theme-oled' : '';
+
+  const renderReaderThemeControls = () => (
+    <div className="btn-row" role="group" aria-label="Tema de leitura">
+      <button
+        type="button"
+        className={`btn btn-sm ${readerTheme === 'default' ? 'btn-primary' : ''}`}
+        onClick={() => setReaderTheme('default')}
+      >
+        Claro
+      </button>
+      <button
+        type="button"
+        className={`btn btn-sm ${readerTheme === 'sepia' ? 'btn-primary' : ''}`}
+        onClick={() => setReaderTheme('sepia')}
+      >
+        Sépia
+      </button>
+      <button
+        type="button"
+        className={`btn btn-sm ${readerTheme === 'oled' ? 'btn-primary' : ''}`}
+        onClick={() => setReaderTheme('oled')}
+      >
+        OLED
+      </button>
+    </div>
+  );
 
   // ==================== LEITOR INTERATIVO DE APOSTILA DETALHADA ====================
   if (openArticle) {
@@ -151,6 +244,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <ArrowLeft size={14} /> Voltar às Apostilas
           </button>
           <div className="btn-row">
+            {renderReaderThemeControls()}
             <button
               type="button"
               className="btn btn-sm"
@@ -173,7 +267,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 className="btn btn-sm"
                 onClick={() => onGoToQuestions(openArticle.subjectId as SubjectId)}
               >
-                <HelpCircle size={14} /> Treinar 1.200+ Questões
+                <HelpCircle size={14} /> Questões
               </button>
             )}
             <button
@@ -181,13 +275,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               className={`btn btn-sm ${isRead ? 'btn-success' : 'btn-primary'}`}
               onClick={() => onToggleReadArticle(openArticle.id)}
             >
-              <CheckCircle2 size={15} /> {isRead ? 'Capítulo Lido ✓' : 'Concluir Leitura'}
+              <CheckCircle2 size={15} /> {isRead ? 'Lido ✓' : 'Concluir'}
             </button>
           </div>
         </div>
 
-        <article className="card reader-article" style={{ fontSize: `${fontScale}%` }}>
-          {/* Cabeçalho do Capítulo */}
+        <article className={`card reader-article ${readerThemeClass}`} style={{ fontSize: `${fontScale}%` }}>
           <div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {openArticle.editalCode && (
@@ -211,7 +304,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </p>
           </div>
 
-          {/* Seções Explicadas de Forma Descomplicada */}
           {openArticle.sections.map((sec, idx) => (
             <section
               key={idx}
@@ -243,7 +335,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </section>
           ))}
 
-          {/* Glossário Completo de Termos do Tópico */}
           {openArticle.glossary && openArticle.glossary.length > 0 && (
             <section style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 10 }}>
               <h2 style={{ margin: 0, fontSize: '1.1em', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -266,7 +357,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </section>
           )}
 
-          {/* Exemplo Concreto na Prática */}
           {openArticle.concreteExample && (
             <section className="concrete-example-box">
               <div className="concrete-example-head">
@@ -281,7 +371,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </section>
           )}
 
-          {/* Alerta Pegadinha Clássica FGV */}
           {openArticle.fgvTrap && (
             <section className="fgv-trap-box">
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, marginBottom: 4 }}>
@@ -291,7 +380,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </section>
           )}
 
-          {/* Atividades Interativas Pós-Leitura */}
           {activities.length > 0 && (
             <section style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 12 }}>
               <div className="header-top-row">
@@ -396,7 +484,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </section>
           )}
 
-          {/* Anotações Pessoais Sincronizadas */}
           <div style={{ paddingTop: 14, borderTop: '1px solid var(--border)' }}>
             <label style={{ display: 'grid', gap: 6, fontSize: '0.88rem', fontWeight: 700 }}>
               Minhas Anotações deste Capítulo (salvas offline e sincronizadas na conta)
@@ -410,7 +497,6 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </label>
           </div>
 
-          {/* Navegação Anterior / Próximo Capítulo */}
           <div
             style={{
               display: 'flex',
@@ -451,9 +537,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     );
   }
 
-  // ==================== LEITOR DE LIVRO / LEI SECA OFFLINE ====================
+  // ==================== LEITOR DE LIVRO / LEI SECA OFFLINE COM PROGRESSO POR CAPÍTULO ====================
   if (openBook) {
     const isBookRead = state.readBooks.includes(openBook.id);
+    const isFav = (state.favoriteBooks ?? []).includes(openBook.id);
+    const readChs = state.bookReadChapters?.[openBook.id] ?? [];
+    const totalChs = openBook.offlineChapters?.length ?? 0;
+    const chPct = totalChs > 0 ? Math.round((readChs.length / totalChs) * 100) : isBookRead ? 100 : 0;
+
     return (
       <div className="view-stack">
         <div
@@ -464,33 +555,57 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <ArrowLeft size={14} /> Voltar aos Livros &amp; Leis
           </button>
           <div className="btn-row">
+            {renderReaderThemeControls()}
             <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.max(85, s - 10))}>
               A-
             </button>
             <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.min(135, s + 10))}>
               A+
             </button>
-            <a href={openBook.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-              <ExternalLink size={14} /> Texto Oficial Integral
-            </a>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onToggleFavoriteBook(openBook.id)}
+              aria-label="Favoritar livro"
+            >
+              <Star size={14} fill={isFav ? 'currentColor' : 'none'} color={isFav ? 'var(--accent)' : 'currentColor'} />
+            </button>
+            {openBook.url && openBook.url !== '#' && (
+              <a href={openBook.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
+                <ExternalLink size={14} /> Texto Integral
+              </a>
+            )}
             <button
               type="button"
               className={`btn btn-sm ${isBookRead ? 'btn-success' : 'btn-primary'}`}
               onClick={() => onToggleReadBook(openBook.id)}
             >
-              <CheckCircle2 size={15} /> {isBookRead ? 'Livro Lido ✓' : 'Marcar como Lido'}
+              <CheckCircle2 size={15} /> {isBookRead ? 'Livro Lido ✓' : 'Concluir Livro'}
             </button>
           </div>
         </div>
 
-        <article className="card reader-article" style={{ fontSize: `${fontScale}%` }}>
+        <article className={`card reader-article ${readerThemeClass}`} style={{ fontSize: `${fontScale}%` }}>
           <div>
-            <span className="tag" style={{ color: 'var(--brand)' }}>
-              {getSubjectName(openBook.subjectId)}
-            </span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span className="tag" style={{ color: 'var(--brand)' }}>
+                {getSubjectName(openBook.subjectId)}
+              </span>
+              {totalChs > 0 && (
+                <span className="tag tabular">
+                  Capítulos lidos: {readChs.length}/{totalChs} ({chPct}%)
+                </span>
+              )}
+            </div>
             <h1 style={{ margin: '8px 0 4px', fontSize: '1.4em' }}>{openBook.title}</h1>
             <div style={{ fontSize: '0.86em', color: 'var(--muted)', fontWeight: 600 }}>{openBook.author}</div>
           </div>
+
+          {totalChs > 0 && (
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${chPct}%`, background: 'var(--success)' }} />
+            </div>
+          )}
 
           <p style={{ margin: 0, lineHeight: 1.7 }}>{openBook.description}</p>
 
@@ -500,15 +615,27 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
           {openBook.offlineChapters && openBook.offlineChapters.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {openBook.offlineChapters.map((ch, idx) => (
-                <section
-                  key={idx}
-                  style={{ paddingTop: 12, borderTop: '1px solid var(--border)', display: 'grid', gap: 6 }}
-                >
-                  <h2 style={{ margin: 0, fontSize: '1.08em', color: 'var(--brand)' }}>{ch.title}</h2>
-                  <p style={{ margin: 0, lineHeight: 1.75 }}>{ch.content}</p>
-                </section>
-              ))}
+              {openBook.offlineChapters.map((ch, idx) => {
+                const doneCh = readChs.includes(idx);
+                return (
+                  <section
+                    key={idx}
+                    style={{ paddingTop: 14, borderTop: '1px solid var(--border)', display: 'grid', gap: 8 }}
+                  >
+                    <div className="header-top-row">
+                      <h2 style={{ margin: 0, fontSize: '1.08em', color: 'var(--brand)' }}>{ch.title}</h2>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${doneCh ? 'btn-success' : ''}`}
+                        onClick={() => onToggleBookChapter(openBook.id, idx)}
+                      >
+                        <CheckCircle2 size={14} /> {doneCh ? 'Capítulo Lido ✓' : 'Marcar Capítulo'}
+                      </button>
+                    </div>
+                    <p style={{ margin: 0, lineHeight: 1.78, whiteSpace: 'pre-line' }}>{ch.content}</p>
+                  </section>
+                );
+              })}
             </div>
           )}
         </article>
@@ -516,18 +643,18 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     );
   }
 
-  // ==================== BIBLIOTECA ORGANIZADA (SEM POLUIÇÃO) ====================
+  // ==================== BIBLIOTECA ORGANIZADA ====================
   return (
     <div className="view-stack">
       <div className="card compact-header">
         <div>
           <h1 className="page-h1" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <BookOpen size={20} color="var(--brand)" /> Central de Estudos Profunda (100% do Edital)
+            <BookOpen size={20} color="var(--brand)" /> Biblioteca Completa (100% Offline &amp; 3D)
           </h1>
           <p className="page-sub">
-            <strong>{state.readArticles.length}/{STUDY_ARTICLES.length} capítulos</strong> completos (com glossário,
-            exemplos concretos e atividades pós-leitura) •{' '}
-            <strong>{state.readBooks.length}/{BOOK_RESOURCES.length} leis/manuais</strong> • Laboratório 3D Interativo.
+            <strong>{state.readArticles.length}/{STUDY_ARTICLES.length} apostilas</strong> detalhadas •{' '}
+            <strong>{state.readBooks.length}/{allBooks.length} livros/leis</strong> •{' '}
+            <strong>6 Laboratórios 3D Interativos</strong>.
           </p>
         </div>
 
@@ -548,7 +675,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             aria-selected={tab === 'livros'}
             onClick={() => setTab('livros')}
           >
-            Leis &amp; Livros ({BOOK_RESOURCES.length})
+            Leis &amp; Livros ({allBooks.length})
           </button>
           <button
             type="button"
@@ -558,7 +685,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             onClick={() => setTab('lab3d')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
-            <Box size={14} /> Lab 3D
+            <Box size={14} /> Lab 3D (6)
           </button>
         </div>
 
@@ -574,7 +701,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               }}
               aria-label="Filtrar biblioteca por disciplina"
             >
-              <option value="all">Todas as Disciplinas (Agrupadas)</option>
+              <option value="all">Todas as Disciplinas</option>
               {SUBJECTS.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -608,26 +735,109 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 8,
-                fontSize: '0.84rem',
+                gap: 6,
+                fontSize: '0.82rem',
                 fontWeight: 600,
                 cursor: 'pointer',
                 flex: '0 0 auto',
               }}
             >
               <input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />
-              Só não lidos
+              Não lidos
             </label>
+
+            {tab === 'livros' && (
+              <>
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    flex: '0 0 auto',
+                  }}
+                >
+                  <input type="checkbox" checked={onlyFavBooks} onChange={(e) => setOnlyFavBooks(e.target.checked)} />
+                  Favoritos ★
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ flex: '0 0 auto' }}
+                  onClick={() => setShowAddBook((v) => !v)}
+                >
+                  <Plus size={14} /> {showAddBook ? 'Fechar' : 'Adicionar Livro/Texto'}
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
 
-      {/* ABA 1: 46 APOSTILAS AGRUPADAS EM ACORDEÃO LIMPO POR DISCIPLINA */}
+      {/* FORMULÁRIO NOVO LIVRO / APOSTILA PESSOAL */}
+      {tab === 'livros' && showAddBook && (
+        <form onSubmit={handleCreateBook} className="card" style={{ display: 'grid', gap: 10 }}>
+          <div style={{ fontWeight: 700 }}>
+            Adicionar Livro, Lei ou Apostila Pessoal (salvo offline e sincronizado para futuros concursos!)
+          </div>
+          <div className="grid-2">
+            <input
+              className="input"
+              placeholder="Título do livro, lei ou apostila *"
+              value={bkTitle}
+              onChange={(e) => setBkTitle(e.target.value)}
+              required
+            />
+            <input
+              className="input"
+              placeholder="Autor / Fonte (opcional)"
+              value={bkAuthor}
+              onChange={(e) => setBkAuthor(e.target.value)}
+            />
+          </div>
+          <div className="grid-2">
+            <select
+              className="select"
+              value={bkSubj}
+              onChange={(e) => setBkSubj(e.target.value as SubjectId | 'redacao')}
+            >
+              {SUBJECTS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+              <option value="redacao">Prova Discursiva (Redação)</option>
+            </select>
+            <input
+              className="input"
+              placeholder="Link externo do PDF/Lei (opcional)"
+              value={bkUrl}
+              onChange={(e) => setBkUrl(e.target.value)}
+            />
+          </div>
+          <textarea
+            className="textarea"
+            rows={5}
+            placeholder={'Cole o texto/resumo para ler offline. Separe capítulos com linha em branco (use # Título do Capítulo na primeira linha se quiser).'}
+            value={bkContent}
+            onChange={(e) => setBkContent(e.target.value)}
+          />
+          <div>
+            <button type="submit" className="btn btn-primary btn-sm">
+              Salvar na Biblioteca Offline
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* ABA 1: 46 APOSTILAS AGRUPADAS */}
       {tab === 'apostilas' && (
         <div className="view-stack">
           {groupedArticles.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', padding: 28, color: 'var(--muted)' }}>
-              Nenhum capítulo encontrado para esse filtro. Limpe a busca para ver todos os 46 capítulos do edital.
+              Nenhum capítulo encontrado para esse filtro.
             </div>
           ) : (
             groupedArticles.map((group) => {
@@ -735,11 +945,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         </div>
       )}
 
-      {/* ABA 2: LIVROS E LEI SECA */}
+      {/* ABA 2: 22+ LIVROS, LEIS E MANUAIS OFICIAIS */}
       {tab === 'livros' && (
         <div className="grid-2">
           {filteredBooks.map((book) => {
             const isRead = state.readBooks.includes(book.id);
+            const isFav = (state.favoriteBooks ?? []).includes(book.id);
+            const chTotal = book.offlineChapters?.length ?? 0;
+            const chRead = (state.bookReadChapters?.[book.id] ?? []).length;
             return (
               <article key={book.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div
@@ -754,42 +967,61 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   <span className="tag" style={{ color: 'var(--brand)' }}>
                     {getSubjectName(book.subjectId)}
                   </span>
-                  {isRead ? (
-                    <span
-                      className="tag"
-                      style={{
-                        color: 'var(--success)',
-                        background: 'color-mix(in srgb, var(--success) 12%, transparent)',
-                      }}
-                    >
-                      <CheckCircle2 size={12} /> Lido ✓
-                    </span>
-                  ) : (
-                    <span className="tag">
-                      {book.type === 'legislacao'
-                        ? 'Lei Seca Oficial'
-                        : book.type === 'manual_oficial'
-                          ? 'Manual Oficial'
-                          : 'Livro Gratuito'}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {chTotal > 0 && (
+                      <span className="tag tabular">
+                        {chRead}/{chTotal} caps
+                      </span>
+                    )}
+                    {isRead ? (
+                      <span
+                        className="tag"
+                        style={{
+                          color: 'var(--success)',
+                          background: 'color-mix(in srgb, var(--success) 12%, transparent)',
+                        }}
+                      >
+                        <CheckCircle2 size={12} /> Lido ✓
+                      </span>
+                    ) : (
+                      <span className="tag">
+                        {book.isCustom
+                          ? 'Meu Livro'
+                          : book.type === 'legislacao'
+                            ? 'Lei Seca Oficial'
+                            : book.type === 'manual_oficial'
+                              ? 'Manual Oficial'
+                              : 'Livro Gratuito'}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <h2 style={{ margin: 0, fontSize: '1.02rem', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <BookMarked size={18} style={{ flexShrink: 0, marginTop: 2 }} color="var(--accent)" />
                   <span>{book.title}</span>
                 </h2>
                 <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600 }}>{book.author}</div>
-                <p style={{ margin: 0, fontSize: '0.86rem' }}>{book.description}</p>
+                <p style={{ margin: 0, fontSize: '0.85rem' }}>{book.description}</p>
                 <div className="explanation-box" style={{ marginTop: 2, fontSize: '0.82rem' }}>
                   <strong>Trecho-chave offline:</strong> “{book.offlineExcerpt}”
                 </div>
                 <div style={{ marginTop: 'auto', paddingTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpenBook(book)}>
-                    <BookOpen size={14} /> Ler Resumo Offline
+                    <BookOpen size={14} /> Ler Offline
                   </button>
-                  <a href={book.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                    <ExternalLink size={14} /> Texto Integral
-                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onToggleFavoriteBook(book.id)}
+                    aria-label="Favoritar livro"
+                  >
+                    <Star size={14} fill={isFav ? 'currentColor' : 'none'} color={isFav ? 'var(--accent)' : 'currentColor'} />
+                  </button>
+                  {book.url && book.url !== '#' && (
+                    <a href={book.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
+                      <ExternalLink size={14} /> Integral
+                    </a>
+                  )}
                   <button type="button" className="btn btn-sm" onClick={() => onToggleReadBook(book.id)}>
                     {isRead ? 'Desmarcar' : 'Concluir'}
                   </button>
@@ -800,7 +1032,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         </div>
       )}
 
-      {/* ABA 3: LABORATÓRIO VISUAL 3D (THREE.JS) */}
+      {/* ABA 3: LABORATÓRIO VISUAL 3D (6 CENAS THREE.JS) */}
       {tab === 'lab3d' && (
         <Suspense
           fallback={

@@ -1,15 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
+interface ThreeHeroSceneProps {
+  /** 10 valores entre 0 e 1 representando o domínio real em cada disciplina do edital */
+  subjectMastery?: number[];
+}
+
 /**
- * Fundo 3D institucional em Three.js para o cartão principal do Painel BCB 2026:
- * - Cofre geométrico dourado/azul (icosaedro + anéis orbitais)
- * - 10 esferas orbitando representando as 10 disciplinas do Edital nº 02/2026
- * - Rede sutil de partículas, parallax por ponteiro, pausa automática fora da tela
- *   e fallback seguro se WebGL não estiver disponível ou reduced-motion estiver ativo.
+ * Constelação 3D institucional em Three.js para o Painel Principal:
+ * - Cofre geométrico cristalino + gaiola dourada + 2 anéis orbitais luminosos
+ * - 10 esferas orbitando com brilho/escala conectados ao domínio real de cada disciplina
+ * - Filamentos dinâmicos conectando o núcleo às disciplinas + starfield com parallax suave
  */
-export const ThreeHeroScene: React.FC = () => {
+export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery = [] }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const masteryRef = useRef<number[]>(subjectMastery);
+  masteryRef.current = subjectMastery;
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
@@ -44,142 +50,184 @@ export const ThreeHeroScene: React.FC = () => {
     camera.position.set(0, 0.4, 7.6);
 
     // Lighting
-    const ambient = new THREE.AmbientLight(0xdbeafe, 0.85);
-    scene.add(ambient);
-
-    const keyLight = new THREE.DirectionalLight(0xf7d16c, 1.5);
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
+    const keyLight = new THREE.DirectionalLight(0xf7d16c, 1.6);
     keyLight.position.set(5, 6, 6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(0x38bdf8, 1.6, 20);
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.9, 22);
     rimLight.position.set(-5, -2, 4);
     scene.add(rimLight);
 
-    // Master group shifted slightly right on wide screens so text on left stays super clean
     const master = new THREE.Group();
     scene.add(master);
 
     const disposables: { dispose: () => void }[] = [];
+    const track = <T extends { dispose: () => void }>(obj: T): T => {
+      disposables.push(obj);
+      return obj;
+    };
 
-    // Central translucent crystal vault
-    const coreGeo = new THREE.IcosahedronGeometry(1.35, 1);
-    const coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1e6091,
-      emissive: 0x0b3b60,
-      emissiveIntensity: 0.45,
-      metalness: 0.35,
-      roughness: 0.25,
-      transparent: true,
-      opacity: 0.55,
-      flatShading: true,
-    });
+    // Inner glowing energy core
+    const innerGeo = track(new THREE.OctahedronGeometry(0.68, 0));
+    const innerMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0xf7d16c,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.7,
+        metalness: 0.65,
+        roughness: 0.2,
+      })
+    );
+    const innerCore = new THREE.Mesh(innerGeo, innerMat);
+    master.add(innerCore);
+
+    // Translucent crystal vault
+    const coreGeo = track(new THREE.IcosahedronGeometry(1.38, 1));
+    const coreMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1e6091,
+        emissive: 0x0b3b60,
+        emissiveIntensity: 0.45,
+        metalness: 0.35,
+        roughness: 0.22,
+        transparent: true,
+        opacity: 0.48,
+        flatShading: true,
+      })
+    );
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     master.add(coreMesh);
-    disposables.push(coreGeo, coreMat);
 
     // Golden wireframe shell
-    const wireGeo = new THREE.IcosahedronGeometry(1.56, 1);
-    const wireMat = new THREE.MeshBasicMaterial({
-      color: 0xf7d16c,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.42,
-    });
+    const wireGeo = track(new THREE.IcosahedronGeometry(1.6, 1));
+    const wireMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xf7d16c,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.44,
+      })
+    );
     const wireMesh = new THREE.Mesh(wireGeo, wireMat);
     master.add(wireMesh);
-    disposables.push(wireGeo, wireMat);
 
     // Two sleek orbital rings
-    const ring1Geo = new THREE.TorusGeometry(2.35, 0.022, 12, 96);
-    const ring1Mat = new THREE.MeshBasicMaterial({
-      color: 0xf7d16c,
-      transparent: true,
-      opacity: 0.5,
-    });
+    const ring1Geo = track(new THREE.TorusGeometry(2.38, 0.022, 12, 96));
+    const ring1Mat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xf7d16c,
+        transparent: true,
+        opacity: 0.52,
+      })
+    );
     const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
     ring1.rotation.x = Math.PI * 0.36;
     ring1.rotation.y = 0.28;
     master.add(ring1);
-    disposables.push(ring1Geo, ring1Mat);
 
-    const ring2Geo = new THREE.TorusGeometry(2.95, 0.016, 12, 96);
-    const ring2Mat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.36,
-    });
+    const ring2Geo = track(new THREE.TorusGeometry(2.98, 0.018, 12, 96));
+    const ring2Mat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.4,
+      })
+    );
     const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
     ring2.rotation.x = -Math.PI * 0.28;
     ring2.rotation.z = 0.4;
     master.add(ring2);
-    disposables.push(ring2Geo, ring2Mat);
 
-    // 10 Discipline orbiting nodes
+    // 10 Discipline orbiting nodes + constellation lines back to center
     const disciplineColors = [
       0x60a5fa, 0x34d399, 0x38bdf8, 0xfbbf24, 0xf472b6,
       0xa78bfa, 0x2dd4bf, 0xfb923c, 0xf7d16c, 0x818cf8,
     ];
-    const nodeGeo = new THREE.SphereGeometry(0.11, 14, 14);
-    disposables.push(nodeGeo);
+    const nodeGeo = track(new THREE.SphereGeometry(0.115, 16, 16));
 
-    const orbitNodes: { mesh: THREE.Mesh; radius: number; speed: number; phase: number; tilt: number }[] = [];
+    const orbitNodes: {
+      mesh: THREE.Mesh;
+      mat: THREE.MeshStandardMaterial;
+      radius: number;
+      speed: number;
+      phase: number;
+      tilt: number;
+      index: number;
+    }[] = [];
+
     disciplineColors.forEach((hex, idx) => {
-      const mat = new THREE.MeshStandardMaterial({
-        color: hex,
-        emissive: hex,
-        emissiveIntensity: 0.5,
-        roughness: 0.2,
-        metalness: 0.4,
-      });
-      disposables.push(mat);
+      const mat = track(
+        new THREE.MeshStandardMaterial({
+          color: hex,
+          emissive: hex,
+          emissiveIntensity: 0.5,
+          roughness: 0.2,
+          metalness: 0.45,
+        })
+      );
       const mesh = new THREE.Mesh(nodeGeo, mat);
       master.add(mesh);
       orbitNodes.push({
         mesh,
-        radius: idx % 2 === 0 ? 2.35 : 2.95,
+        mat,
+        radius: idx % 2 === 0 ? 2.38 : 2.98,
         speed: (idx % 2 === 0 ? 0.32 : -0.22) + idx * 0.015,
         phase: (idx / disciplineColors.length) * Math.PI * 2,
         tilt: idx % 2 === 0 ? 0.55 : -0.45,
+        index: idx,
       });
     });
 
-    // Subtle background starfield particles
-    const particleCount = 110;
+    // Dynamic constellation filaments from center to each orbiting discipline
+    const filamentPositions = new Float32Array(orbitNodes.length * 2 * 3);
+    const filamentGeo = track(new THREE.BufferGeometry());
+    filamentGeo.setAttribute('position', new THREE.BufferAttribute(filamentPositions, 3));
+    const filamentMat = track(
+      new THREE.LineBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.22,
+      })
+    );
+    const filaments = new THREE.LineSegments(filamentGeo, filamentMat);
+    master.add(filaments);
+
+    // Subtle background starfield
+    const particleCount = 130;
     const positions = new Float32Array(particleCount * 3);
     for (let i = 0; i < particleCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 14;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 7;
+      positions[i * 3] = (Math.random() - 0.5) * 14.5;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 7.2;
       positions[i * 3 + 2] = (Math.random() - 0.5) * 6 - 1.5;
     }
-    const starGeo = new THREE.BufferGeometry();
+    const starGeo = track(new THREE.BufferGeometry());
     starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const starMat = new THREE.PointsMaterial({
-      color: 0xe0f2fe,
-      size: 0.055,
-      transparent: true,
-      opacity: 0.55,
-    });
+    const starMat = track(
+      new THREE.PointsMaterial({
+        color: 0xe0f2fe,
+        size: 0.055,
+        transparent: true,
+        opacity: 0.58,
+      })
+    );
     const stars = new THREE.Points(starGeo, starMat);
     scene.add(stars);
-    disposables.push(starGeo, starMat);
 
-    // Resize handling
     const updateSize = () => {
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
-      // Shift 3D composition to the right on wider viewports so hero text stays crisp
-      master.position.x = width > 560 ? 2.2 : 0.85;
-      master.scale.setScalar(width > 560 ? 1.0 : 0.78);
+      master.position.x = width > 560 ? 2.25 : 0.9;
+      master.scale.setScalar(width > 560 ? 1.02 : 0.78);
     };
     updateSize();
 
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
-    // Pause when scrolled out of view
     let isVisible = true;
     const io = new IntersectionObserver(
       (entries) => {
@@ -189,14 +237,13 @@ export const ThreeHeroScene: React.FC = () => {
     );
     io.observe(container);
 
-    // Subtle pointer parallax
     let targetX = 0;
     let targetY = 0;
     const onPointerMove = (e: PointerEvent) => {
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      targetX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.5;
-      targetY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.35;
+      targetX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.52;
+      targetY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.36;
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
@@ -204,14 +251,29 @@ export const ThreeHeroScene: React.FC = () => {
     const clock = new THREE.Clock();
 
     const positionNodes = (t: number) => {
+      const mArr = masteryRef.current;
+      const attr = filamentGeo.getAttribute('position') as THREE.BufferAttribute;
       for (const n of orbitNodes) {
         const angle = n.phase + t * n.speed;
-        n.mesh.position.set(
-          Math.cos(angle) * n.radius,
-          Math.sin(angle) * n.radius * Math.sin(n.tilt),
-          Math.sin(angle) * n.radius * Math.cos(n.tilt)
-        );
+        const x = Math.cos(angle) * n.radius;
+        const y = Math.sin(angle) * n.radius * Math.sin(n.tilt);
+        const z = Math.sin(angle) * n.radius * Math.cos(n.tilt);
+        n.mesh.position.set(x, y, z);
+
+        const mastery = Math.max(0, Math.min(1, mArr[n.index] ?? 0.25));
+        const scale = 0.85 + mastery * 0.75 + Math.sin(t * 2.4 + n.index) * 0.06;
+        n.mesh.scale.setScalar(scale);
+        n.mat.emissiveIntensity = 0.38 + mastery * 0.85;
+
+        const base = n.index * 6;
+        filamentPositions[base] = 0;
+        filamentPositions[base + 1] = 0;
+        filamentPositions[base + 2] = 0;
+        filamentPositions[base + 3] = x;
+        filamentPositions[base + 4] = y;
+        filamentPositions[base + 5] = z;
       }
+      attr.needsUpdate = true;
     };
 
     positionNodes(0);
@@ -223,6 +285,8 @@ export const ThreeHeroScene: React.FC = () => {
         if (!isVisible) return;
         const t = clock.getElapsedTime();
 
+        innerCore.rotation.y = -t * 0.55;
+        innerCore.rotation.x = t * 0.35;
         coreMesh.rotation.y = t * 0.24;
         coreMesh.rotation.x = t * 0.14;
         wireMesh.rotation.y = -t * 0.16;
