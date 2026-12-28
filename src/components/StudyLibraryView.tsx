@@ -26,7 +26,7 @@ import {
 import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
 import { BOOK_RESOURCES, STUDY_ARTICLES } from '../data/studyLibrary';
 import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
-import { VADE_MECUM_LAWS } from '../data/vadeMecum';
+import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
 
 const ThreeVisualLab = lazy(() =>
@@ -1146,8 +1146,30 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   Só mais cobrados
                 </label>
               </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                <strong>{currentLaw.title}</strong> • {filteredArts.length} artigo(s) • Use os botões de marca-texto para grifar e salvar na sua conta.
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                  <strong>{currentLaw.title}</strong> • {filteredArts.length} artigo(s) • Grife e salve na sua conta.
+                </div>
+                <div className="btn-row">
+                  <a href={currentLaw.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
+                    <ExternalLink size={13} /> PDF / Texto Oficial
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onGoToQuestions(currentLaw.subjectId)}
+                  >
+                    Treinar Questões desta Lei
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '0.76rem', color: 'var(--muted)', alignSelf: 'center' }}>PDFs Oficiais (Senado/Planalto):</span>
+                {VADE_MECUM_PDF_LINKS.map((pdf) => (
+                  <a key={pdf.id} href={pdf.url} target="_blank" rel="noopener noreferrer" className="tag" style={{ textDecoration: 'none' }}>
+                    {pdf.title.split('(')[0].trim()} ↗
+                  </a>
+                ))}
               </div>
             </div>
 

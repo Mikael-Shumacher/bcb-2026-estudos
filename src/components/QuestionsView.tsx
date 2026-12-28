@@ -15,6 +15,7 @@ import {
 import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage } from '../data/questionEngine';
+import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { parseImportedQuestions } from '../services/githubSync';
 
 interface QuestionsViewProps {
@@ -40,6 +41,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [topicId, setTopicId] = useState<string>('all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
   const [source, setSource] = useState<'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real'>('all');
+  const [bancaFilter, setBancaFilter] = useState<string>('all');
   const [status, setStatus] = useState<'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites'>('all');
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -50,11 +52,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [revealed, setRevealed] = useState(false);
   const [questionSec, setQuestionSec] = useState(0);
 
-  // Modal de importação / criação
+  // Modal de importação / criação / gerador por lei
   const importDialogRef = useRef<HTMLDialogElement>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [importTab, setImportTab] = useState<'create' | 'bulk'>('create');
+  const [importTab, setImportTab] = useState<'create' | 'law' | 'bulk'>('law');
   const [bulkText, setBulkText] = useState('');
+  const [lawTitleInput, setLawTitleInput] = useState('Lei Estadual nº 6.107/1994 (MA)');
+  const [lawRawText, setLawRawText] = useState('');
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [newStmt, setNewStmt] = useState('');
@@ -95,13 +99,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const queryRes = useMemo(
     () =>
       queryQuestionPage(
-        { subjectId, topicId, difficulty, source, status, search, page: cursor, pageSize: 1 },
+        { subjectId, topicId, difficulty, source, status, banca: bancaFilter, search, page: cursor, pageSize: 1 },
         state.answers,
         state.favorites,
         state.customQuestions,
         contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [subjectId, topicId, difficulty, source, status, bancaFilter, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   const currentQuestion = queryRes.items[0] ?? null;
@@ -291,10 +295,28 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               >
                 <option value="all">Origem: Todo o acervo</option>
                 <option value="prova_real">★ Provas Reais Anteriores (FGV/FCC/Cebraspe)</option>
-                <option value="curada">Curadas Editoriais</option>
+                <option value="curada">Curadas &amp; Vade Mecum</option>
                 <option value="gerada">Motor Paramétrico (21.600)</option>
                 <option value="propria">Minhas Questões</option>
                 <option value="importada">Importadas</option>
+              </select>
+
+              <select
+                className="select"
+                value={bancaFilter}
+                onChange={(e) => {
+                  setBancaFilter(e.target.value);
+                  setCursor(0);
+                }}
+                aria-label="Filtrar por banca examinadora"
+              >
+                <option value="all">Banca: Todas</option>
+                <option value="FCC">FCC (Maranhão / IPREV-MA)</option>
+                <option value="FGV">FGV (IBGE / BCB)</option>
+                <option value="Cebraspe">Cebraspe (INSS / BCB)</option>
+                <option value="Cesgranrio">Cesgranrio (Banco do Brasil)</option>
+                <option value="IBFC">IBFC (IBGE)</option>
+                <option value="Vade Mecum">Lei Seca • Vade Mecum</option>
               </select>
 
               <div style={{ position: 'relative' }}>
@@ -498,6 +520,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
         <div className="dialog-body">
           <div className="tablist-row" role="tablist">
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'law'} onClick={() => setImportTab('law')}>
+              Gerar da Lei (Vade Mecum)
+            </button>
             <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} onClick={() => setImportTab('create')}>
               Criar Questão
             </button>
@@ -506,7 +531,54 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
           </div>
 
-          {importTab === 'create' ? (
+          {importTab === 'law' ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                Cole artigos de qualquer lei ou trecho de PDF do Vade Mecum (ex.: <code>Art. 17. A posse ocorrerá...</code>) e gere questões inéditas e únicas automaticamente:
+              </div>
+              <div className="grid-2">
+                <input
+                  className="input"
+                  placeholder="Nome da Lei (ex.: Lei 6.107/94 MA ou CF/88)"
+                  value={lawTitleInput}
+                  onChange={(e) => setLawTitleInput(e.target.value)}
+                />
+                <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+                  {contestConfig.subjects.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                className="textarea"
+                rows={6}
+                placeholder={'Cole aqui os artigos da lei...\nEx.: Art. 17. A posse ocorrerá no prazo de trinta dias contados da publicação do ato de provimento, prorrogável por igual período.'}
+                value={lawRawText}
+                onChange={(e) => setLawRawText(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const generated = generateQuestionsFromLawText(
+                    lawTitleInput.trim() || 'Lei do Vade Mecum',
+                    lawRawText,
+                    newSubj,
+                    contestConfig.banca
+                  );
+                  if (generated.length === 0) {
+                    setImportFeedback('Cole pelo menos um artigo ou parágrafo com 35+ caracteres.');
+                    return;
+                  }
+                  onAddCustomQuestions(generated);
+                  setLawRawText('');
+                  setImportFeedback(`${generated.length} questão(ões) única(s) gerada(s) da lei e salva(s) no seu banco!`);
+                }}
+              >
+                <Plus size={15} /> Gerar Questões Únicas desta Lei
+              </button>
+            </div>
+          ) : importTab === 'create' ? (
             <form onSubmit={handleCreateQuestion} style={{ display: 'grid', gap: 10 }}>
               <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                 {contestConfig.subjects.map((s) => (

@@ -1,5 +1,14 @@
 import { SubjectId } from '../types';
 
+export interface VadeQuizFact {
+  topicId: string;
+  topicTitle: string;
+  questionStem: string;
+  correct: string;
+  distractors: [string, string, string, string];
+  explanation: string;
+}
+
 export interface VadeArticle {
   id: string;
   number: string;
@@ -7,6 +16,7 @@ export interface VadeArticle {
   text: string;
   highYield?: boolean;
   examTip?: string;
+  quizFact?: VadeQuizFact;
 }
 
 export interface VadeLaw {
@@ -15,64 +25,225 @@ export interface VadeLaw {
   shortTitle: string;
   subjectId: SubjectId;
   contests: string;
+  pdfUrl: string;
   articles: VadeArticle[];
 }
+
+export const VADE_MECUM_PDF_LINKS = [
+  {
+    id: 'pdf-senado-cf88',
+    title: 'Constituição Federal de 1988 (Livro Completo Atualizado — Senado Federal)',
+    source: 'Biblioteca Digital do Senado Federal (Gratuito)',
+    url: 'https://www2.senado.leg.br/bdsf/bitstream/handle/id/962911/CF88_EC141_livro.pdf?sequence=5&isAllowed=y',
+  },
+  {
+    id: 'pdf-planalto-8112',
+    title: 'Lei nº 8.112/1990 (Regime Jurídico Único Federal — Planalto)',
+    source: 'Presidência da República',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm',
+  },
+  {
+    id: 'pdf-alema-6107',
+    title: 'Lei Estadual nº 6.107/1994 (Estatuto dos Servidores do Maranhão)',
+    source: 'Assembleia Legislativa do Maranhão',
+    url: 'https://www.al.ma.leg.br/',
+  },
+  {
+    id: 'pdf-planalto-14133',
+    title: 'Lei nº 14.133/2021 (Nova Lei de Licitações e Contratos)',
+    source: 'Planalto',
+    url: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm',
+  },
+  {
+    id: 'pdf-planalto-cpc',
+    title: 'Código de Processo Civil — Lei nº 13.105/2015',
+    source: 'Planalto',
+    url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm',
+  },
+  {
+    id: 'pdf-planalto-cp',
+    title: 'Código Penal — Decreto-Lei nº 2.848/1940',
+    source: 'Planalto',
+    url: 'https://www.planalto.gov.br/ccivil_03/decreto-lei/del2848compilado.htm',
+  },
+];
 
 export const VADE_MECUM_LAWS: VadeLaw[] = [
   {
     id: 'law-cf88',
-    title: 'Constituição Federal de 1988 — Núcleo Administrativo, Controle & Seguridade',
-    shortTitle: 'CF/88 (Arts. 5º, 37–41, 70–75, 194–204)',
+    title: 'Constituição Federal de 1988 — Direitos, Administração, Controle & Seguridade',
+    shortTitle: 'CF/88 (Arts. 1º–5º, 37–41, 70–75, 194–204)',
     subjectId: 'direito',
     contests: 'Todos os Concursos (IPREV-MA, TJ-MA, IBGE, BCB, INSS)',
+    pdfUrl: 'https://www2.senado.leg.br/bdsf/bitstream/handle/id/962911/CF88_EC141_livro.pdf?sequence=5&isAllowed=y',
     articles: [
+      {
+        id: 'cf-art-1-4',
+        number: 'Arts. 1º a 4º',
+        title: 'Princípios Fundamentais da República (SoCiDiVaPlu)',
+        highYield: true,
+        text: 'Art. 1º Fundamentos: I - soberania; II - cidadania; III - dignidade da pessoa humana; IV - valores sociais do trabalho e da livre iniciativa; V - pluralismo político. Art. 2º São Poderes da União, independentes e harmônicos entre si, o Legislativo, o Executivo e o Judiciário. Art. 3º Objetivos fundamentais: construir sociedade livre, justa e solidária; garantir o desenvolvimento nacional; erradicar a pobreza e a marginalização e reduzir as desigualdades sociais e regionais; promover o bem de todos.',
+        examTip: 'Nunca confunda Fundamentos (art. 1º — substantivos: SoCiDiVaPlu) com Objetivos (art. 3º — verbos no infinitivo: construir, garantir, erradicar, promover).',
+        quizFact: {
+          topicId: 'dir-1',
+          topicTitle: 'CF/88 — Princípios Fundamentais (Arts. 1º a 4º)',
+          questionStem: 'Segundo o art. 1º da Constituição Federal de 1988, constitui um dos FUNDAMENTOS da República Federativa do Brasil (distinto dos objetivos do art. 3º):',
+          correct: 'A dignidade da pessoa humana e os valores sociais do trabalho e da livre iniciativa.',
+          distractors: [
+            'Erradicar a pobreza e a marginalização e reduzir as desigualdades regionais.',
+            'Garantir o desenvolvimento nacional por meio de metas fiscais anuais.',
+            'Construir uma sociedade livre, justa e solidária em cooperação internacional.',
+            'Conceder asilo político e promover a integração econômica latino-americana.',
+          ],
+          explanation: 'Art. 1º (Fundamentos): Soberania, Cidadania, Dignidade da pessoa humana, Valores sociais do trabalho/livre iniciativa e Pluralismo político. Verbos no infinitivo (erradicar, garantir, construir) são Objetivos (art. 3º).',
+        },
+      },
       {
         id: 'cf-art-5',
         number: 'Art. 5º',
-        title: 'Direitos e Garantias Fundamentais (Núcleo)',
+        title: 'Direitos, Garantias Individuais e Remédios Constitucionais',
         highYield: true,
-        text: 'Todos são iguais perante a lei, sem distinção de qualquer natureza, garantindo-se aos brasileiros e aos estrangeiros residentes no País a inviolabilidade do direito à vida, à liberdade, à igualdade, à segurança e à propriedade. XI - a casa é asilo inviolável do indivíduo, ninguém nela podendo penetrar sem consentimento do morador, salvo em caso de flagrante delito ou desastre, ou para prestar socorro, ou, durante o dia, por determinação judicial.',
+        text: 'XI - a casa é asilo inviolável do indivíduo, ninguém nela podendo penetrar sem consentimento do morador, salvo em caso de flagrante delito ou desastre, ou para prestar socorro, ou, durante o dia, por determinação judicial. LXVIII - conceder-se-á habeas corpus sempre que alguém sofrer ou se achar ameaçado de sofrer violência ou coação em sua liberdade de locomoção. LXIX - conceder-se-á mandado de segurança para proteger direito líquido e certo, não amparado por habeas corpus ou habeas data.',
         examTip: 'Ordem judicial para entrar na casa só vale DURANTE O DIA; flagrante, desastre e socorro valem a qualquer hora.',
+        quizFact: {
+          topicId: 'dir-1',
+          topicTitle: 'CF/88 — Art. 5º (Inviolabilidade do Domicílio)',
+          questionStem: 'De acordo com o art. 5º, XI da CF/88, o ingresso em domicílio alheio sem o consentimento do morador é constitucionalmente admitido:',
+          correct: 'A qualquer hora em caso de flagrante delito, desastre ou para prestar socorro, e apenas durante o dia por determinação judicial.',
+          distractors: [
+            'A qualquer hora do dia ou da noite, desde que haja mandado judicial expedido por juiz criminal.',
+            'Exclusivamente durante o dia, mesmo em situações de flagrante delito ou incêndio.',
+            'Mediante autorização do delegado de polícia no período noturno, independentemente de flagrante.',
+            'Apenas em imóveis comerciais, não se aplicando a residências alugadas.',
+          ],
+          explanation: 'Art. 5º, XI: Flagrante, desastre e socorro permitem ingresso a qualquer hora; determinação judicial exige período diurno.',
+        },
       },
       {
         id: 'cf-art-37',
         number: 'Art. 37',
-        title: 'Princípios da Administração Pública (LIMPE)',
+        title: 'Administração Pública (LIMPE), Concurso e Responsabilidade (§ 6º)',
         highYield: true,
-        text: 'A administração pública direta e indireta de qualquer dos Poderes da União, dos Estados, do Distrito Federal e dos Municípios obedecerá aos princípios de legalidade, impessoalidade, moralidade, publicidade e eficiência. III - o prazo de validade do concurso público será de até dois anos, prorrogável uma vez, por igual período. § 6º As pessoas jurídicas de direito público e as de direito privado prestadoras de serviços públicos responderão pelos danos que seus agentes, nessa qualidade, causarem a terceiros, assegurado o direito de regresso contra o responsável nos casos de dolo ou culpa.',
+        text: 'Caput: Princípios da legalidade, impessoalidade, moralidade, publicidade e eficiência. III - o prazo de validade do concurso público será de até dois anos, prorrogável uma vez, por igual período. § 6º As pessoas jurídicas de direito público e as de direito privado prestadoras de serviços públicos responderão pelos danos que seus agentes, nessa qualidade, causarem a terceiros, assegurado o direito de regresso contra o responsável nos casos de dolo ou culpa.',
         examTip: 'Responsabilidade do Estado é OBJETIVA; ação de regresso contra o servidor exige DOLO ou CULPA.',
+        quizFact: {
+          topicId: 'dir-2',
+          topicTitle: 'CF/88 — Art. 37 (Validade de Concurso e § 6º)',
+          questionStem: 'Nos termos do art. 37, III e § 6º da Constituição Federal de 1988, sobre validade de concurso público e responsabilidade civil do Estado:',
+          correct: 'O concurso vale por até 2 anos, prorrogável uma vez por igual período; o Estado responde objetivamente perante terceiros, com regresso contra o agente em caso de dolo ou culpa.',
+          distractors: [
+            'O concurso vale por 4 anos improrrogáveis; a responsabilidade do Estado depende de comprovação de dolo do servidor.',
+            'O concurso vale por até 2 anos, prorrogável indefinidamente; o agente responde objetivamente na ação de regresso.',
+            'A responsabilidade objetiva alcança apenas autarquias, excluindo concessionárias de serviços públicos.',
+            'A prorrogação do concurso é obrigatória sempre que houver cargos vagos no órgão.',
+          ],
+          explanation: 'Art. 37, III: até 2 anos, prorrogável 1x por igual período (ato discricionário). § 6º: responsabilidade objetiva do Estado e subjetiva (dolo/culpa) do agente no regresso.',
+        },
+      },
+      {
+        id: 'cf-art-37-acum',
+        number: 'Art. 37, XVI e XVII',
+        title: 'Acumulação Remunerada de Cargos Públicos',
+        highYield: true,
+        text: 'É vedada a acumulação remunerada de cargos públicos, exceto, quando houver compatibilidade de horários: a) a de dois cargos de professor; b) a de um cargo de professor com outro técnico ou científico; c) a de dois cargos ou empregos privativos de profissionais de saúde, com profissões regulamentadas.',
+        examTip: 'Não existe exceção para dois cargos meramente administrativos de nível médio!',
+        quizFact: {
+          topicId: 'dir-2',
+          topicTitle: 'CF/88 — Acumulação de Cargos (Art. 37, XVI)',
+          questionStem: 'Conforme o art. 37, XVI da CF/88, havendo compatibilidade de horários, é lícita a acumulação remunerada de:',
+          correct: 'Um cargo de professor com outro cargo técnico ou científico, ou dois cargos privativos de profissionais de saúde com profissões regulamentadas.',
+          distractors: [
+            'Dois cargos técnico-administrativos de nível médio em órgãos estaduais distintos.',
+            'Três cargos de professor, desde que a soma das jornadas não ultrapasse 60 horas.',
+            'Um cargo de técnico previdenciário com um cargo de escriturário bancário em banco público.',
+            'Qualquer cargo efetivo com emprego em empresa pública sem necessidade de compatibilidade de horários.',
+          ],
+          explanation: 'Art. 37, XVI: apenas 2 professores, 1 professor + 1 técnico/científico, ou 2 profissionais de saúde regulamentados, sempre com compatibilidade de horários.',
+        },
       },
       {
         id: 'cf-art-40',
         number: 'Art. 40',
-        title: 'Regime Próprio de Previdência Social (RPPS)',
+        title: 'Regime Próprio de Previdência Social (RPPS — EC 103/2019)',
         highYield: true,
-        text: 'O regime próprio de previdência social dos servidores titulares de cargos efetivos terá caráter contributivo e solidário, mediante contribuição do respectivo ente federativo, de servidores ativos, de aposentados e de pensionistas, observados critérios que preservem o equilíbrio financeiro e atuarial.',
-        examTip: 'Essencial para IPREV-MA: é vedada a contagem de tempo de contribuição fictício.',
+        text: 'O regime próprio de previdência social dos servidores titulares de cargos efetivos terá caráter contributivo e solidário, mediante contribuição do respectivo ente federativo, de servidores ativos, de aposentados e de pensionistas, observados critérios que preservem o equilíbrio financeiro e atuarial. § 10. A lei não poderá estabelecer qualquer forma de contagem de tempo de contribuição fictício.',
+        examTip: 'Essencial para IPREV-MA: é vedada a contagem de tempo fictício e a filiação de ocupantes exclusivamente de cargo em comissão (que vão para o RGPS).',
+        quizFact: {
+          topicId: 'prev-2',
+          topicTitle: 'CF/88 — Art. 40 (RPPS)',
+          questionStem: 'De acordo com o art. 40 da CF/88, o Regime Próprio de Previdência Social (RPPS):',
+          correct: 'Aplica-se aos servidores titulares de cargos efetivos, possui caráter contributivo e solidário e veda a contagem de tempo de contribuição fictício.',
+          distractors: [
+            'Abrange obrigatoriamente os ocupantes exclusivamente de cargos em comissão e os empregados celetistas.',
+            'Dispensa a contribuição de servidores inativos e pensionistas em qualquer faixa salarial.',
+            'Permite a contagem em dobro de férias não gozadas como tempo fictício para aposentadoria.',
+            'É facultativo para os servidores efetivos da União, Estados e Municípios.',
+          ],
+          explanation: 'Art. 40 da CF/88: RPPS é exclusivo de titulares de cargos efetivos (caráter contributivo/solidário) e proíbe tempo fictício (§ 10). Comissionados puros e temporários filiam-se ao RGPS.',
+        },
       },
       {
         id: 'cf-art-71',
         number: 'Art. 71',
-        title: 'Controle Externo e Tribunais de Contas',
+        title: 'Controle Externo e Tribunais de Contas (TCE-MA / TCU)',
         highYield: true,
         text: 'O controle externo, a cargo do Congresso Nacional, será exercido com o auxílio do Tribunal de Contas da União, ao qual compete: I - apreciar as contas prestadas anualmente pelo Presidente da República, mediante parecer prévio; II - julgar as contas dos administradores e demais responsáveis por dinheiros, bens e valores públicos.',
         examTip: 'Contas do Chefe do Executivo = PARECER PRÉVIO; contas dos demais gestores = JULGAMENTO pelo TCE/TCU.',
+        quizFact: {
+          topicId: 'ce-1',
+          topicTitle: 'CF/88 — Art. 71 (Tribunais de Contas)',
+          questionStem: 'No exercício do controle externo previsto no art. 71 da CF/88 (aplicável por simetria ao TCE-MA), compete ao Tribunal de Contas:',
+          correct: 'Emitir parecer prévio sobre as contas anuais do Chefe do Executivo e julgar diretamente as contas dos demais administradores de recursos públicos.',
+          distractors: [
+            'Julgar em definitivo as contas do Governador, dispensando apreciação pela Assembleia Legislativa.',
+            'Emitir apenas parecer opinativo para todos os ordenadores de despesa, sem poder sancionador.',
+            'Substituir o Poder Judiciário na decretação de prisão preventiva de gestores municipais.',
+            'Aprovar previamente o orçamento estadual antes do envio da LOA pelo Executivo.',
+          ],
+          explanation: 'Art. 71, I e II CF/88: Chefe do Executivo recebe parecer prévio (julgamento político cabe ao Legislativo); demais administradores têm suas contas julgadas pelo Tribunal de Contas.',
+        },
       },
       {
         id: 'cf-art-194',
         number: 'Art. 194',
         title: 'Seguridade Social — Conceito e Princípios',
         highYield: true,
-        text: 'A seguridade social compreende um conjunto integrado de ações de iniciativa dos Poderes Públicos e da sociedade, destinadas a assegurar os direitos relativos à saúde, à previdência e à assistência social. Princípios: universalidade da cobertura e do atendimento; uniformidade e equivalência dos benefícios urbanos e rurais; seletividade e distributividade; irredutibilidade do valor dos benefícios; equidade no custeio; diversidade da base de financiamento; caráter democrático e descentralizado (gestão quadripartite).',
+        text: 'A seguridade social compreende saúde, previdência e assistência social. Parágrafo único. Compete ao Poder Público organizar a seguridade social com base nos seguintes objetivos: I - universalidade da cobertura e do atendimento; II - uniformidade e equivalência dos benefícios e serviços às populações urbanas e rurais; III - seletividade e distributividade; IV - irredutibilidade do valor dos benefícios; V - equidade na forma de participação no custeio; VI - diversidade da base de financiamento; VII - caráter democrático e descentralizado da administração, mediante gestão quadripartite.',
         examTip: 'Gestão quadripartite: trabalhadores, empregadores, aposentados e Governo.',
+        quizFact: {
+          topicId: 'prev-1',
+          topicTitle: 'CF/88 — Art. 194 (Princípios da Seguridade)',
+          questionStem: 'Conforme o art. 194, parágrafo único da CF/88, o caráter democrático e descentralizado da administração da Seguridade Social realiza-se mediante gestão quadripartite com participação de:',
+          correct: 'Trabalhadores, empregadores, aposentados e Governo nos órgãos colegiados.',
+          distractors: [
+            'União, Estados, Distrito Federal e Municípios exclusivamente.',
+            'Poder Executivo, Poder Legislativo, Poder Judiciário e Ministério Público.',
+            'Sindicatos patronais, bancos públicos, seguradoras privadas e Receita Federal.',
+            'Apenas servidores públicos concursados do INSS e dos RPPS estaduais.',
+          ],
+          explanation: 'Art. 194, VII CF/88: gestão quadripartite = trabalhadores, empregadores, aposentados e Governo.',
+        },
       },
       {
         id: 'cf-art-195-6',
         number: 'Art. 195, § 6º',
         title: 'Anterioridade Nonagesimal (Noventena)',
         highYield: true,
-        text: 'As contribuições sociais de que trata este artigo só poderão ser exigidas após decorridos noventa dias da data da publicação da lei que as houver instituído ou modificado, não se lhes aplicando o disposto no art. 150, III, "b" (anterioridade de exercício).',
-        examTip: 'Cai direto em FCC e Cebraspe: contribuições sociais NÃO esperam 1º de janeiro — apenas 90 dias!',
+        text: 'As contribuições sociais de que trata este artigo só poderão ser exigidas após decorridos noventa dias da data da publicação da lei que as houver instituído ou modificado, não se lhes aplicando o disposto no art. 150, III, "b".',
+        examTip: 'Contribuições sociais NÃO seguem a anterioridade anual (exercício seguinte) — apenas 90 dias!',
+        quizFact: {
+          topicId: 'prev-1',
+          topicTitle: 'CF/88 — Art. 195, § 6º (Noventena)',
+          questionStem: 'Lei federal publicada em 10 de outubro majora a alíquota de contribuição social para a Seguridade Social. Segundo o art. 195, § 6º da CF/88, a nova alíquota poderá ser exigida:',
+          correct: 'Após decorridos 90 dias da data da publicação da lei, não se aplicando a anterioridade anual.',
+          distractors: [
+            'Imediatamente na data da publicação, por exceção constitucional absoluta.',
+            'Somente em 1º de janeiro do exercício financeiro seguinte, mesmo se já passados 90 dias.',
+            'Apenas após 180 dias da publicação da lei no Diário Oficial.',
+            'Somente após aprovação por referendo popular e autorização do Senado.',
+          ],
+          explanation: 'Art. 195, § 6º CF/88: contribuições da seguridade social sujeitam-se exclusivamente à anterioridade nonagesimal (90 dias).',
+        },
       },
     ],
   },
@@ -82,14 +253,23 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
     shortTitle: 'Lei 6.107/94 (Estatuto MA)',
     subjectId: 'direito',
     contests: 'IPREV-MA, TJ-MA, MP-MA, DETRAN-MA, SEDUC-MA',
+    pdfUrl: 'https://www.al.ma.leg.br/',
     articles: [
       {
         id: 'ma-art-7',
         number: 'Art. 7º',
-        title: 'Formas de Provimento',
+        title: 'Formas de Provimento (Maranhão)',
         highYield: true,
         text: 'São formas de provimento de cargo público: I - nomeação; II - promoção; III - readaptação; IV - reversão; V - aproveitamento; VI - reintegração; VII - recondução.',
-        examTip: 'Atenção: transferência e ascensão foram declaradas inconstitucionais pelo STF.',
+        examTip: 'Transferência e ascensão foram declaradas inconstitucionais pelo STF.',
+        quizFact: {
+          topicId: 'dir-ma-6107',
+          topicTitle: 'Lei 6.107/94 (MA) — Formas de Provimento',
+          questionStem: 'Nos termos da Lei Estadual nº 6.107/1994 (MA), o retorno do servidor estável ao cargo anteriormente ocupado em decorrência de inabilitação em estágio probatório relativo a outro cargo ou reintegração do anterior ocupante denomina-se:',
+          correct: 'Recondução.',
+          distractors: ['Reversão.', 'Reintegração.', 'Readaptação.', 'Aproveitamento.'],
+          explanation: 'Recondução é o retorno do servidor estável ao cargo anterior. Reintegração decorre de invalidação de demissão; Reversão é o retorno do aposentado.',
+        },
       },
       {
         id: 'ma-art-17',
@@ -97,22 +277,166 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         title: 'Prazo da Posse no Maranhão',
         highYield: true,
         text: 'A posse ocorrerá no prazo de trinta dias contados da publicação do ato de provimento, prorrogável por igual período, a requerimento do interessado. Se a posse não se der no prazo, o ato de provimento será tornado sem efeito.',
-        examTip: 'Pegadinha FCC: na Lei 6.107/94 (MA), a posse de 30 dias É PRORROGÁVEL por mais 30 dias!',
+        examTip: 'Diferente da Lei Federal 8.112/90, na Lei 6.107/94 (MA) a posse de 30 dias É PRORROGÁVEL por mais 30 dias!',
+        quizFact: {
+          topicId: 'dir-ma-6107',
+          topicTitle: 'Lei 6.107/94 (MA) — Prazo da Posse',
+          questionStem: 'De acordo com o art. 17 da Lei Estadual nº 6.107/1994 (Maranhão), a posse deverá ocorrer no prazo de:',
+          correct: '30 dias contados da publicação do ato de provimento, prorrogável por igual período a requerimento do interessado.',
+          distractors: [
+            '15 dias improrrogáveis contados da homologação do resultado final.',
+            '30 dias improrrogáveis, sem qualquer possibilidade de prorrogação.',
+            '45 dias contados da entrada em exercício no órgão.',
+            '60 dias contados da nomeação, independentemente de requerimento.',
+          ],
+          explanation: 'Art. 17 da Lei 6.107/94 (MA): 30 dias prorrogáveis por mais 30 dias mediante requerimento do interessado.',
+        },
       },
       {
         id: 'ma-art-18',
         number: 'Art. 18',
-        title: 'Prazo para Entrar em Exercício',
+        title: 'Prazo para Entrar em Exercício (MA)',
         highYield: true,
         text: 'É de quinze dias o prazo para o servidor empossado em cargo público entrar em exercício, contados da data da posse. O servidor que não entrar em exercício no prazo será exonerado do cargo.',
-        examTip: 'Não tomou posse = ato sem efeito. Tomou posse e não entrou em exercício = EXONERAÇÃO.',
+        examTip: 'Não tomou posse = ato tornado sem efeito. Tomou posse e não entrou em exercício = EXONERAÇÃO.',
+        quizFact: {
+          topicId: 'dir-ma-6107',
+          topicTitle: 'Lei 6.107/94 (MA) — Exercício e Exoneração',
+          questionStem: 'Candidato aprovado no IPREV-MA assinou o termo de posse, mas deixou transcorrer os 15 dias sem entrar em exercício. Pela Lei nº 6.107/1994, a consequência jurídica será:',
+          correct: 'A exoneração de ofício do cargo público.',
+          distractors: [
+            'A demissão a bem do serviço público mediante PAD.',
+            'A suspensão preventiva por 30 dias.',
+            'A recondução imediata ao final da lista de aprovados.',
+            'A anulação do concurso público.',
+          ],
+          explanation: 'Art. 18 da Lei 6.107/94: após a posse, o prazo para exercício é de 15 dias; o não comparecimento gera exoneração (não é demissão, pois não há infração disciplinar).',
+        },
       },
       {
         id: 'ma-art-142',
         number: 'Arts. 142–150',
         title: 'Penalidades Disciplinares (MA)',
-        highYield: false,
+        highYield: true,
         text: 'São penalidades disciplinares: I - advertência; II - suspensão (não excederá 90 dias); III - demissão; IV - cassação de aposentadoria ou disponibilidade; V - destituição de cargo em comissão.',
+        examTip: 'A sindicância pode resultar em arquivamento, advertência, suspensão de até 30 dias ou instauração de PAD.',
+        quizFact: {
+          topicId: 'dir-ma-6107',
+          topicTitle: 'Lei 6.107/94 (MA) — Penalidades Disciplinares',
+          questionStem: 'No regime disciplinar da Lei Estadual nº 6.107/1994 (MA), a penalidade de suspensão não poderá exceder:',
+          correct: '90 dias (podendo a sindicância aplicar diretamente suspensão de até 30 dias).',
+          distractors: [
+            '30 dias em qualquer procedimento administrativo.',
+            '120 dias, vedada a conversão em multa.',
+            '180 dias, prorrogáveis por igual período.',
+            '15 dias, cabendo apenas ao Governador aplicá-la.',
+          ],
+          explanation: 'Na Lei 6.107/94 (e na 8.112/90), a suspensão máxima é de 90 dias; em sindicância, o teto é de 30 dias.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'law-8112',
+    title: 'Lei nº 8.112/1990 — Regime Jurídico Único Federal',
+    shortTitle: 'Lei 8.112/90 (Servidores Federais)',
+    subjectId: 'direito',
+    contests: 'BCB, INSS, IBGE (Ética/Disciplinar)',
+    pdfUrl: 'https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm',
+    articles: [
+      {
+        id: 'l8112-art-142',
+        number: 'Art. 142',
+        title: 'Prescrição da Ação Disciplinar',
+        highYield: true,
+        text: 'A ação disciplinar prescreverá: I - em 5 (cinco) anos, quanto às infrações puníveis com demissão, cassação de aposentadoria ou disponibilidade e destituição de cargo em comissão; II - em 2 (dois) anos, quanto à suspensão; III - em 180 (cento e oitenta) dias, quanto à advertência.',
+        examTip: 'O prazo de prescrição começa a correr da data em que o fato se tornou conhecido (não da data da prática)!',
+        quizFact: {
+          topicId: 'dir-4',
+          topicTitle: 'Lei nº 8.112/90 — Prescrição Disciplinar (Art. 142)',
+          questionStem: 'Nos termos do art. 142 da Lei nº 8.112/1990, os prazos de prescrição da ação disciplinar para demissão, suspensão e advertência são, respectivamente:',
+          correct: '5 anos, 2 anos e 180 dias, contados da data em que o fato se tornou conhecido.',
+          distractors: [
+            '5 anos, 3 anos e 1 ano, contados da data da ocorrência do fato.',
+            '10 anos, 5 anos e 2 anos, contados da instauração do PAD.',
+            '2 anos, 1 ano e 90 dias, contados da posse do servidor.',
+            '5 anos para todas as penalidades disciplinares sem distinção.',
+          ],
+          explanation: 'Art. 142 da Lei 8.112/90: Demissão/cassação = 5 anos; Suspensão = 2 anos; Advertência = 180 dias, contados do conhecimento do fato.',
+        },
+      },
+      {
+        id: 'l8112-art-97',
+        number: 'Art. 97',
+        title: 'Ausências Justificadas sem Prejuízo',
+        highYield: true,
+        text: 'Sem qualquer prejuízo, poderá o servidor ausentar-se do serviço: I - por 1 (um) dia, para doação de sangue; II - pelo período comprovadamente necessário para alistamento ou recadastramento eleitoral, limitado a 2 (dois) dias; III - por 8 (oito) dias consecutivos em razão de: a) casamento; b) falecimento do cônjuge, companheiro, pais, madrasta ou padrasto, filhos, enteados, menor sob guarda ou tutela e irmãos.',
+        examTip: '1 dia (sangue), até 2 dias (eleitor), 8 dias consecutivos (gala/casamento ou nojo/falecimento).',
+        quizFact: {
+          topicId: 'dir-4',
+          topicTitle: 'Lei nº 8.112/90 — Art. 97 (Concessões)',
+          questionStem: 'Segundo o art. 97 da Lei nº 8.112/1990, o servidor federal pode ausentar-se sem prejuízo da remuneração por:',
+          correct: '1 dia para doação de sangue e 8 dias consecutivos em razão de casamento ou falecimento de cônjuge, pais, filhos ou irmãos.',
+          distractors: [
+            '3 dias para doação de sangue e 5 dias para casamento.',
+            '5 dias consecutivos para falecimento de qualquer primo ou tio.',
+            '15 dias para casamento (licença-gala) e 3 dias para doação de sangue.',
+            '2 dias para doação de sangue e 10 dias úteis para falecimento de genitor.',
+          ],
+          explanation: 'Art. 97 da Lei 8.112/90: 1 dia (sangue), até 2 dias (alistamento eleitoral) e 8 dias consecutivos (casamento ou falecimento dos familiares listados).',
+        },
+      },
+    ],
+  },
+  {
+    id: 'law-prev-8213',
+    title: 'Leis nº 8.212/91 e nº 8.213/91 — Custeio e Benefícios Previdenciários',
+    shortTitle: 'Leis 8.212 & 8.213/91 (Previdenciário)',
+    subjectId: 'previdenciario',
+    contests: 'IPREV-MA, INSS',
+    pdfUrl: 'https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm',
+    articles: [
+      {
+        id: 'l8213-art-16',
+        number: 'Art. 16 (Lei 8.213/91)',
+        title: 'Dependentes no RGPS e Ordem de Preferência',
+        highYield: true,
+        text: 'São beneficiários do RGPS, na condição de dependentes do segurado: I - o cônjuge, a companheira, o companheiro e o filho não emancipado, de qualquer condição, menor de 21 anos ou inválido ou que tenha deficiência intelectual/mental/grave; II - os pais; III - o irmão não emancipado, menor de 21 anos ou inválido/deficiente. § 1º A existência de dependente de qualquer das classes exclui do direito às prestações os das classes seguintes.',
+        examTip: 'Classe I tem dependência econômica PRESUMIDA; Classes II (pais) e III (irmãos) precisam comprovar dependência econômica!',
+        quizFact: {
+          topicId: 'prev-3',
+          topicTitle: 'Lei 8.213/91 — Classes de Dependentes (Art. 16)',
+          questionStem: 'Nos termos do art. 16 da Lei nº 8.213/1991, quanto aos dependentes no RGPS e à presunção de dependência econômica:',
+          correct: 'Os dependentes da Classe I (cônjuge, companheiro e filho menor de 21 ou inválido) têm dependência econômica presumida e excluem os das classes seguintes.',
+          distractors: [
+            'Os pais concorrem em igualdade de condições com o cônjuge e os filhos menores.',
+            'O filho maior de 18 anos universitário mantém a qualidade de dependente até os 24 anos no RGPS.',
+            'Os irmãos menores de 21 anos possuem dependência econômica presumida por lei.',
+            'O enteado não pode ser equiparado a filho em nenhuma hipótese previdenciária.',
+          ],
+          explanation: 'Art. 16 da Lei 8.213/91: Classe I (dependência presumida) exclui Classes II e III (que exigem comprovação). No RGPS não há prorrogação até 24 anos para universitário!',
+        },
+      },
+      {
+        id: 'l8213-art-25-26',
+        number: 'Arts. 25 e 26 (Lei 8.213/91)',
+        title: 'Prazos de Carência e Isenções',
+        highYield: true,
+        text: 'Art. 25. A concessão das prestações pecuniárias do RGPS depende dos seguintes períodos de carência: I - auxílio-doença e aposentadoria por invalidez: 12 contribuições mensais; II - aposentadoria por idade/tempo/especial: 180 contribuições mensais; III - salário-maternidade (contribuinte individual/facultativa/segurada especial): 10 contribuições mensais. Art. 26. Independe de carência: I - pensão por morte, salário-família e auxílio-acidente.',
+        examTip: 'Salário-maternidade para empregada, trabalhadora avulsa e doméstica INDEPENDE de carência!',
+        quizFact: {
+          topicId: 'prev-3',
+          topicTitle: 'Lei 8.213/91 — Carência (Arts. 25 e 26)',
+          questionStem: 'Segundo os arts. 25 e 26 da Lei nº 8.213/1991, assinale a afirmativa correta sobre carência no RGPS:',
+          correct: 'Pensão por morte, salário-família e auxílio-acidente independem de carência, enquanto o auxílio por incapacidade temporária comum exige 12 contribuições mensais.',
+          distractors: [
+            'A pensão por morte exige carência mínima de 18 contribuições mensais em qualquer caso.',
+            'A empregada com carteira assinada precisa cumprir 10 meses de carência para receber salário-maternidade.',
+            'A aposentadoria programada exige 120 contribuições mensais de carência.',
+            'O auxílio-acidente exige 24 contribuições mensais antes do acidente de trabalho.',
+          ],
+          explanation: 'Art. 26, I: Pensão por morte, salário-família e auxílio-acidente = 0 carência. Auxílio-doença comum = 12 meses. Salário-maternidade de empregada/doméstica/avulsa = 0 carência (10 meses só para CI/facultativa).',
+        },
       },
     ],
   },
@@ -122,6 +446,7 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
     shortTitle: 'Lei 5.534/68 + Ética IBGE',
     subjectId: 'ibge_tecnicos',
     contests: 'IBGE (APM, ACS, ACM, Recenseador, Técnico)',
+    pdfUrl: 'https://www.planalto.gov.br/ccivil_03/leis/l5534.htm',
     articles: [
       {
         id: 'ibge-art-1',
@@ -130,6 +455,19 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         highYield: true,
         text: 'Toda pessoa natural ou jurídica de direito público ou privado que esteja sob a jurisdição da lei brasileira é obrigada a prestar as informações solicitadas pelo IBGE para a execução do Plano Nacional de Estatísticas. Parágrafo único: As informações prestadas terão caráter sigiloso, serão usadas exclusivamente para fins estatísticos, e não poderão ser objeto de certidão, nem, em hipótese alguma, servirão de prova em processo administrativo, fiscal ou judicial.',
         examTip: 'Cai em todas as provas do IBGE: resposta obrigatória + sigilo absoluto (não serve como prova fiscal/judicial).',
+        quizFact: {
+          topicId: 'ibge-3',
+          topicTitle: 'Lei nº 5.534/68 — Sigilo Estatístico',
+          questionStem: 'Com base na Lei nº 5.534/1968, acerca das informações coletadas pelo IBGE em suas pesquisas estatísticas:',
+          correct: 'A prestação é obrigatória, tem sigilo absoluto e jamais pode servir de prova em processo fiscal, administrativo ou judicial.',
+          distractors: [
+            'A resposta é facultativa para pessoas físicas e obrigatória apenas para empresas.',
+            'Os dados podem ser cedidos à Receita Federal para lançamento de tributos.',
+            'As informações individuais podem ser objeto de certidão mediante pagamento de taxa.',
+            'O sigilo expira automaticamente após a publicação do Censo Demográfico.',
+          ],
+          explanation: 'Art. 1º e parágrafo único da Lei nº 5.534/1968: obrigatoriedade + sigilo exclusivo para fins estatísticos.',
+        },
       },
       {
         id: 'ibge-etica-1',
@@ -138,6 +476,19 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         highYield: true,
         text: 'A dignidade, o decoro, o zelo, a eficácia e a consciência dos princípios morais são primados maiores que devem nortear o servidor público no IBGE, seja no exercício do cargo ou função, ou fora dele, já que refletirá o exercício da vocação do próprio poder estatal.',
         examTip: 'Aplica-se inclusive aos contratados temporários (APM/Recenseador).',
+        quizFact: {
+          topicId: 'ibge-3',
+          topicTitle: 'Código de Ética do IBGE — Alcance',
+          questionStem: 'Segundo o Código de Ética Profissional do Servidor Público do IBGE, os deveres éticos de dignidade, decoro e zelo:',
+          correct: 'Norteiam o servidor no exercício do cargo ou função e também fora dele, alcançando servidores efetivos e temporários.',
+          distractors: [
+            'Restringem-se ao horário de expediente dentro do Posto de Coleta.',
+            'Não se aplicam aos contratados temporários (APM e Recenseador).',
+            'São meras recomendações facultativas sem previsão de comissão apuradora.',
+            'Permitem ao agente priorizar interesses partidários locais durante a coleta.',
+          ],
+          explanation: 'Seção I do Código de Ética do IBGE: aplica-se no exercício do cargo ou fora dele e abrange efetivos e temporários.',
+        },
       },
       {
         id: 'ibge-etica-com',
@@ -145,23 +496,50 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         title: 'Comissão de Ética — Penalidade de Censura',
         highYield: true,
         text: 'À Comissão de Ética incumbe orientar e aconselhar sobre a ética profissional do servidor, e aplicar a penalidade de censura, fundamentada em parecer por todos assinado.',
+        quizFact: {
+          topicId: 'ibge-3',
+          topicTitle: 'Código de Ética do IBGE — Comissão de Ética',
+          questionStem: 'De acordo com o Código de Ética do IBGE, a penalidade aplicável pela Comissão de Ética ao servidor infrator é a de:',
+          correct: 'Censura, mediante parecer fundamentado assinado por todos os integrantes da Comissão.',
+          distractors: [
+            'Demissão imediata sem processo administrativo.',
+            'Suspensão de até 90 dias sem remuneração.',
+            'Multa pecuniária descontada em folha de pagamento.',
+            'Cassação de direitos políticos por 4 anos.',
+          ],
+          explanation: 'A Comissão de Ética do IBGE aplica exclusivamente a penalidade de censura (penalidades de suspensão/demissão seguem rito da Lei 8.112/90 pela autoridade competente).',
+        },
       },
     ],
   },
   {
     id: 'law-cp-adm',
-    title: 'Código Penal — Crimes contra a Administração Pública',
+    title: 'Código Penal — Crimes contra a Administração Pública (Arts. 312–327)',
     shortTitle: 'CP (Arts. 312–327)',
     subjectId: 'penal_processual',
     contests: 'TJ-MA, MP-MA, Tribunais, Polícias',
+    pdfUrl: 'https://www.planalto.gov.br/ccivil_03/decreto-lei/del2848compilado.htm',
     articles: [
       {
         id: 'cp-312',
         number: 'Art. 312',
         title: 'Peculato (Apropriação, Desvio e Culposo)',
         highYield: true,
-        text: 'Apropriar-se o funcionário público de dinheiro, valor ou qualquer outro bem móvel, público ou particular, de que tem a posse em razão do cargo, ou desviá-lo, em proveito próprio ou alheio: Pena - reclusão, de 2 a 12 anos, e multa. § 2º Se o funcionário concorre culposamente para o crime de outrem: detenção de 3 meses a 1 ano (a reparação do dano antes da sentença irrecorrível extingue a punibilidade).',
-        examTip: 'Peculato culposo: reparou o dano ANTES da sentença = extingue punibilidade; APÓS = reduz pena pela metade.',
+        text: 'Apropriar-se o funcionário público de dinheiro, valor ou qualquer outro bem móvel, público ou particular, de que tem a posse em razão do cargo, ou desviá-lo, em proveito próprio ou alheio: Pena - reclusão, de 2 a 12 anos, e multa. § 2º Se o funcionário concorre culposamente para o crime de outrem: detenção de 3 meses a 1 ano. § 3º A reparação do dano, se precede à sentença irrecorrível, extingue a punibilidade; se lhe é posterior, reduz de metade a pena imposta.',
+        examTip: 'Peculato culposo: reparou o dano ANTES da sentença irrecorrível = extingue punibilidade; APÓS = reduz pena pela metade.',
+        quizFact: {
+          topicId: 'pcp-1',
+          topicTitle: 'Código Penal — Art. 312, § 3º (Peculato Culposo)',
+          questionStem: 'No peculato culposo (art. 312, § 2º e § 3º do CP), se o funcionário público reparar integralmente o dano ANTES da sentença irrecorrível:',
+          correct: 'Extingue-se a punibilidade; se a reparação for posterior à sentença irrecorrível, reduz-se de metade a pena imposta.',
+          distractors: [
+            'A pena é reduzida de um terço, sem extinguir a punibilidade.',
+            'Não há qualquer benefício penal nos crimes contra a Administração Pública.',
+            'O fato converte-se automaticamente em prevaricação.',
+            'Extingue-se a punibilidade tanto no peculato doloso quanto no culposo.',
+          ],
+          explanation: 'Art. 312, § 3º do CP (exclusivo do peculato culposo): antes da sentença irrecorrível = extingue a punibilidade; depois = reduz metade da pena.',
+        },
       },
       {
         id: 'cp-316',
@@ -170,6 +548,19 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         highYield: true,
         text: 'Exigir, para si ou para outrem, direta ou indiretamente, ainda que fora da função ou antes de assumi-la, mas em razão dela, vantagem indevida: Pena - reclusão, de 2 a 12 anos, e multa.',
         examTip: 'Verbo-chave: EXIGIR. É crime formal (consuma-se com a simples exigência).',
+        quizFact: {
+          topicId: 'pcp-1',
+          topicTitle: 'Código Penal — Art. 316 (Concussão)',
+          questionStem: 'Servidor público que EXIGE vantagem indevida de cidadão em razão da função pública pratica o crime de:',
+          correct: 'Concussão (art. 316 do CP), crime formal que se consuma com a simples exigência.',
+          distractors: [
+            'Corrupção passiva (art. 317 do CP), pois houve solicitação.',
+            'Prevaricação (art. 319 do CP), por sentimento pessoal.',
+            'Peculato-desvio (art. 312 do CP).',
+            'Advocacia administrativa (art. 321 do CP).',
+          ],
+          explanation: 'Concussão (art. 316 CP) = EXIGIR vantagem indevida (imposição/constrangimento).',
+        },
       },
       {
         id: 'cp-317',
@@ -178,6 +569,19 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         highYield: true,
         text: 'Solicitar ou receber, para si ou para outrem, direta ou indiretamente, ainda que fora da função ou antes de assumi-la, mas em razão dela, vantagem indevida, ou aceitar promessa de tal vantagem.',
         examTip: 'Verbos-chave: SOLICITAR, RECEBER ou ACEITAR PROMESSA.',
+        quizFact: {
+          topicId: 'pcp-1',
+          topicTitle: 'Código Penal — Art. 317 (Corrupção Passiva)',
+          questionStem: 'Assinale a alternativa que apresenta os três núcleos verbais típicos do crime de Corrupção Passiva (art. 317 do Código Penal):',
+          correct: 'Solicitar, receber ou aceitar promessa de vantagem indevida.',
+          distractors: [
+            'Exigir, apropriar-se ou desviar bem público.',
+            'Retardar, omitir ou praticar ato contra disposição de lei.',
+            'Oferecer, prometer ou entregar vantagem a funcionário público.',
+            'Patrocinar, exigir ou subtrair documentos oficiais.',
+          ],
+          explanation: 'Corrupção Passiva (art. 317 CP): solicitar, receber ou aceitar promessa. (Oferecer/prometer é Corrupção Ativa — art. 333).',
+        },
       },
       {
         id: 'cp-319',
@@ -185,7 +589,72 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         title: 'Prevaricação',
         highYield: true,
         text: 'Retardar ou deixar de praticar, indevidamente, ato de ofício, ou praticá-lo contra disposição expressa de lei, para satisfazer interesse ou sentimento pessoal.',
-        examTip: 'Diferença para Corrupção Passiva Privilegiada (§ 2º do 317): na prevaricação não há pedido/influência de terceiro, apenas sentimento pessoal.',
+        examTip: 'Na prevaricação há satisfação de interesse ou sentimento pessoal (ex.: amizade, rancor, preguiça), sem pedido de terceiro.',
+        quizFact: {
+          topicId: 'pcp-1',
+          topicTitle: 'Código Penal — Art. 319 (Prevaricação)',
+          questionStem: 'Um servidor deixa de praticar ato de ofício unicamente por rancor pessoal contra o requerente, sem receber nem solicitar vantagem. Configura-se:',
+          correct: 'Prevaricação (art. 319 do Código Penal).',
+          distractors: [
+            'Corrupção passiva privilegiada (art. 317, § 2º).',
+            'Concussão (art. 316).',
+            'Condescendência criminosa (art. 320).',
+            'Fato atípico, punível apenas na esfera administrativa.',
+          ],
+          explanation: 'Prevaricação (art. 319 CP): retardar/deixar de praticar ato de ofício por interesse ou sentimento pessoal.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'law-14133',
+    title: 'Lei nº 14.133/2021 — Nova Lei de Licitações e Contratos',
+    shortTitle: 'Lei 14.133/21 (Licitações)',
+    subjectId: 'orcamentaria_financeira',
+    contests: 'IPREV-MA, TJ-MA, TCE-MA, BCB',
+    pdfUrl: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm',
+    articles: [
+      {
+        id: 'l14133-art-28',
+        number: 'Art. 28',
+        title: 'Modalidades de Licitação (5 Modalidades)',
+        highYield: true,
+        text: 'São modalidades de licitação: I - pregão; II - concorrência; III - concurso; IV - leilão; V - diálogo competitivo. § 2º É vedada a criação de outras modalidades de licitação ou a combinação das referidas neste artigo.',
+        examTip: 'Tomada de Preços e Convite foram EXTINTAS pela Lei 14.133/2021!',
+        quizFact: {
+          topicId: 'gof-4',
+          topicTitle: 'Lei nº 14.133/21 — Modalidades (Art. 28)',
+          questionStem: 'De acordo com o art. 28 da Lei nº 14.133/2021 (Nova Lei de Licitações), são modalidades vigentes de licitação:',
+          correct: 'Pregão, concorrência, concurso, leilão e diálogo competitivo.',
+          distractors: [
+            'Pregão, concorrência, tomada de preços, convite e leilão.',
+            'Concorrência, convite, concurso, pregão e dispensa.',
+            'Diálogo competitivo, tomada de preços, leilão e inexigibilidade.',
+            'Apenas pregão eletrônico e concorrência presencial.',
+          ],
+          explanation: 'Art. 28 da Lei 14.133/21: Pregão, Concorrência, Concurso, Leilão e Diálogo Competitivo (extintas Tomada de Preços e Convite).',
+        },
+      },
+      {
+        id: 'l14133-art-74-75',
+        number: 'Arts. 74 e 75',
+        title: 'Inexigibilidade vs. Dispensa de Licitação',
+        highYield: true,
+        text: 'Art. 74. É inexigível a licitação quando inviável a competição (rol exemplificativo: fornecedor exclusivo, artista consagrado, notória especialização). Art. 75. É dispensável a licitação nos casos previstos em rol taxativo da lei (ex.: pequeno valor, emergência ou calamidade pública).',
+        examTip: 'Inexigibilidade = inviabilidade de competição (rol exemplificativo). Dispensa = competição possível, mas lei autoriza dispensar (rol taxativo).',
+        quizFact: {
+          topicId: 'gof-4',
+          topicTitle: 'Lei nº 14.133/21 — Dispensa vs. Inexigibilidade',
+          questionStem: 'Na Lei nº 14.133/2021, a contratação de profissional do setor artístico consagrado pela crítica especializada ou pela opinião pública configura:',
+          correct: 'Inexigibilidade de licitação (art. 74, II), por inviabilidade de competição.',
+          distractors: [
+            'Licitação dispensável por pequeno valor (art. 75).',
+            'Licitação dispensada por alienação de bens.',
+            'Diálogo competitivo obrigatório.',
+            'Pregão presencial com critério de menor preço.',
+          ],
+          explanation: 'Art. 74, II da Lei 14.133/21: artista consagrado = inexigibilidade (competição inviável).',
+        },
       },
     ],
   },

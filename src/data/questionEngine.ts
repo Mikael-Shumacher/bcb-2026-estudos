@@ -1,8 +1,11 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
 import { REAL_EXAM_QUESTIONS } from './realExams';
+import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { ALL_SUBJECTS, SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
+
+const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions();
 
 /**
  * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + Nacional)
@@ -1947,6 +1950,8 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   if (custom) return custom;
   const real = REAL_EXAM_QUESTIONS.find((q) => q.id === id);
   if (real) return real;
+  const vade = VADE_LAW_QUESTIONS.find((q) => q.id === id);
+  if (vade) return vade;
   const curated = CURATED_QUESTIONS.find((q) => q.id === id);
   if (curated) return curated;
 
@@ -1969,8 +1974,9 @@ export function getTotalBankSize(
   const activeSet = new Set(activeSubjects.map((s) => s.id));
   const curatedCount = CURATED_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
   const realCount = REAL_EXAM_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
+  const vadeCount = VADE_LAW_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
   const customCount = customQuestions.filter((q) => activeSet.has(q.subjectId)).length;
-  return curatedCount + realCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
+  return curatedCount + realCount + vadeCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
 }
 
 export interface QuestionFilter {
@@ -1979,6 +1985,7 @@ export interface QuestionFilter {
   difficulty: Difficulty | 'all';
   source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real';
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
+  banca?: string;
   search: string;
   page: number;
   pageSize: number;
@@ -1993,6 +2000,7 @@ export function queryQuestionPage(
 ): { items: Question[]; totalMatched: number; totalInBank: number } {
   const favSet = new Set(favorites);
   const searchLower = filter.search.trim().toLowerCase();
+  const bancaLower = (filter.banca ?? 'all').trim().toLowerCase();
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
   const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
 
@@ -2004,6 +2012,7 @@ export function queryQuestionPage(
     if (filter.topicId !== 'all' && q.topicId !== filter.topicId) return false;
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
     if (filter.source !== 'all' && q.source !== filter.source) return false;
+    if (bancaLower !== 'all' && !q.banca.toLowerCase().includes(bancaLower)) return false;
 
     const ans = answeredMap[q.id];
     if (filter.status === 'unanswered' && ans) return false;
@@ -2018,16 +2027,20 @@ export function queryQuestionPage(
     return true;
   };
 
-  // Fast path: when browsing without narrow status/search/topic/difficulty filters, slice directly in O(pageSize)!
+  // Fast path: when browsing without narrow status/search/topic/difficulty/banca filters
   const isUnfilteredGenerated =
     filter.topicId === 'all' &&
     filter.difficulty === 'all' &&
     filter.status === 'all' &&
+    bancaLower === 'all' &&
     !searchLower &&
     (filter.source === 'all' || filter.source === 'gerada');
 
   const realMatches = (filter.source === 'all' || filter.source === 'prova_real')
     ? REAL_EXAM_QUESTIONS.filter(matches)
+    : [];
+  const vadeMatches = (filter.source === 'all' || filter.source === 'curada')
+    ? VADE_LAW_QUESTIONS.filter(matches)
     : [];
   const curatedMatches = (filter.source === 'all' || filter.source === 'curada')
     ? CURATED_QUESTIONS.filter(matches)
@@ -2035,7 +2048,7 @@ export function queryQuestionPage(
   const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
     ? customQuestions.filter(matches)
     : [];
-  const staticItems = [...realMatches, ...customMatches, ...curatedMatches];
+  const staticItems = [...customMatches, ...realMatches, ...vadeMatches, ...curatedMatches];
 
   const subjectsToScan: SubjectId[] =
     filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
@@ -2074,9 +2087,16 @@ export function queryQuestionPage(
             .filter(([, v]) => (filter.status === 'correct' ? v.isCorrect : !v.isCorrect))
             .map(([k]) => k);
     const allFound: Question[] = [];
+    const seenStems = new Set<string>();
     for (const qid of idPool) {
       const q = getQuestionById(qid, customQuestions);
-      if (q && matches(q)) allFound.push(q);
+      if (q && matches(q)) {
+        const key = q.statement.slice(0, 110);
+        if (!seenStems.has(key)) {
+          seenStems.add(key);
+          allFound.push(q);
+        }
+      }
     }
     const start = filter.page * filter.pageSize;
     return {
@@ -2086,14 +2106,24 @@ export function queryQuestionPage(
     };
   }
 
-  // Filtered scan across generated questions (fast: scanning lightweight objects takes ~15–40ms)
-  const collected: Question[] = [...staticItems];
+  // Filtered scan with statement deduplication so no duplicate stems ever appear!
+  const collected: Question[] = [];
+  const seenStems = new Set<string>();
+  const pushUnique = (q: Question) => {
+    const stemKey = q.statement.slice(0, 110);
+    if (!seenStems.has(stemKey)) {
+      seenStems.add(stemKey);
+      collected.push(q);
+    }
+  };
+  staticItems.forEach(pushUnique);
+
   if (filter.source === 'all' || filter.source === 'gerada') {
-    const maxScanPerSubj = searchLower ? 400 : GENERATED_PER_SUBJECT;
+    const maxScanPerSubj = searchLower || bancaLower !== 'all' ? 200 : 120;
     for (let localIdx = 0; localIdx < maxScanPerSubj; localIdx++) {
       for (const sId of subjectsToScan) {
         const q = generateQuestionAt(sId, localIdx);
-        if (matches(q)) collected.push(q);
+        if (matches(q)) pushUnique(q);
       }
     }
   }
@@ -2115,19 +2145,32 @@ export function buildSimuladoQuestions(
   const seed = Date.now() % 100000;
   const rng = mulberry32(seed);
   const result: Question[] = [];
+  const usedIds = new Set<string>();
+  const usedStems = new Set<string>();
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
 
+  const tryAdd = (q: Question): boolean => {
+    const stemKey = q.statement.slice(0, 110);
+    if (usedIds.has(q.id) || usedStems.has(stemKey)) return false;
+    usedIds.add(q.id);
+    usedStems.add(stemKey);
+    result.push(q);
+    return true;
+  };
+
   if (mode === 'materia' && focusSubject) {
+    const real = REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === focusSubject);
+    const vade = VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject);
     const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject);
     const custom = customQuestions.filter((q) => q.subjectId === focusSubject);
-    result.push(...custom.slice(0, 3), ...curated.slice(0, 5));
-    const usedIds = new Set(result.map((q) => q.id));
-    while (result.length < 20) {
+    [...custom.slice(0, 3), ...real, ...vade, ...curated.slice(0, 5)].forEach((q) => {
+      if (result.length < 20) tryAdd(q);
+    });
+    let attempts = 0;
+    while (result.length < 20 && attempts < 500) {
+      attempts++;
       const q = generateQuestionAt(focusSubject, intRange(rng, 0, GENERATED_PER_SUBJECT - 1));
-      if (!usedIds.has(q.id)) {
-        usedIds.add(q.id);
-        result.push(q);
-      }
+      tryAdd(q);
     }
     return result;
   }
@@ -2135,25 +2178,23 @@ export function buildSimuladoQuestions(
   const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
   for (const subj of activeSubjects) {
     const count = Math.max(1, Math.round(subj.examQuestions / divisor));
-    const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id);
-    const usedIds = new Set<string>();
+    const pool = [
+      ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
+      ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id),
+      ...CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
+    ];
     let added = 0;
 
-    // Include up to 2 curated questions per subject
-    for (const cq of curated) {
-      if (added >= Math.min(2, count)) break;
-      result.push(cq);
-      usedIds.add(cq.id);
-      added++;
+    for (const cq of pool) {
+      if (added >= Math.min(4, count)) break;
+      if (tryAdd(cq)) added++;
     }
 
-    while (added < count) {
+    let attempts = 0;
+    while (added < count && attempts < 400) {
+      attempts++;
       const q = generateQuestionAt(subj.id, intRange(rng, 0, GENERATED_PER_SUBJECT - 1));
-      if (!usedIds.has(q.id)) {
-        usedIds.add(q.id);
-        result.push(q);
-        added++;
-      }
+      if (tryAdd(q)) added++;
     }
   }
   return result;
