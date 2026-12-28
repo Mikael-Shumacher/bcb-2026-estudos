@@ -223,7 +223,112 @@ export const SUBJECTS: SubjectInfo[] = [
   },
 ];
 
-export const SUBJECT_MAP: Record<SubjectId, SubjectInfo> = SUBJECTS.reduce(
+export const EXTRA_SUBJECTS: SubjectInfo[] = [
+  {
+    id: 'previdenciario',
+    name: 'Direito Previdenciário & RPPS/IPREV-MA',
+    shortName: 'Previdenciário',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 2.0,
+    maxPoints: 20,
+    color: '#0f766e',
+    summary: 'Seguridade Social (CF arts. 194–204), RGPS (Leis 8.212 e 8.213/91), RPPS (art. 40 CF + EC 103/19), FEPA e IPREV-MA.',
+    topics: [
+      { id: 'prev-1', code: 'DP 1', title: 'Seguridade Social na CF/88: Princípios, Saúde, Assistência e Previdência', details: 'Arts. 194 a 204 da CF/88; universalidade, seletividade, equidade no custeio, diversidade da base de financiamento e tríplice forma de custeio.' },
+      { id: 'prev-2', code: 'DP 2', title: 'RPPS (Art. 40 CF/88 + EC 103/2019) e Legislação do IPREV-MA / FEPA', details: 'Regime Próprio de Previdência Social dos servidores públicos do Maranhão, FEPA (LC 73/2004-MA), regras de aposentadoria, pensão por morte, abono de permanência e contagem recíproca.' },
+      { id: 'prev-3', code: 'DP 3', title: 'RGPS: Segurados, Dependentes, Filiação e Custeio (Leis 8.212 e 8.213/91)', details: 'Segurados obrigatórios e facultativos, dependentes (3 classes), manutenção e perda da qualidade de segurado, salário de contribuição e carência.' },
+      { id: 'prev-4', code: 'DP 4', title: 'Benefícios Previdenciários, Acidente de Trabalho e Assistência (BPC/LOAS)', details: 'Aposentadorias, auxílios (incapacidade temporária, acidente, reclusão), salário-maternidade, pensão por morte e BPC/LOAS.' },
+    ],
+  },
+  {
+    id: 'historia_geo_ma',
+    name: 'História e Geografia do Maranhão',
+    shortName: 'Hist/Geo MA',
+    module: 'gerais',
+    examQuestions: 4,
+    weight: 1.0,
+    maxPoints: 4,
+    color: '#b45309',
+    summary: 'Formação histórica (França Equinocial, Beckman, Balaiada, Algodão), biomas, bacias, Porto do Itaqui e economia maranhense.',
+    topics: [
+      { id: 'ma-1', code: 'MA 1', title: 'História do Maranhão: Colônia, França Equinocial, Beckman e Independência', details: 'Estado do Maranhão e Grão-Pará, invasões francesa e holandesa, Revolta de Beckman (1684), Companhia de Comércio e adesão à Independência (1823).' },
+      { id: 'ma-2', code: 'MA 2', title: 'História do Maranhão: Balaiada, República, Vitorinismo e Contemporaneidade', details: 'Guerra da Balaiada (1838–1841), ciclo do algodão e Atenas Brasileira, Era Vargas, Vitorinismo e redemocratização.' },
+      { id: 'ma-3', code: 'MA 3', title: 'Geografia Física do Maranhão: Clima, Biomas, Relevo e Hidrografia', details: 'Zona de transição (Amazônia, Cerrado e Caatinga/Mata dos Cocais), Lençóis Maranhenses, Chapada das Mesas, bacias do Itapecuru, Mearim e Parnaíba.' },
+      { id: 'ma-4', code: 'MA 4', title: 'Geografia Econômica, Logística e População do Maranhão', details: 'Complexo Portuário do Itaqui, Ferrovia Carajás, Polo de Imperatriz, Centro de Lançamento de Alcântara, agronegócio (MATOPIBA) e energia eólica.' },
+    ],
+  },
+  {
+    id: 'conhecimentos_bancarios',
+    name: 'Conhecimentos Bancários & Mercado Financeiro',
+    shortName: 'Conh. Bancários',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 1.5,
+    maxPoints: 15,
+    color: '#ca8a04',
+    summary: 'SFN, CMN, BCB, CVM, Pix, Open Finance, produtos bancários, garantias, mercado de câmbio e prevenção à lavagem de dinheiro.',
+    topics: [
+      { id: 'cb-1', code: 'CB 1', title: 'Sistema Financeiro Nacional (SFN): Normativos, Supervisores e Operadores', details: 'Conselho Monetário Nacional (CMN), Banco Central, CVM, CNSP/SUSEP, CNPC/PREVIC, bancos comerciais, múltiplos, cooperativas e fintechs.' },
+      { id: 'cb-2', code: 'CB 2', title: 'Política Monetária, Taxa Selic, Copom e Produtos Bancários', details: 'Instrumentos de política monetária (compulsório, redesconto, open market), CDB, RDB, LCI/LCA, poupança, Pix e Open Finance.' },
+      { id: 'cb-3', code: 'CB 3', title: 'Garantias do SFN, Mercado de Capitais e Câmbio', details: 'Aval, fiança, penhor, hipoteca, alienação fiduciária, Fundo Garantidor de Créditos (FGC), bolsa (B3) e taxa de câmbio.' },
+      { id: 'cb-4', code: 'CB 4', title: 'Prevenção à Lavagem de Dinheiro (Lei nº 9.613/98), COAF e Sigilo Bancário', details: 'Fases da lavagem (colocação, ocultação, integração), deveres de compliance, comunicações ao COAF e LC nº 105/2001.' },
+    ],
+  },
+  {
+    id: 'penal_processual',
+    name: 'Direito Civil, Penal e Processual (Carreiras Jurídicas & Tribunais)',
+    shortName: 'Penal/Civil/Proc',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 1.5,
+    maxPoints: 15,
+    color: '#7c2d12',
+    summary: 'Crimes contra a Administração Pública (CP), Processo Civil (atos, prazos, recursos) e Direito Civil (pessoas, bens, fatos jurídicos).',
+    topics: [
+      { id: 'pcp-1', code: 'DP 1', title: 'Direito Penal: Crimes contra a Administração Pública (Arts. 312–327 CP)', details: 'Peculato, concussão, corrupção passiva e ativa, prevaricação, advocacia administrativa, condescendência criminosa e conceito de funcionário público (art. 327).' },
+      { id: 'pcp-2', code: 'DC 1', title: 'Direito Civil: Pessoas Naturais/Jurídicas, Bens, Fatos e Atos Jurídicos', details: 'Personalidade e capacidade (arts. 1º–21 CC), pessoas jurídicas de direito público e privado (arts. 40–44), bens públicos e defeitos do negócio jurídico.' },
+      { id: 'pcp-3', code: 'CPC 1', title: 'Processo Civil: Normas Fundamentais, Jurisdição, Ação, Prazos e Atos', details: 'Princípios do CPC/2015, sujeitos processuais, litisconsórcio, prazos em dias úteis, citação/intimação eletrônica e nulidades.' },
+      { id: 'pcp-4', code: 'CPC/CPP', title: 'Recursos Cíveis, Tutelas Provisórias e Inquérito Policial', details: 'Apelação, agravo de instrumento, embargos de declaração, tutelas de urgência/evidência, características do inquérito policial e provas.' },
+    ],
+  },
+  {
+    id: 'controle_externo',
+    name: 'Controle Externo & Contabilidade Pública (TCE-MA)',
+    shortName: 'Controle/Contab.',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 1.5,
+    maxPoints: 15,
+    color: '#1d4ed8',
+    summary: 'Fiscalização contábil/financeira (CF arts. 70–75), Tribunais de Contas (TCE-MA), auditoria governamental e CASP/Balanços.',
+    topics: [
+      { id: 'ce-1', code: 'CE 1', title: 'Controle Interno e Externo na CF/88 (Arts. 70–75) e TCE-MA', details: 'Fiscalização contábil, financeira, orçamentária, operacional e patrimonial; competências do Tribunal de Contas e tomada de contas especial.' },
+      { id: 'ce-2', code: 'CE 2', title: 'Contabilidade Geral & Aplicada ao Setor Público (MCASP)', details: 'Equação patrimonial, Balanço Patrimonial, DRE, VPA e VPD (competência patrimonial), Balanço Orçamentário e Financeiro.' },
+      { id: 'ce-3', code: 'CE 3', title: 'Auditoria Governamental: Planejamento, Evidências e Achados', details: 'Normas de auditoria no setor público (NBASP), matriz de planejamento, amostragem, papéis de trabalho, parecer e relatório de auditoria.' },
+    ],
+  },
+  {
+    id: 'legislacao_transito',
+    name: 'Legislação de Trânsito (CTB — DETRAN-MA)',
+    shortName: 'Trânsito / CTB',
+    module: 'especificos',
+    examQuestions: 10,
+    weight: 2.0,
+    maxPoints: 20,
+    color: '#0369a1',
+    summary: 'Código de Trânsito Brasileiro (Lei nº 9.503/97), SNT, habilitação, infrações, penalidades, medidas administrativas e processo.',
+    topics: [
+      { id: 'tr-1', code: 'CTB 1', title: 'Sistema Nacional de Trânsito (SNT) e Normas de Circulação', details: 'Competências do CONTRAN, DENATRAN/SENATRAN, CETRAN e DETRAN-MA; regras de preferência, velocidade e sinalização.' },
+      { id: 'tr-2', code: 'CTB 2', title: 'Habilitação (CNH), Categorias, Pontuação e Registro de Veículos', details: 'Categorias A–E, validade da CNH, limites de pontuação (20/30/40 pontos), CRLV-e e transferência de propriedade.' },
+      { id: 'tr-3', code: 'CTB 3', title: 'Infrações, Penalidades, Medidas Administrativas e Processo', details: 'Infrações leves a gravíssimas, advertência, multa, suspensão, cassação, retenção/remoção de veículo e recursos à JARI.' },
+    ],
+  },
+];
+
+export const ALL_SUBJECTS: SubjectInfo[] = [...SUBJECTS, ...EXTRA_SUBJECTS];
+
+export const SUBJECT_MAP: Record<SubjectId, SubjectInfo> = ALL_SUBJECTS.reduce(
   (acc, item) => {
     acc[item.id] = item;
     return acc;

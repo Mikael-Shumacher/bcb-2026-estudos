@@ -48,7 +48,8 @@ import {
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { getTotalBankSize } from './data/questionEngine';
 import { SUBJECT_MAP } from './data/syllabus';
-import { BUILTIN_BCB_CONTEST } from './data/contestTemplates';
+import { BUILTIN_BCB_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
+import { getContestConfig } from './data/contestEngine';
 import { DashboardView } from './components/DashboardView';
 import { QuestionsView } from './components/QuestionsView';
 import { SimuladosView } from './components/SimuladosView';
@@ -536,6 +537,8 @@ export const App: React.FC = () => {
 
   const handleSelectContest = useCallback(
     (contestId: string) => {
+      setQuestionSubjectFilter('all');
+      setLibrarySubjectFilter('all');
       mutateState((prev) => ({ ...prev, activeContestId: contestId }));
     },
     [mutateState]
@@ -546,7 +549,7 @@ export const App: React.FC = () => {
       mutateState(
         (prev) => ({
           ...prev,
-          contests: [...(prev.contests ?? [BUILTIN_BCB_CONTEST]), contest],
+          contests: [...(prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST]), contest],
         }),
         { type: 'contest', subjectId: 'geral', label: `Criou perfil de concurso: ${contest.name}` }
       );
@@ -556,15 +559,17 @@ export const App: React.FC = () => {
 
   const handleDeleteContest = useCallback(
     (contestId: string) => {
+      setQuestionSubjectFilter('all');
+      setLibrarySubjectFilter('all');
       mutateState((prev) => {
-        const remaining = (prev.contests ?? [BUILTIN_BCB_CONTEST]).filter(
+        const remaining = (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST]).filter(
           (c) => c.id !== contestId || c.isBuiltin
         );
         return {
           ...prev,
           contests: remaining,
           activeContestId:
-            prev.activeContestId === contestId ? BUILTIN_BCB_CONTEST.id : prev.activeContestId,
+            prev.activeContestId === contestId ? BUILTIN_IPREV_MA_CONTEST.id : prev.activeContestId,
         };
       });
     },
@@ -853,10 +858,11 @@ export const App: React.FC = () => {
     setTheme((t) => (t === 'system' ? 'dark' : t === 'dark' ? 'light' : 'system'));
   };
 
-  const bankTotal = getTotalBankSize(state.customQuestions);
-  const contests = state.contests?.length ? state.contests : [BUILTIN_BCB_CONTEST];
+  const contests = state.contests?.length ? state.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST];
   const activeContest =
-    contests.find((c) => c.id === state.activeContestId) ?? contests[0] ?? BUILTIN_BCB_CONTEST;
+    contests.find((c) => c.id === state.activeContestId) ?? contests[0] ?? BUILTIN_IPREV_MA_CONTEST;
+  const contestConfig = getContestConfig(activeContest);
+  const bankTotal = getTotalBankSize(state.customQuestions, contestConfig.subjects);
 
   return (
     <div className="app-shell">
@@ -1000,6 +1006,7 @@ export const App: React.FC = () => {
             <DashboardView
               state={state}
               activeContest={activeContest}
+              contestConfig={contestConfig}
               onOpenContests={() => setContestDialogOpen(true)}
               onNavigate={handleNavigate}
               onLogStudyMinutes={handleLogStudyMinutes}
@@ -1019,7 +1026,7 @@ export const App: React.FC = () => {
                     Videoaulas
                   </button>
                   <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'redacao'} onClick={() => setStudyTab('redacao')}>
-                    Redação
+                    {contestConfig.hasDiscursiva ? 'Redação / Discursiva' : 'Redação (Treino)'}
                   </button>
                 </div>
               </div>
@@ -1028,6 +1035,7 @@ export const App: React.FC = () => {
                 <StudyLibraryView
                   state={state}
                   activeContestId={activeContest.id}
+                  contestConfig={contestConfig}
                   initialSubject={librarySubjectFilter}
                   onToggleReadArticle={handleToggleReadArticle}
                   onSaveArticleNote={handleSaveArticleNote}
@@ -1043,6 +1051,7 @@ export const App: React.FC = () => {
                 <VideosView
                   state={state}
                   activeContestId={activeContest.id}
+                  contestConfig={contestConfig}
                   isOnline={isOnline}
                   onToggleWatched={handleToggleWatchedVideo}
                   onToggleFavoriteVideo={handleToggleFavoriteVideo}
@@ -1055,6 +1064,7 @@ export const App: React.FC = () => {
               {studyTab === 'redacao' && (
                 <EssayView
                   state={state}
+                  contestConfig={contestConfig}
                   onSaveEssay={handleSaveEssay}
                   onDeleteEssay={handleDeleteEssay}
                 />
@@ -1079,13 +1089,14 @@ export const App: React.FC = () => {
               {questionsTab === 'treino' ? (
                 <QuestionsView
                   state={state}
+                  contestConfig={contestConfig}
                   initialSubject={questionSubjectFilter}
                   onAnswer={handleAnswer}
                   onToggleFavorite={handleToggleFavorite}
                   onAddCustomQuestions={handleAddCustomQuestions}
                 />
               ) : (
-                <SimuladosView state={state} onFinishSimulado={handleFinishSimulado} />
+                <SimuladosView state={state} contestConfig={contestConfig} onFinishSimulado={handleFinishSimulado} />
               )}
             </div>
           )}
@@ -1107,6 +1118,7 @@ export const App: React.FC = () => {
               {reviewTab === 'checklist' ? (
                 <EditalView
                   state={state}
+                  contestConfig={contestConfig}
                   onUpdateTopic={handleUpdateTopic}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
                   onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
@@ -1114,6 +1126,7 @@ export const App: React.FC = () => {
               ) : (
                 <ReviewView
                   state={state}
+                  contestConfig={contestConfig}
                   onRateFlashcard={handleRateFlashcard}
                   onAddFlashcard={handleAddFlashcard}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}

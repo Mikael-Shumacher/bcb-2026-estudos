@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Brain,
   CalendarClock,
@@ -10,12 +10,13 @@ import {
   Sparkles,
   TableProperties,
 } from 'lucide-react';
-import { Flashcard, SubjectId, UserStudyState } from '../types';
+import { ContestConfig, Flashcard, SubjectId, UserStudyState } from '../types';
 import { CHEAT_SHEETS, INITIAL_FLASHCARDS } from '../data/reviewContent';
-import { SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { SUBJECT_MAP } from '../data/syllabus';
 
 interface ReviewViewProps {
   state: UserStudyState;
+  contestConfig: ContestConfig;
   onRateFlashcard: (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy') => void;
   onAddFlashcard: (card: Flashcard) => void;
   onMarkTopicReviewedToday: (topicId: string) => void;
@@ -26,6 +27,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ReviewView: React.FC<ReviewViewProps> = ({
   state,
+  contestConfig,
   onRateFlashcard,
   onAddFlashcard,
   onMarkTopicReviewedToday,
@@ -39,14 +41,30 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   // Criar novo flashcard
   const [showCreate, setShowCreate] = useState(false);
-  const [newSubj, setNewSubj] = useState<SubjectId>('direito');
+  const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'direito');
   const [newTag, setNewTag] = useState('');
   const [newFront, setNewFront] = useState('');
   const [newBack, setNewBack] = useState('');
 
+  useEffect(() => {
+    if (subjectFilter !== 'all' && !contestConfig.subjects.some((s) => s.id === subjectFilter)) {
+      setSubjectFilter('all');
+      setCardIndex(0);
+      setFlipped(false);
+    }
+    if (!contestConfig.subjects.some((s) => s.id === newSubj)) {
+      setNewSubj(contestConfig.subjects[0]?.id ?? 'direito');
+    }
+  }, [contestConfig, subjectFilter, newSubj]);
+
+  const activeSubjectIds = useMemo(
+    () => new Set(contestConfig.subjects.map((s) => s.id)),
+    [contestConfig.subjects]
+  );
+
   const allCards = useMemo(
-    () => [...state.customFlashcards, ...INITIAL_FLASHCARDS],
-    [state.customFlashcards]
+    () => [...state.customFlashcards, ...INITIAL_FLASHCARDS].filter((c) => activeSubjectIds.has(c.subjectId)),
+    [state.customFlashcards, activeSubjectIds]
   );
 
   const now = Date.now();
@@ -87,7 +105,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     }[] = [];
     const upcomingTopics: typeof dueTopics = [];
 
-    for (const subj of SUBJECTS) {
+    for (const subj of contestConfig.subjects) {
       for (const topic of subj.topics) {
         const tp = state.topicProgress[topic.id];
         if (!tp || (!tp.theoryDone && !tp.videoDone && !tp.practiceDone && !tp.reviewDone)) continue;
@@ -218,13 +236,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           <div style={{ fontWeight: 700 }}>Criar Novo Flashcard Pessoal (salvo na sua conta)</div>
           <div className="filter-bar">
             <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
-              {SUBJECTS.map((s) => (
+              {contestConfig.subjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
             <input
               className="input"
-              placeholder="Etiqueta (ex.: Lei 8.112, Fórmulas, Crase)"
+              placeholder="Etiqueta (ex.: RPPS, Lei 6.107, Crase)"
               value={newTag}
               onChange={(e) => setNewTag(e.target.value)}
             />
@@ -265,8 +283,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               }}
               aria-label="Filtrar flashcards por matéria"
             >
-              <option value="all">Todas as 10 Disciplinas ({allCards.length})</option>
-              {SUBJECTS.map((s) => (
+              <option value="all">Todas do Concurso ({allCards.length})</option>
+              {contestConfig.subjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>

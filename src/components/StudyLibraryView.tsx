@@ -23,9 +23,9 @@ import {
   Type,
   VolumeX,
 } from 'lucide-react';
-import { BookResource, StudyArticle, SubjectId, UserStudyState } from '../types';
+import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
 import { BOOK_RESOURCES, STUDY_ARTICLES } from '../data/studyLibrary';
-import { SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
 
 const ThreeVisualLab = lazy(() =>
   import('./ThreeVisualLab').then((m) => ({ default: m.ThreeVisualLab }))
@@ -34,6 +34,7 @@ const ThreeVisualLab = lazy(() =>
 interface StudyLibraryViewProps {
   state: UserStudyState;
   activeContestId: string;
+  contestConfig: ContestConfig;
   initialSubject?: SubjectId | 'redacao' | 'all';
   onToggleReadArticle: (articleId: string) => void;
   onSaveArticleNote: (articleId: string, note: string) => void;
@@ -44,16 +45,12 @@ interface StudyLibraryViewProps {
   onGoToQuestions: (subjectId: SubjectId) => void;
 }
 
-const DISCIPLINE_ORDER: (SubjectId | 'redacao')[] = [
-  ...SUBJECTS.map((s) => s.id),
-  'redacao',
-];
-
 type ReaderTheme = 'default' | 'sepia' | 'oled';
 
 export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   state,
   activeContestId,
+  contestConfig,
   initialSubject = 'all',
   onToggleReadArticle,
   onSaveArticleNote,
@@ -65,23 +62,40 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 }) => {
   const [tab, setTab] = useState<'apostilas' | 'livros' | 'lab3d'>('apostilas');
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>(initialSubject);
+  const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [onlyFavBooks, setOnlyFavBooks] = useState(false);
   const [search, setSearch] = useState('');
-  const [expandedGroup, setExpandedGroup] = useState<SubjectId | 'redacao' | null>('tecnologia');
+  const [expandedGroup, setExpandedGroup] = useState<SubjectId | 'redacao' | null>(
+    contestConfig.subjects[0]?.id ?? 'tecnologia'
+  );
   const [openArticle, setOpenArticle] = useState<StudyArticle | null>(null);
   const [openBook, setOpenBook] = useState<BookResource | null>(null);
   const [fontScale, setFontScale] = useState<number>(100);
   const [readerTheme, setReaderTheme] = useState<ReaderTheme>('default');
   const [activityAnswers, setActivityAnswers] = useState<Record<string, number>>({});
 
-  // Formulário para adicionar livro / apostila pessoal (para BCB ou futuros concursos)
+  // Formulário para adicionar livro / apostila pessoal (para concurso ativo ou futuros concursos)
   const [showAddBook, setShowAddBook] = useState(false);
   const [bkTitle, setBkTitle] = useState('');
   const [bkAuthor, setBkAuthor] = useState('');
-  const [bkSubj, setBkSubj] = useState<SubjectId | 'redacao'>('direito');
+  const [bkSubj, setBkSubj] = useState<SubjectId | 'redacao'>(contestConfig.subjects[0]?.id ?? 'direito');
   const [bkUrl, setBkUrl] = useState('');
   const [bkContent, setBkContent] = useState('');
+
+  const visibleSubjects = showAllCatalog ? ALL_SUBJECTS : contestConfig.subjects;
+  const visibleSubjectIds = useMemo(
+    () => new Set<string>(visibleSubjects.map((s) => s.id)),
+    [visibleSubjects]
+  );
+  const contestSubjMap = useMemo(
+    () => Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s])),
+    [contestConfig.subjects]
+  );
+  const disciplineOrder: (SubjectId | 'redacao')[] = useMemo(
+    () => [...visibleSubjects.map((s) => s.id), 'redacao'],
+    [visibleSubjects]
+  );
 
   useEffect(() => {
     setSubjectFilter(initialSubject);
@@ -92,6 +106,16 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     }
   }, [initialSubject]);
 
+  useEffect(() => {
+    if (subjectFilter !== 'all' && subjectFilter !== 'redacao' && !visibleSubjectIds.has(subjectFilter)) {
+      setSubjectFilter('all');
+      setExpandedGroup(contestConfig.subjects[0]?.id ?? null);
+    }
+    if (bkSubj !== 'redacao' && !contestConfig.subjects.some((s) => s.id === bkSubj)) {
+      setBkSubj(contestConfig.subjects[0]?.id ?? 'direito');
+    }
+  }, [contestConfig, visibleSubjectIds, subjectFilter, bkSubj]);
+
   const allBooks = useMemo(
     () => [...(state.customBooks ?? []), ...BOOK_RESOURCES],
     [state.customBooks]
@@ -100,6 +124,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const filteredArticles = useMemo(() => {
     const q = search.trim().toLowerCase();
     return STUDY_ARTICLES.filter((a) => {
+      if (!showAllCatalog && a.subjectId !== 'redacao' && !visibleSubjectIds.has(a.subjectId)) return false;
+      if (!showAllCatalog && a.subjectId === 'redacao' && !contestConfig.hasDiscursiva) return false;
       if (subjectFilter !== 'all' && a.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readArticles.includes(a.id)) return false;
       if (!q) return true;
@@ -108,40 +134,42 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         .toLowerCase()
         .includes(q);
     });
-  }, [subjectFilter, onlyUnread, search, state.readArticles]);
+  }, [subjectFilter, onlyUnread, search, state.readArticles, showAllCatalog, visibleSubjectIds, contestConfig.hasDiscursiva]);
 
   const groupedArticles = useMemo(() => {
-    return DISCIPLINE_ORDER.map((subjId) => {
+    return disciplineOrder.map((subjId) => {
       const items = filteredArticles.filter((a) => a.subjectId === subjId);
       const totalForSubj = STUDY_ARTICLES.filter((a) => a.subjectId === subjId);
       const readCount = totalForSubj.filter((a) => state.readArticles.includes(a.id)).length;
+      const info = subjId === 'redacao' ? null : (contestSubjMap[subjId] ?? SUBJECT_MAP[subjId]);
       return {
         subjectId: subjId,
-        label: subjId === 'redacao' ? 'Prova Discursiva (Redação FGV)' : SUBJECT_MAP[subjId].name,
-        shortLabel: subjId === 'redacao' ? 'Redação FGV' : SUBJECT_MAP[subjId].shortName,
+        label: subjId === 'redacao' ? 'Prova Discursiva (Redação)' : (info?.name ?? subjId),
+        shortLabel: subjId === 'redacao' ? 'Redação' : (info?.shortName ?? subjId),
         moduleLabel:
           subjId === 'redacao'
-            ? 'Discursiva • 60 pts'
-            : SUBJECT_MAP[subjId].module === 'gerais'
-              ? 'Gerais • Peso 1,0'
-              : 'Específicos • Peso 1,2',
+            ? 'Discursiva'
+            : info?.module === 'gerais'
+              ? `Gerais • Peso ${info.weight}`
+              : `Específicos • Peso ${info?.weight ?? 1}`,
         items,
         readCount,
         totalCount: totalForSubj.length,
       };
     }).filter((g) => g.items.length > 0);
-  }, [filteredArticles, state.readArticles]);
+  }, [disciplineOrder, filteredArticles, state.readArticles, contestSubjMap]);
 
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allBooks.filter((b) => {
+      if (!showAllCatalog && b.subjectId !== 'redacao' && !visibleSubjectIds.has(b.subjectId)) return false;
       if (subjectFilter !== 'all' && b.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readBooks.includes(b.id)) return false;
       if (onlyFavBooks && !(state.favoriteBooks ?? []).includes(b.id)) return false;
       if (!q) return true;
       return `${b.title} ${b.author} ${b.description} ${b.offlineExcerpt}`.toLowerCase().includes(q);
     });
-  }, [allBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks]);
+  }, [allBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks, showAllCatalog, visibleSubjectIds]);
 
   const getSubjectName = (id: SubjectId | 'redacao') =>
     id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].name;
@@ -701,14 +729,23 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               }}
               aria-label="Filtrar biblioteca por disciplina"
             >
-              <option value="all">Todas as Disciplinas</option>
-              {SUBJECTS.map((s) => (
+              <option value="all">Todas ({visibleSubjects.length} matérias)</option>
+              {visibleSubjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-              <option value="redacao">Prova Discursiva (Redação FGV)</option>
+              <option value="redacao">Prova Discursiva (Redação)</option>
             </select>
+
+            <button
+              type="button"
+              className={`btn btn-sm ${showAllCatalog ? 'btn-primary' : ''}`}
+              onClick={() => setShowAllCatalog((v) => !v)}
+              title="Mostrar também apostilas e livros de outros concursos"
+            >
+              {showAllCatalog ? 'Acervo: Todos Editais' : `Só ${contestConfig.name.split('—')[0].trim()}`}
+            </button>
 
             <div style={{ position: 'relative' }}>
               <Search
@@ -803,7 +840,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               value={bkSubj}
               onChange={(e) => setBkSubj(e.target.value as SubjectId | 'redacao')}
             >
-              {SUBJECTS.map((s) => (
+              {visibleSubjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>

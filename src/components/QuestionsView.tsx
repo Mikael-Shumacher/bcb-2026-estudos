@@ -12,13 +12,14 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { Difficulty, Question, SubjectId, UserStudyState } from '../types';
-import { SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '../types';
+import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage } from '../data/questionEngine';
 import { parseImportedQuestions } from '../services/githubSync';
 
 interface QuestionsViewProps {
   state: UserStudyState;
+  contestConfig: ContestConfig;
   initialSubject?: SubjectId | 'all';
   onAnswer: (question: Question, selectedIndex: number, timeSpentSec: number) => void;
   onToggleFavorite: (questionId: string) => void;
@@ -29,6 +30,7 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   state,
+  contestConfig,
   initialSubject = 'all',
   onAnswer,
   onToggleFavorite,
@@ -54,7 +56,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [importTab, setImportTab] = useState<'create' | 'bulk'>('create');
   const [bulkText, setBulkText] = useState('');
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
-  const [newSubj, setNewSubj] = useState<SubjectId>('portugues');
+  const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [newStmt, setNewStmt] = useState('');
   const [newOpts, setNewOpts] = useState<[string, string, string, string, string]>(['', '', '', '', '']);
   const [newCorrect, setNewCorrect] = useState(0);
@@ -67,6 +69,17 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [initialSubject]);
 
   useEffect(() => {
+    if (subjectId !== 'all' && !contestConfig.subjects.some((s) => s.id === subjectId)) {
+      setSubjectId('all');
+      setTopicId('all');
+      setCursor(0);
+    }
+    if (!contestConfig.subjects.some((s) => s.id === newSubj)) {
+      setNewSubj(contestConfig.subjects[0]?.id ?? 'portugues');
+    }
+  }, [contestConfig, subjectId, newSubj]);
+
+  useEffect(() => {
     const dlg = importDialogRef.current;
     if (!dlg) return;
     if (importOpen && !dlg.open) dlg.showModal();
@@ -74,8 +87,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [importOpen]);
 
   const subjectCounts = useMemo(
-    () => getSubjectQuestionCounts(state.customQuestions),
-    [state.customQuestions]
+    () => getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects),
+    [state.customQuestions, contestConfig.subjects]
   );
 
   // Carrega exatamente a questão atual (pageSize = 1) instantaneamente!
@@ -85,9 +98,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         { subjectId, topicId, difficulty, source, status, search, page: cursor, pageSize: 1 },
         state.answers,
         state.favorites,
-        state.customQuestions
+        state.customQuestions,
+        contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, search, cursor, state.answers, state.favorites, state.customQuestions]
+    [subjectId, topicId, difficulty, source, status, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   const currentQuestion = queryRes.items[0] ?? null;
@@ -113,7 +127,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     return () => window.clearInterval(id);
   }, [currentQuestion?.id, revealed]);
 
-  const topicsForSubject = subjectId === 'all' ? [] : SUBJECT_MAP[subjectId].topics;
+  const topicsForSubject =
+    subjectId === 'all'
+      ? []
+      : (contestConfig.subjects.find((s) => s.id === subjectId) ?? SUBJECT_MAP[subjectId]).topics;
 
   const activeFilterCount =
     (topicId !== 'all' ? 1 : 0) +
@@ -193,10 +210,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             }}
             aria-label="Selecionar disciplina"
           >
-            <option value="all">Todas as Disciplinas ({queryRes.totalInBank.toLocaleString('pt-BR')}q)</option>
-            {SUBJECTS.map((s) => (
+            <option value="all">Todas do Concurso ({queryRes.totalInBank.toLocaleString('pt-BR')}q)</option>
+            {contestConfig.subjects.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.shortName} ({subjectCounts[s.id].toLocaleString('pt-BR')}q)
+                {s.shortName} ({(subjectCounts[s.id] ?? 0).toLocaleString('pt-BR')}q)
               </option>
             ))}
           </select>
@@ -491,7 +508,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           {importTab === 'create' ? (
             <form onSubmit={handleCreateQuestion} style={{ display: 'grid', gap: 10 }}>
               <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
-                {SUBJECTS.map((s) => (
+                {contestConfig.subjects.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>

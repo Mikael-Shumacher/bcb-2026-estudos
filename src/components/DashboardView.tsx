@@ -13,8 +13,7 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { ContestProfile, DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
-import { SUBJECTS } from '../data/syllabus';
+import { ContestConfig, ContestProfile, DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
 
 const ThreeHeroScene = lazy(() =>
@@ -30,6 +29,7 @@ const ThreeFocusOrb = lazy(() =>
 interface DashboardViewProps {
   state: UserStudyState;
   activeContest: ContestProfile;
+  contestConfig: ContestConfig;
   onOpenContests: () => void;
   onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
@@ -39,6 +39,7 @@ interface DashboardViewProps {
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   activeContest,
+  contestConfig,
   onOpenContests,
   onNavigate,
   onLogStudyMinutes,
@@ -69,7 +70,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => window.clearInterval(timer);
   }, [running, pomoPresetMin, pomoSubject, onLogStudyMinutes]);
 
-  const analytics = useMemo(() => computeStudyAnalytics(state), [state]);
+  const analytics = useMemo(() => computeStudyAnalytics(state, contestConfig), [state, contestConfig]);
 
   const activeDaysToExam = useMemo(() => {
     const target = new Date(`${activeContest.examDate}T09:00:00-03:00`).getTime();
@@ -225,18 +226,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <h2 className="section-h2">Edital Personalizado: {activeContest.name}</h2>
                   <p className="page-sub">
-                    {customDone}/{customTotal} tópicos concluídos • Você também pode usar toda a biblioteca de livros, aulas e 12k+ questões de base comum.
+                    {contestConfig.subjects.length} disciplinas • {contestConfig.totalQuestions} questões na prova ({contestConfig.maxScore} pts) • Banca {contestConfig.banca}
+                    {customTotal > 0 ? ` • ${customDone}/${customTotal} metas pessoais` : ''}
                   </p>
                 </div>
                 <button type="button" className="btn btn-primary btn-sm" onClick={onOpenContests}>
-                  Gerenciar Tópicos
+                  Gerenciar Editais
                 </button>
               </div>
               <div className="progress-track">
                 <div
                   className="progress-fill"
                   style={{
-                    width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : 0}%`,
+                    width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : analytics.editalCoveragePct}%`,
                     background: activeContest.color,
                   }}
                 />
@@ -251,7 +253,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <Target size={14} /> Prontidão / Nota Projetada
               </div>
               <div className="stat-value tabular">
-                {analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ 90 pts</span>
+                {analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ {contestConfig.maxScore} pts</span>
               </div>
               <div className="kpi-sub">
                 Acerto geral: <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
@@ -389,7 +391,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 <option value="geral">Estudo Geral ({activeContest.name})</option>
                 <option value="redacao">Redação / Discursiva</option>
-                {SUBJECTS.map((s) => (
+                {contestConfig.subjects.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -476,26 +478,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ThreeProgressGlobe items={radarItems} overallPct={analytics.overallProgressPct} />
             </Suspense>
 
-            <div className="grid-4">
-              <div className="mini-stat">
-                <span className="stat-label">Nota Projetada</span>
-                <strong className="tabular">{analytics.projectedScore.toFixed(1)} / 90</strong>
-              </div>
-              <div className="mini-stat">
-                <span className="stat-label">Gerais (mín. 15)</span>
-                <strong className="tabular">{analytics.projectedGeraisHits} / 30</strong>
-              </div>
-              <div className="mini-stat">
-                <span className="stat-label">Específicos (mín. 25)</span>
-                <strong className="tabular">{analytics.projectedEspecificosHits} / 50</strong>
-              </div>
-              <div className="mini-stat">
-                <span className="stat-label">Tempo Médio / Questão</span>
-                <strong className="tabular">
-                  {analytics.avgTimeSec > 0 ? `${analytics.avgTimeSec}s` : '—'}
-                </strong>
-              </div>
-            </div>
+            {(() => {
+              const geraisTotalQ = contestConfig.subjects
+                .filter((s) => s.module === 'gerais')
+                .reduce((a, s) => a + s.examQuestions, 0);
+              const espTotalQ = contestConfig.subjects
+                .filter((s) => s.module === 'especificos')
+                .reduce((a, s) => a + s.examQuestions, 0);
+              const minGerais = Math.ceil((geraisTotalQ * contestConfig.minGeraisPct) / 100);
+              const minEsp = Math.ceil((espTotalQ * contestConfig.minEspecificosPct) / 100);
+              return (
+                <div className="grid-4">
+                  <div className="mini-stat">
+                    <span className="stat-label">Nota Projetada</span>
+                    <strong className="tabular">
+                      {analytics.projectedScore.toFixed(1)} / {contestConfig.maxScore}
+                    </strong>
+                  </div>
+                  <div className="mini-stat">
+                    <span className="stat-label">Gerais (mín. {minGerais})</span>
+                    <strong className="tabular">
+                      {analytics.projectedGeraisHits} / {geraisTotalQ}
+                    </strong>
+                  </div>
+                  <div className="mini-stat">
+                    <span className="stat-label">Específicos (mín. {minEsp})</span>
+                    <strong className="tabular">
+                      {analytics.projectedEspecificosHits} / {espTotalQ}
+                    </strong>
+                  </div>
+                  <div className="mini-stat">
+                    <span className="stat-label">Tempo Médio / Questão</span>
+                    <strong className="tabular">
+                      {analytics.avgTimeSec > 0 ? `${analytics.avgTimeSec}s` : '—'}
+                    </strong>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
 
           {/* Gráfico 14 dias */}
@@ -567,7 +587,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className={`btn btn-sm ${moduleFilter === m ? 'btn-primary' : ''}`}
                     onClick={() => setModuleFilter(m)}
                   >
-                    {m === 'all' ? 'Todas (10)' : m === 'gerais' ? 'Gerais' : 'Específicos'}
+                    {m === 'all' ? `Todas (${contestConfig.subjects.length})` : m === 'gerais' ? 'Gerais' : 'Específicos'}
                   </button>
                 ))}
               </div>

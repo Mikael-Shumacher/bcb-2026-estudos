@@ -8,7 +8,13 @@ export type SubjectId =
   | 'gestao_pessoas'
   | 'logistica_patrimonial'
   | 'orcamentaria_financeira'
-  | 'seguranca_institucional';
+  | 'seguranca_institucional'
+  | 'previdenciario'
+  | 'historia_geo_ma'
+  | 'conhecimentos_bancarios'
+  | 'penal_processual'
+  | 'controle_externo'
+  | 'legislacao_transito';
 
 export type ModuleType = 'gerais' | 'especificos';
 
@@ -32,6 +38,37 @@ export interface SubjectInfo {
   color: string;
   summary: string;
   topics: SyllabusTopic[];
+}
+
+export interface EssayPromptItem {
+  id: string;
+  title: string;
+  theme: string;
+  guidance: string;
+}
+
+export interface ContestConfig {
+  id: string;
+  name: string;
+  orgao: string;
+  cargo: string;
+  banca: string;
+  estado: string;
+  escolaridade: string;
+  remuneracao: string;
+  statusLabel: string;
+  examDate: string;
+  durationMin: number;
+  totalQuestions: number;
+  maxScore: number;
+  hasDiscursiva: boolean;
+  discursivaMaxPoints: number;
+  minGeraisPct: number;
+  minEspecificosPct: number;
+  portalUrl: string;
+  color: string;
+  subjects: SubjectInfo[];
+  essayPrompts: EssayPromptItem[];
 }
 
 export interface StudyGlossaryItem {

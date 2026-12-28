@@ -1,15 +1,17 @@
 import { BookResource, StudyArticle, VideoLesson } from '../types';
 import { GENERAL_DETAILED_GUIDES } from './detailedGuidesPart1';
 import { SPECIFIC_DETAILED_GUIDES } from './detailedGuidesPart2';
+import { EXTRA_DETAILED_GUIDES } from './extraGuides';
 
 /**
- * 46 Apostilas Detalhadas Tópico-a-Tópico (100% dos 45 blocos do Edital nº 02/2026 + Manual da Redação FGV).
+ * 57 Apostilas Detalhadas Tópico-a-Tópico (Edital BCB 2026 + Concursos do Maranhão IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA e Carreiras).
  * Cada capítulo traz linguagem descomplicada, glossário completo de termos, exemplos concretos,
- * alertas de pegadinhas FGV e atividades interativas pós-leitura.
+ * alertas de pegadinhas de banca e atividades interativas pós-leitura.
  */
 export const STUDY_ARTICLES: StudyArticle[] = [
   ...GENERAL_DETAILED_GUIDES,
   ...SPECIFIC_DETAILED_GUIDES,
+  ...EXTRA_DETAILED_GUIDES,
 ];
 
 export const BOOK_RESOURCES: BookResource[] = [
@@ -298,6 +300,89 @@ export const BOOK_RESOURCES: BookResource[] = [
       { title: 'Crase e Regência Sem Erro', content: 'Regra prática da crase: troque o substantivo feminino por um masculino equivalente — se virar "ao", há crase! Ex.: "Refiro-me à norma" → "Refiro-me ao decreto" (crase obrigatória). Proibida antes de verbo, masculino e entre palavras repetidas.' },
     ],
   },
+  {
+    id: 'book-lei-6107-ma',
+    subjectId: 'direito',
+    title: 'Lei Estadual nº 6.107/1994 — Estatuto dos Servidores Públicos do Maranhão',
+    author: 'Assembleia Legislativa do Estado do Maranhão (Domínio Público)',
+    type: 'legislacao',
+    description: 'Estatuto completo exigido no Concurso Unificado do Maranhão (IPREV-MA, DETRAN-MA, SEDUC-MA): provimento, posse, exercício, estágio probatório, licenças, vantagens e PAD estadual.',
+    url: 'https://www.al.ma.leg.br/',
+    offlineExcerpt: 'Art. 16. Posse é a aceitação expressa das atribuições, deveres e responsabilidades inerentes ao cargo público, com o compromisso de bem servir, formalizada com a assinatura do termo pela autoridade competente e pelo empossado.',
+    offlineChapters: [
+      { title: 'Provimento, Posse e Exercício no Estado do MA', content: 'Formas de provimento na Lei 6.107/94: nomeação, promoção, readaptação, reversão, aproveitamento, reintegração e recondução. Atenção à banca FCC: posse ocorre em até 30 dias da publicação do ato (prorrogável por mais 30 a requerimento), e o prazo para entrar em exercício é de 15 dias contados da posse. Estágio probatório é de 3 anos (CF/88 art. 41).' },
+      { title: 'Regime Disciplinar Estadual', content: 'Penalidades disciplinares: advertência, suspensão (até 90 dias), demissão, cassação de aposentadoria/disponibilidade e destituição de cargo em comissão. A sindicância pode resultar em arquivamento, aplicação de advertência/suspensão até 30 dias ou instauração de PAD.' },
+    ],
+  },
+  {
+    id: 'book-previdenciario-rpps',
+    subjectId: 'previdenciario',
+    title: 'Seguridade Social & RPPS (CF/88 Arts. 40, 194–204 + LC 73/2004 MA / FEPA)',
+    author: 'Planalto / IPREV-MA — Compêndio Normativo Gratuito',
+    type: 'legislacao',
+    description: 'Base legal completa para Técnico Previdenciário do IPREV-MA e Técnico do INSS: princípios da Seguridade, EC 103/2019, regras de aposentadoria no RPPS, pensão por morte e FEPA-MA.',
+    url: 'https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm',
+    offlineExcerpt: 'Art. 194. A seguridade social compreende um conjunto integrado de ações de iniciativa dos Poderes Públicos e da sociedade, destinadas a assegurar os direitos relativos à saúde, à previdência e à assistência social.',
+    offlineChapters: [
+      { title: 'Princípios Constitucionais da Seguridade Social', content: 'Universalidade da cobertura e do atendimento; uniformidade e equivalência dos benefícios urbanos e rurais; seletividade e distributividade; irredutibilidade do valor dos benefícios; equidade na forma de participação no custeio; diversidade da base de financiamento; caráter democrático e descentralizado (gestão quadripartite).' },
+      { title: 'RPPS do Maranhão (IPREV-MA & FEPA)', content: 'O IPREV-MA é a autarquia gestora única do Regime Próprio de Previdência Social do Estado do Maranhão (FEPA — Fundo Estadual de Pensão e Aposentadoria). Pela CF/88 (art. 40, EC 103/19) e LC Estadual nº 73/2004, aposentadoria voluntária exige idade mínima e tempo de contribuição, sendo vedada a contagem de tempo fictício.' },
+    ],
+  },
+  {
+    id: 'book-atlas-maranhao',
+    subjectId: 'historia_geo_ma',
+    title: 'História e Geografia do Maranhão — Síntese para Concursos (FCC)',
+    author: 'IMESC / IPHAN — Compêndio Didático Gratuito',
+    type: 'apostila',
+    description: 'Da França Equinocial (1612) e Revolta de Beckman (1684) à Balaiada (1838–1841), mesorregiões maranhenses, biomas de transição (Amazônia, Cerrado, Mata dos Cocais) e logística do Porto do Itaqui.',
+    url: 'https://imesc.ma.gov.br/',
+    offlineExcerpt: 'O Maranhão ocupa posição geoestratégica singular no Meio-Norte brasileiro, unindo Amazônia Oriental, Cerrado, Caatinga e o Sistema Costeiro dos Lençóis Maranhenses.',
+    offlineChapters: [
+      { title: 'Marcos Históricos do Maranhão', content: '1612: Fundação de São Luís pelos franceses (Daniel de La Touche — França Equinocial), expulsos em 1615 pelos portugueses. 1621: Criação do Estado do Maranhão e Grão-Pará (subordinado direto a Lisboa). 1684: Revolta de Beckman contra a Companhia de Comércio. 1838–1841: Balaiada (Manuel dos Anjos Ferreira, Raimundo Gomes e Cosme Bento). 1823: Adesão tardia do Maranhão à Independência (Lorde Cochrane).' },
+      { title: 'Geografia Física, Econômica e Portuária', content: 'Mesorregiões: Norte, Oeste, Centro, Leste e Sul Maranhense. Vegetação: Floresta Amazônica (Oeste), Cerrado (Sul — soja em Balsas), Mata dos Cocais (babaçu) e Manguezais/Restinga (Litoral). Bacias hidrográficas genuinamente maranhenses: Itapecuru e Mearim. Complexo Portuário do Itaqui e Estrada de Ferro Carajás (EFC).' },
+    ],
+  },
+  {
+    id: 'book-codigo-penal-cpc',
+    subjectId: 'penal_processual',
+    title: 'Código Penal (Crimes contra a Adm. Pública) & CPC/2015 Essencial',
+    author: 'Planalto — Decreto-Lei nº 2.848/1940 e Lei nº 13.105/2015',
+    type: 'legislacao',
+    description: 'Artigos mais cobrados nos concursos de Tribunais e Ministérios Públicos (TJ-MA, MP-MA): peculato, concussão, corrupção passiva/ativa, prevaricação, prazos em dias úteis e recursos no CPC.',
+    url: 'https://www.planalto.gov.br/ccivil_03/decreto-lei/del2848compilado.htm',
+    offlineExcerpt: 'Art. 312. Apropriar-se o funcionário público de dinheiro, valor ou qualquer outro bem móvel, público ou particular, de que tem a posse em razão do cargo, ou desviá-lo, em proveito próprio ou alheio: Pena - reclusão, de dois a doze anos, e multa.',
+    offlineChapters: [
+      { title: 'Crimes Funcionais Típicos (CP Arts. 312–327)', content: 'Peculato (art. 312): apropriação ou desvio com posse em razão do cargo (admite forma culposa — art. 312, § 2º). Concussão (art. 316): EXIGIR vantagem indevida. Corrupção Passiva (art. 317): SOLICITAR, RECEBER ou ACEITAR promessa. Prevaricação (art. 319): retardar ou deixar de praticar ato de ofício para satisfazer interesse ou sentimento pessoal.' },
+      { title: 'Prazos, Atos e Recursos no CPC/2015', content: 'Contagem de prazos processuais em DIAS ÚTEIS (art. 219 CPC). Prazo padrão de recursos: 15 dias úteis (Apelação, Agravo de Instrumento, Agravo Interno, Recurso Especial/Extraordinário), EXCETO Embargos de Declaração, cujo prazo é de 5 dias úteis (art. 1.023 CPC). Fazenda Pública e MP gozam de prazo em dobro (art. 180 e art. 183).' },
+    ],
+  },
+  {
+    id: 'book-conhecimentos-bancarios',
+    subjectId: 'conhecimentos_bancarios',
+    title: 'Sistema Financeiro Nacional & Produtos Bancários (Manual SFN/BCB)',
+    author: 'Banco Central do Brasil / Febraban — Material Gratuito',
+    type: 'livro_referencia',
+    description: 'Estrutura do SFN (CMN, BCB, CVM), Copom e Taxa Selic, Pix, Open Finance, garantias bancárias (aval, fiança, hipoteca, alienação fiduciária) e prevenção à lavagem de dinheiro (Lei 9.613/98).',
+    url: 'https://www.bcb.gov.br/estabilidadefinanceira/sfn',
+    offlineExcerpt: 'O Conselho Monetário Nacional (CMN) é o órgão normativo máximo do SFN, cabendo ao Banco Central do Brasil (BCB) executar as políticas monetária, cambial e de supervisão.',
+    offlineChapters: [
+      { title: 'Órgãos Normativos vs. Supervisores', content: 'Normativos: CMN (moeda/crédito), CNSP (seguros privados) e CNPC (previdência complementar fechada). Supervisores: BCB, CVM (valores mobiliários), SUSEP e PREVIC. Nunca confunda: o CMN não fiscaliza bancos diretamente — quem fiscaliza é o BCB!' },
+      { title: 'Garantias e Prevenção à Lavagem de Dinheiro', content: 'Garantias pessoais (fidejussórias): Aval (título de crédito) e Fiança (contrato). Garantias reais: Penhor (móvel), Hipoteca (imóvel) e Alienação Fiduciária. Lavagem de Dinheiro (Lei 9.613/98): 3 fases — Colocação (Placement), Ocultação (Layering) e Integração (Integration); comunicações vão ao COAF.' },
+    ],
+  },
+  {
+    id: 'book-ctb-transito',
+    subjectId: 'legislacao_transito',
+    title: 'Código de Trânsito Brasileiro — Lei nº 9.503/1997 (DETRAN-MA)',
+    author: 'Planalto / SENATRAN — Texto Atualizado',
+    type: 'legislacao',
+    description: 'SNT (CONTRAN, CETRAN, DETRAN), normas de circulação e conduta, validade da CNH (10/5/3 anos), pontuação (40/30/20 pontos), penalidades (art. 256) e medidas administrativas (art. 269).',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l9503compilado.htm',
+    offlineExcerpt: 'Art. 256. A autoridade de trânsito, na esfera das competências estabelecidas neste Código e dentro de sua circunscrição, deverá aplicar, às infrações nele previstas, as seguintes penalidades...',
+    offlineChapters: [
+      { title: 'Habilitação, Pontuação e Penalidades', content: 'Validade CNH: 10 anos (< 50 anos), 5 anos (50 a 69 anos) e 3 anos (≥ 70 anos). Suspensão por pontos em 12 meses: 20 pontos (≥ 2 gravíssimas), 30 pontos (1 gravíssima) ou 40 pontos (nenhuma gravíssima). Penalidades (art. 256): advertência por escrito, multa, suspensão do direito de dirigir, cassação e frequência obrigatória em curso de reciclagem.' },
+    ],
+  },
 ];
 
 export const INITIAL_VIDEOS: VideoLesson[] = [
@@ -434,4 +519,36 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-red-4', youtubeId: 'QXrW1BYAgyQ', subjectId: 'redacao', title: 'Questão Discursiva FGV: Exemplo, Estrutura e Solução Comentada', channel: 'Prof. Alex Maia — Redação', topicTag: 'Modelo FGV', durationHint: 'Exemplo resolvido' },
   { id: 'vid-red-5', youtubeId: 'HenrjTzb8Tc', subjectId: 'redacao', title: 'O Verbo do Comando na Discursiva FGV — Como Não Zerar a Abordagem', channel: 'Estuda com a Pat', topicTag: 'Comando FGV', durationHint: 'Dica decisiva' },
   { id: 'vid-red-6', youtubeId: 'rJdq7v8wU2M', subjectId: 'redacao', title: 'Estratégia de Distribuição de Linhas e Critérios da Banca FGV', channel: 'Discursivas FGV', topicTag: '20 a 30 Linhas', durationHint: 'Guia rápido' },
+
+  // Direito Previdenciário & RPPS (IPREV-MA / INSS — 5 aulas)
+  { id: 'vid-prev-1', youtubeId: 'M11qlQfNvrM', subjectId: 'previdenciario', title: 'Seguridade Social na CF/88: Saúde, Assistência e Previdência (Conceitos e Princípios)', channel: 'Direito Previdenciário', topicTag: 'Seguridade CF/88', durationHint: 'Aula completa' },
+  { id: 'vid-prev-2', youtubeId: 'I4nbERVt1WE', subjectId: 'previdenciario', title: 'Princípios Constitucionais da Seguridade Social (Art. 194 CF/88)', channel: 'Previdenciário Esquematizado', topicTag: 'Princípios Art. 194', durationHint: 'Aula completa' },
+  { id: 'vid-prev-3', youtubeId: 'Yu1nJ85Te4I', subjectId: 'previdenciario', title: 'RPPS vs. RGPS e Regras de Aposentadoria após a Reforma (EC 103/2019)', channel: 'RPPS na Prática', topicTag: 'RPPS & EC 103/19', durationHint: 'Aula completa' },
+  { id: 'vid-prev-4', youtubeId: 'Vv1xS73-sf0', subjectId: 'previdenciario', title: 'Benefícios Previdenciários, Carência e Pensão por Morte — Revisão Completa', channel: 'Previdenciário Concursos', topicTag: 'Benefícios & Carência', durationHint: 'Revisão' },
+  { id: 'vid-prev-5', youtubeId: 'V83PE8ckGl0', subjectId: 'previdenciario', title: 'Questões Comentadas de Direito Previdenciário (Banca FCC / Cebraspe)', channel: 'Questões Previdenciário', topicTag: 'Questões FCC', durationHint: 'Resolução' },
+
+  // História & Geografia do Maranhão (4 aulas)
+  { id: 'vid-ma-1', youtubeId: '1Tbs1cd2Ak4', subjectId: 'historia_geo_ma', title: 'História do Maranhão para Concursos: França Equinocial, Beckman e Balaiada', channel: 'Maranhão Concursos', topicTag: 'História do MA', durationHint: 'Aula completa' },
+  { id: 'vid-ma-2', youtubeId: '2UBe2F-3n20', subjectId: 'historia_geo_ma', title: 'Geografia do Maranhão: Mesorregiões, Biomas de Transição e Hidrografia', channel: 'Geografia MA', topicTag: 'Geografia do MA', durationHint: 'Aula completa' },
+  { id: 'vid-ma-3', youtubeId: 'mSYbsfsWDC0', subjectId: 'historia_geo_ma', title: 'Economia Maranhense, Porto do Itaqui, MATOPIBA e Bacias Itapecuru/Mearim', channel: 'Atualidades MA', topicTag: 'Economia & Porto Itaqui', durationHint: 'Aulão' },
+  { id: 'vid-ma-4', youtubeId: 'FlRa2QFYuW0', subjectId: 'historia_geo_ma', title: 'Questões de História e Geografia do Maranhão (Foco IPREV-MA / FCC)', channel: 'Maranhão em Questões', topicTag: 'Questões MA', durationHint: 'Exercícios' },
+
+  // Conhecimentos Bancários (4 aulas)
+  { id: 'vid-cb-1', youtubeId: 'cmBJ9dadVzY', subjectId: 'conhecimentos_bancarios', title: 'Sistema Financeiro Nacional (SFN): CMN, Banco Central e CVM', channel: 'Conhecimentos Bancários', topicTag: 'SFN / CMN / BCB', durationHint: 'Aula completa' },
+  { id: 'vid-cb-2', youtubeId: 'zVjEEdJzZxo', subjectId: 'conhecimentos_bancarios', title: 'Política Monetária, Copom, Taxa Selic e Mercado de Câmbio', channel: 'Bancários Pro', topicTag: 'Selic & Copom', durationHint: 'Aula completa' },
+  { id: 'vid-cb-3', youtubeId: 'u70YPTTdznE', subjectId: 'conhecimentos_bancarios', title: 'Garantias Bancárias (Aval, Fiança, Hipoteca, Alienação Fiduciária) & Pix', channel: 'Carreiras Bancárias', topicTag: 'Garantias & Pix', durationHint: 'Aula prática' },
+  { id: 'vid-cb-4', youtubeId: 'WeKntkiPZEA', subjectId: 'conhecimentos_bancarios', title: 'Prevenção à Lavagem de Dinheiro (Lei nº 9.613/98) e Papel do COAF', channel: 'Compliance Bancário', topicTag: 'Lavagem de Dinheiro', durationHint: 'Aula completa' },
+
+  // Direito Penal, Civil & Processual Civil (6 aulas)
+  { id: 'vid-pcp-1', youtubeId: 'd5P1ODdPj2o', subjectId: 'penal_processual', title: 'Crimes contra a Administração Pública: Peculato, Concussão e Corrupção', channel: 'Penal Concursos', topicTag: 'Crimes Funcionais', durationHint: 'Aula completa' },
+  { id: 'vid-pcp-2', youtubeId: 'l2sGCgIf_ik', subjectId: 'penal_processual', title: 'Prevaricação, Advocacia Administrativa e Condescendência Criminosa (CP)', channel: 'Penal Esquematizado', topicTag: 'Arts. 319–327 CP', durationHint: 'Aula direta' },
+  { id: 'vid-pcp-3', youtubeId: '05E2EC-hhUk', subjectId: 'penal_processual', title: 'Direito Civil: Personalidade, Bens, Fatos e Negócios Jurídicos (LINDB)', channel: 'Civil para Tribunais', topicTag: 'Parte Geral CC', durationHint: 'Aula completa' },
+  { id: 'vid-pcp-4', youtubeId: 'N8DdnvnniqY', subjectId: 'penal_processual', title: 'Processo Civil (CPC/2015): Prazos em Dias Úteis, Citação e Intimação', channel: 'CPC Concursos', topicTag: 'Atos & Prazos CPC', durationHint: 'Aula completa' },
+  { id: 'vid-pcp-5', youtubeId: 'VTbnsdwGaVE', subjectId: 'penal_processual', title: 'Recursos no CPC/2015: Apelação, Agravo de Instrumento e Embargos', channel: 'Processo Civil Pro', topicTag: 'Recursos CPC', durationHint: 'Revisão' },
+  { id: 'vid-pcp-6', youtubeId: 'wsYMAICY1Lc', subjectId: 'penal_processual', title: 'Questões de Tribunais (TJ-MA / MP-MA): Penal e Processo Civil', channel: 'Tribunais em Foco', topicTag: 'Questões TJ/MP', durationHint: 'Resolução' },
+
+  // Controle Externo & Contabilidade Pública (TCE-MA — 3 aulas)
+  { id: 'vid-ce-1', youtubeId: 'QwsJdwtG234', subjectId: 'controle_externo', title: 'Controle Externo na CF/88 (Arts. 70–75) e Competências dos Tribunais de Contas', channel: 'Controle Externo Pro', topicTag: 'Arts. 70–75 CF', durationHint: 'Aula completa' },
+  { id: 'vid-ce-2', youtubeId: 'WLIy7ra1Ze4', subjectId: 'controle_externo', title: 'Auditoria Governamental, Fiscalização Contábil e Parecer Prévio vs. Julgamento', channel: 'TCE em Foco', topicTag: 'Auditoria & TCE', durationHint: 'Aula completa' },
+  { id: 'vid-ce-3', youtubeId: '2erHSbBEm-s', subjectId: 'controle_externo', title: 'Contabilidade Aplicada ao Setor Público (MCASP): Receitas, Despesas e Balanços', channel: 'CASP Concursos', topicTag: 'CASP / MCASP', durationHint: 'Aula completa' },
 ];

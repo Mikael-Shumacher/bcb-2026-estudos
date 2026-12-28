@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -14,14 +14,15 @@ import {
   VolumeX,
   WifiOff,
 } from 'lucide-react';
-import { SubjectId, UserStudyState, VideoLesson } from '../types';
+import { ContestConfig, SubjectId, UserStudyState, VideoLesson } from '../types';
 import { INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
-import { SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
 import { extractYouTubeId } from '../services/githubSync';
 
 interface VideosViewProps {
   state: UserStudyState;
   activeContestId: string;
+  contestConfig: ContestConfig;
   isOnline: boolean;
   onToggleWatched: (videoId: string) => void;
   onToggleFavoriteVideo: (videoId: string) => void;
@@ -33,6 +34,7 @@ interface VideosViewProps {
 export const VideosView: React.FC<VideosViewProps> = ({
   state,
   activeContestId,
+  contestConfig,
   isOnline,
   onToggleWatched,
   onToggleFavoriteVideo,
@@ -40,24 +42,47 @@ export const VideosView: React.FC<VideosViewProps> = ({
   onAddCustomVideos,
   onOpenStudyLibrary,
 }) => {
-  const allVideos = useMemo(
-    () => [...state.customVideos, ...INITIAL_VIDEOS],
-    [state.customVideos]
+  const [showAllVideos, setShowAllVideos] = useState(false);
+  const activeSubjectIds = useMemo(
+    () => new Set<string>(contestConfig.subjects.map((s) => s.id)),
+    [contestConfig.subjects]
   );
+
+  const allVideos = useMemo(() => {
+    const merged = [...state.customVideos, ...INITIAL_VIDEOS];
+    if (showAllVideos) return merged;
+    return merged.filter(
+      (v) =>
+        activeSubjectIds.has(v.subjectId) ||
+        (contestConfig.hasDiscursiva && v.subjectId === 'redacao')
+    );
+  }, [state.customVideos, showAllVideos, activeSubjectIds, contestConfig.hasDiscursiva]);
 
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [search, setSearch] = useState('');
-  const [activeVideo, setActiveVideo] = useState<VideoLesson>(allVideos[0]);
+  const [activeVideo, setActiveVideo] = useState<VideoLesson>(allVideos[0] ?? INITIAL_VIDEOS[0]);
   const [studyMode, setStudyMode] = useState<'video' | 'silent_read'>('video');
   const [captionsOn, setCaptionsOn] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
 
   const [newUrlsText, setNewUrlsText] = useState('');
   const [newTitle, setNewTitle] = useState('');
-  const [newSubj, setNewSubj] = useState<SubjectId | 'redacao'>('portugues');
+  const [newSubj, setNewSubj] = useState<SubjectId | 'redacao'>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [formErr, setFormErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (subjectFilter !== 'all' && subjectFilter !== 'redacao' && !activeSubjectIds.has(subjectFilter)) {
+      setSubjectFilter('all');
+    }
+    if (newSubj !== 'redacao' && !activeSubjectIds.has(newSubj)) {
+      setNewSubj(contestConfig.subjects[0]?.id ?? 'portugues');
+    }
+    if (allVideos.length > 0 && !allVideos.some((v) => v.id === activeVideo.id)) {
+      setActiveVideo(allVideos[0]);
+    }
+  }, [contestConfig, activeSubjectIds, subjectFilter, newSubj, allVideos, activeVideo.id]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -174,7 +199,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               value={newSubj}
               onChange={(e) => setNewSubj(e.target.value as SubjectId | 'redacao')}
             >
-              {SUBJECTS.map((s) => (
+              {(showAllVideos ? ALL_SUBJECTS : contestConfig.subjects).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -424,8 +449,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
               onChange={(e) => setSubjectFilter(e.target.value as typeof subjectFilter)}
               aria-label="Filtrar videoaulas por disciplina"
             >
-              <option value="all">Todas as Matérias ({allVideos.length})</option>
-              {SUBJECTS.map((s) => (
+              <option value="all">Todas do Concurso ({allVideos.length})</option>
+              {(showAllVideos ? ALL_SUBJECTS : contestConfig.subjects).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({allVideos.filter((v) => v.subjectId === s.id).length})
                 </option>
@@ -434,6 +459,14 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 Prova Discursiva / Redação ({allVideos.filter((v) => v.subjectId === 'redacao').length})
               </option>
             </select>
+            <button
+              type="button"
+              className={`btn btn-sm ${showAllVideos ? 'btn-primary' : ''}`}
+              onClick={() => setShowAllVideos((v) => !v)}
+              title="Mostrar também videoaulas de outros concursos"
+            >
+              {showAllVideos ? 'Mostrando: Todos Editais' : `Só ${contestConfig.name.split('—')[0].trim()}`}
+            </button>
             <div style={{ position: 'relative' }}>
               <Search
                 size={15}

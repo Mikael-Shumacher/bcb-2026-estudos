@@ -1,5 +1,6 @@
-import { SubjectId, UserStudyState } from '../types';
-import { EXAM_METADATA, SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { ContestConfig, SubjectId, UserStudyState } from '../types';
+import { EXAM_METADATA, SUBJECT_MAP } from '../data/syllabus';
+import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { getTodayISO } from './storage';
@@ -65,15 +66,22 @@ export interface StudyAnalyticsSummary {
   };
 }
 
-export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSummary {
+export function computeStudyAnalytics(
+  state: UserStudyState,
+  contestConfig?: ContestConfig
+): StudyAnalyticsSummary {
+  const cfg = contestConfig ?? BUILTIN_CONTEST_CONFIGS['iprev-ma-2026'];
+  const activeSubjects = cfg.subjects;
+  const activeSubjectIds = new Set<string>(activeSubjects.map((s) => s.id));
   const now = Date.now();
   const allAnswers = Object.values(state.answers);
-  const totalAnswered = allAnswers.length;
-  const totalCorrect = allAnswers.filter((a) => a.isCorrect).length;
+  const contestAnswers = allAnswers.filter((a) => activeSubjectIds.has(a.subjectId));
+  const totalAnswered = contestAnswers.length;
+  const totalCorrect = contestAnswers.filter((a) => a.isCorrect).length;
   const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
   const avgTimeSec =
     totalAnswered > 0
-      ? Math.round(allAnswers.reduce((acc, a) => acc + (a.timeSpentSec || 35), 0) / totalAnswered)
+      ? Math.round(contestAnswers.reduce((acc, a) => acc + (a.timeSpentSec || 35), 0) / totalAnswered)
       : 0;
 
   const totalStudyMinutes = state.studySessions.reduce((acc, s) => acc + s.minutes, 0);
@@ -109,15 +117,17 @@ export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSumm
     });
   }
 
-  // Subject & topic breakdown + BCB 2026 score projection
+  // Subject & topic breakdown + adaptive contest score projection
   let projectedScore = 0;
   let projectedGeraisHits = 0;
   let projectedEspecificosHits = 0;
+  let totalGeraisQ = 0;
+  let totalEspecificosQ = 0;
   let editalSeenTopics = 0;
   let editalTotalTopics = 0;
   let dueReviewsCount = 0;
 
-  const bySubject: SubjectAnalytics[] = SUBJECTS.map((subj) => {
+  const bySubject: SubjectAnalytics[] = activeSubjects.map((subj) => {
     const ans = allAnswers.filter((a) => a.subjectId === subj.id);
     const ok = ans.filter((a) => a.isCorrect).length;
     const acc = ans.length > 0 ? Math.round((ok / ans.length) * 100) : null;
@@ -151,8 +161,13 @@ export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSumm
     const expectedHits = subj.examQuestions * effectiveRate;
     const projPts = Math.round(expectedHits * subj.weight * 10) / 10;
     projectedScore += projPts;
-    if (subj.module === 'gerais') projectedGeraisHits += expectedHits;
-    else projectedEspecificosHits += expectedHits;
+    if (subj.module === 'gerais') {
+      projectedGeraisHits += expectedHits;
+      totalGeraisQ += subj.examQuestions;
+    } else {
+      projectedEspecificosHits += expectedHits;
+      totalEspecificosQ += subj.examQuestions;
+    }
 
     return {
       subjectId: subj.id,
@@ -177,13 +192,17 @@ export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSumm
   projectedScore = Math.round(projectedScore * 10) / 10;
   projectedGeraisHits = Math.round(projectedGeraisHits);
   projectedEspecificosHits = Math.round(projectedEspecificosHits);
+  const minGeraisHits = Math.ceil((totalGeraisQ * cfg.minGeraisPct) / 100);
+  const minEspHits = Math.ceil((totalEspecificosQ * cfg.minEspecificosPct) / 100);
   const projectedCutoffPass =
     totalAnswered >= 20 &&
-    projectedGeraisHits >= EXAM_METADATA.minAcertosGerais &&
-    projectedEspecificosHits >= EXAM_METADATA.minAcertosEspecificos;
+    projectedGeraisHits >= minGeraisHits &&
+    projectedEspecificosHits >= minEspHits;
 
-  // Flashcards due & mastered
-  const allFlashcards = [...state.customFlashcards, ...INITIAL_FLASHCARDS];
+  // Flashcards due & mastered (scoped to active contest)
+  const allFlashcards = [...state.customFlashcards, ...INITIAL_FLASHCARDS].filter((fc) =>
+    activeSubjectIds.has(fc.subjectId)
+  );
   let dueFlashcardsCount = 0;
   let masteredFlashcardsCount = 0;
   for (const fc of allFlashcards) {
@@ -193,10 +212,23 @@ export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSumm
   }
 
   const editalCoveragePct = Math.round((editalSeenTopics / Math.max(1, editalTotalTopics)) * 100);
+  const contestArticles = STUDY_ARTICLES.filter(
+    (a) => activeSubjectIds.has(a.subjectId) || (cfg.hasDiscursiva && a.subjectId === 'redacao')
+  );
+  const contestBooks = BOOK_RESOURCES.filter((b) => activeSubjectIds.has(b.subjectId));
+  const contestVideos = INITIAL_VIDEOS.filter(
+    (v) => activeSubjectIds.has(v.subjectId) || (cfg.hasDiscursiva && v.subjectId === 'redacao')
+  );
   const totalMaterials =
-    editalTotalTopics + STUDY_ARTICLES.length + BOOK_RESOURCES.length + INITIAL_VIDEOS.length;
+    editalTotalTopics + contestArticles.length + contestBooks.length + contestVideos.length;
+  const articleSet = new Set(contestArticles.map((a) => a.id));
+  const bookSet = new Set(contestBooks.map((b) => b.id));
+  const videoSet = new Set(contestVideos.map((v) => v.id));
   const seenMaterials =
-    editalSeenTopics + state.readArticles.length + state.readBooks.length + state.watchedVideos.length;
+    editalSeenTopics +
+    state.readArticles.filter((id) => articleSet.has(id)).length +
+    state.readBooks.filter((id) => bookSet.has(id)).length +
+    state.watchedVideos.filter((id) => videoSet.has(id)).length;
   const overallProgressPct = Math.round((seenMaterials / Math.max(1, totalMaterials)) * 100);
 
   // Readiness index: 50% accuracy (scaled by confidence), 30% edital coverage, 20% practice volume (up to 400q)
@@ -222,15 +254,17 @@ export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSumm
   const dayNames = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const weeklyPlan = dayNames.map((dayLabel, idx) => {
     const primary = sortedForPlan[idx % sortedForPlan.length];
-    const secondary = sortedForPlan[(idx + 5) % sortedForPlan.length];
+    const secondary = sortedForPlan[(idx + 3) % sortedForPlan.length];
     const focusAction =
       idx === 5
-        ? 'Simulado + Revisão 1-7-15-30d + Redação FGV'
+        ? cfg.hasDiscursiva
+          ? `Simulado ${cfg.banca} + Revisão 1-7-15-30d + Discursiva`
+          : `Simulado ${cfg.banca} + Revisão Espaçada 1-7-15-30d`
         : primary.answered < 10
           ? 'Ler apostila/aula + 15 questões comentadas'
           : (primary.accuracy ?? 0) < 70
             ? 'Reforço no Caderno de Erros + Flashcards'
-            : 'Manutenção com 20 questões FGV + Revisão';
+            : `Manutenção com 20 questões ${cfg.banca} + Revisão`;
     return { dayLabel, primarySubject: primary, secondarySubject: secondary, focusAction };
   });
 
@@ -239,10 +273,8 @@ export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSumm
   const todayMinutes = todayAct?.studyMinutes ?? 0;
   const todayFlashcards = todayAct?.flashcardsReviewed ?? 0;
 
-  const daysToExam = Math.max(
-    0,
-    Math.ceil((new Date(EXAM_METADATA.dataProva).getTime() - now) / DAY_MS)
-  );
+  const examDateMs = new Date(cfg.examDate || EXAM_METADATA.dataProva).getTime();
+  const daysToExam = Math.max(0, Math.ceil((examDateMs - now) / DAY_MS));
 
   // Smart next step
   let nextRecommendedAction: StudyAnalyticsSummary['nextRecommendedAction'];

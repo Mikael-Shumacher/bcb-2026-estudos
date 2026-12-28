@@ -1,5 +1,5 @@
 import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
-import { BUILTIN_BCB_CONTEST } from '../data/contestTemplates';
+import { BUILTIN_BCB_CONTEST, BUILTIN_IPREV_MA_CONTEST } from '../data/contestTemplates';
 
 const DB_NAME = 'bcb2026_study_db';
 const DB_VERSION = 2;
@@ -56,10 +56,10 @@ export function getOrCreateDeviceInfo(): SyncedDeviceInfo {
 export function createInitialStudyState(): UserStudyState {
   const dev = getOrCreateDeviceInfo();
   return {
-    version: 4,
+    version: 5,
     updatedAt: Date.now(),
-    activeContestId: BUILTIN_BCB_CONTEST.id,
-    contests: [BUILTIN_BCB_CONTEST],
+    activeContestId: BUILTIN_IPREV_MA_CONTEST.id,
+    contests: [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST],
     answers: {},
     favorites: [],
     topicProgress: {},
@@ -152,16 +152,17 @@ export async function loadStudyState(): Promise<UserStudyState> {
   if (!saved) return base;
   const savedContests = Array.isArray(saved.contests) && saved.contests.length > 0
     ? saved.contests
-    : [BUILTIN_BCB_CONTEST];
-  const hasBuiltin = savedContests.some((c) => c.id === BUILTIN_BCB_CONTEST.id);
-  const contests = hasBuiltin ? savedContests : [BUILTIN_BCB_CONTEST, ...savedContests];
+    : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST];
+  let contests = [...savedContests];
+  if (!contests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)) contests = [BUILTIN_BCB_CONTEST, ...contests];
+  if (!contests.some((c) => c.id === BUILTIN_IPREV_MA_CONTEST.id)) contests = [BUILTIN_IPREV_MA_CONTEST, ...contests];
   return {
     ...base,
     ...saved,
     activeContestId:
       saved.activeContestId && contests.some((c) => c.id === saved.activeContestId)
         ? saved.activeContestId
-        : BUILTIN_BCB_CONTEST.id,
+        : BUILTIN_IPREV_MA_CONTEST.id,
     contests,
     answers: saved.answers ?? {},
     favorites: Array.isArray(saved.favorites) ? saved.favorites : [],

@@ -1,25 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, Clock, Flag, Play, RotateCcw, XCircle } from 'lucide-react';
-import { Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
-import { EXAM_METADATA, SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
+import { SUBJECT_MAP } from '../data/syllabus';
 import { buildSimuladoQuestions } from '../data/questionEngine';
 
 interface SimuladosViewProps {
   state: UserStudyState;
+  contestConfig: ContestConfig;
   onFinishSimulado: (record: SimuladoRecord, answers: { question: Question; selectedIndex: number }[]) => void;
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 
-export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSimulado }) => {
+export const SimuladosView: React.FC<SimuladosViewProps> = ({
+  state,
+  contestConfig,
+  onFinishSimulado,
+}) => {
   const [activeQuestions, setActiveQuestions] = useState<Question[] | null>(null);
   const [simMode, setSimMode] = useState<SimuladoRecord['mode']>('completo_80');
   const [simTitle, setSimTitle] = useState('');
-  const [focusSubject, setFocusSubject] = useState<SubjectId>('direito');
+  const [focusSubject, setFocusSubject] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'direito');
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selections, setSelections] = useState<Record<string, number>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
+
+  useEffect(() => {
+    if (!contestConfig.subjects.some((s) => s.id === focusSubject)) {
+      setFocusSubject(contestConfig.subjects[0]?.id ?? 'direito');
+    }
+  }, [contestConfig, focusSubject]);
 
   useEffect(() => {
     if (!activeQuestions || finishedResult) return;
@@ -27,16 +38,23 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
     return () => window.clearInterval(id);
   }, [activeQuestions, finishedResult]);
 
+  const contestSubjMap = Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s]));
+
   const startSimulado = (mode: SimuladoRecord['mode']) => {
-    const qs = buildSimuladoQuestions(mode, state.customQuestions, mode === 'materia' ? focusSubject : undefined);
+    const qs = buildSimuladoQuestions(
+      mode,
+      state.customQuestions,
+      mode === 'materia' ? focusSubject : undefined,
+      contestConfig.subjects
+    );
     const title =
       mode === 'completo_80'
-        ? 'Simulado Oficial BCB 2026 (80 Questões)'
+        ? `Simulado Oficial ${contestConfig.name} (${qs.length} Questões)`
         : mode === 'meio_40'
-          ? 'Meio Simulado BCB 2026 (40 Questões)'
+          ? `Meio Simulado ${contestConfig.name} (${qs.length} Questões)`
           : mode === 'rapido_20'
-            ? 'Simulado Rápido Geral (20 Questões)'
-            : `Simulado Focado — ${SUBJECT_MAP[focusSubject].shortName}`;
+            ? `Simulado Rápido Geral (${qs.length} Questões)`
+            : `Simulado Focado — ${(contestSubjMap[focusSubject] ?? SUBJECT_MAP[focusSubject]).shortName}`;
     setSimMode(mode);
     setSimTitle(title);
     setActiveQuestions(qs);
@@ -58,7 +76,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
     const answerPairs: { question: Question; selectedIndex: number }[] = [];
 
     for (const q of activeQuestions) {
-      const subj = SUBJECT_MAP[q.subjectId];
+      const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId];
       const sel = selections[q.id];
       const ok = sel === q.correctIndex;
       maxScore += subj.weight;
@@ -82,9 +100,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
       if (sel !== undefined) answerPairs.push({ question: q, selectedIndex: sel });
     }
 
-    // Regra de corte do Edital 02/2026 (Item 10.11): >= 50% Gerais (15/30) E >= 50% Específicos (25/50)
-    const passedGerais = geraisTotal === 0 || geraisCorrect >= Math.ceil(geraisTotal * 0.5);
-    const passedEsp = espTotal === 0 || espCorrect >= Math.ceil(espTotal * 0.5);
+    const passedGerais = geraisTotal === 0 || geraisCorrect >= Math.ceil((geraisTotal * contestConfig.minGeraisPct) / 100);
+    const passedEsp = espTotal === 0 || espCorrect >= Math.ceil((espTotal * contestConfig.minEspecificosPct) / 100);
 
     const record: SimuladoRecord = {
       id: `SIM-${Date.now()}`,
@@ -116,15 +133,20 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
 
   // Tela inicial de seleção de simulado
   if (!activeQuestions) {
+    const geraisCount = contestConfig.subjects.filter((s) => s.module === 'gerais').reduce((a, s) => a + s.examQuestions, 0);
+    const espCount = contestConfig.subjects.filter((s) => s.module === 'especificos').reduce((a, s) => a + s.examQuestions, 0);
+    const halfCount = Math.round(contestConfig.totalQuestions / 2);
+    const distSummary = contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ');
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div className="card">
           <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Award size={20} color="var(--brand)" /> Simulados Oficiais — Padrão Edital BCB nº 02/2026
+            <Award size={20} color="var(--brand)" /> Simulados Oficiais — {contestConfig.name} ({contestConfig.banca})
           </h1>
           <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>
-            Reproduz fielmente a distribuição oficial: <strong>30 questões de Conhecimentos Gerais (peso 1,0 • corte mín. 15)</strong>{' '}
-            + <strong>50 questões de Conhecimentos Específicos (peso 1,2 • corte mín. 25)</strong> = <strong>90 pontos</strong>.
+            Reproduz a distribuição oficial deste concurso: <strong>{geraisCount} Gerais (mín. {contestConfig.minGeraisPct}%)</strong> +{' '}
+            <strong>{espCount} Específicos (mín. {contestConfig.minEspecificosPct}%)</strong> = <strong>{contestConfig.maxScore} pontos</strong>.
             Funciona 100% offline e salva cada resultado no seu histórico sincronizado.
           </p>
         </div>
@@ -132,35 +154,36 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
         <div className="grid-2">
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--brand)' }}>Padrão Completo do Edital</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Prova Completa BCB 2026 (80 Questões)</h2>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+              Prova Completa {contestConfig.name.split('—')[0].trim()} ({contestConfig.totalQuestions} Questões)
+            </h2>
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-              10 Português, 6 RLM, 10 Tecnologia, 4 Cidadania, 10 Direito, 8 Gestão Pública, 8 Gestão de Pessoas,
-              8 Logística/Patrimônio, 8 Orçamentária/Financeira e 8 Segurança Institucional.
+              {distSummary}.
             </p>
             <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('completo_80')}>
-              <Play size={16} /> Iniciar Simulado Completo (80q)
+              <Play size={16} /> Iniciar Simulado Completo ({contestConfig.totalQuestions}q)
             </button>
           </div>
 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span className="tag" style={{ alignSelf: 'flex-start' }}>Treino Intermediário</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Meio Simulado Proporcional (40 Questões)</h2>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Meio Simulado Proporcional ({halfCount} Questões)</h2>
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-              Metade proporcional das 10 matérias com os pesos exatos (1,0 e 1,2) — ideal para treinar ritmo em ~2 horas.
+              Metade proporcional das {contestConfig.subjects.length} matérias com os pesos exatos do edital ({contestConfig.banca}).
             </p>
             <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('meio_40')}>
-              <Play size={16} /> Iniciar Meio Simulado (40q)
+              <Play size={16} /> Iniciar Meio Simulado ({halfCount}q)
             </button>
           </div>
 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span className="tag" style={{ alignSelf: 'flex-start' }}>Sprint Diário</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Rápido Multidisciplinar (20 Questões)</h2>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Rápido Multidisciplinar</h2>
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-              Bateria expressa cobrindo todas as 10 matérias do edital para revisão rápida no celular ou no intervalo.
+              Bateria expressa cobrindo todas as {contestConfig.subjects.length} matérias do edital para revisão rápida no celular.
             </p>
             <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('rapido_20')}>
-              <Play size={16} /> Iniciar Sprint (20q)
+              <Play size={16} /> Iniciar Sprint Rápido
             </button>
           </div>
 
@@ -173,7 +196,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
               onChange={(e) => setFocusSubject(e.target.value as SubjectId)}
               aria-label="Escolher disciplina do simulado focado"
             >
-              {SUBJECTS.map((s) => (
+              {contestConfig.subjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
@@ -408,7 +431,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSim
       </div>
 
       <div style={{ fontSize: '0.78rem', color: 'var(--muted)', textAlign: 'center' }}>
-        Referência oficial do Edital {EXAM_METADATA.edital}: duração de 5h30 (8h às 13h30) incluindo Prova Objetiva + Discursiva.
+        Referência do concurso ativo: {contestConfig.name} • Banca {contestConfig.banca} ({contestConfig.totalQuestions} questões • {contestConfig.maxScore} pontos).
       </div>
     </div>
   );

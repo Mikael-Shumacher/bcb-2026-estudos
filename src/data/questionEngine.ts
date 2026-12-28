@@ -1,15 +1,16 @@
-import { Difficulty, Question, SubjectId } from '../types';
+import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
-import { SUBJECTS, SUBJECT_MAP } from './syllabus';
+import { ALL_SUBJECTS, SUBJECTS, SUBJECT_MAP } from './syllabus';
+import { generateExtraSubjectQuestion } from './extraQuestions';
 
 /**
- * Motor Determinístico Offline de Questões — Edital BCB nº 02/2026 (Estilo FGV)
- * 1.200 questões determinísticas por disciplina × 10 disciplinas = 12.000 questões geradas
+ * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + Nacional)
+ * 1.200 questões determinísticas por disciplina × 16 disciplinas = 19.200 questões geradas
  * + 50 questões editoriais curadas + questões importadas/próprias do usuário.
- * Cada questão possui ID estável (ex.: GEN-RLM-0001), 5 alternativas únicas e gabarito comentado.
+ * Cada questão possui ID estável (ex.: GEN-PREV-0001, GEN-RLM-0001), 5 alternativas únicas e gabarito comentado.
  */
 export const GENERATED_PER_SUBJECT = 1200;
-export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * SUBJECTS.length; // 12.000
+export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * ALL_SUBJECTS.length; // 19.200
 
 const SUBJECT_PREFIX: Record<SubjectId, string> = {
   portugues: 'PT',
@@ -22,6 +23,12 @@ const SUBJECT_PREFIX: Record<SubjectId, string> = {
   logistica_patrimonial: 'LOG',
   orcamentaria_financeira: 'GOF',
   seguranca_institucional: 'SEG',
+  previdenciario: 'PREV',
+  historia_geo_ma: 'MA',
+  conhecimentos_bancarios: 'CB',
+  penal_processual: 'PCP',
+  controle_externo: 'CE',
+  legislacao_transito: 'TR',
 };
 
 const PREFIX_TO_SUBJECT: Record<string, SubjectId> = Object.fromEntries(
@@ -1884,6 +1891,12 @@ const GENERATORS: Record<SubjectId, (idx: number, rng: () => number) => Question
   logistica_patrimonial: genLogistica,
   orcamentaria_financeira: genOrcamentaria,
   seguranca_institucional: genSeguranca,
+  previdenciario: (idx, rng) => generateExtraSubjectQuestion('previdenciario', idx, rng),
+  historia_geo_ma: (idx, rng) => generateExtraSubjectQuestion('historia_geo_ma', idx, rng),
+  conhecimentos_bancarios: (idx, rng) => generateExtraSubjectQuestion('conhecimentos_bancarios', idx, rng),
+  penal_processual: (idx, rng) => generateExtraSubjectQuestion('penal_processual', idx, rng),
+  controle_externo: (idx, rng) => generateExtraSubjectQuestion('controle_externo', idx, rng),
+  legislacao_transito: (idx, rng) => generateExtraSubjectQuestion('legislacao_transito', idx, rng),
 };
 
 const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
@@ -1897,6 +1910,12 @@ const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
   logistica_patrimonial: 800077,
   orcamentaria_financeira: 900089,
   seguranca_institucional: 1000099,
+  previdenciario: 1100107,
+  historia_geo_ma: 1200119,
+  conhecimentos_bancarios: 1300131,
+  penal_processual: 1400143,
+  controle_externo: 1500157,
+  legislacao_transito: 1600169,
 };
 
 const generatedCache = new Map<string, Question>();
@@ -1934,8 +1953,15 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   return null;
 }
 
-export function getTotalBankSize(customQuestions: Question[] = []): number {
-  return CURATED_QUESTIONS.length + TOTAL_GENERATED_COUNT + customQuestions.length;
+export function getTotalBankSize(
+  customQuestions: Question[] = [],
+  contestSubjects?: SubjectInfo[]
+): number {
+  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
+  const activeSet = new Set(activeSubjects.map((s) => s.id));
+  const curatedCount = CURATED_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
+  const customCount = customQuestions.filter((q) => activeSet.has(q.subjectId)).length;
+  return curatedCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
 }
 
 export interface QuestionFilter {
@@ -1953,12 +1979,18 @@ export function queryQuestionPage(
   filter: QuestionFilter,
   answeredMap: Record<string, { isCorrect: boolean }>,
   favorites: string[],
-  customQuestions: Question[]
+  customQuestions: Question[],
+  contestSubjects?: SubjectInfo[]
 ): { items: Question[]; totalMatched: number; totalInBank: number } {
   const favSet = new Set(favorites);
   const searchLower = filter.search.trim().toLowerCase();
+  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
+  const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
 
   const matches = (q: Question): boolean => {
+    if (filter.subjectId === 'all' && contestSubjects && contestSubjects.length > 0 && !activeSubjectSet.has(q.subjectId)) {
+      return false;
+    }
     if (filter.subjectId !== 'all' && q.subjectId !== filter.subjectId) return false;
     if (filter.topicId !== 'all' && q.topicId !== filter.topicId) return false;
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
@@ -1994,7 +2026,7 @@ export function queryQuestionPage(
   const staticItems = [...customMatches, ...curatedMatches];
 
   const subjectsToScan: SubjectId[] =
-    filter.subjectId === 'all' ? SUBJECTS.map((s) => s.id) : [filter.subjectId];
+    filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
 
   if (isUnfilteredGenerated) {
     const genTotal = subjectsToScan.length * GENERATED_PER_SUBJECT;
@@ -2018,7 +2050,7 @@ export function queryQuestionPage(
         }
       }
     }
-    return { items, totalMatched, totalInBank: getTotalBankSize(customQuestions) };
+    return { items, totalMatched, totalInBank: getTotalBankSize(customQuestions, activeSubjects) };
   }
 
   // Status = favorites / wrong / correct: we only need to check IDs in answeredMap or favorites!
@@ -2038,11 +2070,11 @@ export function queryQuestionPage(
     return {
       items: allFound.slice(start, start + filter.pageSize),
       totalMatched: allFound.length,
-      totalInBank: getTotalBankSize(customQuestions),
+      totalInBank: getTotalBankSize(customQuestions, activeSubjects),
     };
   }
 
-  // Filtered scan across generated questions (fast: scanning up to 1,200–12,000 lightweight objects takes ~15–40ms)
+  // Filtered scan across generated questions (fast: scanning lightweight objects takes ~15–40ms)
   const collected: Question[] = [...staticItems];
   if (filter.source === 'all' || filter.source === 'gerada') {
     const maxScanPerSubj = searchLower ? 400 : GENERATED_PER_SUBJECT;
@@ -2058,18 +2090,20 @@ export function queryQuestionPage(
   return {
     items: collected.slice(start, start + filter.pageSize),
     totalMatched: collected.length,
-    totalInBank: getTotalBankSize(customQuestions),
+    totalInBank: getTotalBankSize(customQuestions, activeSubjects),
   };
 }
 
 export function buildSimuladoQuestions(
   mode: 'completo_80' | 'meio_40' | 'rapido_20' | 'materia',
   customQuestions: Question[],
-  focusSubject?: SubjectId
+  focusSubject?: SubjectId,
+  contestSubjects?: SubjectInfo[]
 ): Question[] {
   const seed = Date.now() % 100000;
   const rng = mulberry32(seed);
   const result: Question[] = [];
+  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
 
   if (mode === 'materia' && focusSubject) {
     const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject);
@@ -2087,7 +2121,7 @@ export function buildSimuladoQuestions(
   }
 
   const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
-  for (const subj of SUBJECTS) {
+  for (const subj of activeSubjects) {
     const count = Math.max(1, Math.round(subj.examQuestions / divisor));
     const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id);
     const usedIds = new Set<string>();
@@ -2113,9 +2147,13 @@ export function buildSimuladoQuestions(
   return result;
 }
 
-export function getSubjectQuestionCounts(customQuestions: Question[]): Record<SubjectId, number> {
+export function getSubjectQuestionCounts(
+  customQuestions: Question[],
+  contestSubjects?: SubjectInfo[]
+): Record<SubjectId, number> {
   const counts = {} as Record<SubjectId, number>;
-  for (const s of SUBJECTS) {
+  const targetSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
+  for (const s of targetSubjects) {
     counts[s.id] =
       GENERATED_PER_SUBJECT +
       CURATED_QUESTIONS.filter((q) => q.subjectId === s.id).length +

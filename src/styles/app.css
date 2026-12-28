@@ -196,14 +196,26 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 
+.brand-copy {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
 .brand-title {
   font-weight: 800;
   font-size: 0.98rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-sub {
   font-size: 0.74rem;
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav-list {

@@ -1,20 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileEdit, Save, Trash2 } from 'lucide-react';
-import { EssayDraft, UserStudyState } from '../types';
+import { ContestConfig, EssayDraft, UserStudyState } from '../types';
 import { ESSAY_PROMPTS } from '../data/syllabus';
 
 interface EssayViewProps {
   state: UserStudyState;
+  contestConfig: ContestConfig;
   onSaveEssay: (draft: EssayDraft) => void;
   onDeleteEssay: (id: string) => void;
 }
 
 export const EssayView: React.FC<EssayViewProps> = ({
   state,
+  contestConfig,
   onSaveEssay,
   onDeleteEssay,
 }) => {
-  const [selectedPromptId, setSelectedPromptId] = useState(ESSAY_PROMPTS[0].id);
+  const activePrompts = contestConfig.essayPrompts?.length ? contestConfig.essayPrompts : ESSAY_PROMPTS;
+  const [selectedPromptId, setSelectedPromptId] = useState(activePrompts[0].id);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [abordagem, setAbordagem] = useState(17);
@@ -23,7 +26,13 @@ export const EssayView: React.FC<EssayViewProps> = ({
   const [normaCulta, setNormaCulta] = useState(9.6);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const prompt = ESSAY_PROMPTS.find((p) => p.id === selectedPromptId) ?? ESSAY_PROMPTS[0];
+  useEffect(() => {
+    if (!activePrompts.some((p) => p.id === selectedPromptId)) {
+      setSelectedPromptId(activePrompts[0].id);
+    }
+  }, [activePrompts, selectedPromptId]);
+
+  const prompt = activePrompts.find((p) => p.id === selectedPromptId) ?? activePrompts[0];
 
   const stats = useMemo(() => {
     const trimmed = text.trim();
@@ -81,11 +90,12 @@ export const EssayView: React.FC<EssayViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="card">
         <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <FileEdit size={20} color="var(--brand)" /> Oficina de Redação — Prova Discursiva FGV (60 Pontos)
+          <FileEdit size={20} color="var(--brand)" /> Oficina de Redação — {contestConfig.name}
         </h1>
         <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-          Item 11 do Edital nº 02/2026: texto dissertativo-argumentativo de <strong>20 a 30 linhas</strong>, valendo{' '}
-          <strong>60 pontos</strong> (mínimo eliminatório de <strong>30 pontos</strong>).
+          {contestConfig.hasDiscursiva
+            ? `Prova Discursiva (${contestConfig.banca}): texto dissertativo-argumentativo de 20 a 30 linhas com grade de autoavaliação por critérios.`
+            : `Este concurso (${contestConfig.name}) possui apenas Prova Objetiva — use esta oficina para treinar redação discursiva para outros editais (TJ-MA, BCB, Tribunais).`}
         </p>
       </div>
 
@@ -93,20 +103,21 @@ export const EssayView: React.FC<EssayViewProps> = ({
         {/* Editor */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <label style={{ display: 'grid', gap: 6, fontSize: '0.85rem', fontWeight: 700 }}>
-            Tema Proposto (Alinhado ao Anexo I do BCB 2026)
+            Tema Proposto ({contestConfig.banca} • {contestConfig.name})
             <select
               className="select"
               value={selectedPromptId}
               onChange={(e) => setSelectedPromptId(e.target.value)}
             >
-              {ESSAY_PROMPTS.map((p) => (
+              {activePrompts.map((p) => (
                 <option key={p.id} value={p.id}>{p.title}</option>
               ))}
             </select>
           </label>
 
           <div className="callout-box" style={{ fontSize: '0.85rem' }}>
-            <strong>Proposta:</strong> {prompt.context}
+            <strong>Proposta:</strong>{' '}
+            {'context' in prompt ? prompt.context : `${prompt.theme} — ${prompt.guidance}`}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '0.82rem' }}>

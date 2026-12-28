@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CalendarCheck, CheckCircle2, ChevronDown, ExternalLink } from 'lucide-react';
-import { SubjectId, TopicProgress, UserStudyState } from '../types';
-import { EXAM_METADATA, SUBJECTS } from '../data/syllabus';
+import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 
 interface EditalViewProps {
   state: UserStudyState;
+  contestConfig: ContestConfig;
   onUpdateTopic: (topicId: string, patch: Partial<TopicProgress>) => void;
   onMarkTopicReviewedToday: (topicId: string) => void;
   onGoToQuestions: (subjectId: SubjectId) => void;
@@ -13,21 +13,45 @@ interface EditalViewProps {
 
 export const EditalView: React.FC<EditalViewProps> = ({
   state,
+  contestConfig,
   onUpdateTopic,
   onMarkTopicReviewedToday,
   onGoToQuestions,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'started' | 'done' | 'review_due'>('all');
-  const [openSubjectId, setOpenSubjectId] = useState<SubjectId | null>('portugues');
+  const [openSubjectId, setOpenSubjectId] = useState<SubjectId | null>(contestConfig.subjects[0]?.id ?? 'portugues');
+
+  useEffect(() => {
+    if (!contestConfig.subjects.some((s) => s.id === openSubjectId)) {
+      setOpenSubjectId(contestConfig.subjects[0]?.id ?? null);
+    }
+  }, [contestConfig, openSubjectId]);
 
   const now = Date.now();
-  const totalTopics = SUBJECTS.reduce((acc, s) => acc + s.topics.length, 0);
-  const allProgress = Object.values(state.topicProgress);
-  const seenTopics = allProgress.filter((t) => t.theoryDone || t.videoDone || t.practiceDone || t.reviewDone).length;
+  const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
+  const totalTopics = contestConfig.subjects.reduce((acc, s) => acc + s.topics.length, 0);
+  const contestTopicIds = new Set(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id)));
+  const seenTopics = Object.entries(state.topicProgress).filter(
+    ([id, t]) => contestTopicIds.has(id) && (t.theoryDone || t.videoDone || t.practiceDone || t.reviewDone)
+  ).length;
 
-  const totalChecklistItems = totalTopics + STUDY_ARTICLES.length + BOOK_RESOURCES.length + INITIAL_VIDEOS.length;
+  const contestArticles = STUDY_ARTICLES.filter(
+    (a) => activeSubjectIds.has(a.subjectId) || (contestConfig.hasDiscursiva && a.subjectId === 'redacao')
+  );
+  const contestBooks = BOOK_RESOURCES.filter((b) => activeSubjectIds.has(b.subjectId));
+  const contestVideos = INITIAL_VIDEOS.filter(
+    (v) => activeSubjectIds.has(v.subjectId) || (contestConfig.hasDiscursiva && v.subjectId === 'redacao')
+  );
+  const articleSet = new Set(contestArticles.map((a) => a.id));
+  const bookSet = new Set(contestBooks.map((b) => b.id));
+  const videoSet = new Set(contestVideos.map((v) => v.id));
+
+  const totalChecklistItems = totalTopics + contestArticles.length + contestBooks.length + contestVideos.length;
   const completedChecklistItems =
-    seenTopics + state.readArticles.length + state.readBooks.length + state.watchedVideos.length;
+    seenTopics +
+    state.readArticles.filter((id) => articleSet.has(id)).length +
+    state.readBooks.filter((id) => bookSet.has(id)).length +
+    state.watchedVideos.filter((id) => videoSet.has(id)).length;
   const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
 
   return (
@@ -36,17 +60,21 @@ export const EditalView: React.FC<EditalViewProps> = ({
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="header-top-row">
           <div>
-            <h2 className="section-h2">Checklist de Conteúdos Já Vistos (Edital 02/2026)</h2>
-            <p className="page-sub">Toque em uma disciplina para abrir seus tópicos e marcar progresso</p>
+            <h2 className="section-h2">Checklist de Conteúdos Já Vistos — {contestConfig.name}</h2>
+            <p className="page-sub">
+              {contestConfig.subjects.length} disciplinas • Banca {contestConfig.banca} • Toque em uma disciplina para marcar progresso
+            </p>
           </div>
-          <a href={EXAM_METADATA.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-            <ExternalLink size={14} /> Edital FGV
-          </a>
+          {contestConfig.portalUrl && (
+            <a href={contestConfig.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
+              <ExternalLink size={14} /> Portal {contestConfig.banca}
+            </a>
+          )}
         </div>
 
         <div className="goal-block">
           <div className="goal-row">
-            <span>Progresso Consolidado (Tópicos + Livros + Vídeos)</span>
+            <span>Progresso Consolidado neste Concurso (Tópicos + Livros + Vídeos)</span>
             <strong className="tabular">{globalPct}%</strong>
           </div>
           <div className="progress-track">
@@ -72,7 +100,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
 
       {/* Acordeões limpos — 1 disciplina aberta por vez! */}
       <div className="view-stack" style={{ gap: 10 }}>
-        {SUBJECTS.map((subj) => {
+        {contestConfig.subjects.map((subj) => {
           const visibleTopics = subj.topics.filter((topic) => {
             const p = state.topicProgress[topic.id];
             const isStarted = Boolean(p && (p.theoryDone || p.videoDone || p.reviewDone || p.practiceDone));

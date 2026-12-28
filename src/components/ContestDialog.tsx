@@ -65,13 +65,20 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   const activeContest = contests.find((c) => c.id === activeContestId) ?? contests[0];
 
   const handleCloneTemplate = (tpl: ContestTemplate) => {
+    const targetId = tpl.idOverride ?? `contest-${tpl.templateId}-${Date.now().toString(36)}`;
+    const existing = contests.find((c) => c.id === targetId);
+    if (existing) {
+      onSelectContest(existing.id);
+      setTab('meus');
+      return;
+    }
     const created: ContestProfile = {
-      id: `contest-${tpl.templateId}-${Date.now().toString(36)}`,
+      id: targetId,
       name: tpl.name,
       orgao: tpl.orgao,
       cargo: tpl.cargo,
       banca: tpl.banca,
-      examDate: '2027-09-20',
+      examDate: tpl.examDate || '2027-09-20',
       color: tpl.color,
       notes: tpl.description,
       customTopics: tpl.topics.map((t, idx) => ({
@@ -163,7 +170,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
 
       <div className="dialog-body">
         <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-          Estude para o <strong>BCB 2026</strong> hoje e já adicione seus próximos concursos (BB, Caixa, INSS, Receita, PF, Tribunais ou qualquer edital próprio). Tudo fica salvo offline e sincronizado no GitHub!
+          Cada concurso selecionado adapta <strong>toda a plataforma</strong>: disciplinas, apostilas, livros, videoaulas, banco de questões, simulado oficial, flashcards e gráficos 3D. Foco regional no <strong>Maranhão (IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA)</strong> e carreiras Nível Médio / Direito.
         </p>
 
         <div className="tablist-row" role="tablist" aria-label="Seções de concursos">
@@ -300,28 +307,39 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
         {/* ABA 2: MODELOS PRONTOS DE FUTUROS CONCURSOS */}
         {tab === 'modelos' && (
           <div className="grid-2">
-            {FUTURE_CONTEST_TEMPLATES.map((tpl) => (
-              <div key={tpl.templateId} className="subject-row-card">
-                <div className="header-top-row">
-                  <strong style={{ fontSize: '0.92rem' }}>{tpl.name}</strong>
-                  <span className="tag">{tpl.banca}</span>
+            {FUTURE_CONTEST_TEMPLATES.map((tpl) => {
+              const targetId = tpl.idOverride ?? `contest-${tpl.templateId}`;
+              const alreadyAdded = contests.some((c) => c.id === targetId);
+              return (
+                <div key={tpl.templateId} className="subject-row-card">
+                  <div className="header-top-row">
+                    <strong style={{ fontSize: '0.92rem' }}>{tpl.name}</strong>
+                    <span className="tag">{tpl.banca}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="tag" style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)' }}>
+                      {tpl.estado}
+                    </span>
+                    <span className="tag">{tpl.escolaridade}</span>
+                    <span className="tag" style={{ color: 'var(--success)' }}>{tpl.statusLabel}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.5 }}>
+                    {tpl.description}
+                  </p>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                    Inclui {tpl.topics.length} blocos iniciais prontos no checklist.
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${alreadyAdded ? 'btn-soft' : 'btn-primary'}`}
+                    style={{ marginTop: 'auto' }}
+                    onClick={() => handleCloneTemplate(tpl)}
+                  >
+                    <CheckCircle2 size={14} /> {alreadyAdded ? 'Ativar este Concurso' : 'Adicionar e Ativar Modo'}
+                  </button>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.5 }}>
-                  {tpl.description}
-                </p>
-                <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
-                  Inclui {tpl.topics.length} blocos iniciais prontos no checklist.
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  style={{ marginTop: 'auto' }}
-                  onClick={() => handleCloneTemplate(tpl)}
-                >
-                  <CheckCircle2 size={14} /> Adicionar aos Meus Concursos
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

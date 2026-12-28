@@ -90,6 +90,27 @@ export const INITIAL_FLASHCARDS: Flashcard[] = [
   { id: 'fc-seg-4', subjectId: 'seguranca_institucional', tag: 'Fraudes', front: 'Quais os 3 elementos do Triângulo da Fraude (Cressey) e qual a instituição controla diretamente?', back: 'Pressão, Oportunidade e Racionalização. A instituição controla diretamente a OPORTUNIDADE (via segregação de funções, alçadas e auditoria).' },
   { id: 'fc-seg-5', subjectId: 'seguranca_institucional', tag: 'Eng. Social', front: 'Diferencie Phishing, Spear Phishing, Vishing e Smishing.', back: 'Phishing: e-mail genérico fraudulento. Spear Phishing: altamente direcionado a um alvo. Vishing: golpe por voz/telefone. Smishing: golpe por SMS.' },
   { id: 'fc-seg-6', subjectId: 'seguranca_institucional', tag: 'Inteligência', front: 'Quais são as fases do Ciclo de Inteligência Corporativa?', back: 'Planejamento/Direcionamento → Coleta/Obtenção → Processamento → Análise/Produção → Disseminação e Feedback.' },
+
+  // DIREITO PREVIDENCIÁRIO & RPPS (IPREV-MA / INSS)
+  { id: 'fc-prev-1', subjectId: 'previdenciario', tag: 'Seguridade', front: 'Quais são os 3 pilares da Seguridade Social na CF/88 e quais exigem contribuição?', back: 'Saúde (universal, independe de contribuição), Assistência Social (a quem dela necessitar, independe de contribuição) e Previdência Social (caráter contributivo e filiação obrigatória).' },
+  { id: 'fc-prev-2', subjectId: 'previdenciario', tag: 'RPPS / IPREV-MA', front: 'Qual a natureza jurídica do IPREV-MA e qual fundo ele administra?', back: 'Autarquia estadual com autonomia administrativa e financeira, gestora única do RPPS do Maranhão e do Fundo Estadual de Pensão e Aposentadoria (FEPA).' },
+  { id: 'fc-prev-3', subjectId: 'previdenciario', tag: 'Pensão / Carência', front: 'Qual a carência da Pensão por Morte e do Auxílio-Doença comum no RGPS?', back: 'Pensão por Morte: independe de carência (0 contribuições). Auxílio por Incapacidade Temporária comum: 12 contribuições mensais (dispensada em acidente/doença grave lista).' },
+  { id: 'fc-prev-4', subjectId: 'previdenciario', tag: 'Anterioridade', front: 'Qual o prazo da anterioridade nonagesimal para contribuições sociais da Seguridade (art. 195, § 6º CF)?', back: '90 dias contados da data da publicação da lei que as houver instituído ou modificado (não se aplica a anterioridade anual!).' },
+
+  // HISTÓRIA E GEOGRAFIA DO MARANHÃO
+  { id: 'fc-ma-1', subjectId: 'historia_geo_ma', tag: 'História MA', front: 'O que foi a França Equinocial (1612) e quem fundou São Luís?', back: 'Projeto colonial francês liderado por Daniel de La Touche (Senhor de La Ravardière), que fundou o Forte de São Luís em 1612 (em homenagem a Luís XIII); expulsos em 1615 pelos portugueses.' },
+  { id: 'fc-ma-2', subjectId: 'historia_geo_ma', tag: 'História MA', front: 'Qual foi a causa central da Revolta de Beckman (1684) no Maranhão?', back: 'Insatisfação dos colonos com o monopólio da Companhia de Comércio do Maranhão (preços altos, falta de mão de obra africana) e com a proibição da escravização indígena defendida pelos jesuítas.' },
+  { id: 'fc-ma-3', subjectId: 'historia_geo_ma', tag: 'História MA', front: 'Quem liderou a Balaiada (1838–1841) no Maranhão?', back: 'Revolta popular liderada por Manuel dos Anjos Ferreira ("o Balaio"), Raimundo Gomes (vaqueiro "Cara Preta") e Cosme Bento das Chagas (líder quilombola — "Negro Cosme").' },
+  { id: 'fc-ma-4', subjectId: 'historia_geo_ma', tag: 'Geografia MA', front: 'Quais são os 3 principais biomas/domínios de transição no Maranhão e suas principais bacias genuínas?', back: 'Amazônia (Oeste), Cerrado (Sul — soja em Balsas) e Mata dos Cocais (Centro — babaçu), além de Manguezais/Lençóis no Litoral. Bacias genuinamente maranhenses: Itapecuru e Mearim.' },
+
+  // DIREITO PENAL & PROCESSUAL CIVIL (TJ-MA / MP-MA)
+  { id: 'fc-pcp-1', subjectId: 'penal_processual', tag: 'Crimes Adm.', front: 'Qual a diferença exata entre Concussão (art. 316 CP) e Corrupção Passiva (art. 317 CP)?', back: 'Concussão = EXIGIR vantagem indevida (imposição). Corrupção Passiva = SOLICITAR, RECEBER ou ACEITAR PROMESSA de vantagem indevida.' },
+  { id: 'fc-pcp-2', subjectId: 'penal_processual', tag: 'CPC/2015', front: 'Como são contados os prazos processuais no CPC/2015 e qual o prazo dos Embargos de Declaração?', back: 'Contagem em DIAS ÚTEIS (art. 219). Recursos em geral = 15 dias úteis; Embargos de Declaração = 5 dias úteis (art. 1.023).' },
+
+  // CONHECIMENTOS BANCÁRIOS / CONTROLE EXTERNO / TRÂNSITO
+  { id: 'fc-cb-1', subjectId: 'conhecimentos_bancarios', tag: 'SFN', front: 'Diferencie CMN, BCB e CVM no Sistema Financeiro Nacional.', back: 'CMN = órgão normativo máximo (define diretrizes). BCB = supervisor e executor da política monetária/cambial. CVM = fiscaliza o mercado de valores mobiliários (ações, debêntures, fundos).' },
+  { id: 'fc-ce-1', subjectId: 'controle_externo', tag: 'TCE-MA', front: 'Qual a diferença entre Parecer Prévio e Julgamento de Contas pelos Tribunais de Contas (art. 71 CF)?', back: 'Contas do Chefe do Executivo (Governador/Prefeito): TCE emite PARECER PRÉVIO (julgamento político cabe ao Legislativo). Demais administradores/ordenadores: TCE JULGA diretamente as contas.' },
+  { id: 'fc-tr-1', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Quais são os prazos de validade da CNH e o teto de pontuação em 12 meses (Lei 14.071/20)?', back: 'Validade: 10 anos (<50), 5 anos (50–69), 3 anos (≥70). Pontos p/ suspensão: 20 pts (≥2 gravíssimas), 30 pts (1 gravíssima) ou 40 pts (zero gravíssima).' },
 ];
 
 export const CHEAT_SHEETS: CheatSheet[] = [
@@ -147,6 +168,30 @@ export const CHEAT_SHEETS: CheatSheet[] = [
       { label: 'Curva ABC', value: 'A: poucos itens, alto valor | C: muitos itens, baixo valor', tip: 'Foco gerencial rigoroso na Classe A' },
       { label: 'Bens Inservíveis', value: 'Ocioso | Recuperável (≤50%) | Antieconômico | Irrecuperável (>50%)', tip: 'Decreto nº 9.373/2018' },
       { label: 'Graus de Sigilo (LAI)', value: 'Ultrassecreto 25a | Secreto 15a | Reservado 5a', tip: 'Lei nº 12.527/2011, art. 24' },
+    ],
+  },
+  {
+    id: 'cs-iprev-ma',
+    subjectId: 'previdenciario',
+    title: 'Tabela de Ouro — IPREV-MA, RPPS & Lei Estadual nº 6.107/94',
+    subtitle: 'Prazos e regras essenciais do Concurso Unificado do Maranhão',
+    rows: [
+      { label: 'Gestão RPPS/MA', value: 'IPREV-MA (Autarquia) + FEPA (Fundo)', tip: 'Autarquia gestora única do Regime Próprio estadual' },
+      { label: 'Posse & Exercício (Lei 6.107/94)', value: 'Posse: 30d (+30d) | Exercício: 15d', tip: 'Diferente da 8.112 federal, na 6.107/94 a posse é prorrogável por mais 30 dias!' },
+      { label: 'Anterioridade Nonagesimal', value: '90 dias da publicação da lei', tip: 'Art. 195, § 6º CF/88 — contribuições sociais não seguem anterioridade anual' },
+      { label: 'Carência — Auxílio-Doença vs. Pensão', value: 'Auxílio: 12 meses | Pensão: 0 meses', tip: 'Pensão por morte e salário-família independem de carência' },
+    ],
+  },
+  {
+    id: 'cs-ma-tribunais',
+    subjectId: 'historia_geo_ma',
+    title: 'Tabela de Ouro — Maranhão (História/Geo) & Prazos CPC/Penal',
+    subtitle: 'Datas decisivas do Maranhão + crimes e prazos para TJ-MA / MP-MA',
+    rows: [
+      { label: 'Cronologia Histórica MA', value: '1612 França Equinocial | 1684 Beckman | 1838 Balaiada', tip: 'Adesão do Maranhão à Independência ocorreu apenas em 1823' },
+      { label: 'Biomas & Bacias MA', value: 'Amazônia + Cerrado + Cocais | Itapecuru e Mearim', tip: 'Bacias genuinamente maranhenses; Tocantins e Parnaíba são interestaduais' },
+      { label: 'Concussão vs. Corrupção Passiva', value: 'Concussão: EXIGIR | Corrupção: SOLICITAR/RECEBER', tip: 'Arts. 316 e 317 do Código Penal' },
+      { label: 'Prazos CPC/2015', value: '15 dias úteis (geral) | 5 dias úteis (Embargos)', tip: 'Contagem exclusiva em dias úteis (art. 219 CPC)' },
     ],
   },
 ];
