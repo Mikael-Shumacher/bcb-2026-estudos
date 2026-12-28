@@ -2005,9 +2005,44 @@ export interface QuestionFilter {
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
   banca?: string;
   onlyRealAndLaw?: boolean;
+  shuffleSeed?: number;
   search: string;
   page: number;
   pageSize: number;
+}
+
+function gcd(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x || 1;
+}
+
+function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
+  const copy = [...arr];
+  let s = (seed >>> 0) || 1;
+  for (let i = copy.length - 1; i > 0; i--) {
+    s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1) >>> 0;
+    const j = s % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function reshuffleQuestionOptions(q: Question, seed: number): Question {
+  const opts = [...q.options];
+  const correctText = opts[q.correctIndex];
+  let s = (seed >>> 0) || 1;
+  for (let i = opts.length - 1; i > 0; i--) {
+    s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1) >>> 0;
+    const j = s % (i + 1);
+    [opts[i], opts[j]] = [opts[j], opts[i]];
+  }
+  return { ...q, options: opts, correctIndex: opts.indexOf(correctText) };
 }
 
 export function queryQuestionPage(
@@ -2034,7 +2069,8 @@ export function queryQuestionPage(
     if (bancaLower !== 'all' && !q.banca.toLowerCase().includes(bancaLower)) return false;
 
     const ans = answeredMap[q.id];
-    if (filter.status === 'unanswered' && ans) return false;
+    // Apenas questões ACERTADAS contam como concluídas; questões erradas permanecem livres para refazer!
+    if (filter.status === 'unanswered' && ans && ans.isCorrect) return false;
     if (filter.status === 'wrong' && (!ans || ans.isCorrect)) return false;
     if (filter.status === 'correct' && (!ans || !ans.isCorrect)) return false;
     if (filter.status === 'favorites' && !favSet.has(q.id)) return false;
@@ -2068,7 +2104,9 @@ export function queryQuestionPage(
   const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
     ? customQuestions.filter(matches)
     : [];
-  const staticItems = [...customMatches, ...realMatches, ...vadeMatches, ...curatedMatches];
+  const rawStatic = [...customMatches, ...realMatches, ...vadeMatches, ...curatedMatches];
+  const seed = filter.shuffleSeed ?? 0;
+  const staticItems = seed && !searchLower ? shuffleWithSeed(rawStatic, seed) : rawStatic;
 
   const subjectsToScan: SubjectId[] =
     filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
@@ -2080,12 +2118,20 @@ export function queryQuestionPage(
     const end = Math.min(totalMatched, start + filter.pageSize);
     const items: Question[] = [];
 
+    let stride = 1;
+    let offsetBase = 0;
+    if (seed && genTotal > 1) {
+      stride = ((seed % Math.max(3, Math.floor(genTotal * 0.618))) | 1) || 1;
+      while (gcd(stride, genTotal) !== 1) stride += 2;
+      offsetBase = seed % genTotal;
+    }
+
     for (let g = start; g < end; g++) {
       if (g < staticItems.length) {
         items.push(staticItems[g]);
       } else {
-        const genOffset = g - staticItems.length;
-        // Interleave subjects when viewing "all" so every page is diverse!
+        const rawOffset = g - staticItems.length;
+        const genOffset = seed && genTotal > 1 ? (rawOffset * stride + offsetBase) % genTotal : rawOffset;
         if (filter.subjectId === 'all') {
           const sIdx = genOffset % subjectsToScan.length;
           const localIdx = Math.floor(genOffset / subjectsToScan.length);
@@ -2118,10 +2164,11 @@ export function queryQuestionPage(
         }
       }
     }
+    const orderedFound = seed && !searchLower ? shuffleWithSeed(allFound, seed) : allFound;
     const start = filter.page * filter.pageSize;
     return {
-      items: allFound.slice(start, start + filter.pageSize),
-      totalMatched: allFound.length,
+      items: orderedFound.slice(start, start + filter.pageSize),
+      totalMatched: orderedFound.length,
       totalInBank: getTotalBankSize(customQuestions, activeSubjects),
     };
   }
@@ -2148,10 +2195,11 @@ export function queryQuestionPage(
     }
   }
 
+  const orderedCollected = seed && !searchLower ? shuffleWithSeed(collected, seed) : collected;
   const start = filter.page * filter.pageSize;
   return {
-    items: collected.slice(start, start + filter.pageSize),
-    totalMatched: collected.length,
+    items: orderedCollected.slice(start, start + filter.pageSize),
+    totalMatched: orderedCollected.length,
     totalInBank: getTotalBankSize(customQuestions, activeSubjects),
   };
 }

@@ -8,13 +8,14 @@ import {
   Filter,
   Plus,
   Search,
+  Shuffle,
   Upload,
   X,
   XCircle,
 } from 'lucide-react';
 import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { getSubjectQuestionCounts, queryQuestionPage } from '../data/questionEngine';
+import { getSubjectQuestionCounts, queryQuestionPage, reshuffleQuestionOptions } from '../data/questionEngine';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
@@ -105,7 +106,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [state.customQuestions, contestConfig.subjects]
   );
 
-  // Carrega exatamente a questão atual (pageSize = 1) instantaneamente!
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Math.random() * 1e9) + 1);
+  const [wrongRetrySeeds, setWrongRetrySeeds] = useState<Record<string, number>>({});
+  const lastWrongInSessionRef = useRef<string | null>(null);
+
+  // Carrega exatamente a questão atual (pageSize = 1) instantaneamente com ordem aleatória!
   const queryRes = useMemo(
     () =>
       queryQuestionPage(
@@ -117,6 +122,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           status,
           banca: bancaFilter,
           onlyRealAndLaw,
+          shuffleSeed,
           search,
           page: cursor,
           pageSize: 1,
@@ -126,24 +132,44 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.customQuestions,
         contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, bancaFilter, onlyRealAndLaw, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [subjectId, topicId, difficulty, source, status, bancaFilter, onlyRealAndLaw, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
-  const currentQuestion = queryRes.items[0] ?? null;
+  const rawQuestion = queryRes.items[0] ?? null;
 
-  // Reset seleção e cronômetro quando muda de questão
+  // Congela a semente de embaralhamento da questão atual ao entrar nela,
+  // evitando que as alternativas mudem de lugar no momento do clique em "Confirmar Resposta"!
+  const activeOptionSeed = useMemo(() => {
+    if (!rawQuestion) return 0;
+    const prev = state.answers[rawQuestion.id];
+    if (prev?.isCorrect) return 0;
+    const retryCount = wrongRetrySeeds[rawQuestion.id] ?? (prev && !prev.isCorrect ? 1 : 0);
+    return retryCount > 0 ? retryCount * 7919 + shuffleSeed : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawQuestion?.id, wrongRetrySeeds[rawQuestion?.id ?? ''], shuffleSeed]);
+
+  const currentQuestion = useMemo(() => {
+    if (!rawQuestion) return null;
+    if (activeOptionSeed > 0) {
+      return reshuffleQuestionOptions(rawQuestion, activeOptionSeed);
+    }
+    return rawQuestion;
+  }, [rawQuestion, activeOptionSeed]);
+
+  // Reset seleção e cronômetro quando muda de questão:
+  // APENAS questões acertadas ficam marcadas como já feitas! Erradas ficam livres para refazer sem revelar o gabarito.
   useEffect(() => {
     if (!currentQuestion) return;
     const prev = state.answers[currentQuestion.id];
-    if (prev && status !== 'wrong') {
-      setDraftSelection(prev.selectedIndex);
+    if (prev && prev.isCorrect) {
+      setDraftSelection(currentQuestion.correctIndex);
       setRevealed(true);
     } else {
       setDraftSelection(null);
       setRevealed(false);
     }
     setQuestionSec(0);
-  }, [currentQuestion?.id]);
+  }, [currentQuestion?.id, activeOptionSeed]);
 
   // Cronômetro real por questão (para telemetria)
   useEffect(() => {
@@ -164,17 +190,33 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     (status !== 'all' ? 1 : 0) +
     (search.trim() ? 1 : 0);
 
+  const bumpRetryIfWrongOnLeave = () => {
+    const wrongId = lastWrongInSessionRef.current;
+    if (wrongId) {
+      setWrongRetrySeeds((prev) => ({ ...prev, [wrongId]: (prev[wrongId] ?? 1) + 1 }));
+      lastWrongInSessionRef.current = null;
+    }
+  };
+
   const handleConfirmAnswer = () => {
     if (!currentQuestion || draftSelection === null) return;
+    const isCorrect = draftSelection === currentQuestion.correctIndex;
+    if (!isCorrect) {
+      lastWrongInSessionRef.current = currentQuestion.id;
+    } else if (lastWrongInSessionRef.current === currentQuestion.id) {
+      lastWrongInSessionRef.current = null;
+    }
     onAnswer(currentQuestion, draftSelection, Math.max(2, questionSec));
     setRevealed(true);
   };
 
   const goNext = () => {
+    bumpRetryIfWrongOnLeave();
     if (cursor + 1 < queryRes.totalMatched) setCursor((c) => c + 1);
   };
 
   const goPrev = () => {
+    bumpRetryIfWrongOnLeave();
     if (cursor > 0) setCursor((c) => c - 1);
   };
 
@@ -246,6 +288,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           <div className="btn-row">
             <button
               type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                bumpRetryIfWrongOnLeave();
+                setShuffleSeed(Math.floor(Math.random() * 1e9) + 1);
+                setCursor(0);
+              }}
+              title="Sortear nova ordem aleatória das questões"
+            >
+              <Shuffle size={14} /> Embaralhar
+            </button>
+            <button
+              type="button"
               className={`btn btn-sm ${showFilters || activeFilterCount > 0 ? 'btn-primary' : ''}`}
               onClick={() => setShowFilters((s) => !s)}
             >
@@ -286,7 +340,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 }}
               >
                 <option value="all">Status: Todas</option>
-                <option value="unanswered">Não resolvidas</option>
+                <option value="unanswered">Pendentes (Não acertadas)</option>
                 <option value="wrong">Caderno de Erros</option>
                 <option value="correct">Já acertadas</option>
                 <option value="favorites">Favoritas ({state.favorites.length})</option>

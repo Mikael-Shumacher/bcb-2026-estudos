@@ -2061,7 +2061,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
       "1, 4, 2, 3, 4",
       "2, 3, 3, 4, 1",
       "3, 2, 4, 1, 2",
-      "4, 3, 1, 4, 2 CCCOOONNNCCCUUURRRSSSOOO PPPÚÚÚBBBLLLIIICCCOOO ––– MMMUUUNNNIIICCCÍÍÍPPPIIIOOO DDDEEE SSSAAANNNTTTOOO AAANNNTTTÔÔÔNNNIIIOOO DDDOOO DDDEEESSSCCCOOOBBBEEERRRTTTOOO///GGGOOO"
+      "4, 3, 1, 4, 2"
     ],
     "correctIndex": 3,
     "explanation": "Gabarito oficial Consulplan (Pref. Santo Antônio do Descoberto/GO 2011 — Professor de História), Questão 19: alternativa D.",
