@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bcb-2026-pwa-v2';
+const CACHE_NAME = 'bcb-2026-pwa-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,8 +28,6 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-
-  // Never intercept GitHub API or YouTube embeds (network-only)
   if (
     url.origin !== self.location.origin ||
     url.hostname.includes('api.github.com') ||
@@ -38,34 +36,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: network first with offline fallback to cached index.html
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', clone));
-          return response;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-
-  // Static app assets (JS/CSS/SVG/fonts): cache-first, update in background
+  // Network-first with instant offline cache fallback so updates apply immediately when online
+  // and the entire app still works 100% offline when disconnected!
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
+    fetch(request)
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
+        return response;
+      })
+      .catch(() =>
+        caches.match(request).then((cached) => {
+          if (cached) return cached;
+          if (request.mode === 'navigate') return caches.match('./index.html');
+          return new Response('Offline', { status: 503 });
         })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+      )
   );
 });

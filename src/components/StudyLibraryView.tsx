@@ -232,7 +232,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             aria-selected={tab === 'apostilas'}
             onClick={() => setTab('apostilas')}
           >
-            Apostilas &amp; Resumos Offline ({STUDY_ARTICLES.length})
+            Apostilas ({STUDY_ARTICLES.length})
           </button>
           <button
             type="button"
@@ -241,7 +241,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             aria-selected={tab === 'livros'}
             onClick={() => setTab('livros')}
           >
-            Livros, Manuais &amp; Lei Seca ({BOOK_RESOURCES.length})
+            Livros &amp; Leis ({BOOK_RESOURCES.length})
           </button>
         </div>
 

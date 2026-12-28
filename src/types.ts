@@ -87,8 +87,8 @@ export interface Flashcard {
 
 export interface FlashcardProgress {
   cardId: string;
-  level: number; // 0=novo/errei, 1=1d, 2=7d, 3=15d, 4=30d (dominado)
-  nextReviewAt: number; // epoch ms
+  level: number; // 0..4
+  nextReviewAt: number;
   lastReviewedAt: number;
   reviewsCount: number;
 }
@@ -120,10 +120,30 @@ export interface AnswerRecord {
   questionId: string;
   subjectId: SubjectId;
   topicId: string;
+  difficulty?: Difficulty;
   selectedIndex: number;
   isCorrect: boolean;
   answeredAt: number;
   timeSpentSec: number;
+  attempts?: number;
+}
+
+export interface StudyEvent {
+  id: string;
+  type: 'answer' | 'simulado' | 'article' | 'book' | 'video' | 'flashcard' | 'topic' | 'essay' | 'session';
+  subjectId: SubjectId | 'redacao' | 'geral';
+  label: string;
+  value?: number;
+  success?: boolean;
+  deviceId: string;
+  timestamp: number;
+}
+
+export interface SyncedDeviceInfo {
+  deviceId: string;
+  label: string;
+  platform: string;
+  lastSeenAt: number;
 }
 
 export interface SimuladoRecord {
@@ -176,6 +196,7 @@ export interface StudySessionLog {
   date: string;
   subjectId: SubjectId | 'redacao' | 'geral';
   minutes: number;
+  source?: 'pomodoro' | 'auto' | 'simulado';
   createdAt: number;
 }
 
@@ -184,6 +205,7 @@ export interface DailyActivity {
   questionsAnswered: number;
   questionsCorrect: number;
   studyMinutes: number;
+  flashcardsReviewed?: number;
 }
 
 export interface UserStudyState {
@@ -205,25 +227,31 @@ export interface UserStudyState {
   essays: EssayDraft[];
   studySessions: StudySessionLog[];
   dailyActivity: Record<string, DailyActivity>;
+  eventLog: StudyEvent[];
+  devices: Record<string, SyncedDeviceInfo>;
   dailyGoalQuestions: number;
   dailyGoalMinutes: number;
 }
 
-export interface GitHubAuthConfig {
+export type SyncBackendMode = 'github_gist' | 'github_repo' | 'custom_api';
+
+export interface CloudBackendConfig {
+  mode: SyncBackendMode;
   token: string;
   username: string;
   avatarUrl: string;
   name: string;
   gistId: string | null;
+  repoFullName?: string; // e.g., "Mikael-Shumacher/bcb-2026-dados"
+  apiBaseUrl?: string;   // e.g., "https://meu-servidor.onrender.com"
   lastSyncedAt: number | null;
+  pendingChanges: number;
 }
 
-export type ActiveTab =
-  | 'dashboard'
-  | 'questoes'
-  | 'simulados'
-  | 'estudos'
-  | 'videos'
-  | 'revisao'
-  | 'edital'
-  | 'redacao';
+export type GitHubAuthConfig = CloudBackendConfig;
+
+export type MainSection = 'painel' | 'estudar' | 'questoes' | 'revisar';
+export type StudySubTab = 'livros' | 'videos' | 'redacao';
+export type QuestionsSubTab = 'treino' | 'simulados';
+export type ReviewSubTab = 'checklist' | 'flashcards' | 'agenda' | 'decorebas';
+export type DashboardSubTab = 'hoje' | 'evolucao' | 'plano';

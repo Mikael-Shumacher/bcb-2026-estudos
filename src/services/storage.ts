@@ -1,10 +1,11 @@
-import { GitHubAuthConfig, UserStudyState } from '../types';
+import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
 
 const DB_NAME = 'bcb2026_study_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'kv';
 const STATE_KEY = 'user_study_state_v1';
 const AUTH_KEY = 'github_sync_auth_v1';
+const DEVICE_KEY = 'bcb2026_device_info_v1';
 const THEME_KEY = 'bcb2026_theme_pref';
 
 export function getTodayISO(): string {
@@ -15,9 +16,46 @@ export function getTodayISO(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getOrCreateDeviceInfo(): SyncedDeviceInfo {
+  try {
+    const raw = localStorage.getItem(DEVICE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SyncedDeviceInfo;
+      parsed.lastSeenAt = Date.now();
+      localStorage.setItem(DEVICE_KEY, JSON.stringify(parsed));
+      return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  let platform = 'Web';
+  if (/Android/i.test(ua)) platform = 'Android';
+  else if (/iPhone|iPad|iPod/i.test(ua)) platform = 'iOS / iPadOS';
+  else if (/Windows/i.test(ua)) platform = 'Windows';
+  else if (/Mac OS/i.test(ua)) platform = 'macOS';
+  else if (/Linux/i.test(ua)) platform = 'Linux';
+
+  const isMobile = /Mobile|Android|iPhone/i.test(ua);
+  const label = `${platform} (${isMobile ? 'Celular' : 'Desktop/Tablet'})`;
+  const info: SyncedDeviceInfo = {
+    deviceId: `dev-${Math.random().toString(36).slice(2, 10)}`,
+    label,
+    platform,
+    lastSeenAt: Date.now(),
+  };
+  try {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify(info));
+  } catch {
+    // ignore
+  }
+  return info;
+}
+
 export function createInitialStudyState(): UserStudyState {
+  const dev = getOrCreateDeviceInfo();
   return {
-    version: 2,
+    version: 3,
     updatedAt: Date.now(),
     answers: {},
     favorites: [],
@@ -35,8 +73,10 @@ export function createInitialStudyState(): UserStudyState {
     essays: [],
     studySessions: [],
     dailyActivity: {},
-    dailyGoalQuestions: 30,
-    dailyGoalMinutes: 120,
+    eventLog: [],
+    devices: { [dev.deviceId]: dev },
+    dailyGoalQuestions: 25,
+    dailyGoalMinutes: 90,
   };
 }
 
@@ -101,6 +141,7 @@ async function idbSet<T>(key: string, value: T): Promise<void> {
 export async function loadStudyState(): Promise<UserStudyState> {
   const saved = await idbGet<Partial<UserStudyState>>(STATE_KEY);
   const base = createInitialStudyState();
+  const dev = getOrCreateDeviceInfo();
   if (!saved) return base;
   return {
     ...base,
@@ -121,6 +162,8 @@ export async function loadStudyState(): Promise<UserStudyState> {
     essays: Array.isArray(saved.essays) ? saved.essays : [],
     studySessions: Array.isArray(saved.studySessions) ? saved.studySessions : [],
     dailyActivity: saved.dailyActivity ?? {},
+    eventLog: Array.isArray(saved.eventLog) ? saved.eventLog.slice(0, 300) : [],
+    devices: { ...(saved.devices ?? {}), [dev.deviceId]: dev },
   };
 }
 
@@ -128,11 +171,24 @@ export async function saveStudyState(state: UserStudyState): Promise<void> {
   await idbSet(STATE_KEY, state);
 }
 
-export async function loadGitHubAuth(): Promise<GitHubAuthConfig | null> {
-  return idbGet<GitHubAuthConfig>(AUTH_KEY);
+export async function loadCloudAuth(): Promise<CloudBackendConfig | null> {
+  const cfg = await idbGet<Partial<CloudBackendConfig>>(AUTH_KEY);
+  if (!cfg || !cfg.token) return null;
+  return {
+    mode: cfg.mode ?? 'github_gist',
+    token: cfg.token,
+    username: cfg.username ?? 'usuario',
+    avatarUrl: cfg.avatarUrl ?? '',
+    name: cfg.name ?? cfg.username ?? 'Usuário',
+    gistId: cfg.gistId ?? null,
+    repoFullName: cfg.repoFullName,
+    apiBaseUrl: cfg.apiBaseUrl,
+    lastSyncedAt: cfg.lastSyncedAt ?? null,
+    pendingChanges: cfg.pendingChanges ?? 0,
+  };
 }
 
-export async function saveGitHubAuth(config: GitHubAuthConfig | null): Promise<void> {
+export async function saveCloudAuth(config: CloudBackendConfig | null): Promise<void> {
   if (!config) {
     try {
       const db = await openDB();
@@ -178,7 +234,10 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   for (const [qid, rec] of Object.entries(local.answers)) {
     const existing = answers[qid];
     if (!existing || rec.answeredAt >= existing.answeredAt) {
-      answers[qid] = rec;
+      answers[qid] = {
+        ...rec,
+        attempts: Math.max(rec.attempts ?? 1, existing?.attempts ?? 0),
+      };
     }
   }
 
@@ -219,6 +278,17 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   const customQuestions = mergeById(remote.customQuestions, local.customQuestions);
   const customFlashcards = mergeById(remote.customFlashcards ?? [], local.customFlashcards ?? []);
   const studySessions = mergeById(remote.studySessions, local.studySessions).sort((a, b) => b.createdAt - a.createdAt);
+  const eventLog = mergeById(remote.eventLog ?? [], local.eventLog ?? [])
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 300);
+
+  const devices: UserStudyState['devices'] = { ...(remote.devices ?? {}) };
+  for (const [devId, info] of Object.entries(local.devices ?? {})) {
+    const ex = devices[devId];
+    if (!ex || info.lastSeenAt >= ex.lastSeenAt) {
+      devices[devId] = info;
+    }
+  }
 
   const dailyActivity: UserStudyState['dailyActivity'] = { ...remote.dailyActivity };
   for (const [date, act] of Object.entries(local.dailyActivity)) {
@@ -231,12 +301,13 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
         questionsAnswered: Math.max(ex.questionsAnswered, act.questionsAnswered),
         questionsCorrect: Math.max(ex.questionsCorrect, act.questionsCorrect),
         studyMinutes: Math.max(ex.studyMinutes, act.studyMinutes),
+        flashcardsReviewed: Math.max(ex.flashcardsReviewed ?? 0, act.flashcardsReviewed ?? 0),
       };
     }
   }
 
   return {
-    version: Math.max(local.version, remote.version, 2),
+    version: Math.max(local.version, remote.version, 3),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, Date.now()),
     answers,
     favorites,
@@ -254,6 +325,8 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     essays,
     studySessions,
     dailyActivity,
+    eventLog,
+    devices,
     dailyGoalQuestions: local.updatedAt >= remote.updatedAt ? local.dailyGoalQuestions : remote.dailyGoalQuestions,
     dailyGoalMinutes: local.updatedAt >= remote.updatedAt ? local.dailyGoalMinutes : remote.dailyGoalMinutes,
   };

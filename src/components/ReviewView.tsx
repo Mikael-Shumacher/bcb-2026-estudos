@@ -187,8 +187,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             aria-selected={subTab === 'flashcards'}
             onClick={() => setSubTab('flashcards')}
           >
-            <Layers size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Flashcards Interativos ({allCards.length})
+            <Layers size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            Flashcards ({allCards.length})
           </button>
           <button
             type="button"
@@ -197,8 +197,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             aria-selected={subTab === 'agenda'}
             onClick={() => setSubTab('agenda')}
           >
-            <CalendarClock size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Agenda 1-7-15-30 Dias ({stats.dueTopics.length})
+            <CalendarClock size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            Agenda ({stats.dueTopics.length})
           </button>
           <button
             type="button"
@@ -207,8 +207,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             aria-selected={subTab === 'decorebas'}
             onClick={() => setSubTab('decorebas')}
           >
-            <TableProperties size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            Tabelas de Decoreba &amp; Fórmulas ({CHEAT_SHEETS.length})
+            <TableProperties size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            Decorebas ({CHEAT_SHEETS.length})
           </button>
         </div>
       </div>

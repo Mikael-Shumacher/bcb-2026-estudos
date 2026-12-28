@@ -1,0 +1,314 @@
+import { SubjectId, UserStudyState } from '../types';
+import { EXAM_METADATA, SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
+import { INITIAL_FLASHCARDS } from '../data/reviewContent';
+import { getTodayISO } from './storage';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface SubjectAnalytics {
+  subjectId: SubjectId;
+  name: string;
+  shortName: string;
+  module: 'gerais' | 'especificos';
+  weight: number;
+  examQuestions: number;
+  maxPoints: number;
+  color: string;
+  answered: number;
+  correct: number;
+  accuracy: number | null;
+  avgTimeSec: number;
+  topicsSeen: number;
+  topicsTotal: number;
+  projectedPoints: number;
+  weakestTopic: { title: string; accuracy: number; answered: number } | null;
+}
+
+export interface StudyAnalyticsSummary {
+  totalAnswered: number;
+  totalCorrect: number;
+  accuracy: number;
+  avgTimeSec: number;
+  totalStudyMinutes: number;
+  streak: number;
+  daysToExam: number;
+  todayQuestions: number;
+  todayMinutes: number;
+  todayFlashcards: number;
+  editalSeenTopics: number;
+  editalTotalTopics: number;
+  editalCoveragePct: number;
+  overallProgressPct: number;
+  dueReviewsCount: number;
+  dueFlashcardsCount: number;
+  masteredFlashcardsCount: number;
+  projectedScore: number;
+  projectedGeraisHits: number;
+  projectedEspecificosHits: number;
+  projectedCutoffPass: boolean;
+  readinessIndex: number; // 0..100
+  bySubject: SubjectAnalytics[];
+  topWeaknesses: SubjectAnalytics[];
+  last14Days: { iso: string; label: string; answered: number; correct: number; minutes: number }[];
+  weeklyPlan: {
+    dayLabel: string;
+    primarySubject: SubjectAnalytics;
+    secondarySubject: SubjectAnalytics;
+    focusAction: string;
+  }[];
+  nextRecommendedAction: {
+    title: string;
+    subtitle: string;
+    targetSection: 'painel' | 'estudar' | 'questoes' | 'revisar';
+    subjectId?: SubjectId;
+  };
+}
+
+export function computeStudyAnalytics(state: UserStudyState): StudyAnalyticsSummary {
+  const now = Date.now();
+  const allAnswers = Object.values(state.answers);
+  const totalAnswered = allAnswers.length;
+  const totalCorrect = allAnswers.filter((a) => a.isCorrect).length;
+  const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+  const avgTimeSec =
+    totalAnswered > 0
+      ? Math.round(allAnswers.reduce((acc, a) => acc + (a.timeSpentSec || 35), 0) / totalAnswered)
+      : 0;
+
+  const totalStudyMinutes = state.studySessions.reduce((acc, s) => acc + s.minutes, 0);
+
+  // Streak
+  let streak = 0;
+  const todayDate = new Date();
+  for (let d = 0; d < 365; d++) {
+    const dt = new Date(todayDate);
+    dt.setDate(todayDate.getDate() - d);
+    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const act = state.dailyActivity[iso];
+    if (act && (act.questionsAnswered > 0 || act.studyMinutes > 0 || (act.flashcardsReviewed ?? 0) > 0)) {
+      streak++;
+    } else if (d > 0) {
+      break;
+    }
+  }
+
+  // Last 14 days
+  const last14Days = [];
+  for (let d = 13; d >= 0; d--) {
+    const dt = new Date(todayDate);
+    dt.setDate(todayDate.getDate() - d);
+    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const act = state.dailyActivity[iso];
+    last14Days.push({
+      iso,
+      label: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
+      answered: act?.questionsAnswered ?? 0,
+      correct: act?.questionsCorrect ?? 0,
+      minutes: act?.studyMinutes ?? 0,
+    });
+  }
+
+  // Subject & topic breakdown + BCB 2026 score projection
+  let projectedScore = 0;
+  let projectedGeraisHits = 0;
+  let projectedEspecificosHits = 0;
+  let editalSeenTopics = 0;
+  let editalTotalTopics = 0;
+  let dueReviewsCount = 0;
+
+  const bySubject: SubjectAnalytics[] = SUBJECTS.map((subj) => {
+    const ans = allAnswers.filter((a) => a.subjectId === subj.id);
+    const ok = ans.filter((a) => a.isCorrect).length;
+    const acc = ans.length > 0 ? Math.round((ok / ans.length) * 100) : null;
+    const subAvgSec =
+      ans.length > 0 ? Math.round(ans.reduce((a, b) => a + (b.timeSpentSec || 35), 0) / ans.length) : 0;
+
+    let topicsSeen = 0;
+    for (const t of subj.topics) {
+      editalTotalTopics++;
+      const tp = state.topicProgress[t.id];
+      if (tp && (tp.theoryDone || tp.videoDone || tp.reviewDone || tp.practiceDone)) {
+        topicsSeen++;
+        editalSeenTopics++;
+        if (tp.nextReviewAt && tp.nextReviewAt <= now) dueReviewsCount++;
+      }
+    }
+
+    // Weakest topic inside this subject
+    let weakestTopic: SubjectAnalytics['weakestTopic'] = null;
+    for (const t of subj.topics) {
+      const tAns = ans.filter((a) => a.topicId === t.id);
+      if (tAns.length > 0) {
+        const tAcc = Math.round((tAns.filter((a) => a.isCorrect).length / tAns.length) * 100);
+        if (!weakestTopic || tAcc < weakestTopic.accuracy) {
+          weakestTopic = { title: t.title, accuracy: tAcc, answered: tAns.length };
+        }
+      }
+    }
+
+    const effectiveRate = acc !== null ? acc / 100 : 0;
+    const expectedHits = subj.examQuestions * effectiveRate;
+    const projPts = Math.round(expectedHits * subj.weight * 10) / 10;
+    projectedScore += projPts;
+    if (subj.module === 'gerais') projectedGeraisHits += expectedHits;
+    else projectedEspecificosHits += expectedHits;
+
+    return {
+      subjectId: subj.id,
+      name: subj.name,
+      shortName: subj.shortName,
+      module: subj.module,
+      weight: subj.weight,
+      examQuestions: subj.examQuestions,
+      maxPoints: subj.maxPoints,
+      color: subj.color,
+      answered: ans.length,
+      correct: ok,
+      accuracy: acc,
+      avgTimeSec: subAvgSec,
+      topicsSeen,
+      topicsTotal: subj.topics.length,
+      projectedPoints: projPts,
+      weakestTopic,
+    };
+  });
+
+  projectedScore = Math.round(projectedScore * 10) / 10;
+  projectedGeraisHits = Math.round(projectedGeraisHits);
+  projectedEspecificosHits = Math.round(projectedEspecificosHits);
+  const projectedCutoffPass =
+    totalAnswered >= 20 &&
+    projectedGeraisHits >= EXAM_METADATA.minAcertosGerais &&
+    projectedEspecificosHits >= EXAM_METADATA.minAcertosEspecificos;
+
+  // Flashcards due & mastered
+  const allFlashcards = [...state.customFlashcards, ...INITIAL_FLASHCARDS];
+  let dueFlashcardsCount = 0;
+  let masteredFlashcardsCount = 0;
+  for (const fc of allFlashcards) {
+    const p = state.flashcardProgress[fc.id];
+    if (!p || p.nextReviewAt <= now) dueFlashcardsCount++;
+    if (p && p.level >= 3) masteredFlashcardsCount++;
+  }
+
+  const editalCoveragePct = Math.round((editalSeenTopics / Math.max(1, editalTotalTopics)) * 100);
+  const totalMaterials =
+    editalTotalTopics + STUDY_ARTICLES.length + BOOK_RESOURCES.length + INITIAL_VIDEOS.length;
+  const seenMaterials =
+    editalSeenTopics + state.readArticles.length + state.readBooks.length + state.watchedVideos.length;
+  const overallProgressPct = Math.round((seenMaterials / Math.max(1, totalMaterials)) * 100);
+
+  // Readiness index: 50% accuracy (scaled by confidence), 30% edital coverage, 20% practice volume (up to 400q)
+  const volumeFactor = Math.min(1, totalAnswered / 400);
+  const readinessIndex = Math.min(
+    100,
+    Math.round(accuracy * 0.5 * Math.min(1, totalAnswered / 30) + editalCoveragePct * 0.3 + volumeFactor * 20)
+  );
+
+  // Top 3 weaknesses prioritized by low accuracy & high exam weight
+  const topWeaknesses = [...bySubject]
+    .sort((a, b) => {
+      const scoreA = a.accuracy === null ? -10 : a.accuracy;
+      const scoreB = b.accuracy === null ? -10 : b.accuracy;
+      return scoreA - scoreB || b.maxPoints - a.maxPoints;
+    })
+    .slice(0, 3);
+
+  // Smart Weekly Study Plan (Seg–Sáb)
+  const sortedForPlan = [...bySubject].sort(
+    (a, b) => (a.accuracy ?? -5) - (b.accuracy ?? -5) || b.maxPoints - a.maxPoints
+  );
+  const dayNames = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const weeklyPlan = dayNames.map((dayLabel, idx) => {
+    const primary = sortedForPlan[idx % sortedForPlan.length];
+    const secondary = sortedForPlan[(idx + 5) % sortedForPlan.length];
+    const focusAction =
+      idx === 5
+        ? 'Simulado + Revisão 1-7-15-30d + Redação FGV'
+        : primary.answered < 10
+          ? 'Ler apostila/aula + 15 questões comentadas'
+          : (primary.accuracy ?? 0) < 70
+            ? 'Reforço no Caderno de Erros + Flashcards'
+            : 'Manutenção com 20 questões FGV + Revisão';
+    return { dayLabel, primarySubject: primary, secondarySubject: secondary, focusAction };
+  });
+
+  const todayAct = state.dailyActivity[getTodayISO()];
+  const todayQuestions = todayAct?.questionsAnswered ?? 0;
+  const todayMinutes = todayAct?.studyMinutes ?? 0;
+  const todayFlashcards = todayAct?.flashcardsReviewed ?? 0;
+
+  const daysToExam = Math.max(
+    0,
+    Math.ceil((new Date(EXAM_METADATA.dataProva).getTime() - now) / DAY_MS)
+  );
+
+  // Smart next step
+  let nextRecommendedAction: StudyAnalyticsSummary['nextRecommendedAction'];
+  if (dueReviewsCount > 0) {
+    nextRecommendedAction = {
+      title: `Revisar ${dueReviewsCount} tópico(s) pendente(s) hoje`,
+      subtitle: 'Sua agenda de repetição espaçada (1-7-15-30 dias) tem conteúdos prontos para fixação.',
+      targetSection: 'revisar',
+    };
+  } else if (todayQuestions < state.dailyGoalQuestions && topWeaknesses[0]) {
+    nextRecommendedAction = {
+      title: `Treinar ${topWeaknesses[0].shortName} (${state.dailyGoalQuestions - todayQuestions}q restantes na meta)`,
+      subtitle:
+        topWeaknesses[0].accuracy === null
+          ? 'Você ainda não resolveu questões desta disciplina de alto peso no edital.'
+          : `Sua taxa atual é ${topWeaknesses[0].accuracy}% — elevar para 75%+ gera forte ganho de nota.`,
+      targetSection: 'questoes',
+      subjectId: topWeaknesses[0].subjectId,
+    };
+  } else {
+    nextRecommendedAction = {
+      title: 'Avançar na leitura silenciosa ou videoaulas',
+      subtitle: 'Meta de questões de hoje concluída! Aproveite para avançar no conteúdo teórico e checklist.',
+      targetSection: 'estudar',
+    };
+  }
+
+  return {
+    totalAnswered,
+    totalCorrect,
+    accuracy,
+    avgTimeSec,
+    totalStudyMinutes,
+    streak,
+    daysToExam,
+    todayQuestions,
+    todayMinutes,
+    todayFlashcards,
+    editalSeenTopics,
+    editalTotalTopics,
+    editalCoveragePct,
+    overallProgressPct,
+    dueReviewsCount,
+    dueFlashcardsCount,
+    masteredFlashcardsCount,
+    projectedScore,
+    projectedGeraisHits,
+    projectedEspecificosHits,
+    projectedCutoffPass,
+    readinessIndex,
+    bySubject,
+    topWeaknesses,
+    last14Days,
+    weeklyPlan,
+    nextRecommendedAction,
+  };
+}
+
+export function exportAnalyticsCSV(state: UserStudyState): string {
+  const header = 'Data;QuestaoID;Disciplina;Topico;Acertou;TempoSegundos';
+  const rows = Object.values(state.answers)
+    .sort((a, b) => b.answeredAt - a.answeredAt)
+    .map((a) => {
+      const dateStr = new Date(a.answeredAt).toISOString();
+      const subj = SUBJECT_MAP[a.subjectId]?.name ?? a.subjectId;
+      return `${dateStr};${a.questionId};"${subj}";${a.topicId};${a.isCorrect ? 'SIM' : 'NAO'};${a.timeSpentSec}`;
+    });
+  return [header, ...rows].join('\n');
+}

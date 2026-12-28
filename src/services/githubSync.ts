@@ -1,12 +1,16 @@
-import { GitHubAuthConfig, Question, SubjectId, UserStudyState } from '../types';
+import { CloudBackendConfig, Question, SubjectId, SyncBackendMode, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { createInitialStudyState, mergeStudyStates } from './storage';
 
 const GIST_FILENAME = 'bcb-2026-estudos-sync.json';
-const GIST_DESCRIPTION = 'BCB 2026 Estudos — Sincronização Multiplataforma de Progresso (Privado)';
+const REPO_DATA_PATH = 'bcb-2026-estudos-sync.json';
+const GIST_DESCRIPTION = 'BCB 2026 Estudos — Banco Privado de Progresso e Telemetria (Multiplataforma)';
 
-export const GITHUB_TOKEN_CREATE_URL =
-  'https://github.com/settings/tokens/new?scopes=gist&description=BCB-2026-Estudos-Sync';
+export const GITHUB_GIST_TOKEN_URL =
+  'https://github.com/settings/tokens/new?scopes=gist&description=BCB-2026-Estudos-Gist-Sync';
+
+export const GITHUB_REPO_TOKEN_URL =
+  'https://github.com/settings/tokens/new?scopes=repo&description=BCB-2026-Estudos-Repo-DB';
 
 interface GitHubUserResponse {
   login: string;
@@ -17,10 +21,10 @@ interface GitHubUserResponse {
 interface GitHubGistItem {
   id: string;
   description: string | null;
-  files: Record<string, { filename: string; content?: string; raw_url?: string }>;
+  files: Record<string, { filename: string; content?: string }>;
 }
 
-function headers(token: string): HeadersInit {
+function ghHeaders(token: string): HeadersInit {
   return {
     Authorization: `Bearer ${token.trim()}`,
     Accept: 'application/vnd.github+json',
@@ -28,25 +32,95 @@ function headers(token: string): HeadersInit {
   };
 }
 
-export async function connectGitHubAccount(token: string): Promise<GitHubAuthConfig> {
-  const cleanToken = token.trim();
-  if (!cleanToken) throw new Error('Informe um token do GitHub com permissão de Gist.');
+function toBase64Utf8(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+function fromBase64Utf8(b64: string): string {
+  const clean = b64.replace(/\s+/g, '');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export async function connectCloudBackend(params: {
+  mode: SyncBackendMode;
+  token: string;
+  repoFullName?: string;
+  apiBaseUrl?: string;
+}): Promise<CloudBackendConfig> {
+  const token = params.token.trim();
+
+  if (params.mode === 'custom_api') {
+    const base = (params.apiBaseUrl || '').trim().replace(/\/$/, '');
+    if (!base) throw new Error('Informe a URL do seu servidor backend (ex.: https://meu-backend.onrender.com).');
+    const healthRes = await fetch(`${base}/api/health`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!healthRes.ok) {
+      throw new Error(`Servidor backend não respondeu em ${base}/api/health (HTTP ${healthRes.status}).`);
+    }
+    return {
+      mode: 'custom_api',
+      token: token || 'public-session',
+      username: 'API Própria',
+      avatarUrl: '',
+      name: base,
+      gistId: null,
+      apiBaseUrl: base,
+      lastSyncedAt: null,
+      pendingChanges: 0,
+    };
+  }
+
+  if (!token) throw new Error('Informe um token válido do GitHub.');
 
   const userRes = await fetch('https://api.github.com/user', {
-    headers: headers(cleanToken),
+    headers: ghHeaders(token),
   });
   if (!userRes.ok) {
     if (userRes.status === 401) {
-      throw new Error('Token inválido ou expirado. Gere um novo token com escopo "gist" no GitHub.');
+      throw new Error('Token do GitHub inválido ou expirado. Gere um novo token e tente novamente.');
     }
     throw new Error(`Erro ao autenticar no GitHub (HTTP ${userRes.status}).`);
   }
   const user = (await userRes.json()) as GitHubUserResponse;
 
-  // Procurar Gist de sincronização já existente na conta do usuário
+  if (params.mode === 'github_repo') {
+    const repo = (params.repoFullName || '').trim() || `${user.login}/bcb-2026-dados`;
+    const repoCheck = await fetch(`https://api.github.com/repos/${repo}`, {
+      headers: ghHeaders(token),
+    });
+    if (!repoCheck.ok) {
+      throw new Error(
+        `Repositório "${repo}" não encontrado ou sem permissão. Crie um repositório privado no GitHub com esse nome e use um token com escopo "repo".`
+      );
+    }
+    return {
+      mode: 'github_repo',
+      token,
+      username: user.login,
+      avatarUrl: user.avatar_url,
+      name: user.name || user.login,
+      gistId: null,
+      repoFullName: repo,
+      lastSyncedAt: null,
+      pendingChanges: 0,
+    };
+  }
+
+  // Default: github_gist
   let foundGistId: string | null = null;
   const gistsRes = await fetch('https://api.github.com/gists?per_page=100', {
-    headers: headers(cleanToken),
+    headers: ghHeaders(token),
   });
   if (gistsRes.ok) {
     const gists = (await gistsRes.json()) as GitHubGistItem[];
@@ -55,26 +129,90 @@ export async function connectGitHubAccount(token: string): Promise<GitHubAuthCon
   }
 
   return {
-    token: cleanToken,
+    mode: 'github_gist',
+    token,
     username: user.login,
     avatarUrl: user.avatar_url,
     name: user.name || user.login,
     gistId: foundGistId,
     lastSyncedAt: null,
+    pendingChanges: 0,
   };
 }
 
-export async function syncWithGitHub(
-  auth: GitHubAuthConfig,
+export async function syncWithCloudBackend(
+  auth: CloudBackendConfig,
   localState: UserStudyState
-): Promise<{ mergedState: UserStudyState; updatedAuth: GitHubAuthConfig }> {
+): Promise<{ mergedState: UserStudyState; updatedAuth: CloudBackendConfig }> {
+  // 1) Custom REST Backend (/backend/server.js)
+  if (auth.mode === 'custom_api' && auth.apiBaseUrl) {
+    const res = await fetch(`${auth.apiBaseUrl}/api/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}),
+      },
+      body: JSON.stringify({ state: localState }),
+    });
+    if (!res.ok) throw new Error(`Falha ao sincronizar com servidor backend (HTTP ${res.status}).`);
+    const data = (await res.json()) as { state: UserStudyState };
+    const mergedState = data?.state ? mergeStudyStates(localState, data.state) : localState;
+    return {
+      mergedState,
+      updatedAuth: { ...auth, lastSyncedAt: Date.now(), pendingChanges: 0 },
+    };
+  }
+
+  // 2) GitHub Private Repository as Versioned Cloud Database
+  if (auth.mode === 'github_repo' && auth.repoFullName) {
+    const contentsUrl = `https://api.github.com/repos/${auth.repoFullName}/contents/${REPO_DATA_PATH}`;
+    let remoteState: UserStudyState | null = null;
+    let fileSha: string | undefined;
+
+    const getRes = await fetch(contentsUrl, { headers: ghHeaders(auth.token) });
+    if (getRes.ok) {
+      const json = (await getRes.json()) as { sha: string; content: string };
+      fileSha = json.sha;
+      try {
+        const parsed = JSON.parse(fromBase64Utf8(json.content)) as Partial<UserStudyState>;
+        remoteState = { ...createInitialStudyState(), ...parsed };
+      } catch {
+        remoteState = null;
+      }
+    } else if (getRes.status !== 404) {
+      throw new Error(`Erro ao ler repositório de dados (HTTP ${getRes.status}).`);
+    }
+
+    const mergedState = remoteState
+      ? mergeStudyStates(localState, remoteState)
+      : { ...localState, updatedAt: Date.now() };
+
+    const putRes = await fetch(contentsUrl, {
+      method: 'PUT',
+      headers: ghHeaders(auth.token),
+      body: JSON.stringify({
+        message: `sync: progresso BCB 2026 (${new Date().toISOString()})`,
+        content: toBase64Utf8(JSON.stringify(mergedState)),
+        ...(fileSha ? { sha: fileSha } : {}),
+      }),
+    });
+    if (!putRes.ok) {
+      throw new Error(`Falha ao gravar no repositório GitHub (HTTP ${putRes.status}).`);
+    }
+
+    return {
+      mergedState,
+      updatedAuth: { ...auth, lastSyncedAt: Date.now(), pendingChanges: 0 },
+    };
+  }
+
+  // 3) GitHub Private Gist (Default zero-cost cloud database)
   let gistId = auth.gistId;
   let remoteState: UserStudyState | null = null;
 
-  // Se ainda não temos gistId salvo localmente, tentar localizar na conta
   if (!gistId) {
     const listRes = await fetch('https://api.github.com/gists?per_page=100', {
-      headers: headers(auth.token),
+      headers: ghHeaders(auth.token),
     });
     if (listRes.ok) {
       const gists = (await listRes.json()) as GitHubGistItem[];
@@ -83,10 +221,9 @@ export async function syncWithGitHub(
     }
   }
 
-  // Baixar estado remoto se o Gist existir
   if (gistId) {
     const getRes = await fetch(`https://api.github.com/gists/${gistId}`, {
-      headers: headers(auth.token),
+      headers: ghHeaders(auth.token),
     });
     if (getRes.ok) {
       const gist = (await getRes.json()) as GitHubGistItem;
@@ -106,37 +243,35 @@ export async function syncWithGitHub(
     }
   }
 
-  const mergedState = remoteState ? mergeStudyStates(localState, remoteState) : { ...localState, updatedAt: Date.now() };
+  const mergedState = remoteState
+    ? mergeStudyStates(localState, remoteState)
+    : { ...localState, updatedAt: Date.now() };
   const payload = JSON.stringify(mergedState);
 
   if (gistId) {
     const patchRes = await fetch(`https://api.github.com/gists/${gistId}`, {
       method: 'PATCH',
-      headers: headers(auth.token),
+      headers: ghHeaders(auth.token),
       body: JSON.stringify({
         description: GIST_DESCRIPTION,
-        files: {
-          [GIST_FILENAME]: { content: payload },
-        },
+        files: { [GIST_FILENAME]: { content: payload } },
       }),
     });
     if (!patchRes.ok) {
-      throw new Error(`Falha ao enviar dados para o GitHub Gist (HTTP ${patchRes.status}).`);
+      throw new Error(`Falha ao salvar no GitHub Gist (HTTP ${patchRes.status}).`);
     }
   } else {
     const createRes = await fetch('https://api.github.com/gists', {
       method: 'POST',
-      headers: headers(auth.token),
+      headers: ghHeaders(auth.token),
       body: JSON.stringify({
         description: GIST_DESCRIPTION,
         public: false,
-        files: {
-          [GIST_FILENAME]: { content: payload },
-        },
+        files: { [GIST_FILENAME]: { content: payload } },
       }),
     });
     if (!createRes.ok) {
-      throw new Error(`Falha ao criar banco privado no GitHub Gist (HTTP ${createRes.status}). Verifique o escopo "gist".`);
+      throw new Error(`Falha ao criar banco privado no GitHub Gist (HTTP ${createRes.status}).`);
     }
     const created = (await createRes.json()) as GitHubGistItem;
     gistId = created.id;
@@ -144,11 +279,7 @@ export async function syncWithGitHub(
 
   return {
     mergedState,
-    updatedAuth: {
-      ...auth,
-      gistId,
-      lastSyncedAt: Date.now(),
-    },
+    updatedAuth: { ...auth, gistId, lastSyncedAt: Date.now(), pendingChanges: 0 },
   };
 }
 
@@ -175,7 +306,6 @@ export function parseImportedQuestions(rawText: string): Question[] {
   const trimmed = rawText.trim();
   if (!trimmed) return [];
 
-  // 1) JSON array
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
     const parsed = JSON.parse(trimmed);
     const arr = Array.isArray(parsed) ? parsed : [parsed];
@@ -205,7 +335,6 @@ export function parseImportedQuestions(rawText: string): Question[] {
       .filter((x): x is Question => x !== null);
   }
 
-  // 2) CSV simples: subjectId;statement;A;B;C;D;E;correctLetter(A-E);explanation
   const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
   const results: Question[] = [];
   for (let i = 0; i < lines.length; i++) {

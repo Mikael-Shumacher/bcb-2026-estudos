@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Award,
-  BookOpen,
+  Activity,
+  ArrowRight,
   Calendar,
-  CheckCircle2,
   Clock,
+  Download,
   Flame,
   Pause,
   Play,
@@ -12,15 +12,13 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { ActiveTab, SubjectId, UserStudyState } from '../types';
-import { EXAM_METADATA, SUBJECTS } from '../data/syllabus';
-import { INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
-import { getTotalBankSize } from '../data/questionEngine';
-import { getTodayISO } from '../services/storage';
+import { DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
+import { SUBJECTS } from '../data/syllabus';
+import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
 
 interface DashboardViewProps {
   state: UserStudyState;
-  onNavigate: (tab: ActiveTab, subjectFilter?: SubjectId) => void;
+  onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
 }
@@ -31,7 +29,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onLogStudyMinutes,
   onUpdateGoals,
 }) => {
-  // Pomodoro integrado
+  const [subTab, setSubTab] = useState<DashboardSubTab>('hoje');
+  const [chartMetric, setChartMetric] = useState<'answered' | 'minutes'>('answered');
+  const [moduleFilter, setModuleFilter] = useState<'all' | 'gerais' | 'especificos'>('all');
+
+  // Pomodoro compacto
   const [pomoSubject, setPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>('geral');
   const [pomoPresetMin, setPomoPresetMin] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
@@ -52,482 +54,462 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => window.clearInterval(timer);
   }, [running, pomoPresetMin, pomoSubject, onLogStudyMinutes]);
 
-  const metrics = useMemo(() => {
-    const allAnswers = Object.values(state.answers);
-    const totalAnswered = allAnswers.length;
-    const totalCorrect = allAnswers.filter((a) => a.isCorrect).length;
-    const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+  const analytics = useMemo(() => computeStudyAnalytics(state), [state]);
 
-    const totalTopics = SUBJECTS.reduce((acc, s) => acc + s.topics.length, 0);
-    const completedTopics = Object.values(state.topicProgress).filter(
-      (t) => t.theoryDone || t.practiceDone
-    ).length;
+  const handleExportCSV = () => {
+    const csv = exportAnalyticsCSV(state);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bcb-2026-relatorio-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
-    const totalStudyMinutes = state.studySessions.reduce((acc, s) => acc + s.minutes, 0);
-
-    // Streak de dias consecutivos
-    let streak = 0;
-    const today = new Date();
-    for (let d = 0; d < 365; d++) {
-      const dt = new Date(today);
-      dt.setDate(today.getDate() - d);
-      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      const act = state.dailyActivity[iso];
-      if (act && (act.questionsAnswered > 0 || act.studyMinutes > 0)) {
-        streak++;
-      } else if (d > 0) {
-        break;
-      }
-    }
-
-    // Últimos 14 dias
-    const last14 = [];
-    for (let d = 13; d >= 0; d--) {
-      const dt = new Date(today);
-      dt.setDate(today.getDate() - d);
-      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      const act = state.dailyActivity[iso];
-      last14.push({
-        iso,
-        label: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
-        answered: act?.questionsAnswered ?? 0,
-        correct: act?.questionsCorrect ?? 0,
-        minutes: act?.studyMinutes ?? 0,
-      });
-    }
-
-    // Desempenho por disciplina
-    const bySubject = SUBJECTS.map((subj) => {
-      const ans = allAnswers.filter((a) => a.subjectId === subj.id);
-      const ok = ans.filter((a) => a.isCorrect).length;
-      const pct = ans.length > 0 ? Math.round((ok / ans.length) * 100) : null;
-      const topicsDone = subj.topics.filter(
-        (t) => state.topicProgress[t.id]?.theoryDone || state.topicProgress[t.id]?.practiceDone
-      ).length;
-      return {
-        subj,
-        answered: ans.length,
-        correct: ok,
-        pct,
-        topicsDone,
-        topicsTotal: subj.topics.length,
-      };
-    });
-
-    const prioritySubjects = [...bySubject]
-      .sort((a, b) => {
-        const scoreA = a.pct === null ? -1 : a.pct;
-        const scoreB = b.pct === null ? -1 : b.pct;
-        return scoreA - scoreB || b.subj.maxPoints - a.subj.maxPoints;
-      })
-      .slice(0, 3);
-
-    const todayAct = state.dailyActivity[getTodayISO()] ?? {
-      date: getTodayISO(),
-      questionsAnswered: 0,
-      questionsCorrect: 0,
-      studyMinutes: 0,
-    };
-
-    const daysToExam = Math.max(
-      0,
-      Math.ceil((new Date(EXAM_METADATA.dataProva).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-    );
-
-    return {
-      totalAnswered,
-      totalCorrect,
-      accuracy,
-      totalTopics,
-      completedTopics,
-      totalStudyMinutes,
-      streak,
-      last14,
-      bySubject,
-      prioritySubjects,
-      todayAct,
-      daysToExam,
-      bankSize: getTotalBankSize(state.customQuestions),
-      totalVideos: INITIAL_VIDEOS.length + state.customVideos.length,
-    };
-  }, [state]);
-
-  const maxDayAnswered = Math.max(10, ...metrics.last14.map((d) => d.answered));
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
+  const maxChartVal = Math.max(
+    10,
+    ...analytics.last14Days.map((d) => (chartMetric === 'answered' ? d.answered : d.minutes))
+  );
+
+  const todayQProgress = Math.min(100, Math.round((analytics.todayQuestions / Math.max(1, state.dailyGoalQuestions)) * 100));
+  const todayMinProgress = Math.min(100, Math.round((analytics.todayMinutes / Math.max(1, state.dailyGoalMinutes)) * 100));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Hero Banner */}
-      <section className="card hero-card">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, alignItems: 'center' }}>
-          <div style={{ maxWidth: 680 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-              <span className="tag" style={{ background: 'rgb(255 255 255 / 0.14)', color: '#fff' }}>
-                {EXAM_METADATA.edital} • {EXAM_METADATA.banca}
-              </span>
-              <span className="tag" style={{ background: 'rgb(247 209 108 / 0.22)', color: '#f7d16c' }}>
-                {EXAM_METADATA.remuneracao} • 50 vagas + CR
-              </span>
-            </div>
-            <h1 style={{ margin: '0 0 6px', fontSize: '1.45rem', lineHeight: 1.25 }}>
-              Central de Preparação — Técnico do Banco Central do Brasil
-            </h1>
-            <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.92rem' }}>
-              Acervo offline de <strong>{metrics.bankSize.toLocaleString('pt-BR')} questões comentadas</strong>,{' '}
-              {STUDY_ARTICLES.length} apostilas completas, leis oficiais e {metrics.totalVideos} videoaulas do YouTube
-              — com evolução salva na sua conta GitHub em todas as plataformas.
-            </p>
-          </div>
-
-          <div
-            style={{
-              background: 'rgb(255 255 255 / 0.1)',
-              borderRadius: 14,
-              padding: '14px 18px',
-              minWidth: 190,
-              textAlign: 'center',
-            }}
-          >
-            <div style={{ fontSize: '0.78rem', opacity: 0.85, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <Calendar size={14} /> Prova Provável: 11/04/2027
-            </div>
-            <div className="stat-value tabular" style={{ color: '#f7d16c', marginTop: 4 }}>
-              {metrics.daysToExam} dias
-            </div>
-            <div style={{ fontSize: '0.75rem', opacity: 0.8 }}>Inscrições: 04/01 a 04/02/2027</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-          <button type="button" className="btn btn-primary" style={{ background: '#f7d16c', color: '#071b2e', borderColor: '#f7d16c' }} onClick={() => onNavigate('questoes')}>
-            <CheckCircle2 size={16} /> Questões ({metrics.bankSize.toLocaleString('pt-BR')})
-          </button>
-          <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('revisao')}>
-            <Target size={16} /> Revisão &amp; Flashcards
-          </button>
-          <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('estudos')}>
-            <BookOpen size={16} /> Livros &amp; Apostilas (Sem Áudio)
-          </button>
-          <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('edital')}>
-            <Award size={16} /> Checklist Já Vistos
-          </button>
-        </div>
-      </section>
-
-      {/* KPI Cards */}
-      <section className="grid-4">
-        <div className="card">
-          <div className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <CheckCircle2 size={15} color="var(--brand)" /> Questões &amp; Precisão
-          </div>
-          <div className="stat-value tabular" style={{ marginTop: 6 }}>
-            {metrics.totalAnswered.toLocaleString('pt-BR')}
-          </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>
-            Taxa de acerto: <strong style={{ color: metrics.accuracy >= 70 ? 'var(--success)' : 'var(--text)' }}>{metrics.accuracy}%</strong> ({metrics.totalCorrect} acertos)
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Flame size={15} color="var(--accent)" /> Sequência (Streak)
-          </div>
-          <div className="stat-value tabular" style={{ marginTop: 6 }}>
-            {metrics.streak} {metrics.streak === 1 ? 'dia' : 'dias'}
-          </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>
-            Hoje: <strong>{metrics.todayAct.questionsAnswered}</strong>/{state.dailyGoalQuestions} questões
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Clock size={15} color="var(--success)" /> Tempo Estudado
-          </div>
-          <div className="stat-value tabular" style={{ marginTop: 6 }}>
-            {Math.floor(metrics.totalStudyMinutes / 60)}h {metrics.totalStudyMinutes % 60}m
-          </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>
-            Hoje: <strong>{metrics.todayAct.studyMinutes}</strong>/{state.dailyGoalMinutes} min
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Target size={15} color="var(--brand)" /> Cobertura do Edital
-          </div>
-          <div className="stat-value tabular" style={{ marginTop: 6 }}>
-            {Math.round((metrics.completedTopics / Math.max(1, metrics.totalTopics)) * 100)}%
-          </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginTop: 4 }}>
-            {metrics.completedTopics}/{metrics.totalTopics} tópicos • {state.readArticles.length}/{STUDY_ARTICLES.length} apostilas • {state.watchedVideos.length} vídeos
-          </div>
-        </div>
-      </section>
-
-      {/* Meta Diária + Pomodoro */}
-      <section className="grid-2">
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: '1.02rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <TrendingUp size={18} /> Evolução dos Últimos 14 Dias
-            </h2>
-            <span className="tag">Questões / dia</span>
-          </div>
-
-          <div className="chart-bars" aria-label="Gráfico de questões respondidas nos últimos 14 dias">
-            {metrics.last14.map((day) => {
-              const hPct = Math.round((day.answered / maxDayAnswered) * 100);
-              const acc = day.answered > 0 ? Math.round((day.correct / day.answered) * 100) : 0;
-              return (
-                <div key={day.iso} className="chart-col" title={`${day.label}: ${day.answered} questões (${acc}% acerto) • ${day.minutes} min`}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--muted)' }} className="tabular">
-                    {day.answered > 0 ? day.answered : ''}
-                  </div>
-                  <div
-                    className="chart-bar"
-                    style={{
-                      height: `${Math.max(4, hPct)}%`,
-                      background:
-                        day.answered === 0
-                          ? 'var(--surface-2)'
-                          : acc >= 70
-                            ? 'var(--success)'
-                            : 'var(--brand)',
-                    }}
-                  />
-                  <div style={{ fontSize: '0.65rem', color: 'var(--muted)' }}>{day.label.slice(0, 2)}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
-            <label style={{ fontSize: '0.78rem', color: 'var(--muted)', display: 'grid', gap: 4 }}>
-              Meta diária de questões
-              <input
-                type="number"
-                min={5}
-                max={300}
-                className="input"
-                value={state.dailyGoalQuestions}
-                onChange={(e) => onUpdateGoals(Math.max(5, Number(e.target.value) || 30), state.dailyGoalMinutes)}
-              />
-            </label>
-            <label style={{ fontSize: '0.78rem', color: 'var(--muted)', display: 'grid', gap: 4 }}>
-              Meta diária (minutos)
-              <input
-                type="number"
-                min={15}
-                max={720}
-                className="input"
-                value={state.dailyGoalMinutes}
-                onChange={(e) => onUpdateGoals(state.dailyGoalQuestions, Math.max(15, Number(e.target.value) || 120))}
-              />
-            </label>
-          </div>
-        </div>
-
-        {/* Cronômetro Pomodoro */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: '1.02rem', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Clock size={18} /> Cronômetro de Estudo (Pomodoro)
-            </h2>
-            <span className="tag">Salva na conta</span>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select
-              className="select"
-              style={{ flex: '1 1 180px' }}
-              value={pomoSubject}
-              onChange={(e) => setPomoSubject(e.target.value as SubjectId | 'redacao' | 'geral')}
-              aria-label="Matéria da sessão de estudo"
-            >
-              <option value="geral">Estudo Geral BCB 2026</option>
-              <option value="redacao">Prova Discursiva (Redação)</option>
-              {SUBJECTS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            {[25, 50].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className={`btn btn-sm ${pomoPresetMin === preset ? 'btn-primary' : ''}`}
-                onClick={() => {
-                  setRunning(false);
-                  setPomoPresetMin(preset);
-                  setSecondsLeft(preset * 60);
-                }}
-              >
-                {preset} min
-              </button>
-            ))}
-          </div>
-
-          <div style={{ textAlign: 'center', padding: '12px 0' }}>
-            <div className="tabular" style={{ fontSize: '2.8rem', fontWeight: 800, letterSpacing: '0.03em' }}>
-              {mm}:{ss}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setRunning((r) => !r)}
-              >
-                {running ? <Pause size={16} /> : <Play size={16} />}
-                {running ? 'Pausar' : 'Iniciar Sessão'}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setRunning(false);
-                  setSecondsLeft(pomoPresetMin * 60);
-                }}
-              >
-                <RotateCcw size={15} /> Reiniciar
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  const elapsedMin = Math.max(1, Math.round((pomoPresetMin * 60 - secondsLeft) / 60));
-                  onLogStudyMinutes(elapsedMin, pomoSubject);
-                  setRunning(false);
-                  setSecondsLeft(pomoPresetMin * 60);
-                }}
-              >
-                + Registrar Agora
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Diagnóstico Prioritário + Desempenho nas 10 Matérias */}
-      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+    <div className="view-stack">
+      {/* Cabeçalho compacto + Navegação em 3 abas limpas */}
+      <div className="card compact-header">
+        <div className="header-top-row">
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Desempenho por Disciplina (Edital nº 02/2026)</h2>
-            <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-              Conhecimentos Gerais (peso 1,0 • mín. 15/30) e Específicos (peso 1,2 • mín. 25/50)
-            </div>
+            <h1 className="page-h1">Painel BCB 2026</h1>
+            <p className="page-sub">Edital nº 02/2026 • Prova provável em 11/04/2027</p>
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {metrics.prioritySubjects.map((p) => (
-              <button
-                key={p.subj.id}
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onNavigate('questoes', p.subj.id)}
-              >
-                Focar: {p.subj.shortName}
-              </button>
-            ))}
-          </div>
+          <span className="pill countdown-pill tabular">
+            <Calendar size={14} /> Faltam {analytics.daysToExam} dias
+          </span>
         </div>
 
-        <div className="grid-2">
-          {metrics.bySubject.map(({ subj, answered, correct, pct, topicsDone, topicsTotal }) => (
-            <div
-              key={subj.id}
-              style={{
-                border: '1px solid var(--border)',
-                borderRadius: 12,
-                padding: '12px 14px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{subj.name}</div>
-                <span className="tag">
-                  {subj.examQuestions}q • peso {subj.weight.toFixed(1)}
-                </span>
+        <div className="tablist-row" role="tablist" aria-label="Visões do painel">
+          <button type="button" role="tab" className="tab-item" aria-selected={subTab === 'hoje'} onClick={() => setSubTab('hoje')}>
+            Resumo de Hoje
+          </button>
+          <button type="button" role="tab" className="tab-item" aria-selected={subTab === 'evolucao'} onClick={() => setSubTab('evolucao')}>
+            Evolução &amp; Nota
+          </button>
+          <button type="button" role="tab" className="tab-item" aria-selected={subTab === 'plano'} onClick={() => setSubTab('plano')}>
+            Plano &amp; Relatórios
+          </button>
+        </div>
+      </div>
+
+      {/* ================= ABA 1: RESUMO DE HOJE (ZERO POLUIÇÃO) ================= */}
+      {subTab === 'hoje' && (
+        <div className="view-stack">
+          {/* Próximo Passo Inteligente */}
+          <section className="card hero-card">
+            <span className="tag hero-tag">Próximo Passo Recomendado</span>
+            <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
+            <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem' }}>
+              {analytics.nextRecommendedAction.subtitle}
+            </p>
+            <div className="btn-row" style={{ marginTop: 14 }}>
+              <button
+                type="button"
+                className="btn hero-cta"
+                onClick={() =>
+                  onNavigate(
+                    analytics.nextRecommendedAction.targetSection,
+                    analytics.nextRecommendedAction.subjectId
+                  )
+                }
+              >
+                Começar Agora <ArrowRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="btn hero-ghost"
+                onClick={() => onNavigate('estudar')}
+              >
+                Livros &amp; Aulas
+              </button>
+            </div>
+          </section>
+
+          {/* 3 KPIs Essenciais */}
+          <section className="grid-3">
+            <div className="card kpi-card">
+              <div className="stat-label"><Target size={14} /> Prontidão / Nota Projetada</div>
+              <div className="stat-value tabular">{analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ 90 pts</span></div>
+              <div className="kpi-sub">
+                Acerto geral: <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
+              </div>
+            </div>
+
+            <div className="card kpi-card">
+              <div className="stat-label"><Flame size={14} /> Constância &amp; Hoje</div>
+              <div className="stat-value tabular">{analytics.streak} <span className="stat-unit">{analytics.streak === 1 ? 'dia' : 'dias'}</span></div>
+              <div className="kpi-sub">
+                Hoje: <strong>{analytics.todayQuestions}/{state.dailyGoalQuestions}q</strong> • <strong>{analytics.todayMinutes} min</strong>
+              </div>
+            </div>
+
+            <div className="card kpi-card">
+              <div className="stat-label"><Activity size={14} /> Conteúdo Visto &amp; Revisões</div>
+              <div className="stat-value tabular">{analytics.overallProgressPct}%</div>
+              <div className="kpi-sub">
+                Edital: {analytics.editalSeenTopics}/{analytics.editalTotalTopics} • Pendentes hoje: <strong>{analytics.dueReviewsCount}</strong>
+              </div>
+            </div>
+          </section>
+
+          {/* Metas do Dia + Pomodoro lado a lado no desktop, empilhados no celular */}
+          <section className="grid-2">
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
+
+              <div className="goal-block">
+                <div className="goal-row">
+                  <span>Questões respondidas</span>
+                  <strong className="tabular">{analytics.todayQuestions} / {state.dailyGoalQuestions}</strong>
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${todayQProgress}%`, background: todayQProgress >= 100 ? 'var(--success)' : 'var(--brand)' }} />
+                </div>
               </div>
 
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${pct ?? 0}%`,
-                    background: pct === null ? 'var(--muted)' : pct >= 70 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)',
-                  }}
-                />
+              <div className="goal-block">
+                <div className="goal-row">
+                  <span>Tempo ativo de estudo</span>
+                  <strong className="tabular">{analytics.todayMinutes} / {state.dailyGoalMinutes} min</strong>
+                </div>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${todayMinProgress}%`, background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent)' }} />
+                </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--muted)' }}>
-                <span>
-                  {answered > 0
-                    ? `${correct}/${answered} acertos (${pct}%)`
-                    : 'Sem questões respondidas ainda'}
-                  {' • '}Edital: {topicsDone}/{topicsTotal}
-                </span>
+              <details className="clean-details">
+                <summary>Ajustar metas diárias</summary>
+                <div className="grid-2" style={{ marginTop: 10 }}>
+                  <label className="field-label">
+                    Questões / dia
+                    <input
+                      type="number"
+                      min={5}
+                      max={300}
+                      className="input"
+                      value={state.dailyGoalQuestions}
+                      onChange={(e) => onUpdateGoals(Math.max(5, Number(e.target.value) || 25), state.dailyGoalMinutes)}
+                    />
+                  </label>
+                  <label className="field-label">
+                    Minutos / dia
+                    <input
+                      type="number"
+                      min={15}
+                      max={720}
+                      className="input"
+                      value={state.dailyGoalMinutes}
+                      onChange={(e) => onUpdateGoals(state.dailyGoalQuestions, Math.max(15, Number(e.target.value) || 90))}
+                    />
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="header-top-row">
+                <h2 className="section-h2"><Clock size={16} /> Foco Pomodoro</h2>
+                <div className="btn-row">
+                  {[25, 50].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`btn btn-sm ${pomoPresetMin === m ? 'btn-primary' : ''}`}
+                      onClick={() => {
+                        setRunning(false);
+                        setPomoPresetMin(m);
+                        setSecondsLeft(m * 60);
+                      }}
+                    >
+                      {m}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <select
+                className="select"
+                value={pomoSubject}
+                onChange={(e) => setPomoSubject(e.target.value as SubjectId | 'redacao' | 'geral')}
+                aria-label="Matéria do Pomodoro"
+              >
+                <option value="geral">Estudo Geral BCB 2026</option>
+                <option value="redacao">Redação FGV</option>
+                {SUBJECTS.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+
+              <div className="pomo-display tabular">{mm}:{ss}</div>
+
+              <div className="btn-row" style={{ justifyContent: 'center' }}>
+                <button type="button" className="btn btn-primary" onClick={() => setRunning((r) => !r)}>
+                  {running ? <Pause size={15} /> : <Play size={15} />}
+                  {running ? 'Pausar' : 'Iniciar'}
+                </button>
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={() => onNavigate('questoes', subj.id)}
+                  className="btn"
+                  onClick={() => {
+                    setRunning(false);
+                    setSecondsLeft(pomoPresetMin * 60);
+                  }}
+                  aria-label="Reiniciar timer"
                 >
-                  Treinar
+                  <RotateCcw size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const mins = Math.max(1, Math.round((pomoPresetMin * 60 - secondsLeft) / 60));
+                    onLogStudyMinutes(mins, pomoSubject);
+                    setRunning(false);
+                    setSecondsLeft(pomoPresetMin * 60);
+                  }}
+                >
+                  Salvar Sessão
                 </button>
               </div>
             </div>
-          ))}
+          </section>
         </div>
-      </section>
+      )}
 
-      {/* Histórico de Simulados */}
-      {state.simulados.length > 0 && (
-        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Histórico de Simulados Recentes</h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
-              <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', color: 'var(--muted)' }}>
-                  <th style={{ padding: '8px 6px' }}>Data</th>
-                  <th style={{ padding: '8px 6px' }}>Simulado</th>
-                  <th style={{ padding: '8px 6px' }}>Gerais</th>
-                  <th style={{ padding: '8px 6px' }}>Específicos</th>
-                  <th style={{ padding: '8px 6px' }}>Nota</th>
-                  <th style={{ padding: '8px 6px' }}>Corte Edital</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.simulados.slice(0, 8).map((sim) => (
-                  <tr key={sim.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '8px 6px' }}>{new Date(sim.createdAt).toLocaleDateString('pt-BR')}</td>
-                    <td style={{ padding: '8px 6px', fontWeight: 600 }}>{sim.title}</td>
-                    <td style={{ padding: '8px 6px' }} className="tabular">{sim.geraisCorrect}/{sim.geraisTotal}</td>
-                    <td style={{ padding: '8px 6px' }} className="tabular">{sim.especificosCorrect}/{sim.especificosTotal}</td>
-                    <td style={{ padding: '8px 6px', fontWeight: 700 }} className="tabular">
-                      {sim.score.toFixed(1)} / {sim.maxScore.toFixed(1)}
-                    </td>
-                    <td style={{ padding: '8px 6px' }}>
-                      <span
-                        className="tag"
-                        style={{
-                          color: sim.passedCutoff ? 'var(--success)' : 'var(--danger)',
-                          background: sim.passedCutoff
-                            ? 'color-mix(in srgb, var(--success) 12%, transparent)'
-                            : 'color-mix(in srgb, var(--danger) 12%, transparent)',
-                        }}
-                      >
-                        {sim.passedCutoff ? 'Aprovado no Corte' : 'Abaixo do Corte'}
-                      </span>
-                    </td>
-                  </tr>
+      {/* ================= ABA 2: EVOLUÇÃO & PREVISÃO DE NOTA ================= */}
+      {subTab === 'evolucao' && (
+        <div className="view-stack">
+          {/* Previsão de Nota Oficial */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="header-top-row">
+              <div>
+                <h2 className="section-h2">Projeção de Nota Oficial (Edital 02/2026)</h2>
+                <p className="page-sub">Calculada em tempo real usando os pesos 1,0 (Gerais) e 1,2 (Específicos)</p>
+              </div>
+              <span
+                className="pill"
+                style={{
+                  color: analytics.projectedCutoffPass ? 'var(--success)' : 'var(--warning)',
+                }}
+              >
+                {analytics.projectedCutoffPass ? 'Acima do Corte' : 'Em Evolução'}
+              </span>
+            </div>
+
+            <div className="grid-4">
+              <div className="mini-stat">
+                <span className="stat-label">Nota Projetada</span>
+                <strong className="tabular">{analytics.projectedScore.toFixed(1)} / 90</strong>
+              </div>
+              <div className="mini-stat">
+                <span className="stat-label">Gerais (mín. 15)</span>
+                <strong className="tabular">{analytics.projectedGeraisHits} / 30</strong>
+              </div>
+              <div className="mini-stat">
+                <span className="stat-label">Específicos (mín. 25)</span>
+                <strong className="tabular">{analytics.projectedEspecificosHits} / 50</strong>
+              </div>
+              <div className="mini-stat">
+                <span className="stat-label">Tempo Médio / Questão</span>
+                <strong className="tabular">{analytics.avgTimeSec > 0 ? `${analytics.avgTimeSec}s` : '—'}</strong>
+              </div>
+            </div>
+          </section>
+
+          {/* Gráfico 14 dias */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="header-top-row">
+              <h2 className="section-h2"><TrendingUp size={16} /> Evolução dos Últimos 14 Dias</h2>
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${chartMetric === 'answered' ? 'btn-primary' : ''}`}
+                  onClick={() => setChartMetric('answered')}
+                >
+                  Questões
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${chartMetric === 'minutes' ? 'btn-primary' : ''}`}
+                  onClick={() => setChartMetric('minutes')}
+                >
+                  Minutos
+                </button>
+              </div>
+            </div>
+
+            <div className="chart-bars">
+              {analytics.last14Days.map((day) => {
+                const val = chartMetric === 'answered' ? day.answered : day.minutes;
+                const hPct = Math.round((val / maxChartVal) * 100);
+                const acc = day.answered > 0 ? Math.round((day.correct / day.answered) * 100) : 0;
+                return (
+                  <div key={day.iso} className="chart-col" title={`${day.label}: ${day.answered}q (${acc}%) • ${day.minutes} min`}>
+                    <span className="chart-val tabular">{val > 0 ? val : ''}</span>
+                    <div
+                      className="chart-bar"
+                      style={{
+                        height: `${Math.max(4, hPct)}%`,
+                        background:
+                          val === 0
+                            ? 'var(--surface-2)'
+                            : chartMetric === 'minutes'
+                              ? 'var(--accent)'
+                              : acc >= 70
+                                ? 'var(--success)'
+                                : 'var(--brand)',
+                      }}
+                    />
+                    <span className="chart-lbl">{day.label.slice(0, 2)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Desempenho por Disciplina */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="header-top-row">
+              <h2 className="section-h2">Raio-X por Disciplina</h2>
+              <div className="btn-row">
+                {(['all', 'gerais', 'especificos'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`btn btn-sm ${moduleFilter === m ? 'btn-primary' : ''}`}
+                    onClick={() => setModuleFilter(m)}
+                  >
+                    {m === 'all' ? 'Todas (10)' : m === 'gerais' ? 'Gerais' : 'Específicos'}
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+              </div>
+            </div>
+
+            <div className="grid-2">
+              {analytics.bySubject
+                .filter((s) => moduleFilter === 'all' || s.module === moduleFilter)
+                .map((s) => (
+                  <div key={s.subjectId} className="subject-row-card">
+                    <div className="header-top-row">
+                      <strong style={{ fontSize: '0.9rem' }}>{s.shortName}</strong>
+                      <span className="tag tabular">
+                        {s.accuracy !== null ? `${s.accuracy}%` : 'Novo'} • {s.projectedPoints.toFixed(1)}/{s.maxPoints} pts
+                      </span>
+                    </div>
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${s.accuracy ?? 0}%`,
+                          background: s.accuracy === null ? 'var(--muted)' : s.accuracy >= 70 ? 'var(--success)' : s.accuracy >= 50 ? 'var(--warning)' : 'var(--danger)',
+                        }}
+                      />
+                    </div>
+                    <div className="header-top-row" style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                      <span>
+                        {s.correct}/{s.answered}q • Edital {s.topicsSeen}/{s.topicsTotal}
+                        {s.avgTimeSec > 0 ? ` • ${s.avgTimeSec}s/q` : ''}
+                      </span>
+                      <button type="button" className="btn btn-sm" onClick={() => onNavigate('questoes', s.subjectId)}>
+                        Treinar
+                      </button>
+                    </div>
+                    {s.weakestTopic && s.weakestTopic.accuracy < 70 && (
+                      <div style={{ fontSize: '0.75rem', color: 'var(--warning)' }}>
+                        Ponto fraco: {s.weakestTopic.title} ({s.weakestTopic.accuracy}%)
+                      </div>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ================= ABA 3: PLANO SEMANAL & TELEMETRIA ================= */}
+      {subTab === 'plano' && (
+        <div className="view-stack">
+          {/* Plano Semanal Dinâmico */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="header-top-row">
+              <div>
+                <h2 className="section-h2">Plano Semanal Automático (Baseado nos seus Pontos Fracos)</h2>
+                <p className="page-sub">Recalculado automaticamente conforme sua taxa de acertos evolui</p>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={handleExportCSV}>
+                <Download size={14} /> Exportar CSV
+              </button>
+            </div>
+
+            <div className="grid-2">
+              {analytics.weeklyPlan.map((day) => (
+                <div key={day.dayLabel} className="subject-row-card">
+                  <div className="header-top-row">
+                    <strong>{day.dayLabel}</strong>
+                    <span className="tag">{day.primarySubject.shortName} + {day.secondarySubject.shortName}</span>
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{day.focusAction}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Histórico de Simulados */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 className="section-h2">Simulados Realizados ({state.simulados.length})</h2>
+            {state.simulados.length === 0 ? (
+              <p className="page-sub">Nenhum simulado concluído ainda. Acesse a aba Questões → Simulados para fazer seu diagnóstico inicial.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 8 }}>
+                {state.simulados.slice(0, 8).map((sim) => (
+                  <div key={sim.id} className="subject-row-card">
+                    <div className="header-top-row">
+                      <strong>{sim.title}</strong>
+                      <span className="tag" style={{ color: sim.passedCutoff ? 'var(--success)' : 'var(--danger)' }}>
+                        {sim.score.toFixed(1)}/{sim.maxScore.toFixed(1)} pts
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                      {new Date(sim.createdAt).toLocaleDateString('pt-BR')} • Gerais {sim.geraisCorrect}/{sim.geraisTotal} • Específicos {sim.especificosCorrect}/{sim.especificosTotal}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Feed de Telemetria Recente */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 className="section-h2">Atividades Recentes Capturadas ({state.eventLog.length})</h2>
+            {state.eventLog.length === 0 ? (
+              <p className="page-sub">Suas respostas, sessões, leituras e revisões aparecerão aqui automaticamente com carimbo de data e dispositivo.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 6 }}>
+                {state.eventLog.slice(0, 12).map((ev) => (
+                  <div key={ev.id} className="event-row">
+                    <span className="tag">{ev.type}</span>
+                    <span style={{ flex: 1, fontSize: '0.84rem' }}>{ev.label}</span>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }} className="tabular">
+                      {new Date(ev.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );
