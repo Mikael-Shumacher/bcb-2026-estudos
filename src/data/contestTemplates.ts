@@ -29,6 +29,20 @@ export const BUILTIN_IPREV_MA_CONTEST: ContestProfile = {
   createdAt: 1766880001000,
 };
 
+export const BUILTIN_IBGE_CONTEST: ContestProfile = {
+  id: 'ibge-apm-2026',
+  name: 'IBGE — Recenseador / APM (Nível Médio)',
+  orgao: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].orgao,
+  cargo: 'Recenseador / Agente de Pesquisas e Mapeamento (APM)',
+  banca: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].banca,
+  examDate: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].examDate,
+  color: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].color,
+  notes: 'IBGE Nível Médio (60 questões FGV/IBFC): Português, Matemática/RLM, Ética IBGE, Conhecimentos Técnicos e Geografia/Cartografia.',
+  isBuiltin: true,
+  customTopics: [],
+  createdAt: 1766880002000,
+};
+
 export interface ContestTemplate {
   templateId: string;
   idOverride?: string;

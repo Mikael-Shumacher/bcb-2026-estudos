@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Award, Bookmark, CheckCircle2, Clock, ExternalLink, Flag, Play, RotateCcw, XCircle } from 'lucide-react';
 import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { buildSimuladoQuestions } from '../data/questionEngine';
+import { buildSimuladoQuestions, getQuestionById, reshuffleQuestionOptions } from '../data/questionEngine';
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
 
 interface SimuladosViewProps {
@@ -43,6 +43,28 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const contestSubjMap = Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s]));
   const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
   const contestRealQuestions = REAL_EXAM_QUESTIONS.filter((q) => activeSubjectIds.has(q.subjectId));
+
+  const wrongQuestionPool = Object.entries(state.answers)
+    .filter(([, rec]) => !rec.isCorrect)
+    .map(([qid]) => getQuestionById(qid, state.customQuestions))
+    .filter((q): q is Question => Boolean(q));
+
+  const startErrorsSimulado = () => {
+    if (wrongQuestionPool.length === 0) return;
+    const seed = Date.now() % 100000;
+    const shuffled = [...wrongQuestionPool]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 30)
+      .map((q, idx) => reshuffleQuestionOptions(q, seed + idx * 97));
+    setSimMode('rapido_20');
+    setSimTitle(`Simulado Só de Erros (${shuffled.length} Questões)`);
+    setActiveQuestions(shuffled);
+    setCurrentIdx(0);
+    setSelections({});
+    setMarkedForReview({});
+    setElapsedSec(0);
+    setFinishedResult(null);
+  };
 
   const startRealExamSimulado = () => {
     const pool = contestRealQuestions.length > 0 ? contestRealQuestions : REAL_EXAM_QUESTIONS;
@@ -224,6 +246,23 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             </select>
             <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('materia')}>
               <Play size={16} /> Iniciar Simulado da Matéria (20q)
+            </button>
+          </div>
+
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: wrongQuestionPool.length > 0 ? 'var(--danger)' : undefined }}>
+            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--danger)' }}>Revisão Direcionada</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Só de Erros ({wrongQuestionPool.length} Disponíveis)</h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              Gera uma prova cronometrada apenas com as questões que você errou, já com alternativas reembaralhadas para treinar sem vício de gabarito.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ marginTop: 'auto' }}
+              disabled={wrongQuestionPool.length === 0}
+              onClick={startErrorsSimulado}
+            >
+              <Play size={16} /> {wrongQuestionPool.length > 0 ? `Treinar Erros (${Math.min(30, wrongQuestionPool.length)}q)` : 'Nenhum erro pendente ainda'}
             </button>
           </div>
         </div>

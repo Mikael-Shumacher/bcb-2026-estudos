@@ -1,5 +1,5 @@
 import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
-import { BUILTIN_BCB_CONTEST, BUILTIN_IPREV_MA_CONTEST } from '../data/contestTemplates';
+import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from '../data/contestTemplates';
 
 const DB_NAME = 'bcb2026_study_db';
 const DB_VERSION = 2;
@@ -59,7 +59,7 @@ export function createInitialStudyState(): UserStudyState {
     version: 5,
     updatedAt: Date.now(),
     activeContestId: BUILTIN_IPREV_MA_CONTEST.id,
-    contests: [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST],
+    contests: [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST],
     answers: {},
     favorites: [],
     topicProgress: {},
@@ -166,6 +166,7 @@ export async function loadStudyState(): Promise<UserStudyState> {
   let contests = [...savedContests];
   if (!contests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)) contests = [BUILTIN_BCB_CONTEST, ...contests];
   if (!contests.some((c) => c.id === BUILTIN_IPREV_MA_CONTEST.id)) contests = [BUILTIN_IPREV_MA_CONTEST, ...contests];
+  if (!contests.some((c) => c.id === BUILTIN_IBGE_CONTEST.id)) contests = [...contests, BUILTIN_IBGE_CONTEST];
   return {
     ...base,
     ...saved,

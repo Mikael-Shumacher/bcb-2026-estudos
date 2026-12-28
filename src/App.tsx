@@ -1106,6 +1106,7 @@ export const App: React.FC = () => {
               activeContest={activeContest}
               contestConfig={contestConfig}
               onOpenContests={() => setContestDialogOpen(true)}
+              onSelectContest={handleSelectContest}
               onNavigate={handleNavigate}
               onLogStudyMinutes={handleLogStudyMinutes}
               onUpdateGoals={handleUpdateGoals}

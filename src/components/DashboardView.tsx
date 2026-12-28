@@ -6,6 +6,7 @@ import {
   Calendar,
   Clock,
   Download,
+  ExternalLink,
   Flame,
   Pause,
   Play,
@@ -15,6 +16,14 @@ import {
 } from 'lucide-react';
 import { ContestConfig, ContestProfile, DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
+import {
+  buildGoogleCalendarUrl,
+  diffDaysISO,
+  downloadExamICS,
+  formatDateBR,
+  OnlineCalendarSnapshot,
+  syncOnlineCalendar,
+} from '../services/calendarService';
 
 const ThreeHeroScene = lazy(() =>
   import('./ThreeHeroScene').then((m) => ({ default: m.ThreeHeroScene }))
@@ -31,6 +40,7 @@ interface DashboardViewProps {
   activeContest: ContestProfile;
   contestConfig: ContestConfig;
   onOpenContests: () => void;
+  onSelectContest?: (id: string) => void;
   onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
@@ -41,11 +51,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   activeContest,
   contestConfig,
   onOpenContests,
+  onSelectContest,
   onNavigate,
   onLogStudyMinutes,
   onUpdateGoals,
 }) => {
   const [subTab, setSubTab] = useState<DashboardSubTab>('hoje');
+  const [calendarSnap, setCalendarSnap] = useState<OnlineCalendarSnapshot | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    syncOnlineCalendar().then((snap) => {
+      if (mounted) setCalendarSnap(snap);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [chartMetric, setChartMetric] = useState<'answered' | 'minutes'>('answered');
   const [moduleFilter, setModuleFilter] = useState<'all' | 'gerais' | 'especificos'>('all');
 
@@ -218,6 +240,111 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           </section>
+
+          {/* Calendário Online + Foco Principal nas 3 Provas */}
+          {(() => {
+            const todayISO = calendarSnap?.todayISO ?? new Date().toISOString().slice(0, 10);
+            const nextHoliday = (calendarSnap?.holidays ?? []).find((h) => h.date >= todayISO);
+            const priorityIds = ['iprev-ma-2026', 'bcb-2026', 'ibge-apm-2026'];
+            const priorityContests = priorityIds
+              .map((id) => state.contests.find((c) => c.id === id))
+              .filter((c): c is ContestProfile => Boolean(c));
+
+            return (
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="header-top-row">
+                  <div>
+                    <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Calendar size={18} color="var(--brand)" /> Calendário Online &amp; Foco nas 3 Provas Principais
+                    </h2>
+                    <p className="page-sub" style={{ textTransform: 'capitalize' }}>
+                      Hoje: <strong>{calendarSnap?.formattedToday ?? formatDateBR(todayISO)}</strong>{' '}
+                      <span className="tag" style={{ marginLeft: 6, textTransform: 'none' }}>
+                        {calendarSnap?.syncedOnline ? '● Online (BrasilAPI)' : '● Modo Offline'}
+                      </span>
+                      {nextHoliday && (
+                        <span style={{ marginLeft: 8, textTransform: 'none' }}>
+                          • Próx. feriado: <strong>{nextHoliday.name}</strong> ({formatDateBR(nextHoliday.date)})
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={onOpenContests}>
+                    <Award size={14} /> Editar Datas / Editais
+                  </button>
+                </div>
+
+                <div className="grid-3" style={{ gap: 10 }}>
+                  {priorityContests.map((c) => {
+                    const daysLeft = Math.max(0, diffDaysISO(todayISO, c.examDate));
+                    const isCurrent = c.id === activeContest.id;
+                    const gcalUrl = buildGoogleCalendarUrl({
+                      title: `Prova: ${c.name}`,
+                      dateISO: c.examDate,
+                      details: `${c.cargo} • Banca ${c.banca} • ${c.notes ?? ''}`,
+                    });
+                    return (
+                      <div
+                        key={c.id}
+                        className="subject-row-card"
+                        style={{
+                          borderLeft: `4px solid ${c.color}`,
+                          background: isCurrent ? 'color-mix(in srgb, var(--brand) 7%, transparent)' : undefined,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                        }}
+                      >
+                        <div className="header-top-row">
+                          <strong style={{ fontSize: '0.88rem' }}>{c.name}</strong>
+                          <span className="tag" style={{ color: c.color }}>
+                            {daysLeft}d
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                          Prova: <strong>{formatDateBR(c.examDate)}</strong> • Banca {c.banca}
+                        </div>
+                        <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                          {onSelectContest && (
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${isCurrent ? 'btn-primary' : ''}`}
+                              onClick={() => onSelectContest(c.id)}
+                            >
+                              {isCurrent ? '✓ Ativo' : 'Estudar Este'}
+                            </button>
+                          )}
+                          <a
+                            href={gcalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-sm"
+                            title="Adicionar data da prova ao Google Agenda"
+                          >
+                            <ExternalLink size={12} /> Google Agenda
+                          </a>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() =>
+                              downloadExamICS({
+                                title: `Prova: ${c.name}`,
+                                dateISO: c.examDate,
+                                details: `${c.cargo} • Banca ${c.banca}`,
+                              })
+                            }
+                            title="Baixar lembrete de calendário (.ics)"
+                          >
+                            .ics
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
 
           {/* Resumo de Concurso Personalizado (quando usuário ativa um futuro concurso) */}
           {!activeContest.isBuiltin && (

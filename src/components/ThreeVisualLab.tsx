@@ -14,12 +14,15 @@ import {
   ShieldCheck,
   Target,
   TrendingUp,
+  Volume2,
+  VolumeX,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { ContestConfig, SubjectId, UserStudyState } from '../types';
 
 type LabSceneId =
+  | 'memory_palace'
   | 'database'
   | 'neural'
   | 'security'
@@ -42,7 +45,32 @@ interface LabSceneMeta {
   icon: React.ReactNode;
 }
 
+interface LabHotspot {
+  id: string;
+  label: string;
+  title: string;
+  detail: string;
+  color: string;
+  subjectId?: SubjectId;
+}
+
 const LAB_SCENES: LabSceneMeta[] = [
+  {
+    id: 'memory_palace',
+    shortLabel: 'Palácio 3D (Seu Progresso)',
+    title: 'Palácio da Memória 3D — Domínio Real nas Disciplinas do Concurso',
+    subjectLabel: 'Painel 3D Conectado ao Seu Histórico',
+    description:
+      'Cada torre 3D representa uma disciplina do seu concurso ativo. A altura e a cor refletem sua taxa real de acertos — clique em qualquer torre para inspecionar ou treinar!',
+    fgvTip:
+      'Priorize as torres vermelhas (< 50%) e cinzas (sem treino) antes das verdes (≥ 70%) para maximizar sua nota de corte.',
+    legend: [
+      { color: '#10b981', title: 'Torre Verde — Domínio ≥ 70%', detail: 'Disciplina em nível competitivo; mantenha com revisões espaçadas.' },
+      { color: '#f59e0b', title: 'Torre Âmbar — Atenção 50% a 69%', detail: 'Zona de ganho rápido: foque em questões comentadas e Lei Seca.' },
+      { color: '#ef4444', title: 'Torre Vermelha — Crítica (< 50%)', detail: 'Exige reforço imediato com apostila + caderno de erros.' },
+    ],
+    icon: <Target size={16} />,
+  },
   {
     id: 'seguridade_rpps',
     shortLabel: 'Seguridade / RPPS',
@@ -301,6 +329,18 @@ interface ScenePracticeItem {
 }
 
 const SCENE_PRACTICE: Record<LabSceneId, ScenePracticeItem> = {
+  memory_palace: {
+    subjectId: 'direito',
+    question: 'Qual estratégia de estudo gera maior ganho de pontos líquidos na reta final de um concurso?',
+    options: [
+      'Estudar apenas as matérias que você já domina acima de 85%.',
+      'Atacar as disciplinas de maior peso no edital que estão abaixo de 60% de acerto.',
+      'Ler apenas teoria sem resolver questões da banca organizadora.',
+      'Deixar toda a revisão para a véspera da prova.',
+    ],
+    correctIndex: 1,
+    explanation: 'Ganhar 20% em uma matéria de peso alto onde você está em 45% rende muito mais pontos do que subir de 85% para 90% em uma matéria já dominada.',
+  },
   seguridade_rpps: {
     subjectId: 'previdenciario',
     question: 'Na Seguridade Social (CF/88, arts. 194–204), qual ramo exige caráter contributivo e filiação obrigatória?',
@@ -436,10 +476,21 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
   onGoToQuestions,
   onLogStudyMinutes,
 }) => {
-  const [sceneId, setSceneId] = useState<LabSceneId>('seguridade_rpps');
+  const [sceneId, setSceneId] = useState<LabSceneId>('memory_palace');
   const [autoRotate, setAutoRotate] = useState(true);
   const [zoomZ, setZoomZ] = useState(8.2);
   const [webglFailed, setWebglFailed] = useState(false);
+
+  // Rótulos 3D flutuantes e peça selecionada (Raycaster + Áudio)
+  const [hotspots, setHotspots] = useState<LabHotspot[]>([]);
+  const [selectedHotspot, setSelectedHotspot] = useState<LabHotspot | null>(null);
+  const [speakingHotspot, setSpeakingHotspot] = useState(false);
+  const labelDomRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Simulador SAC x Price ao vivo (para a cena 'finance')
+  const [simPV, setSimPV] = useState(60000);
+  const [simRate, setSimRate] = useState(1.5); // % ao mês
+  const [simMonths, setSimMonths] = useState(12);
 
   // Quiz prático da cena
   const [quizChoice, setQuizChoice] = useState<number | null>(null);
@@ -552,6 +603,56 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
     };
 
     const tickCallbacks: ((t: number) => void)[] = [];
+    const hotspotAnchors: { meta: LabHotspot; obj: THREE.Object3D; meshes: THREE.Object3D[] }[] = [];
+
+    if (sceneId === 'memory_palace') {
+      const subjects = (contestConfig?.subjects ?? []).slice(0, 8);
+      const answers = Object.values(state?.answers ?? {});
+      const count = Math.max(1, subjects.length);
+      const spacing = Math.min(1.5, 7.6 / count);
+      const startX = -((count - 1) * spacing) / 2;
+
+      subjects.forEach((subj, idx) => {
+        const subAns = answers.filter((a) => a.subjectId === subj.id);
+        const ok = subAns.filter((a) => a.isCorrect).length;
+        const pct = subAns.length > 0 ? Math.round((ok / subAns.length) * 100) : 0;
+        const hex = subAns.length === 0 ? 0x64748b : pct >= 70 ? 0x10b981 : pct >= 50 ? 0xf59e0b : 0xef4444;
+        const cssColor = subAns.length === 0 ? '#64748b' : pct >= 70 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444';
+        const h = subAns.length === 0 ? 0.65 : 0.7 + (pct / 100) * 2.5;
+        const x = startX + idx * spacing;
+
+        const colGeo = track(new THREE.BoxGeometry(0.75, h, 0.75));
+        const colMat = track(
+          new THREE.MeshStandardMaterial({
+            color: hex,
+            emissive: hex,
+            emissiveIntensity: 0.25,
+            roughness: 0.3,
+            metalness: 0.45,
+          })
+        );
+        const mesh = new THREE.Mesh(colGeo, colMat);
+        mesh.position.set(x, -2.0 + h / 2, 0);
+        root.add(mesh);
+
+        const cap = new THREE.Object3D();
+        cap.position.set(x, -2.0 + h + 0.35, 0);
+        root.add(cap);
+
+        hotspotAnchors.push({
+          meta: {
+            id: `subj-${subj.id}`,
+            label: `${subj.shortName} ${subAns.length > 0 ? `${pct}%` : 'Novo'}`,
+            title: `${subj.name} — ${subAns.length > 0 ? `${pct}% de acerto (${ok}/${subAns.length})` : 'Ainda sem questões respondidas'}`,
+            detail: `${subj.summary} (Peso ${subj.weight} • ${subj.examQuestions} questões na prova).`,
+            color: cssColor,
+            subjectId: subj.id,
+          },
+          obj: cap,
+          meshes: [mesh],
+        });
+      });
+    }
 
     if (sceneId === 'database') {
       const tableConfigs = [
@@ -1062,12 +1163,42 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
+    if (hotspotAnchors.length === 0) {
+      const xs = [-2.3, 0, 2.3];
+      activeMeta.legend.slice(0, 3).forEach((item, idx) => {
+        const anchor = new THREE.Object3D();
+        anchor.position.set(xs[idx] ?? 0, idx === 1 ? 1.55 : 0.85, 0.3);
+        root.add(anchor);
+        hotspotAnchors.push({
+          meta: {
+            id: `${sceneId}-leg-${idx}`,
+            label: item.title.split('—')[0].split('(')[0].trim(),
+            title: item.title,
+            detail: item.detail,
+            color: item.color,
+            subjectId: practice.subjectId,
+          },
+          obj: anchor,
+          meshes: [],
+        });
+      });
+    }
+    setHotspots(hotspotAnchors.map((h) => h.meta));
+    setSelectedHotspot(hotspotAnchors[0]?.meta ?? null);
+
     let isDragging = false;
+    let downX = 0;
+    let downY = 0;
     let lastX = 0;
     let lastY = 0;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const projVec = new THREE.Vector3();
 
     const onPointerDown = (e: PointerEvent) => {
       isDragging = true;
+      downX = e.clientX;
+      downY = e.clientY;
       lastX = e.clientX;
       lastY = e.clientY;
       renderer.domElement.setPointerCapture?.(e.pointerId);
@@ -1082,8 +1213,25 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
       rotRef.current.x = Math.max(-0.85, Math.min(0.85, rotRef.current.x + dy * 0.007));
     };
     const onPointerUp = (e: PointerEvent) => {
+      const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
       isDragging = false;
       renderer.domElement.releasePointerCapture?.(e.pointerId);
+      if (moved < 6) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const pickable = hotspotAnchors.flatMap((h) => h.meshes);
+        const hits = raycaster.intersectObjects(pickable, true);
+        if (hits.length > 0) {
+          const hitObj = hits[0].object;
+          const found = hotspotAnchors.find((h) => h.meshes.some((m) => m === hitObj || m.children.includes(hitObj)));
+          if (found) {
+            setSelectedHotspot(found.meta);
+            setAutoRotate(false);
+          }
+        }
+      }
     };
 
     const el = renderer.domElement;
@@ -1106,6 +1254,26 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
       root.rotation.x = rotRef.current.x;
       for (const cb of tickCallbacks) cb(t);
       renderer.render(scene, camera);
+
+      // Project 3D anchors to 2D floating labels without React re-renders
+      root.updateMatrixWorld();
+      for (const h of hotspotAnchors) {
+        const btn = labelDomRefs.current[h.meta.id];
+        if (!btn) continue;
+        h.obj.getWorldPosition(projVec);
+        projVec.project(camera);
+        if (projVec.z > 1) {
+          btn.style.opacity = '0';
+          btn.style.pointerEvents = 'none';
+        } else {
+          const xPct = (projVec.x * 0.5 + 0.5) * 100;
+          const yPct = (-projVec.y * 0.5 + 0.5) * 100;
+          btn.style.left = `${Math.max(8, Math.min(92, xPct))}%`;
+          btn.style.top = `${Math.max(10, Math.min(88, yPct))}%`;
+          btn.style.opacity = '1';
+          btn.style.pointerEvents = 'auto';
+        }
+      }
     };
     rafId = window.requestAnimationFrame(animate);
 
@@ -1122,7 +1290,7 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
         container.removeChild(el);
       }
     };
-  }, [sceneId, enable3D]);
+  }, [sceneId, enable3D, contestConfig?.id, state?.answers]);
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
@@ -1174,7 +1342,7 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
         </div>
 
         <div className="three-lab-layout">
-          <div className="three-lab-stage-wrap">
+          <div className="three-lab-stage-wrap" style={{ position: 'relative' }}>
             {!enable3D ? (
               <div className="three-lab-fallback">
                 Modo Econômico ativo nas Configurações (3D desativado). O desafio prático e o cronômetro abaixo continuam 100% ativos.
@@ -1184,13 +1352,51 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
                 WebGL indisponível neste dispositivo — a legenda didática e o quiz ao lado continuam 100% acessíveis offline.
               </div>
             ) : (
-              <div
-                ref={stageRef}
-                className="three-lab-stage"
-                aria-label={`Visualização 3D interativa: ${activeMeta.title}`}
-              />
+              <>
+                <div
+                  ref={stageRef}
+                  className="three-lab-stage"
+                  aria-label={`Visualização 3D interativa: ${activeMeta.title}`}
+                />
+                {hotspots.map((h) => {
+                  const isSelected = selectedHotspot?.id === h.id;
+                  return (
+                    <button
+                      key={h.id}
+                      ref={(el) => {
+                        labelDomRefs.current[h.id] = el;
+                      }}
+                      type="button"
+                      onClick={() => {
+                        setSelectedHotspot(h);
+                        setAutoRotate(false);
+                      }}
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        top: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        padding: '3px 8px',
+                        borderRadius: 999,
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                        cursor: 'pointer',
+                        border: `1.5px solid ${h.color}`,
+                        background: isSelected ? h.color : 'rgba(7, 21, 38, 0.85)',
+                        color: '#ffffff',
+                        boxShadow: isSelected ? `0 0 12px ${h.color}` : '0 2px 8px rgba(0,0,0,0.45)',
+                        zIndex: isSelected ? 5 : 3,
+                        transition: 'background 0.15s',
+                      }}
+                    >
+                      {h.label}
+                    </button>
+                  );
+                })}
+              </>
             )}
-            <span className="three-lab-badge">Arraste em 360° • Zoom ± • Three.js WebGL</span>
+            <span className="three-lab-badge">Clique nos rótulos ou peças 3D • Arraste 360°</span>
           </div>
 
           <div className="three-lab-legend">
@@ -1201,6 +1407,61 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)', lineHeight: 1.6 }}>
               {activeMeta.description}
             </p>
+
+            {/* Cartão de Inspeção da Peça 3D Selecionada */}
+            {selectedHotspot && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${selectedHotspot.color}`,
+                  background: `color-mix(in srgb, ${selectedHotspot.color} 10%, transparent)`,
+                  display: 'grid',
+                  gap: 6,
+                }}
+              >
+                <div className="header-top-row">
+                  <strong style={{ fontSize: '0.86rem', color: selectedHotspot.color }}>
+                    Peça Selecionada: {selectedHotspot.title}
+                  </strong>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+                        if (speakingHotspot) {
+                          window.speechSynthesis.cancel();
+                          setSpeakingHotspot(false);
+                          return;
+                        }
+                        window.speechSynthesis.cancel();
+                        const u = new SpeechSynthesisUtterance(`${selectedHotspot.title}. ${selectedHotspot.detail}`);
+                        u.lang = 'pt-BR';
+                        u.rate = state?.settings?.speechRate ?? 1.0;
+                        u.onend = () => setSpeakingHotspot(false);
+                        u.onerror = () => setSpeakingHotspot(false);
+                        setSpeakingHotspot(true);
+                        window.speechSynthesis.speak(u);
+                      }}
+                    >
+                      {speakingHotspot ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                      {speakingHotspot ? 'Parar' : 'Ouvir Peça'}
+                    </button>
+                    {onGoToQuestions && selectedHotspot.subjectId && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => onGoToQuestions(selectedHotspot.subjectId!)}
+                      >
+                        Treinar
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div style={{ fontSize: '0.82rem', lineHeight: 1.5 }}>{selectedHotspot.detail}</div>
+              </div>
+            )}
 
             <div style={{ display: 'grid', gap: 8 }}>
               {activeMeta.legend.map((item) => (
@@ -1228,6 +1489,59 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Simulador Matemático Interativo ao Vivo (SAC x Price) */}
+        {sceneId === 'finance' && (() => {
+          const i = simRate / 100;
+          const n = simMonths;
+          const amort = simPV / n;
+          const sacFirst = amort + simPV * i;
+          const sacLast = amort + amort * i;
+          const sacTotalInterest = ((simPV * i) + (amort * i)) * (n / 2);
+          const priceFactor = i === 0 ? 1 / n : (i * Math.pow(1 + i, n)) / (Math.pow(1 + i, n) - 1);
+          const pricePMT = simPV * priceFactor;
+          const priceTotalInterest = pricePMT * n - simPV;
+          const saved = Math.max(0, priceTotalInterest - sacTotalInterest);
+          const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+          return (
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+              <strong style={{ fontSize: '0.92rem' }}>Simulador ao Vivo: SAC vs. Tabela Price (Teste na hora!)</strong>
+              <div className="grid-3" style={{ gap: 10 }}>
+                <label style={{ fontSize: '0.8rem', display: 'grid', gap: 4 }}>
+                  <span>Valor Financiado (PV): <strong>{fmt(simPV)}</strong></span>
+                  <input type="range" min={10000} max={200000} step={5000} value={simPV} onChange={(e) => setSimPV(Number(e.target.value))} />
+                </label>
+                <label style={{ fontSize: '0.8rem', display: 'grid', gap: 4 }}>
+                  <span>Taxa Mensal (i): <strong>{simRate.toFixed(1)}% a.m.</strong></span>
+                  <input type="range" min={0.5} max={4} step={0.1} value={simRate} onChange={(e) => setSimRate(Number(e.target.value))} />
+                </label>
+                <label style={{ fontSize: '0.8rem', display: 'grid', gap: 4 }}>
+                  <span>Prazo (n): <strong>{simMonths} meses</strong></span>
+                  <input type="range" min={4} max={36} step={1} value={simMonths} onChange={(e) => setSimMonths(Number(e.target.value))} />
+                </label>
+              </div>
+              <div className="grid-4" style={{ gap: 8 }}>
+                <div className="subject-row-card">
+                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>1ª Parcela SAC</div>
+                  <strong style={{ color: '#10b981' }}>{fmt(sacFirst)}</strong>
+                </div>
+                <div className="subject-row-card">
+                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Última Parcela SAC</div>
+                  <strong style={{ color: '#10b981' }}>{fmt(sacLast)}</strong>
+                </div>
+                <div className="subject-row-card">
+                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Parcela Fixa Price</div>
+                  <strong style={{ color: '#f59e0b' }}>{fmt(pricePMT)}</strong>
+                </div>
+                <div className="subject-row-card">
+                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Economia de Juros (SAC)</div>
+                  <strong style={{ color: 'var(--brand)' }}>{fmt(saved)}</strong>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Ferramenta Prática 1: Desafio Rápido da Cena 3D */}
