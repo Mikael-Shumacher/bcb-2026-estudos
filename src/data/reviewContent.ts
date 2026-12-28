@@ -1,0 +1,152 @@
+import { CheatSheet, Flashcard } from '../types';
+
+export const INITIAL_FLASHCARDS: Flashcard[] = [
+  // LÍNGUA PORTUGUESA (8)
+  { id: 'fc-pt-1', subjectId: 'portugues', tag: 'Regência', front: 'Qual a diferença de regência de "assistir" no sentido de ver/presenciar vs. ajudar/dar assistência?', back: 'Presenciar/ver = VTI com preposição "a" (assistir ao filme/à aula). Ajudar/prestar assistência = VTD (assistir o paciente).' },
+  { id: 'fc-pt-2', subjectId: 'portugues', tag: 'Regência', front: 'O verbo "implicar" no sentido de acarretar exige a preposição "em"?', back: 'NÃO! No sentido de acarretar/produzir consequência, "implicar" é VTD: "A medida implicou custos maiores" (sem "em").' },
+  { id: 'fc-pt-3', subjectId: 'portugues', tag: 'Crase', front: 'Quais são os 3 casos clássicos de crase FACULTATIVA?', back: '1) Antes de nome próprio feminino (Entreguei a/à Ana); 2) Antes de pronome possessivo feminino singular adjetivo (Refiro-me a/à minha chefe); 3) Depois da preposição "até" (Fui até a/à sede).' },
+  { id: 'fc-pt-4', subjectId: 'portugues', tag: 'Concordância', front: 'Como concordam os verbos "haver" (existir/tempo) e "existir" quando acompanhados de auxiliar?', back: '"Haver" é impessoal e transmite a impessoalidade ao auxiliar ("Deve haver provas"). "Existir" é pessoal e concorda com o sujeito ("Devem existir provas").' },
+  { id: 'fc-pt-5', subjectId: 'portugues', tag: 'Conectivos', front: 'Quais conectivos são equivalentes a "embora" (concessivos) e exigem subjuntivo?', back: 'Conquanto, ainda que, mesmo que, posto que, se bem que, apesar de que, malgrado.' },
+  { id: 'fc-pt-6', subjectId: 'portugues', tag: 'Pronomes', front: 'Quando a próclise (pronome antes do verbo) é obrigatória?', back: 'Quando há palavra atrativa sem pausa: negação (não, nunca, jamais), advérbio sem vírgula, pronome relativo/indefinido/interrogativo, conjunção subordinativa e frases exclamativas/optativas.' },
+  { id: 'fc-pt-7', subjectId: 'portugues', tag: 'Vocabulário', front: 'Qual a diferença entre "retificar" e "ratificar"?', back: 'Retificar = corrigir/emendar um erro. Ratificar = confirmar/validar o que já foi feito.' },
+  { id: 'fc-pt-8', subjectId: 'portugues', tag: 'Pontuação', front: 'Qual a diferença semântica entre oração adjetiva COM vírgulas e SEM vírgulas?', back: 'Com vírgulas = Explicativa (refere-se a TODOS os elementos do conjunto). Sem vírgulas = Restritiva (restringe apenas a uma parte do conjunto).' },
+
+  // RLM & MATEMÁTICA FINANCEIRA (8)
+  { id: 'fc-rlm-1', subjectId: 'rlm', tag: 'Lógica', front: 'Quais são as duas equivalências fundamentais da condicional (P → Q)?', back: '1) Contrapositiva: ~Q → ~P (inverte e nega tudo). 2) Disjunção ("Neymar"): ~P ∨ Q (nega a 1ª OU mantém a 2ª).' },
+  { id: 'fc-rlm-2', subjectId: 'rlm', tag: 'Lógica', front: 'Como se nega uma condicional ~(P → Q)?', back: 'Regra do "Mané": P ∧ ~Q — mantém a primeira E nega a segunda! (Nunca se nega condicional com outra condicional).' },
+  { id: 'fc-rlm-3', subjectId: 'rlm', tag: 'Lógica', front: 'Como se negam os quantificadores "Todo A é B" e "Nenhum A é B"?', back: 'Negação de "Todo A é B" = "Algum A não é B" (ou "Pelo menos um A não é B"). Negação de "Nenhum A é B" = "Algum A é B".' },
+  { id: 'fc-rlm-4', subjectId: 'rlm', tag: 'Finanças', front: 'Qual é a Equação de Fisher para calcular a taxa real de juros?', back: '(1 + i_aparente) = (1 + i_real) × (1 + inflação). Logo: i_real = [(1 + i_aparente) / (1 + inflação)] − 1.' },
+  { id: 'fc-rlm-5', subjectId: 'rlm', tag: 'Amortização', front: 'Qual a principal diferença entre SAC e Tabela Price?', back: 'SAC: amortização constante (PV/n), juros e prestações decrescentes em PA. Price: prestações constantes, juros decrescentes e amortizações crescentes em PG de razão (1+i).' },
+  { id: 'fc-rlm-6', subjectId: 'rlm', tag: 'Investimentos', front: 'Quando um projeto é viável segundo os critérios de VPL e TIR?', back: 'Quando VPL > 0 (à TMA escolhida), o que equivale a TIR > TMA. A TIR é exatamente a taxa de desconto que faz o VPL = 0.' },
+  { id: 'fc-rlm-7', subjectId: 'rlm', tag: 'Descontos', front: 'Qual a fórmula do Desconto Comercial Simples (por fora) e do Racional (por dentro)?', back: 'Comercial (por fora): D_c = N·d·t e A_c = N·(1 − d·t). Racional (por dentro): A_r = N / (1 + i·t) e D_r = A_r·i·t.' },
+  { id: 'fc-rlm-8', subjectId: 'rlm', tag: 'Combinatória', front: 'Quando usar Arranjo vs. Combinação?', back: 'Arranjo: a ordem IMPORTA (ex.: presidente e secretário). Combinação: a ordem NÃO importa (ex.: comissão de 3 membros sem cargos).' },
+
+  // LETRAMENTO EM TECNOLOGIA (8)
+  { id: 'fc-tec-1', subjectId: 'tecnologia', tag: 'SQL', front: 'Qual a diferença entre WHERE e HAVING no SQL?', back: 'WHERE filtra linhas individuais ANTES do GROUP BY (não aceita funções de agregação). HAVING filtra grupos APÓS o GROUP BY (aceita COUNT, SUM, AVG, etc.).' },
+  { id: 'fc-tec-2', subjectId: 'tecnologia', tag: 'Banco de Dados', front: 'O que exigem a 1FN, 2FN e 3FN na normalização relacional?', back: '1FN: atributos atômicos (sem grupos repetitivos). 2FN: sem dependência parcial de chave primária composta. 3FN: sem dependência transitiva entre atributos não chave.' },
+  { id: 'fc-tec-3', subjectId: 'tecnologia', tag: 'Segurança', front: 'Quais são os 3 pilares da Tríade CID da Segurança da Informação?', back: 'Confidencialidade (acesso só a autorizados), Integridade (dados exatos e sem alteração indevida) e Disponibilidade (acesso garantido quando necessário).' },
+  { id: 'fc-tec-4', subjectId: 'tecnologia', tag: 'Criptografia', front: 'Na assinatura digital (criptografia assimétrica), qual chave assina e qual verifica?', back: 'O remetente assina o hash com sua CHAVE PRIVADA; o destinatário verifica com a CHAVE PÚBLICA do remetente (garante autenticidade, integridade e não repúdio).' },
+  { id: 'fc-tec-5', subjectId: 'tecnologia', tag: 'LGPD', front: 'Qual o papel do Controlador, do Operador e do Encarregado (DPO) na LGPD?', back: 'Controlador: toma decisões sobre o tratamento. Operador: trata dados em nome do controlador. Encarregado (DPO): canal de comunicação entre controlador, titulares e ANPD.' },
+  { id: 'fc-tec-6', subjectId: 'tecnologia', tag: 'IA / ML', front: 'Diferencie Aprendizado Supervisionado, Não Supervisionado e Por Reforço.', back: 'Supervisionado: dados rotulados (classificação/regressão). Não supervisionado: sem rótulos (clusterização). Por reforço: agente aprende por tentativa, erro e recompensas.' },
+  { id: 'fc-tec-7', subjectId: 'tecnologia', tag: 'IA Generativa', front: 'O que é "alucinação" em Modelos de Linguagem (LLMs) e como mitigá-la?', back: 'Geração de conteúdo fluente e plausível porém factualmente falso ou inventado. Mitigação: validação factual, bases confiáveis (RAG) e supervisão humana obrigatória.' },
+  { id: 'fc-tec-8', subjectId: 'tecnologia', tag: 'ML', front: 'Qual a diferença entre Overfitting e Underfitting?', back: 'Overfitting (sobreajuste): memoriza ruídos do treino e vai mal em dados novos. Underfitting (subajuste): modelo simples demais, vai mal no treino e no teste.' },
+
+  // CIDADANIA (6)
+  { id: 'fc-cid-1', subjectId: 'cidadania', tag: 'Dec. 1.171/94', front: 'Qual é a ÚNICA penalidade que a Comissão de Ética do Decreto 1.171/1994 pode aplicar?', back: 'CENSURA! Fundamentada em parecer assinado por todos os integrantes da Comissão, com ciência do faltoso.' },
+  { id: 'fc-cid-2', subjectId: 'cidadania', tag: 'Improbidade', front: 'Existe improbidade administrativa culposa após a Lei nº 14.230/2021?', back: 'NÃO! Todos os atos de improbidade (arts. 9º, 10 e 11 da Lei 8.429/92) exigem DOLO específico.' },
+  { id: 'fc-cid-3', subjectId: 'cidadania', tag: 'Improbidade', front: 'Qual o prazo de prescrição e de suspensão de direitos políticos na Lei 8.429/92 atualizada?', back: 'Prescrição: 8 anos da ocorrência do fato. Suspensão de direitos políticos: até 14 anos (art. 9º), até 12 anos (art. 10) e NÃO HÁ no art. 11.' },
+  { id: 'fc-cid-4', subjectId: 'cidadania', tag: 'Lei 8.112/90', front: 'Quais os prazos de prescrição das penalidades disciplinares no art. 142 da Lei 8.112/90?', back: '5 anos (demissão, cassação, destituição); 2 anos (suspensão); 180 dias (advertência) — contados da data em que o fato se tornou conhecido.' },
+  { id: 'fc-cid-5', subjectId: 'cidadania', tag: 'Lei 8.112/90', front: 'A suspensão de até 90 dias pode ser convertida em multa? Em qual base?', back: 'Sim, por conveniência do serviço: 50% por dia de vencimento/remuneração, ficando o servidor OBRIGADO a permanecer em serviço.' },
+  { id: 'fc-cid-6', subjectId: 'cidadania', tag: 'Dec. 1.171/94', front: 'A vida particular do servidor importa para o Código de Ética (Decreto 1.171/94)?', back: 'Sim! A função pública se integra à vida particular; fatos e atos verificados na conduta cotidiana privada podem acrescer ou diminuir seu bom conceito funcional.' },
+
+  // DIREITO CONSTITUCIONAL E ADMINISTRATIVO (8)
+  { id: 'fc-dir-1', subjectId: 'direito', tag: 'CF/88', front: 'Quais são os 5 Fundamentos da República (art. 1º) — SoCiDiVaPlu?', back: 'Soberania, Cidadania, Dignidade da pessoa humana, Valores sociais do trabalho e da livre iniciativa, Pluralismo político.' },
+  { id: 'fc-dir-2', subjectId: 'direito', tag: 'CF/88', front: 'Quais são os 5 princípios expressos da Administração Pública no art. 37 (LIMPE)?', back: 'Legalidade, Impessoalidade, Moralidade, Publicidade e Eficiência.' },
+  { id: 'fc-dir-3', subjectId: 'direito', tag: 'Atos Adm', front: 'Quais são os 5 requisitos/elementos do ato administrativo (COFIFOMO) e quais são vinculados?', back: 'Competência, Finalidade, Forma, Motivo e Objeto. Competência, Finalidade e (em regra) Forma são VINCULADOS; Motivo e Objeto admitem discricionariedade.' },
+  { id: 'fc-dir-4', subjectId: 'direito', tag: 'Atos Adm', front: 'Diferencie Anulação de Revogação de atos administrativos.', back: 'Anulação: por ilegalidade (Adm. ou Judiciário), efeito ex tunc (retroage). Revogação: por conveniência/oportunidade (só Administração, atos válidos discricionários), efeito ex nunc.' },
+  { id: 'fc-dir-5', subjectId: 'direito', tag: 'Lei 8.112/90', front: 'Qual a consequência de não tomar posse em 30 dias vs. tomar posse e não entrar em exercício em 15 dias?', back: 'Não tomou posse (30d): ato de provimento tornado SEM EFEITO. Tomou posse e não entrou em exercício (15d): EXONERAÇÃO de ofício!' },
+  { id: 'fc-dir-6', subjectId: 'direito', tag: 'Lei 8.112/90', front: 'Diferencie Reintegração, Reversão, Recondução, Readaptação e Aproveitamento.', back: 'Reintegração: demitido que volta. Reversão: aposentado que volta. Recondução: estável volta ao cargo anterior. Readaptação: limitação física/mental. Aproveitamento: servidor em disponibilidade.' },
+  { id: 'fc-dir-7', subjectId: 'direito', tag: 'CF/88', front: 'Qual a responsabilidade civil do Estado perante terceiros (art. 37, § 6º)?', back: 'OBJETIVA (teoria do risco administrativo — independe de dolo/culpa), assegurado direito de regresso contra o agente nos casos de dolo ou culpa (subjetiva).' },
+  { id: 'fc-dir-8', subjectId: 'direito', tag: 'Lei 8.112/90', front: 'Quais são as 4 indenizações da Lei 8.112/90 (art. 51)?', back: 'Ajuda de custo, diárias, transporte e auxílio-moradia. (NÃO se incorporam ao vencimento ou provento!).' },
+
+  // GESTÃO PÚBLICA (6)
+  { id: 'fc-gp-1', subjectId: 'gestao_publica', tag: 'Organização', front: 'Qual a diferença entre Desconcentração e Descentralização?', back: 'Desconcentração: distribuição INTERNA na mesma pessoa jurídica (cria órgãos; há hierarquia). Descentralização: transfere para OUTRA pessoa jurídica (cria entidades; há vinculação/tutela, sem hierarquia).' },
+  { id: 'fc-gp-2', subjectId: 'gestao_publica', tag: 'Governança', front: 'Quais são os 3 mecanismos da Governança Pública (Decreto 9.203/2017)?', back: 'Liderança, Estratégia e Controle (para avaliar, direcionar e monitorar a gestão).' },
+  { id: 'fc-gp-3', subjectId: 'gestao_publica', tag: 'Estratégia', front: 'Na Matriz SWOT (FOFA), o que é ambiente interno e o que é ambiente externo?', back: 'Interno (controlável): Forças (S) e Fraquezas (W). Externo (não controlável): Oportunidades (O) e Ameaças (T).' },
+  { id: 'fc-gp-4', subjectId: 'gestao_publica', tag: 'Estratégia', front: 'Quais são as 4 perspectivas do Balanced Scorecard (BSC)?', back: 'Financeira/Orçamentária, Clientes/Cidadãos, Processos Internos e Aprendizado e Crescimento.' },
+  { id: 'fc-gp-5', subjectId: 'gestao_publica', tag: 'Conflitos', front: 'Quais os 5 estilos de gestão de conflitos de Thomas-Kilmann?', back: 'Competição (ganha-perde), Colaboração (ganha-ganha), Compromisso (meio-termo), Evitação (perde-perde) e Acomodação (perde-ganha).' },
+  { id: 'fc-gp-6', subjectId: 'gestao_publica', tag: 'Estrutura', front: 'Qual a principal característica (e conflito) da estrutura organizacional Matricial?', back: 'Combina estrutura funcional + projetos, gerando DUPLA SUBORDINAÇÃO (quebra o princípio da unidade de comando).' },
+
+  // GESTÃO DE PESSOAS (6)
+  { id: 'fc-gpe-1', subjectId: 'gestao_pessoas', tag: 'Modelos', front: 'Quais são os 3 modelos históricos de Administração Pública?', back: '1) Patrimonialista (confusão público/privado); 2) Burocrático (Weber — formalismo, impessoalidade, controle de meios); 3) Gerencial/NGP (foco em resultados e no cidadão).' },
+  { id: 'fc-gpe-2', subjectId: 'gestao_pessoas', tag: 'Competências', front: 'O que significa a sigla CHA na Gestão por Competências?', back: 'Conhecimento (saber), Habilidade (saber fazer) e Atitude (querer fazer / saber ser).' },
+  { id: 'fc-gpe-3', subjectId: 'gestao_pessoas', tag: 'Desempenho', front: 'Diferencie Efeito Halo, Efeito Horn e Tendência Central na avaliação de desempenho.', back: 'Halo: 1 qualidade positiva contamina todas as notas para cima. Horn: 1 defeito puxa tudo para baixo. Tendência Central: notas médias para todos evitando extremos.' },
+  { id: 'fc-gpe-4', subjectId: 'gestao_pessoas', tag: 'TD&E', front: 'Quais são os 4 níveis de avaliação de treinamento de Kirkpatrick?', back: '1) Reação (satisfação), 2) Aprendizagem (retenção), 3) Comportamento (aplicação no trabalho) e 4) Resultados (impacto na organização).' },
+  { id: 'fc-gpe-5', subjectId: 'gestao_pessoas', tag: 'Desempenho', front: 'Qual método de avaliação de desempenho reduz o efeito halo usando blocos de frases?', back: 'Escolha Forçada (o avaliador escolhe as frases que mais e menos se aplicam ao avaliado, sem conhecer o peso prévio de cada item).' },
+  { id: 'fc-gpe-6', subjectId: 'gestao_pessoas', tag: 'TD&E', front: 'Qual a diferença entre Treinamento, Desenvolvimento e Educação?', back: 'Treinamento: curto prazo, foco no cargo atual. Desenvolvimento: médio/longo prazo, foco na carreira. Educação: formação ampla e contínua do indivíduo.' },
+
+  // GESTÃO LOGÍSTICA E PATRIMONIAL (6)
+  { id: 'fc-log-1', subjectId: 'logistica_patrimonial', tag: 'Estoques', front: 'Qual é a fórmula do Ponto de Pedido (PP)?', back: 'PP = (Consumo Médio × Tempo de Reposição) + Estoque de Segurança.' },
+  { id: 'fc-log-2', subjectId: 'logistica_patrimonial', tag: 'Curva ABC', front: 'Como funciona a Curva ABC (Pareto) na gestão de estoques?', back: 'Classe A: ~20% dos itens, ~80% do valor (controle rigoroso). Classe B: intermediários. Classe C: ~50% dos itens, ~5% do valor (controle simplificado).' },
+  { id: 'fc-log-3', subjectId: 'logistica_patrimonial', tag: 'Patrimônio', front: 'Como calcular a Depreciação Linear Anual?', back: 'Depreciação Anual = (Valor Bruto − Valor Residual) / Vida Útil. Terrenos e obras de arte em regra não sofrem depreciação.' },
+  { id: 'fc-log-4', subjectId: 'logistica_patrimonial', tag: 'Bens Inservíveis', front: 'Quais são os 4 tipos de bens móveis inservíveis (Decreto 9.373/2018)?', back: 'Ocioso (bom, sem uso), Recuperável (recuperação ≤ 50% do valor de mercado), Antieconômico (manutenção onerosa) e Irrecuperável (sem utilidade ou recuperação > 50%).' },
+  { id: 'fc-log-5', subjectId: 'logistica_patrimonial', tag: 'Manutenção', front: 'Diferencie manutenção Corretiva, Preventiva e Preditiva.', back: 'Corretiva: após a falha. Preventiva: periódica por calendário/uso. Preditiva: monitoramento contínuo de condições/sensores para antecipar a falha.' },
+  { id: 'fc-log-6', subjectId: 'logistica_patrimonial', tag: 'Arquivologia', front: 'Quais os prazos máximos de sigilo da LAI (Lei 12.527/2011)?', back: 'Ultrassecreto: 25 anos; Secreto: 15 anos; Reservado: 5 anos.' },
+
+  // GESTÃO ORÇAMENTÁRIA E FINANCEIRA (8)
+  { id: 'fc-gof-1', subjectId: 'orcamentaria_financeira', tag: 'BCB', front: 'Qual a diferença entre OGU e OAM no Banco Central do Brasil?', back: 'OGU (Orçamento Geral da União): despesas administrativas, pessoal e investimentos do BCB. OAM (Autoridade Monetária): receitas e encargos de política monetária, cambial e reservas (aprovado pelo CMN).' },
+  { id: 'fc-gof-2', subjectId: 'orcamentaria_financeira', tag: 'Ciclo Orç.', front: 'Quais são os prazos federais de envio e devolução do PPA, LDO e LOA?', back: 'PPA: envio até 31/08 (devol. 22/12). LDO: envio até 15/04 (devol. 17/07). LOA: envio até 31/08 (devol. 22/12).' },
+  { id: 'fc-gof-3', subjectId: 'orcamentaria_financeira', tag: 'Despesa', front: 'Quais são os 3 estágios da execução da despesa pública (Lei 4.320/64)?', back: '1) Empenho (reserva dotação e cria obrigação condicionada); 2) Liquidação (verifica direito do credor/atesto); 3) Pagamento (ordem bancária).' },
+  { id: 'fc-gof-4', subjectId: 'orcamentaria_financeira', tag: 'Empenho', front: 'Quando usar Empenho Ordinário, Estimativa e Global?', back: 'Ordinário: valor exato, pagamento único. Estimativa: valor não determinável (ex.: energia). Global: valor conhecido, pagamento parcelado (ex.: contrato anual).' },
+  { id: 'fc-gof-5', subjectId: 'orcamentaria_financeira', tag: 'Créditos', front: 'Diferencie Crédito Suplementar, Especial e Extraordinário.', back: 'Suplementar: reforça dotação existente (lei + fonte). Especial: despesa sem dotação (lei + fonte). Extraordinário: guerra/comoção/calamidade (MP na União, dispensa fonte prévia).' },
+  { id: 'fc-gof-6', subjectId: 'orcamentaria_financeira', tag: 'Lei 14.133/21', front: 'Quais são as 5 modalidades de licitação da Lei nº 14.133/2021?', back: 'Pregão, Concorrência, Concurso, Leilão e Diálogo Competitivo. (Tomada de Preços e Convite foram extintas!).' },
+  { id: 'fc-gof-7', subjectId: 'orcamentaria_financeira', tag: 'LRF', front: 'Quais são os limites de despesa com pessoal da União na LRF (50% RCL)?', back: 'Executivo: 40,9% | Judiciário: 6,0% | Legislativo/TCU: 2,5% | MPU: 0,6% (Total = 50% da RCL). RREO = bimestral; RGF = quadrimestral.' },
+  { id: 'fc-gof-8', subjectId: 'orcamentaria_financeira', tag: 'CASP', front: 'Qual o regime contábil do enfoque Orçamentário vs. Patrimonial no setor público?', back: 'Orçamentário (art. 35 Lei 4.320/64): Misto (caixa para receitas, competência/empenho para despesas). Patrimonial (MCASP): Competência integral para VPA e VPD.' },
+
+  // SEGURANÇA INSTITUCIONAL (6)
+  { id: 'fc-seg-1', subjectId: 'seguranca_institucional', tag: 'Riscos', front: 'Como se relacionam Ativo, Ameaça, Vulnerabilidade e Risco?', back: 'Ameaça (causa potencial) explora uma Vulnerabilidade (fraqueza) em um Ativo (bem de valor), gerando Risco = Probabilidade × Impacto.' },
+  { id: 'fc-seg-2', subjectId: 'seguranca_institucional', tag: 'Riscos', front: 'Quais as 4 estratégias clássicas de tratamento de riscos?', back: 'Evitar (cessar atividade), Mitigar/Reduzir (implantar controles), Transferir/Compartilhar (seguro/contrato) e Aceitar/Reter.' },
+  { id: 'fc-seg-3', subjectId: 'seguranca_institucional', tag: 'Continuidade', front: 'Qual a diferença entre RTO e RPO na Continuidade de Negócios (BIA)?', back: 'RTO = tempo máximo aceitável de parada até restaurar o serviço. RPO = perda máxima aceitável de dados (define intervalo dos backups).' },
+  { id: 'fc-seg-4', subjectId: 'seguranca_institucional', tag: 'Fraudes', front: 'Quais os 3 elementos do Triângulo da Fraude (Cressey) e qual a instituição controla diretamente?', back: 'Pressão, Oportunidade e Racionalização. A instituição controla diretamente a OPORTUNIDADE (via segregação de funções, alçadas e auditoria).' },
+  { id: 'fc-seg-5', subjectId: 'seguranca_institucional', tag: 'Eng. Social', front: 'Diferencie Phishing, Spear Phishing, Vishing e Smishing.', back: 'Phishing: e-mail genérico fraudulento. Spear Phishing: altamente direcionado a um alvo. Vishing: golpe por voz/telefone. Smishing: golpe por SMS.' },
+  { id: 'fc-seg-6', subjectId: 'seguranca_institucional', tag: 'Inteligência', front: 'Quais são as fases do Ciclo de Inteligência Corporativa?', back: 'Planejamento/Direcionamento → Coleta/Obtenção → Processamento → Análise/Produção → Disseminação e Feedback.' },
+];
+
+export const CHEAT_SHEETS: CheatSheet[] = [
+  {
+    id: 'cs-8112',
+    subjectId: 'direito',
+    title: 'Tabela de Ouro — Prazos da Lei nº 8.112/1990',
+    subtitle: 'Decoreba essencial cobrada em Direito Administrativo e Cidadania',
+    rows: [
+      { label: 'Posse', value: '30 dias', tip: 'Contados da publicação do ato de provimento (se não tomar: ato sem efeito)' },
+      { label: 'Exercício', value: '15 dias', tip: 'Contados da posse (se não entrar: exoneração de ofício!)' },
+      { label: 'Estágio Probatório / Estabilidade', value: '36 meses (3 anos)', tip: 'Avaliação especial de desempenho obrigatória (CF art. 41)' },
+      { label: 'Prescrição — Advertência', value: '180 dias', tip: 'Art. 142, III — contados do conhecimento do fato' },
+      { label: 'Prescrição — Suspensão', value: '2 anos', tip: 'Suspensão máxima de 90 dias (conversível em multa 50%/dia)' },
+      { label: 'Prescrição — Demissão / Cassação', value: '5 anos', tip: 'Art. 142, I — também vale para destituição de cargo em comissão' },
+      { label: 'Ausências sem prejuízo (art. 97)', value: '1d sangue | 2d eleitor | 8d gala/nojo', tip: 'Casamento ou falecimento de cônjuge, pais, filhos, irmãos' },
+    ],
+  },
+  {
+    id: 'cs-orcamento',
+    subjectId: 'orcamentaria_financeira',
+    title: 'Tabela de Ouro — AFO, LRF e Lei nº 14.133/2021',
+    subtitle: 'Prazos constitucionais, limites fiscais e modalidades',
+    rows: [
+      { label: 'PPA (4 anos)', value: 'Envio: 31/08 | Devol.: 22/12', tip: 'Vigora do 2º ano do mandato ao 1º ano do mandato seguinte' },
+      { label: 'LDO (Anual)', value: 'Envio: 15/04 | Devol.: 17/07', tip: 'Sessão legislativa não é interrompida sem aprovação da LDO' },
+      { label: 'LOA (Anual)', value: 'Envio: 31/08 | Devol.: 22/12', tip: 'Orçamento Fiscal + Seguridade Social + Investimento das Estatais' },
+      { label: 'LRF — Pessoal União (50% RCL)', value: '40,9% Exec | 6% Jud | 2,5% Leg | 0,6% MPU', tip: 'RREO = bimestral (30d); RGF = quadrimestral (30d)' },
+      { label: 'Modalidades Lei 14.133/2021', value: 'Pregão, Concorrência, Concurso, Leilão, Diálogo Competitivo', tip: 'Extintas: Tomada de Preços e Convite' },
+      { label: 'Estrutura BCB (LC 179/2021)', value: 'OGU (Adm.) + OAM (Autoridade Monetária)', tip: 'Autarquia especial sem vinculação a Ministério' },
+    ],
+  },
+  {
+    id: 'cs-logica',
+    subjectId: 'rlm',
+    title: 'Tabela de Ouro — Equivalências Lógicas & Fórmulas Financeiras',
+    subtitle: 'Consulte em segundos para gabaritar RLM',
+    rows: [
+      { label: 'Equivalências de P → Q', value: '~Q → ~P  ou  ~P ∨ Q', tip: 'Contrapositiva ou "Neymar"' },
+      { label: 'Negação de P → Q', value: 'P ∧ ~Q', tip: 'Regra do "Mané": mantém 1ª E nega 2ª' },
+      { label: 'Leis de De Morgan', value: '~(P ∧ Q) ≡ ~P ∨ ~Q  |  ~(P ∨ Q) ≡ ~P ∧ ~Q', tip: 'Nega tudo e inverte E ↔ OU' },
+      { label: 'Juros Compostos', value: 'M = C · (1 + i)^t', tip: 'Taxa equivalente: (1+ia) = (1+im)^12' },
+      { label: 'Equação de Fisher (Taxa Real)', value: '(1 + i_ap) = (1 + i_real) · (1 + inflação)', tip: 'Nunca apenas subtraia as porcentagens!' },
+      { label: 'SAC vs. Price', value: 'SAC: A = PV/n (P decresce) | Price: P constante', tip: 'No SAC a prestação cai por valor fixo igual a A × i' },
+    ],
+  },
+  {
+    id: 'cs-logistica',
+    subjectId: 'logistica_patrimonial',
+    title: 'Tabela de Ouro — Estoques, Patrimônio e Arquivologia',
+    subtitle: 'Fórmulas e classificações de alta recorrência na FGV',
+    rows: [
+      { label: 'Ponto de Pedido (PP)', value: 'PP = (C × TR) + ES', tip: 'Consumo médio × Tempo de Reposição + Estoque de Segurança' },
+      { label: 'Depreciação Linear Anual', value: '(Valor Bruto − Valor Residual) / Vida Útil', tip: 'Terrenos e obras de arte não depreciam' },
+      { label: 'Curva ABC', value: 'A: poucos itens, alto valor | C: muitos itens, baixo valor', tip: 'Foco gerencial rigoroso na Classe A' },
+      { label: 'Bens Inservíveis', value: 'Ocioso | Recuperável (≤50%) | Antieconômico | Irrecuperável (>50%)', tip: 'Decreto nº 9.373/2018' },
+      { label: 'Graus de Sigilo (LAI)', value: 'Ultrassecreto 25a | Secreto 15a | Reservado 5a', tip: 'Lei nº 12.527/2011, art. 24' },
+    ],
+  },
+];

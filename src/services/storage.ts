@@ -17,16 +17,20 @@ export function getTodayISO(): string {
 
 export function createInitialStudyState(): UserStudyState {
   return {
-    version: 1,
+    version: 2,
     updatedAt: Date.now(),
     answers: {},
     favorites: [],
     topicProgress: {},
     readArticles: [],
+    articleNotes: {},
+    readBooks: [],
     watchedVideos: [],
     videoNotes: {},
     customVideos: [],
     customQuestions: [],
+    customFlashcards: [],
+    flashcardProgress: {},
     simulados: [],
     essays: [],
     studySessions: [],
@@ -105,10 +109,14 @@ export async function loadStudyState(): Promise<UserStudyState> {
     favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
     topicProgress: saved.topicProgress ?? {},
     readArticles: Array.isArray(saved.readArticles) ? saved.readArticles : [],
+    articleNotes: saved.articleNotes ?? {},
+    readBooks: Array.isArray(saved.readBooks) ? saved.readBooks : [],
     watchedVideos: Array.isArray(saved.watchedVideos) ? saved.watchedVideos : [],
     videoNotes: saved.videoNotes ?? {},
     customVideos: Array.isArray(saved.customVideos) ? saved.customVideos : [],
     customQuestions: Array.isArray(saved.customQuestions) ? saved.customQuestions : [],
+    customFlashcards: Array.isArray(saved.customFlashcards) ? saved.customFlashcards : [],
+    flashcardProgress: saved.flashcardProgress ?? {},
     simulados: Array.isArray(saved.simulados) ? saved.simulados : [],
     essays: Array.isArray(saved.essays) ? saved.essays : [],
     studySessions: Array.isArray(saved.studySessions) ? saved.studySessions : [],
@@ -165,10 +173,6 @@ export function saveThemePref(theme: 'system' | 'light' | 'dark'): void {
   }
 }
 
-/**
- * Mesclagem inteligente multiplataforma: combina dados locais (feitos offline)
- * e remotos (feitos em outro celular/computador) sem perder progresso.
- */
 export function mergeStudyStates(local: UserStudyState, remote: UserStudyState): UserStudyState {
   const answers = { ...remote.answers };
   for (const [qid, rec] of Object.entries(local.answers)) {
@@ -180,6 +184,7 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
 
   const favorites = Array.from(new Set([...remote.favorites, ...local.favorites]));
   const readArticles = Array.from(new Set([...remote.readArticles, ...local.readArticles]));
+  const readBooks = Array.from(new Set([...(remote.readBooks ?? []), ...(local.readBooks ?? [])]));
   const watchedVideos = Array.from(new Set([...remote.watchedVideos, ...local.watchedVideos]));
 
   const topicProgress = { ...remote.topicProgress };
@@ -190,7 +195,16 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     }
   }
 
+  const flashcardProgress = { ...(remote.flashcardProgress ?? {}) };
+  for (const [cid, fp] of Object.entries(local.flashcardProgress ?? {})) {
+    const existing = flashcardProgress[cid];
+    if (!existing || fp.lastReviewedAt >= existing.lastReviewedAt) {
+      flashcardProgress[cid] = fp;
+    }
+  }
+
   const videoNotes = { ...remote.videoNotes, ...local.videoNotes };
+  const articleNotes = { ...(remote.articleNotes ?? {}), ...(local.articleNotes ?? {}) };
 
   const mergeById = <T extends { id: string }>(a: T[], b: T[]): T[] => {
     const map = new Map<string, T>();
@@ -203,6 +217,7 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   const essays = mergeById(remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
   const customVideos = mergeById(remote.customVideos, local.customVideos);
   const customQuestions = mergeById(remote.customQuestions, local.customQuestions);
+  const customFlashcards = mergeById(remote.customFlashcards ?? [], local.customFlashcards ?? []);
   const studySessions = mergeById(remote.studySessions, local.studySessions).sort((a, b) => b.createdAt - a.createdAt);
 
   const dailyActivity: UserStudyState['dailyActivity'] = { ...remote.dailyActivity };
@@ -221,16 +236,20 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   }
 
   return {
-    version: Math.max(local.version, remote.version),
+    version: Math.max(local.version, remote.version, 2),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, Date.now()),
     answers,
     favorites,
     topicProgress,
     readArticles,
+    articleNotes,
+    readBooks,
     watchedVideos,
     videoNotes,
     customVideos,
     customQuestions,
+    customFlashcards,
+    flashcardProgress,
     simulados,
     essays,
     studySessions,

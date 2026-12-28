@@ -25,7 +25,6 @@
   --warning-light: #b45309;
   --warning-dark: #fbbf24;
 
-  /* Default (light) fallbacks for older browsers */
   --bg: var(--bg-light);
   --surface: var(--surface-light);
   --surface-2: var(--surface-2-light);
@@ -99,6 +98,7 @@ body {
   color: var(--text);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -118,7 +118,7 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* Native Modal Dialog best practices */
+/* Native Modal Dialog & Slide-Over Navigation Drawer */
 dialog:modal {
   max-width: min(560px, calc(100vw - 24px));
   width: 100%;
@@ -133,6 +133,15 @@ dialog:modal {
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
 }
 
+dialog.nav-drawer:modal {
+  margin: 0 auto 0 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: min(310px, 86vw);
+  border-radius: 0 18px 18px 0;
+  border-left: 0;
+}
+
 dialog::backdrop {
   background: rgb(5 15 28 / 0.65);
   backdrop-filter: blur(4px);
@@ -145,27 +154,27 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 16px 18px;
   border-bottom: 1px solid var(--border);
 }
 
 .dialog-head h1 {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: 1.08rem;
   font-weight: 700;
 }
 
 .dialog-body {
-  padding: 20px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-/* App Shell */
+/* Responsive App Shell: Desktop (264px) -> Tablet Rail (78px) -> Mobile (Bottom Nav + Drawer) */
 .app-shell {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100dvh;
 }
 
@@ -179,31 +188,31 @@ dialog::backdrop {
   padding: 18px 14px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .brand-box {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 10px;
+  padding: 6px 8px;
 }
 
 .brand-logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   flex-shrink: 0;
 }
 
 .brand-title {
   font-weight: 800;
-  font-size: 1rem;
+  font-size: 0.98rem;
   letter-spacing: -0.01em;
 }
 
 .brand-sub {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -218,6 +227,7 @@ dialog::backdrop {
   align-items: center;
   gap: 11px;
   width: 100%;
+  min-height: 42px;
   border: none;
   background: transparent;
   padding: 10px 12px;
@@ -225,7 +235,7 @@ dialog::backdrop {
   cursor: pointer;
   text-align: left;
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   color: var(--muted);
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -254,7 +264,7 @@ dialog::backdrop {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
@@ -273,9 +283,9 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 24px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  gap: 10px;
+  padding: 10px 22px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
@@ -287,35 +297,47 @@ dialog::backdrop {
   min-width: 0;
 }
 
+.topbar-title {
+  font-size: clamp(0.88rem, 2.2vw, 1rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.mobile-menu-btn {
+  display: none;
 }
 
 .page-wrap {
-  padding: 24px;
-  max-width: 1260px;
+  padding: clamp(12px, 2.5vw, 24px);
+  max-width: 1280px;
   width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 /* Pills, Buttons, Cards */
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
+  gap: 5px;
+  padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
+  flex-shrink: 0;
 }
 
 .pill.online {
@@ -335,16 +357,18 @@ dialog::backdrop {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 9px 14px;
+  min-height: 40px;
+  padding: 8px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   cursor: pointer;
   transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
   text-decoration: none;
+  touch-action: manipulation;
 }
 
 .btn:hover:not(:disabled) {
@@ -384,7 +408,8 @@ dialog::backdrop {
 }
 
 .btn-sm {
-  padding: 6px 10px;
+  min-height: 36px;
+  padding: 6px 11px;
   font-size: 0.8rem;
 }
 
@@ -392,8 +417,9 @@ dialog::backdrop {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px 20px;
+  padding: clamp(14px, 2vw, 20px);
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 
 .hero-card {
@@ -403,7 +429,7 @@ dialog::backdrop {
 }
 
 .hero-card .muted-on-hero {
-  color: rgb(224 238 250 / 0.8);
+  color: rgb(224 238 250 / 0.82);
 }
 
 .grid-4 {
@@ -415,7 +441,7 @@ dialog::backdrop {
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .grid-2 {
@@ -424,15 +450,22 @@ dialog::backdrop {
   gap: 16px;
 }
 
+.video-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
 .stat-value {
-  font-size: 1.7rem;
+  font-size: clamp(1.35rem, 2.8vw, 1.72rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
 .stat-label {
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   color: var(--muted);
   font-weight: 600;
 }
@@ -457,12 +490,17 @@ dialog::backdrop {
 .select,
 .textarea {
   width: 100%;
+  min-height: 40px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-size: 0.9rem;
+}
+
+.textarea {
+  min-height: auto;
 }
 
 .input:focus,
@@ -480,10 +518,11 @@ dialog::backdrop {
 }
 
 .filter-bar > * {
-  flex: 1 1 160px;
+  flex: 1 1 170px;
+  min-width: 0;
 }
 
-/* Accessible Tabs (Modern Web Guidance pattern: single row, horizontal scroll, underline indicator) */
+/* Accessible Single-Row Scrollable Tabs */
 .tablist-row {
   display: flex;
   gap: 4px;
@@ -491,6 +530,11 @@ dialog::backdrop {
   border-bottom: 1px solid var(--border);
   scroll-snap-type: inline proximity;
   padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.tablist-row::-webkit-scrollbar {
+  display: none;
 }
 
 .tab-item {
@@ -499,9 +543,10 @@ dialog::backdrop {
   scroll-snap-align: start;
   border: none;
   background: transparent;
-  padding: 10px 14px;
+  min-height: 40px;
+  padding: 9px 14px;
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
@@ -521,6 +566,7 @@ dialog::backdrop {
 /* Question Cards */
 .option-btn {
   width: 100%;
+  min-height: 48px;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -531,6 +577,7 @@ dialog::backdrop {
   background: var(--surface);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
+  touch-action: manipulation;
 }
 
 .option-btn:hover:not(:disabled) {
@@ -567,12 +614,88 @@ dialog::backdrop {
 }
 
 .explanation-box {
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 14px 16px;
   border-radius: 12px;
   border-left: 4px solid var(--brand);
   background: var(--surface-2);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+/* Reader Mode (Offline Books & Apostilas) */
+.reader-article {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: clamp(18px, 3vw, 32px);
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Flashcards Stage */
+.flashcard-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.flashcard-box {
+  width: 100%;
+  min-height: 220px;
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  background: var(--surface-2);
+  padding: clamp(20px, 4vw, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.flashcard-box.is-flipped {
+  border-style: solid;
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
+}
+
+.flashcard-text {
+  font-size: clamp(1rem, 2.3vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.55;
+  max-width: 680px;
+}
+
+.flashcard-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Checklist Chips */
+.checklist-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
 }
 
 /* Video responsive 16:9 */
@@ -593,78 +716,11 @@ dialog::backdrop {
   border: 0;
 }
 
-/* Mobile Bottom Nav */
-.mobile-nav {
-  display: none;
-}
-
-@media (max-width: 960px) {
-  .app-shell {
-    grid-template-columns: 1fr;
-    padding-bottom: 72px;
-  }
-
-  .sidebar {
-    display: none;
-  }
-
-  .topbar {
-    padding: 10px 14px;
-  }
-
-  .page-wrap {
-    padding: 14px;
-  }
-
-  .grid-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .grid-3,
-  .grid-2 {
-    grid-template-columns: 1fr;
-  }
-
-  .mobile-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 30;
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-  }
-
-  .mobile-nav-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.67rem;
-    font-weight: 600;
-    padding: 4px 6px;
-    cursor: pointer;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .mobile-nav-btn[aria-current="page"] {
-    color: var(--brand);
-  }
-}
-
 .tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 700;
@@ -677,31 +733,32 @@ dialog::backdrop {
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-left: 4px solid var(--accent);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
+  line-height: 1.55;
 }
 
 .chart-bars {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  height: 150px;
+  gap: 6px;
+  height: 148px;
   padding-top: 12px;
+  overflow-x: auto;
 }
 
 .chart-col {
-  flex: 1;
+  flex: 1 0 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 100%;
   justify-content: flex-end;
-  min-width: 24px;
 }
 
 .chart-bar {
   width: 100%;
-  max-width: 34px;
+  max-width: 30px;
   border-radius: 6px 6px 2px 2px;
   background: var(--brand);
   min-height: 4px;
@@ -713,4 +770,140 @@ dialog::backdrop {
   height: 24px;
   border-radius: 999px;
   object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* Mobile Bottom Nav (hidden on desktop/tablet) */
+.mobile-nav {
+  display: none;
+}
+
+/* ========== TABLET BREAKPOINT (769px – 1100px): Compact Icon Rail ========== */
+@media (max-width: 1100px) and (min-width: 769px) {
+  .app-shell {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    padding: 16px 10px;
+    align-items: center;
+  }
+
+  .brand-copy,
+  .nav-label,
+  .nav-badge {
+    display: none;
+  }
+
+  .brand-box {
+    padding: 4px;
+    justify-content: center;
+  }
+
+  .nav-btn {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .video-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ========== MOBILE & SMALL TABLET BREAKPOINT (<= 768px) ========== */
+@media (max-width: 768px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .topbar {
+    padding: 10px 12px;
+  }
+
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .grid-3,
+  .grid-2,
+  .video-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .flashcard-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hide-sm {
+    display: none;
+  }
+
+  .mobile-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 4px 2px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mobile-nav-btn[aria-current="page"] {
+    color: var(--brand);
+  }
+}
+
+/* ========== EXTRA-SMALL PHONES (<= 430px) ========== */
+@media (max-width: 430px) {
+  .hide-xs {
+    display: none;
+  }
+
+  .grid-4 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filter-bar > * {
+    flex: 1 1 100%;
+  }
+
+  .mobile-nav-btn {
+    font-size: 0.64rem;
+  }
 }

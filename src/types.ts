@@ -58,6 +58,10 @@ export interface BookResource {
   description: string;
   url: string;
   offlineExcerpt: string;
+  offlineChapters?: {
+    title: string;
+    content: string;
+  }[];
 }
 
 export interface VideoLesson {
@@ -68,7 +72,33 @@ export interface VideoLesson {
   channel: string;
   topicTag: string;
   durationHint: string;
+  silentSummary?: string;
   isCustom?: boolean;
+}
+
+export interface Flashcard {
+  id: string;
+  subjectId: SubjectId;
+  tag: string;
+  front: string;
+  back: string;
+  isCustom?: boolean;
+}
+
+export interface FlashcardProgress {
+  cardId: string;
+  level: number; // 0=novo/errei, 1=1d, 2=7d, 3=15d, 4=30d (dominado)
+  nextReviewAt: number; // epoch ms
+  lastReviewedAt: number;
+  reviewsCount: number;
+}
+
+export interface CheatSheet {
+  id: string;
+  subjectId: SubjectId;
+  title: string;
+  subtitle: string;
+  rows: { label: string; value: string; tip?: string }[];
 }
 
 export interface Question {
@@ -92,7 +122,7 @@ export interface AnswerRecord {
   topicId: string;
   selectedIndex: number;
   isCorrect: boolean;
-  answeredAt: number; // epoch ms
+  answeredAt: number;
   timeSpentSec: number;
 }
 
@@ -115,9 +145,13 @@ export interface SimuladoRecord {
 
 export interface TopicProgress {
   theoryDone: boolean;
+  videoDone?: boolean;
   reviewDone: boolean;
   practiceDone: boolean;
   notes: string;
+  reviewCount?: number;
+  lastReviewedAt?: number;
+  nextReviewAt?: number;
   updatedAt: number;
 }
 
@@ -128,10 +162,10 @@ export interface EssayDraft {
   text: string;
   lineCount: number;
   scores: {
-    abordagem: number; // 0..21
-    progressao: number; // 0..21
-    vocabulario: number; // 0..6
-    normaCulta: number; // 0..12
+    abordagem: number;
+    progressao: number;
+    vocabulario: number;
+    normaCulta: number;
   };
   totalScore: number;
   updatedAt: number;
@@ -139,14 +173,14 @@ export interface EssayDraft {
 
 export interface StudySessionLog {
   id: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   subjectId: SubjectId | 'redacao' | 'geral';
   minutes: number;
   createdAt: number;
 }
 
 export interface DailyActivity {
-  date: string; // YYYY-MM-DD
+  date: string;
   questionsAnswered: number;
   questionsCorrect: number;
   studyMinutes: number;
@@ -159,10 +193,14 @@ export interface UserStudyState {
   favorites: string[];
   topicProgress: Record<string, TopicProgress>;
   readArticles: string[];
+  articleNotes: Record<string, string>;
+  readBooks: string[];
   watchedVideos: string[];
   videoNotes: Record<string, string>;
   customVideos: VideoLesson[];
   customQuestions: Question[];
+  customFlashcards: Flashcard[];
+  flashcardProgress: Record<string, FlashcardProgress>;
   simulados: SimuladoRecord[];
   essays: EssayDraft[];
   studySessions: StudySessionLog[];
@@ -186,5 +224,6 @@ export type ActiveTab =
   | 'simulados'
   | 'estudos'
   | 'videos'
+  | 'revisao'
   | 'edital'
   | 'redacao';

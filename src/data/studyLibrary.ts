@@ -365,6 +365,11 @@ export const BOOK_RESOURCES: BookResource[] = [
     description: 'Foco no Edital: Arts. 1º a 4º (Princípios Fundamentais), Arts. 5º a 11 (Direitos e Garantias Fundamentais), Arts. 37 a 41 (Administração Pública) e Arts. 44 a 126 (Poderes da União).',
     url: 'https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm',
     offlineExcerpt: 'Art. 37. A administração pública direta e indireta de qualquer dos Poderes da União, dos Estados, do Distrito Federal e dos Municípios obedecerá aos princípios de legalidade, impessoalidade, moralidade, publicidade e eficiência...',
+    offlineChapters: [
+      { title: 'Arts. 1º a 4º — Princípios Fundamentais', content: 'Fundamentos (art. 1º): Soberania, Cidadania, Dignidade da pessoa humana, Valores sociais do trabalho e da livre iniciativa, Pluralismo político. Poderes (art. 2º): Legislativo, Executivo e Judiciário, independentes e harmônicos entre si. Objetivos (art. 3º): construir sociedade livre, justa e solidária; garantir desenvolvimento nacional; erradicar pobreza e marginalização; promover o bem de todos sem preconceitos.' },
+      { title: 'Art. 5º — Direitos Individuais e Remédios Constitucionais', content: 'Todos são iguais perante a lei. Garantias-chave em prova: inviolabilidade do domicílio (salvo flagrante, desastre, socorro ou ordem judicial durante o dia), sigilo de comunicações, direito de petição e certidão. Remédios: Habeas Corpus (locomoção), Habeas Data (dados pessoais), Mandado de Segurança (direito líquido e certo), Mandado de Injunção (omissão normativa) e Ação Popular (cidadão contra ato lesivo ao patrimônio público).' },
+      { title: 'Arts. 37 a 41 — Administração Pública e Servidores', content: 'Princípios LIMPE (Legalidade, Impessoalidade, Moralidade, Publicidade, Eficiência). Concurso público válido por até 2 anos, prorrogável uma vez por igual período. Acumulação remunerada vedada, salvo compatibilidade de horários (2 professores; 1 professor + 1 técnico/científico; 2 saúde). Responsabilidade civil objetiva do Estado (§ 6º) com regresso por dolo/culpa. Estabilidade após 3 anos de efetivo exercício e avaliação especial (art. 41).' },
+    ],
   },
   {
     id: 'book-8112',
@@ -375,6 +380,11 @@ export const BOOK_RESOURCES: BookResource[] = [
     description: 'Cobrada em Direito Administrativo e Cidadania: arts. 1º–4º, 5º–35 (provimento e vacância), 40–115 (direitos/vantagens), 116–142 (regime disciplinar), 183–231 (seguridade) e 236–242.',
     url: 'https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm',
     offlineExcerpt: 'Art. 8º São formas de provimento de cargo público: I - nomeação; II - promoção; V - readaptação; VI - reversão; VII - aproveitamento; VIII - reintegração; IX - recondução. Art. 13 § 1º A posse ocorrerá no prazo de trinta dias contados da publicação do ato de provimento.',
+    offlineChapters: [
+      { title: 'Provimento, Posse e Exercício (Arts. 5º a 32)', content: 'Formas de provimento: Nomeação (única originária), Promoção, Readaptação, Reversão, Aproveitamento, Reintegração e Recondução. Posse em 30 dias da publicação (não tomou posse = ato sem efeito). Exercício em 15 dias da posse (não entrou em exercício = exoneração de ofício). Estágio probatório avalia assiduidade, disciplina, capacidade de iniciativa, produtividade e responsabilidade.' },
+      { title: 'Vacância, Direitos e Vantagens (Arts. 33 a 115)', content: 'Vacância: exoneração, demissão, promoção, readaptação, aposentadoria, posse em outro cargo inacumulável e falecimento. Indenizações (não incorporam): ajuda de custo, diárias, transporte e auxílio-moradia. Ausências sem prejuízo (art. 97): 1 dia doação de sangue, até 2 dias alistamento eleitoral, 8 dias casamento ou luto.' },
+      { title: 'Regime Disciplinar e Penalidades (Arts. 116 a 142)', content: 'Penalidades: advertência (prescreve em 180d), suspensão até 90d (prescreve em 2 anos; conversível em multa de 50%/dia permanecendo em serviço), demissão, cassação de aposentadoria/disponibilidade e destituição de cargo em comissão/função (prescrevem em 5 anos). Instâncias civil, penal e administrativa são independentes; só absolvição criminal por inexistência do fato ou negativa de autoria afasta a esfera administrativa.' },
+    ],
   },
   {
     id: 'book-1171',
@@ -385,6 +395,10 @@ export const BOOK_RESOURCES: BookResource[] = [
     description: 'Texto integral exigido no tópico 2.1 de Cidadania: Regras Deontológicas, Principais Deveres, Vedações e Comissões de Ética.',
     url: 'https://www.planalto.gov.br/ccivil_03/decreto/d1171.htm',
     offlineExcerpt: 'XXII - A pena aplicável ao servidor público pela Comissão de Ética é a de censura e sua fundamentação constará do respectivo parecer, assinado por todos os seus integrantes, com ciência do faltoso.',
+    offlineChapters: [
+      { title: 'Regras Deontológicas Essenciais', content: 'A dignidade, o decoro, o zelo, a eficácia e a consciência dos princípios morais são primados maiores. O servidor nunca decide apenas entre legal e ilegal, mas principalmente entre honesto e desonesto. A função pública integra-se à vida particular. Deixar qualquer cidadão em fila à espera de solução constitui grave dano moral.' },
+      { title: 'Vedações e Comissão de Ética', content: 'É vedado usar cargo para obter favorecimento, retirar documento/bem sem autorização, apresentar-se embriagado habitualmente ou desviar servidor para interesse particular. A ÚNICA pena aplicada pela Comissão de Ética é a CENSURA, por parecer fundamentado assinado por todos os integrantes.' },
+    ],
   },
   {
     id: 'book-8429',
@@ -395,6 +409,9 @@ export const BOOK_RESOURCES: BookResource[] = [
     description: 'Disposições gerais, exigência de dolo específico, espécies de atos de improbidade (arts. 9º, 10 e 11), sanções e prescrição.',
     url: 'https://www.planalto.gov.br/ccivil_03/leis/l8429.htm',
     offlineExcerpt: 'Art. 1º § 1º Consideram-se atos de improbidade administrativa as condutas dolosas tipificadas nos arts. 9º, 10 e 11 desta Lei, ressalvados tipos previstos em leis especiais.',
+    offlineChapters: [
+      { title: 'Dolo Específico e Espécies de Improbidade', content: 'Após a Lei nº 14.230/2021, não existe improbidade culposa: exige-se dolo específico. Art. 9º (Enriquecimento ilícito — rol exemplificativo, suspensão política até 14 anos); Art. 10 (Prejuízo ao erário — rol exemplificativo, suspensão política até 12 anos); Art. 11 (Princípios — rol TAXATIVO, sem suspensão de direitos políticos). Prescrição: 8 anos da ocorrência do fato.' },
+    ],
   },
   {
     id: 'book-14133',
@@ -405,6 +422,10 @@ export const BOOK_RESOURCES: BookResource[] = [
     description: 'Cobrada em Gestão Orçamentária/Financeira e Logística: planejamento (PCA, ETP, TR), modalidades, critérios de julgamento, SRP, contratos, reajustes e repactuações.',
     url: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm',
     offlineExcerpt: 'Art. 28. São modalidades de licitação: I - pregão; II - concorrência; III - concurso; IV - leilão; V - diálogo competitivo.',
+    offlineChapters: [
+      { title: 'Fase Preparatória e Modalidades', content: 'Planejamento rigoroso: Plano de Contratações Anual (PCA), Estudo Técnico Preliminar (ETP), Termo de Referência (TR) e pesquisa de preços. Cinco modalidades: Pregão, Concorrência, Concurso, Leilão e Diálogo Competitivo. Procedimentos auxiliares: credenciamento, pré-qualificação, PMI, SRP e registro cadastral.' },
+      { title: 'Gestão Financeira de Contratos', content: 'Reajuste (índice pré-fixado após 12 meses), Repactuação (serviços contínuos com dedicação exclusiva de mão de obra conforme convenção coletiva) e Revisão/Reequilíbrio (fato imprevisível/caso fortuito a qualquer tempo).' },
+    ],
   },
   {
     id: 'book-lrf',

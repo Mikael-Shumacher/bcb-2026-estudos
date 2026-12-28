@@ -201,13 +201,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
           <button type="button" className="btn btn-primary" style={{ background: '#f7d16c', color: '#071b2e', borderColor: '#f7d16c' }} onClick={() => onNavigate('questoes')}>
-            <CheckCircle2 size={16} /> Resolver Questões ({metrics.bankSize.toLocaleString('pt-BR')})
+            <CheckCircle2 size={16} /> Questões ({metrics.bankSize.toLocaleString('pt-BR')})
           </button>
-          <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('simulados')}>
-            <Award size={16} /> Simulado Oficial (80q)
+          <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('revisao')}>
+            <Target size={16} /> Revisão &amp; Flashcards
           </button>
           <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('estudos')}>
-            <BookOpen size={16} /> Apostilas &amp; Livros Offline
+            <BookOpen size={16} /> Livros &amp; Apostilas (Sem Áudio)
+          </button>
+          <button type="button" className="btn" style={{ background: 'rgb(255 255 255 / 0.12)', color: '#fff', borderColor: 'rgb(255 255 255 / 0.25)' }} onClick={() => onNavigate('edital')}>
+            <Award size={16} /> Checklist Já Vistos
           </button>
         </div>
       </section>
