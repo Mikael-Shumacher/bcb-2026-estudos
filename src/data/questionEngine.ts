@@ -1,0 +1,2129 @@
+import { Difficulty, Question, SubjectId } from '../types';
+import { CURATED_QUESTIONS } from './curatedQuestions';
+import { SUBJECTS, SUBJECT_MAP } from './syllabus';
+
+/**
+ * Motor Determinístico Offline de Questões — Edital BCB nº 02/2026 (Estilo FGV)
+ * 1.200 questões determinísticas por disciplina × 10 disciplinas = 12.000 questões geradas
+ * + 50 questões editoriais curadas + questões importadas/próprias do usuário.
+ * Cada questão possui ID estável (ex.: GEN-RLM-0001), 5 alternativas únicas e gabarito comentado.
+ */
+export const GENERATED_PER_SUBJECT = 1200;
+export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * SUBJECTS.length; // 12.000
+
+const SUBJECT_PREFIX: Record<SubjectId, string> = {
+  portugues: 'PT',
+  rlm: 'RLM',
+  tecnologia: 'TEC',
+  cidadania: 'CID',
+  direito: 'DIR',
+  gestao_publica: 'GP',
+  gestao_pessoas: 'GPE',
+  logistica_patrimonial: 'LOG',
+  orcamentaria_financeira: 'GOF',
+  seguranca_institucional: 'SEG',
+};
+
+const PREFIX_TO_SUBJECT: Record<string, SubjectId> = Object.fromEntries(
+  Object.entries(SUBJECT_PREFIX).map(([k, v]) => [v, k as SubjectId])
+) as Record<string, SubjectId>;
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pick<T>(rng: () => number, arr: readonly T[]): T {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+function intRange(rng: () => number, min: number, max: number): number {
+  return min + Math.floor(rng() * (max - min + 1));
+}
+
+function shuffleWithCorrect(
+  rng: () => number,
+  correct: string,
+  distractors: string[]
+): { options: [string, string, string, string, string]; correctIndex: number } {
+  const uniqueDistractors: string[] = [];
+  for (const d of distractors) {
+    if (d !== correct && !uniqueDistractors.includes(d)) {
+      uniqueDistractors.push(d);
+    }
+    if (uniqueDistractors.length === 4) break;
+  }
+  while (uniqueDistractors.length < 4) {
+    uniqueDistractors.push(`Nenhuma das afirmações anteriores (${uniqueDistractors.length + 1}).`);
+  }
+  const items = [correct, ...uniqueDistractors];
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  const correctIndex = items.indexOf(correct);
+  return {
+    options: items as [string, string, string, string, string],
+    correctIndex,
+  };
+}
+
+function fmtBRL(n: number): string {
+  return `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function fmtPct(n: number): string {
+  return `${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+}
+
+const NAMES = [
+  'Ana', 'Bruno', 'Carla', 'Daniel', 'Eduarda', 'Felipe', 'Gabriela', 'Henrique',
+  'Isabela', 'João', 'Larissa', 'Marcos', 'Natália', 'Otávio', 'Patrícia', 'Rafael',
+  'Sabrina', 'Thiago', 'Vanessa', 'Wagner',
+];
+
+const BCB_UNITS = [
+  'Sede em Brasília/DF',
+  'Gerência Administrativa em São Paulo/SP',
+  'Unidade Regional no Rio de Janeiro/RJ',
+  'Representação em Belo Horizonte/MG',
+  'Unidade de Suporte em Porto Alegre/RS',
+  'Regional de Recife/PE',
+  'Unidade de Curitiba/PR',
+  'Regional de Salvador/BA',
+  'Unidade de Fortaleza/CE',
+  'Regional de Belém/PA',
+];
+
+// ---------- 1. RLM & MATEMÁTICA FINANCEIRA ----------
+function genRLM(index: number, rng: () => number): Question {
+  const id = `GEN-RLM-${String(index + 1).padStart(4, '0')}`;
+  const kind = index % 10;
+  const unit = pick(rng, BCB_UNITS);
+  const name = pick(rng, NAMES);
+
+  if (kind === 0) {
+    // Juros Simples
+    const C = intRange(rng, 2, 40) * 500;
+    const rate = intRange(rng, 1, 6);
+    const months = intRange(rng, 3, 18);
+    const J = C * (rate / 100) * months;
+    const M = C + J;
+    const askMontante = index % 20 < 10;
+    const correct = askMontante ? fmtBRL(M) : fmtBRL(J);
+    const distractors = askMontante
+      ? [fmtBRL(M + C * (rate / 100)), fmtBRL(M - C * (rate / 100)), fmtBRL(C * Math.pow(1 + rate / 100, months)), fmtBRL(J)]
+      : [fmtBRL(J + C * (rate / 100)), fmtBRL(J - C * (rate / 100)), fmtBRL(M), fmtBRL(J * 1.1)];
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, distractors);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-4',
+      topicTitle: 'Juros, taxas, descontos e séries de pagamentos',
+      difficulty: 'facil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Um capital de ${fmtBRL(C)} foi aplicado em regime de juros simples à taxa de ${rate}% ao mês durante ${months} meses. Qual é o valor ${askMontante ? 'do montante acumulado' : 'dos juros produzidos'} ao final desse prazo?`,
+      options,
+      correctIndex,
+      explanation: `Em juros simples: J = C × i × t = ${fmtBRL(C)} × ${rate}% × ${months} = ${fmtBRL(J)}. Montante M = C + J = ${fmtBRL(M)}.`,
+    };
+  }
+
+  if (kind === 1) {
+    // Juros Compostos (2 ou 3 períodos)
+    const C = intRange(rng, 1, 25) * 1000;
+    const rate = pick(rng, [2, 4, 5, 10]);
+    const t = pick(rng, [2, 3]);
+    const M = Math.round(C * Math.pow(1 + rate / 100, t) * 100) / 100;
+    const simpleM = C * (1 + (rate / 100) * t);
+    const correct = fmtBRL(M);
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      fmtBRL(simpleM),
+      fmtBRL(Math.round(M * 1.02 * 100) / 100),
+      fmtBRL(Math.round(M * 0.98 * 100) / 100),
+      fmtBRL(Math.round((M - C) * 100) / 100),
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-4',
+      topicTitle: 'Juros, taxas, descontos e séries de pagamentos',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `${name} aplicou ${fmtBRL(C)} a juros compostos de ${rate}% ao período por ${t} períodos consecutivos. O montante resgatado ao término da aplicação foi:`,
+      options,
+      correctIndex,
+      explanation: `No regime composto: M = C × (1 + i)^t = ${fmtBRL(C)} × (1 + ${rate / 100})^${t} = ${fmtBRL(M)}. (Observe que em juros simples seria ${fmtBRL(simpleM)}.)`,
+    };
+  }
+
+  if (kind === 2) {
+    // Sistema SAC — prestação k
+    const n = pick(rng, [10, 12, 20, 24]);
+    const A = intRange(rng, 2, 15) * 500;
+    const PV = A * n;
+    const i = pick(rng, [1, 1.5, 2, 2.5, 3]);
+    const k = intRange(rng, 2, Math.min(8, n));
+    const sdAntes = PV - (k - 1) * A;
+    const jurosK = Math.round(sdAntes * (i / 100) * 100) / 100;
+    const prestK = Math.round((A + jurosK) * 100) / 100;
+    const correct = fmtBRL(prestK);
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      fmtBRL(prestK + A * (i / 100)),
+      fmtBRL(prestK - A * (i / 100)),
+      fmtBRL(A + PV * (i / 100)),
+      fmtBRL(jurosK),
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-5',
+      topicTitle: 'Sistemas de amortização, VPL/TIR e inflação',
+      difficulty: 'dificil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Um empréstimo de ${fmtBRL(PV)} foi contratado pelo Sistema de Amortização Constante (SAC) em ${n} parcelas mensais, com taxa de juros de ${i}% ao mês e sem carência. Qual o valor da ${k}ª prestação?`,
+      options,
+      correctIndex,
+      explanation: `No SAC: Amortização constante A = ${fmtBRL(PV)} / ${n} = ${fmtBRL(A)}. Saldo devedor antes da ${k}ª parcela = ${fmtBRL(PV)} − ${k - 1} × ${fmtBRL(A)} = ${fmtBRL(sdAntes)}. Juros = ${i}% × ${fmtBRL(sdAntes)} = ${fmtBRL(jurosK)}. Prestação = A + J = ${fmtBRL(prestK)}.`,
+    };
+  }
+
+  if (kind === 3) {
+    // Desconto Comercial Simples (por fora)
+    const N = intRange(rng, 4, 40) * 500;
+    const d = pick(rng, [1.5, 2, 2.5, 3, 4]);
+    const t = intRange(rng, 2, 6);
+    const D = Math.round(N * (d / 100) * t * 100) / 100;
+    const A = Math.round((N - D) * 100) / 100;
+    const correct = fmtBRL(A);
+    const rationalA = Math.round((N / (1 + (d / 100) * t)) * 100) / 100;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      fmtBRL(D),
+      fmtBRL(rationalA),
+      fmtBRL(A + N * (d / 100)),
+      fmtBRL(A - N * (d / 100)),
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-4',
+      topicTitle: 'Juros, taxas, descontos e séries de pagamentos',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Um título de valor nominal ${fmtBRL(N)} foi descontado ${t} meses antes do vencimento sob o regime de desconto comercial simples (por fora) à taxa de ${d}% ao mês. O valor atual líquido recebido na operação foi:`,
+      options,
+      correctIndex,
+      explanation: `No desconto comercial simples (por fora): D = N × d × t = ${fmtBRL(N)} × ${d}% × ${t} = ${fmtBRL(D)}. Valor atual A = N − D = ${fmtBRL(A)}.`,
+    };
+  }
+
+  if (kind === 4) {
+    // Equação de Fisher (Taxa Real)
+    const inflacao = pick(rng, [4, 5, 6, 8, 10]);
+    const real = pick(rng, [5, 6, 8, 10, 12, 15]);
+    const aparente = Math.round(((1 + real / 100) * (1 + inflacao / 100) - 1) * 10000) / 100;
+    const correct = fmtPct(real);
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      fmtPct(Math.round((aparente - inflacao) * 100) / 100),
+      fmtPct(real + 1),
+      fmtPct(real - 1),
+      fmtPct(real + 0.5),
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-5',
+      topicTitle: 'Sistemas de amortização, VPL/TIR e inflação',
+      difficulty: 'dificil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Em determinado exercício financeiro, um investimento rendeu taxa aparente de ${fmtPct(aparente)}, enquanto a inflação acumulada no período foi de ${fmtPct(inflacao)}. A taxa real de rentabilidade obtida foi de:`,
+      options,
+      correctIndex,
+      explanation: `Pela relação de Fisher: (1 + i_aparente) = (1 + i_real) × (1 + inflação). Logo, 1 + i_real = ${(1 + aparente / 100).toFixed(4)} / ${(1 + inflacao / 100).toFixed(2)} = ${(1 + real / 100).toFixed(2)} ⇒ i_real = ${fmtPct(real)}.`,
+    };
+  }
+
+  if (kind === 5) {
+    // Lógica Proposicional — Equivalências e Negações
+    const pairs: [string, string, string, string][] = [
+      ['o empenho foi emitido', 'o empenho não foi emitido', 'o contrato está vigente', 'o contrato não está vigente'],
+      ['a auditoria detectou falha', 'a auditoria não detectou falha', 'o processo será revisado', 'o processo não será revisado'],
+      ['o servidor concluiu o curso', 'o servidor não concluiu o curso', 'a equipe atingiu a meta', 'a equipe não atingiu a meta'],
+      ['o backup foi validado', 'o backup não foi validado', 'o sistema permanece disponível', 'o sistema não permanece disponível'],
+      ['o edital foi publicado', 'o edital não foi publicado', 'as inscrições estão abertas', 'as inscrições não estão abertas'],
+      ['a licitação foi homologada', 'a licitação não foi homologada', 'o fornecedor será convocado', 'o fornecedor não será convocado'],
+    ];
+    const [p, np, q, nq] = pick(rng, pairs);
+    const mode = index % 3;
+    if (mode === 0) {
+      const correct = `Se ${nq}, então ${np}.`;
+      const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+        `Se ${np}, então ${nq}.`,
+        `Se ${q}, então ${p}.`,
+        `${p} e ${nq}.`,
+        `${np} e ${q}.`,
+      ]);
+      return {
+        id,
+        subjectId: 'rlm',
+        topicId: 'rlm-1',
+        topicTitle: 'Lógica proposicional, equivalências e negações',
+        difficulty: 'medio',
+        source: 'gerada',
+        banca: 'Motor FGV • BCB 2026',
+        statement: `Uma proposição logicamente equivalente à condicional "Se ${p}, então ${q}" é:`,
+        options,
+        correctIndex,
+        explanation: `A equivalência contrapositiva da condicional (P → Q) consiste em inverter e negar ambas as proposições: (~Q → ~P), isto é, "Se ${nq}, então ${np}".`,
+      };
+    }
+    if (mode === 1) {
+      const correct = `${p[0].toUpperCase() + p.slice(1)} e ${nq}.`;
+      const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+        `Se ${np}, então ${nq}.`,
+        `${np[0].toUpperCase() + np.slice(1)} ou ${q}.`,
+        `${np[0].toUpperCase() + np.slice(1)} e ${nq}.`,
+        `Se ${p}, então ${nq}.`,
+      ]);
+      return {
+        id,
+        subjectId: 'rlm',
+        topicId: 'rlm-1',
+        topicTitle: 'Lógica proposicional, equivalências e negações',
+        difficulty: 'facil',
+        source: 'gerada',
+        banca: 'Motor FGV • BCB 2026',
+        statement: `A negação lógica da proposição "Se ${p}, então ${q}" é corretamente expressa por:`,
+        options,
+        correctIndex,
+        explanation: `A negação de uma condicional ~(P → Q) equivale a (P ∧ ~Q): mantém-se o antecedente ("${p}") E nega-se o consequente ("${nq}").`,
+      };
+    }
+    const correct = `${np[0].toUpperCase() + np.slice(1)} ou ${nq}.`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `${np[0].toUpperCase() + np.slice(1)} e ${nq}.`,
+      `${p[0].toUpperCase() + p.slice(1)} ou ${nq}.`,
+      `Se ${p}, então ${nq}.`,
+      `${np[0].toUpperCase() + np.slice(1)} ou ${q}.`,
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-1',
+      topicTitle: 'Lógica proposicional, equivalências e negações',
+      difficulty: 'facil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Aplicando as Leis de De Morgan, a negação da proposição composta "${p[0].toUpperCase() + p.slice(1)} e ${q}" é:`,
+      options,
+      correctIndex,
+      explanation: `Pela 1ª Lei de De Morgan, ~(P ∧ Q) ≡ (~P ∨ ~Q): nega-se cada proposição simples e troca-se o conectivo "e" por "ou".`,
+    };
+  }
+
+  if (kind === 6) {
+    // Análise Combinatória (Combinação de comissão)
+    const n = intRange(rng, 6, 12);
+    const k = pick(rng, [2, 3, 4]);
+    const fact = (x: number): number => (x <= 1 ? 1 : x * fact(x - 1));
+    const comb = Math.round(fact(n) / (fact(k) * fact(n - k)));
+    const arr = Math.round(fact(n) / fact(n - k));
+    const correct = `${comb} maneiras`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `${arr} maneiras`,
+      `${comb + n} maneiras`,
+      `${Math.max(1, comb - k)} maneiras`,
+      `${n * k} maneiras`,
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-3',
+      topicTitle: 'Combinatória, probabilidade, conjuntos e estatística',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Na ${unit}, há ${n} técnicos habilitados e deseja-se formar uma comissão de inventário com ${k} membros, sem distinção de cargos entre eles. De quantas maneiras distintas essa comissão pode ser formada?`,
+      options,
+      correctIndex,
+      explanation: `Como a ordem de escolha não altera a comissão, trata-se de Combinação Simples: C(${n},${k}) = ${n}! / (${k}! × ${n - k}!) = ${comb} maneiras.`,
+    };
+  }
+
+  if (kind === 7) {
+    // Conjuntos / Diagrama de Venn
+    const onlyA = intRange(rng, 10, 40);
+    const onlyB = intRange(rng, 10, 40);
+    const both = intRange(rng, 6, 25);
+    const none = intRange(rng, 4, 18);
+    const total = onlyA + onlyB + both + none;
+    const A = onlyA + both;
+    const B = onlyB + both;
+    const correct = `${both} servidores`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `${both + none} servidores`,
+      `${Math.max(1, both - 4)} servidores`,
+      `${onlyA} servidores`,
+      `${onlyB} servidores`,
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-3',
+      topicTitle: 'Combinatória, probabilidade, conjuntos e estatística',
+      difficulty: 'facil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Em um levantamento com ${total} servidores da ${unit}, constatou-se que ${A} dominam planilhas avançadas, ${B} dominam SQL e ${none} não dominam nenhuma dessas duas ferramentas. Quantos servidores dominam ambas as ferramentas?`,
+      options,
+      correctIndex,
+      explanation: `União = ${total} − ${none} = ${total - none}. Logo, Interseção = ${A} + ${B} − ${total - none} = ${both} servidores.`,
+    };
+  }
+
+  if (kind === 8) {
+    // Estatística: Média e Mediana
+    const base = intRange(rng, 10, 35);
+    const nums = [base, base + 2, base + 5, base + 8, base + 15];
+    const sum = nums.reduce((a, b) => a + b, 0);
+    const mean = sum / 5;
+    const median = nums[2];
+    const askMean = index % 2 === 0;
+    const correct = askMean ? `${mean.toLocaleString('pt-BR')}` : `${median.toLocaleString('pt-BR')}`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `${(mean + 1).toLocaleString('pt-BR')}`,
+      `${(median - 1).toLocaleString('pt-BR')}`,
+      `${(median + 2).toLocaleString('pt-BR')}`,
+      `${(askMean ? median : mean).toLocaleString('pt-BR')}`,
+    ]);
+    return {
+      id,
+      subjectId: 'rlm',
+      topicId: 'rlm-3',
+      topicTitle: 'Combinatória, probabilidade, conjuntos e estatística',
+      difficulty: 'facil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Durante cinco dias úteis, uma equipe de protocolo registrou os seguintes volumes diários de processos: ${nums[3]}, ${nums[0]}, ${nums[4]}, ${nums[1]} e ${nums[2]}. Qual é a ${askMean ? 'média aritmética' : 'mediana'} dessa distribuição?`,
+      options,
+      correctIndex,
+      explanation: `Ordenando os dados: [${nums.join(', ')}]. Soma = ${sum}, logo Média = ${sum}/5 = ${mean}. O elemento central (3º de 5) é a Mediana = ${median}.`,
+    };
+  }
+
+  // kind === 9: Sequência Lógica / Ciclos (Dias da semana)
+  const days = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
+  const startIdx = intRange(rng, 0, 6);
+  const offset = intRange(rng, 25, 250);
+  const endIdx = (startIdx + offset) % 7;
+  const correct = days[endIdx][0].toUpperCase() + days[endIdx].slice(1);
+  const { options, correctIndex } = shuffleWithCorrect(
+    rng,
+    correct,
+    days.filter((_, idx) => idx !== endIdx).slice(0, 4).map((d) => d[0].toUpperCase() + d.slice(1))
+  );
+  return {
+    id,
+    subjectId: 'rlm',
+    topicId: 'rlm-2',
+    topicTitle: 'Argumentação lógica e raciocínio quantitativo',
+    difficulty: 'facil',
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: `Se um procedimento administrativo foi protocolado em uma ${days[startIdx]} e tem prazo corrido de exatamente ${offset} dias, em qual dia da semana encerrar-se-á o prazo?`,
+    options,
+    correctIndex,
+    explanation: `Os dias da semana formam ciclo de 7. Dividindo ${offset} por 7, obtemos resto ${offset % 7}. Avançando ${offset % 7} dia(s) a partir de ${days[startIdx]}, chegamos em ${correct}.`,
+  };
+}
+
+// ---------- 2. LÍNGUA PORTUGUESA ----------
+const PT_CONNECTORS: { conn: string; type: string; syn: string; wrong: string[] }[] = [
+  { conn: 'embora', type: 'concessão', syn: 'conquanto', wrong: ['portanto', 'visto que', 'caso', 'conforme'] },
+  { conn: 'porquanto', type: 'causa/explicação', syn: 'visto que', wrong: ['todavia', 'embora', 'a fim de que', 'ainda que'] },
+  { conn: 'todavia', type: 'adversidade/oposição', syn: 'entretanto', wrong: ['portanto', 'porque', 'consoante', 'para que'] },
+  { conn: 'portanto', type: 'conclusão', syn: 'logo', wrong: ['contudo', 'embora', 'enquanto', 'salvo se'] },
+  { conn: 'a fim de que', type: 'finalidade', syn: 'para que', wrong: ['posto que', 'visto que', 'entretanto', 'destarte'] },
+  { conn: 'consoante', type: 'conformidade', syn: 'conforme', wrong: ['malgrado', 'porquanto', 'contudo', 'logo'] },
+  { conn: 'malgrado', type: 'concessão', syn: 'apesar de', wrong: ['por conseguinte', 'porquanto', 'caso', 'segundo'] },
+  { conn: 'destarte', type: 'conclusão', syn: 'por conseguinte', wrong: ['conquanto', 'todavia', 'à medida que', 'já que'] },
+  { conn: 'à medida que', type: 'proporção', syn: 'à proporção que', wrong: ['ainda que', 'portanto', 'todavia', 'visto que'] },
+  { conn: 'caso', type: 'condição', syn: 'desde que', wrong: ['embora', 'porquanto', 'entretanto', 'logo'] },
+];
+
+const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] = [
+  {
+    fraseCorreta: 'O técnico assistiu à apresentação do relatório orçamentário com atenção.',
+    regra: '"Assistir" no sentido de presenciar/ver é verbo transitivo indireto e exige preposição "a".',
+    erradas: [
+      'O técnico assistiu a apresentação do relatório orçamentário sem crase.',
+      'O técnico obedeceu as normas de segurança institucional.',
+      'O servidor preferiu o trabalho presencial do que o híbrido.',
+      'A chefia procedeu o arquivamento imediato do processo.',
+    ],
+  },
+  {
+    fraseCorreta: 'O projeto visa à modernização dos controles internos da autarquia.',
+    regra: '"Visar" no sentido de objetivar/almejar é transitivo indireto e exige preposição "a" (com crase antes de substantivo feminino definido).',
+    erradas: [
+      'O projeto visa a modernização sem acento grave obrigatório.',
+      'Os candidatos aspiram o cargo público federal com dedicação.',
+      'O departamento implicou em atrasos na liquidação da despesa.',
+      'O diretor simpatizou-se com a proposta da equipe técnica.',
+    ],
+  },
+  {
+    fraseCorreta: 'O edital implicou mudanças relevantes no conteúdo de Letramento em Tecnologia.',
+    regra: '"Implicar" no sentido de acarretar/produzir consequência é verbo transitivo direto (dispensa a preposição "em").',
+    erradas: [
+      'O edital implicou em mudanças relevantes no conteúdo programático.',
+      'O servidor chegou no prédio da sede antes das oito horas.',
+      'O gestor lembrou do prazo de prestação de contas ontem.',
+      'A comissão namorou com a ideia de ampliar o prazo.',
+    ],
+  },
+  {
+    fraseCorreta: 'A equipe preferiu a análise preventiva à correção emergencial.',
+    regra: '"Preferir" rege objeto direto e objeto indireto introduzido por "a" (jamais "do que", nem intensificadores como "mais").',
+    erradas: [
+      'A equipe preferiu mais a análise preventiva do que a emergencial.',
+      'Os auditores foram no arquivo permanente consultar o documento.',
+      'O servidor esqueceu do protocolo exigido pela portaria.',
+      'O comitê informou os servidores de que a reunião foi adiada.',
+    ],
+  },
+  {
+    fraseCorreta: 'O servidor esqueceu-se de anexar o termo de referência ao processo.',
+    regra: 'Os verbos "esquecer" e "lembrar", quando pronominais (esquecer-se / lembrar-se), exigem a preposição "de".',
+    erradas: [
+      'O servidor esqueceu de anexar o termo de referência ao processo.',
+      'O servidor esqueceu-se o termo de referência na mesa.',
+      'A equipe procedeu o levantamento patrimonial anual.',
+      'O setor pagou o fornecedor em dia (VTI para pessoa exige "ao").',
+    ],
+  },
+];
+
+const PT_CRASE: { correta: string; explicacao: string; incorretas: string[] }[] = [
+  {
+    correta: 'O atendimento presencial funciona das 9h às 17h na unidade regional.',
+    explicacao: 'Antes de horas exatas determinadas, ocorre crase obrigatória ("às 17h").',
+    incorretas: [
+      'O relatório será entregue à partir da próxima segunda-feira.',
+      'Encaminhou-se a solicitação à Vossa Excelência.',
+      'Os técnicos ficaram frente à frente durante a auditoria.',
+      'O manual destina-se à qualquer servidor interessado.',
+    ],
+  },
+  {
+    correta: 'A norma aplica-se àquela unidade administrativa e às demais coordenações.',
+    explicacao: 'O verbo "aplicar-se" exige preposição "a", que se funde com o "a" inicial de "aquela" ("àquela") e com o artigo "as" ("às").',
+    incorretas: [
+      'O servidor dirigiu-se à Brasília para a posse.',
+      'A comissão começou à analisar os recursos ontem.',
+      'O contrato foi firmado à prazo de doze meses.',
+      'Entregaram os crachás à todos os empossados.',
+    ],
+  },
+  {
+    correta: 'A equipe elaborou um parecer à luz da Lei de Responsabilidade Fiscal.',
+    explicacao: 'Locuções prepositivas femininas ("à luz de", "à medida que", "à frente de") levam acento indicativo de crase.',
+    incorretas: [
+      'O documento foi redigido à lápis pelo estagiário.',
+      'A proposta foi submetida à uma revisão minuciosa.',
+      'O parecer refere-se à pessoas jurídicas de direito privado.',
+      'A diretoria viajou à serviço para Curitiba.',
+    ],
+  },
+];
+
+const PT_PARONIMOS: [string, string, string, string][] = [
+  ['retificar', 'corrigir ou emendar um erro', 'ratificar', 'confirmar ou validar'],
+  ['iminente', 'que está prestes a acontecer', 'eminente', 'ilustre, elevado ou notável'],
+  ['deferir', 'atender ou conceder um requerimento', 'diferir', 'adiar ou apresentar diferença'],
+  ['mandado', 'ordem judicial escrita', 'mandato', 'procuração ou período de exercício político/administrativo'],
+  ['cessão', 'ato de ceder ou transferir', 'sessão', 'reunião ou período de funcionamento'],
+  ['discriminar', 'distinguir, diferenciar ou especificar', 'descriminar', 'retirar o caráter criminoso de uma conduta'],
+  ['infligir', 'aplicar pena ou castigo', 'infringir', 'violar ou transgredir uma norma'],
+  ['prescrever', 'ordenar, preceituar ou perder validade pelo tempo', 'proscrever', 'banir, proibir ou abolir'],
+];
+
+function genPortugues(index: number, rng: () => number): Question {
+  const id = `GEN-PT-${String(index + 1).padStart(4, '0')}`;
+  const kind = index % 5;
+  const unit = pick(rng, BCB_UNITS);
+
+  if (kind === 0) {
+    const item = pick(rng, PT_CONNECTORS);
+    const clauses = [
+      ['os controles internos foram aprimorados', 'a unidade manteve a meta de eficiência'],
+      ['a demanda por atendimento cresceu', 'o prazo médio de resposta foi reduzido'],
+      ['o orçamento foi contingenciado', 'os serviços essenciais permaneceram ativos'],
+      ['os dados foram anonimizados', 'o relatório cumpriu integralmente a LGPD'],
+      ['os servidores passaram por capacitação', 'o índice de inconformidades caiu'],
+    ];
+    const [c1, c2] = pick(rng, clauses);
+    const askType = index % 2 === 0;
+    const correct = askType
+      ? `Expressa relação semântica de ${item.type} e pode ser substituído por "${item.syn}".`
+      : item.syn[0].toUpperCase() + item.syn.slice(1);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      askType
+        ? [
+            `Expressa relação de ${item.type === 'concessão' ? 'conclusão' : 'concessão'} e equivale a "${item.wrong[0]}".`,
+            `Introduz explicação causal obrigatória equivalente a "${item.wrong[1]}".`,
+            `Tem valor meramente expletivo e pode ser substituído por "${item.wrong[2]}".`,
+            `Indica restrição temporal substituível por "${item.wrong[3]}".`,
+          ]
+        : item.wrong.map((w) => w[0].toUpperCase() + w.slice(1))
+    );
+    return {
+      id,
+      subjectId: 'portugues',
+      topicId: 'pt-5',
+      topicTitle: 'Reescrita de frases, significação e formalidade',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: askType
+        ? `No trecho "${item.conn[0].toUpperCase() + item.conn.slice(1)} ${c1}, ${c2}" (relatório da ${unit}), o conector destacado:`
+        : `No período "${item.conn[0].toUpperCase() + item.conn.slice(1)} ${c1}, ${c2}", o conector "${item.conn}" pode ser substituído, sem prejuízo do sentido original, por:`,
+      options,
+      correctIndex,
+      explanation: `O conector "${item.conn}" estabelece relação de ${item.type}, tendo como equivalente semântico direto "${item.syn}".`,
+    };
+  }
+
+  if (kind === 1) {
+    const item = pick(rng, PT_REGENCIA);
+    const { options, correctIndex } = shuffleWithCorrect(rng, item.fraseCorreta, item.erradas);
+    return {
+      id,
+      subjectId: 'portugues',
+      topicId: 'pt-4',
+      topicTitle: 'Concordância, regência, crase e colocação pronominal',
+      difficulty: 'dificil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Assinale a alternativa cuja regência verbal/nominal está plenamente de acordo com a norma culta padrão exigida pela banca FGV:`,
+      options,
+      correctIndex,
+      explanation: item.regra,
+    };
+  }
+
+  if (kind === 2) {
+    const item = pick(rng, PT_CRASE);
+    const { options, correctIndex } = shuffleWithCorrect(rng, item.correta, item.incorretas);
+    return {
+      id,
+      subjectId: 'portugues',
+      topicId: 'pt-4',
+      topicTitle: 'Concordância, regência, crase e colocação pronominal',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Assinale a frase em que o emprego (ou ausência) do sinal indicativo de crase observa rigorosamente a norma culta:`,
+      options,
+      correctIndex,
+      explanation: item.explicacao,
+    };
+  }
+
+  if (kind === 3) {
+    const [w1, d1, w2, d2] = pick(rng, PT_PARONIMOS);
+    const correct = `"${w1}" significa ${d1}, enquanto "${w2}" significa ${d2}.`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `"${w1}" significa ${d2}, enquanto "${w2}" significa ${d1}.`,
+      `"${w1}" e "${w2}" são sinônimos perfeitos na norma culta oficial.`,
+      `"${w1}" é forma arcaica em desuso após o Acordo Ortográfico.`,
+      `Ambas as formas significam ${d1}, variando apenas na regência.`,
+    ]);
+    return {
+      id,
+      subjectId: 'portugues',
+      topicId: 'pt-2',
+      topicTitle: 'Ortografia oficial e coesão textual',
+      difficulty: 'facil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Na redação de documentos oficiais na ${unit}, a precisão vocabular distingue parônimos frequentes. Sobre os vocábulos "${w1}" e "${w2}", é correto afirmar que:`,
+      options,
+      correctIndex,
+      explanation: `Na seleção vocabular (também cobrada na Prova Discursiva FGV), "${w1}" = ${d1}; já "${w2}" = ${d2}.`,
+    };
+  }
+
+  // Colocação pronominal
+  const cases = [
+    {
+      correta: 'Não se observaram inconsistências na auditoria dos contratos.',
+      exp: 'A palavra negativa "Não" é fator de atração obrigatório de próclise ("Não se observaram").',
+      erradas: [
+        'Não observaram-se inconsistências na auditoria dos contratos.',
+        'Me encaminhe o relatório de gestão até as 18h.',
+        'Todos servidores que inscreveram-se receberam confirmação.',
+        'Jamais aplicou-se tal penalidade sem ampla defesa.',
+      ],
+    },
+    {
+      correta: 'Dir-se-ia que a medida fortaleceu a governança institucional.',
+      exp: 'Com verbo no futuro do pretérito em início de frase (sem fator de próclise), emprega-se a mesóclise ("Dir-se-ia").',
+      erradas: [
+        'Se diria que a medida fortaleceu a governança institucional.',
+        'Nunca comunicou-se o fato à Comissão de Ética.',
+        'Tudo resolveu-se após a reunião de alinhamento.',
+        'Embora tratasse-se de caso urgente, seguiu-se o rito.',
+      ],
+    },
+    {
+      correta: 'Quando se concluírem as etapas, homologar-se-á o resultado final.',
+      exp: 'A conjunção subordinativa "Quando" atrai próclise ("Quando se concluírem"); após vírgula, no futuro do presente sem atrativo, admite-se mesóclise ("homologar-se-á").',
+      erradas: [
+        'Quando concluírem-se as etapas, se homologará o resultado.',
+        'Ninguém apresentou-se fora do horário estabelecido.',
+        'Sempre exigiu-se transparência nos gastos públicos.',
+        'Se informou ao candidato o local das provas.',
+      ],
+    },
+  ];
+  const c = pick(rng, cases);
+  const { options, correctIndex } = shuffleWithCorrect(rng, c.correta, c.erradas);
+  return {
+    id,
+    subjectId: 'portugues',
+    topicId: 'pt-4',
+    topicTitle: 'Concordância, regência, crase e colocação pronominal',
+    difficulty: 'dificil',
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: `Assinale a alternativa em que a colocação dos pronomes oblíquos átonos está em conformidade com a norma padrão:`,
+    options,
+    correctIndex,
+    explanation: c.exp,
+  };
+}
+
+// ---------- 3. LETRAMENTO EM TECNOLOGIA ----------
+function genTecnologia(index: number, rng: () => number): Question {
+  const id = `GEN-TEC-${String(index + 1).padStart(4, '0')}`;
+  const kind = index % 5;
+
+  if (kind === 0) {
+    // SQL com tabela numérica real!
+    const rows = [
+      { id: 1, setor: 'TI', valor: intRange(rng, 2, 9) * 100, ativo: 1 },
+      { id: 2, setor: 'RH', valor: intRange(rng, 2, 9) * 100, ativo: 1 },
+      { id: 3, setor: 'TI', valor: intRange(rng, 2, 9) * 100, ativo: 0 },
+      { id: 4, setor: 'TI', valor: intRange(rng, 2, 9) * 100, ativo: 1 },
+      { id: 5, setor: 'RH', valor: intRange(rng, 2, 9) * 100, ativo: 1 },
+    ];
+    const targetSetor = pick(rng, ['TI', 'RH']);
+    const onlyActive = index % 2 === 0;
+    const filtered = rows.filter((r) => r.setor === targetSetor && (!onlyActive || r.ativo === 1));
+    const sumVal = filtered.reduce((acc, r) => acc + r.valor, 0);
+    const totalSetor = rows.filter((r) => r.setor === targetSetor).reduce((a, b) => a + b.valor, 0);
+    const totalAll = rows.reduce((a, b) => a + b.valor, 0);
+    const tableStr = rows.map((r) => `(${r.id}, '${r.setor}', ${r.valor}, ${r.ativo})`).join('; ');
+    const query = onlyActive
+      ? `SELECT SUM(valor) FROM despesas WHERE setor = '${targetSetor}' AND ativo = 1;`
+      : `SELECT SUM(valor) FROM despesas WHERE setor = '${targetSetor}';`;
+    const correct = `${sumVal}`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `${totalAll}`,
+      `${onlyActive ? totalSetor : sumVal + 200}`,
+      `${filtered.length}`,
+      `${sumVal + 100}`,
+    ]);
+    return {
+      id,
+      subjectId: 'tecnologia',
+      topicId: 'tec-2',
+      topicTitle: 'SQL básico, normalização e NoSQL',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Considere a tabela SQL despesas(id, setor, valor, ativo) contendo os registros: ${tableStr}. Qual valor será retornado pela consulta: ${query}`,
+      options,
+      correctIndex,
+      explanation: `Filtrando os registros que satisfazem a cláusula WHERE (${filtered.map((r) => `id=${r.id} ⇒ valor=${r.valor}`).join(', ')}), a soma SUM(valor) resulta em ${sumVal}.`,
+    };
+  }
+
+  const tecBank: {
+    topicId: string;
+    topicTitle: string;
+    diff: Difficulty;
+    q: string;
+    a: string;
+    w: string[];
+    e: string;
+  }[] = [
+    {
+      topicId: 'tec-1',
+      topicTitle: 'Banco de dados, modelagem e chaves',
+      diff: 'facil',
+      q: 'Na modelagem relacional de banco de dados, uma propriedade fundamental da Chave Primária (Primary Key) é:',
+      a: 'Identificar univocamente cada tupla da tabela, não admitindo valores nulos nem duplicados.',
+      w: [
+        'Permitir valores duplicados desde que a tabela esteja em 3FN.',
+        'Aceitar valores nulos para registros temporários.',
+        'Existir apenas em bancos NoSQL orientados a documentos.',
+        'Substituir a necessidade de controle de acesso no SGBD.',
+      ],
+      e: 'Pela restrição de integridade de entidade, a chave primária identifica unicamente cada registro (unicidade) e jamais pode conter valor NULL (não nulidade).',
+    },
+    {
+      topicId: 'tec-2',
+      topicTitle: 'SQL básico, normalização e NoSQL',
+      diff: 'medio',
+      q: 'Sobre a normalização de bancos de dados relacionais, uma tabela encontra-se na Primeira Forma Normal (1FN) quando:',
+      a: 'Todos os seus atributos contêm apenas valores atômicos (indivisíveis), sem grupos repetitivos ou colunas multivaloradas.',
+      w: [
+        'Elimina todas as chaves estrangeiras para maximizar a redundância.',
+        'Converte todas as tabelas em documentos JSON aninhados.',
+        'Armazena múltiplos telefones separados por vírgula em um único campo.',
+        'Dispensa chave primária em prol de índices secundários.',
+      ],
+      e: 'A 1FN exige atomicidade dos atributos e ausência de grupos repetitivos. A 2FN elimina dependências parciais da chave composta; a 3FN elimina dependências transitivas entre atributos não chave.',
+    },
+    {
+      topicId: 'tec-3',
+      topicTitle: 'Segurança da Informação, autenticação e ameaças',
+      diff: 'facil',
+      q: 'Um ataque de negação de serviço distribuído (DDoS) que torna o portal de atendimento do órgão inacessível aos cidadãos viola diretamente qual pilar da Tríade CID?',
+      a: 'Disponibilidade.',
+      w: ['Confidencialidade.', 'Não repúdio.', 'Criptografia simétrica.', 'Normalização referencial.'],
+      e: 'A Disponibilidade garante que sistemas e informações estejam acessíveis e utilizáveis quando demandados por usuários autorizados. Ataques DDoS comprometem diretamente esse pilar.',
+    },
+    {
+      topicId: 'tec-3',
+      topicTitle: 'Segurança da Informação, autenticação e ameaças',
+      diff: 'medio',
+      q: 'Na assinatura digital baseada em criptografia assimétrica, para que o destinatário verifique a autenticidade e a integridade de um documento oficial, o remetente assina o resumo criptográfico (hash) com sua:',
+      a: 'Chave privada, sendo a verificação realizada por qualquer interessado com a chave pública do remetente.',
+      w: [
+        'Chave pública, sendo a verificação realizada com a chave privada do destinatário.',
+        'Senha em texto claro armazenada no cabeçalho do arquivo.',
+        'Chave simétrica compartilhada publicamente na internet.',
+        'Chave privada do destinatário enviada por e-mail.',
+      ],
+      e: 'Assinatura digital: assina-se o hash com a CHAVE PRIVADA do remetente (garantindo autenticidade, integridade e não repúdio) e verifica-se com a CHAVE PÚBLICA correspondente.',
+    },
+    {
+      topicId: 'tec-3',
+      topicTitle: 'Segurança da Informação, autenticação e ameaças',
+      diff: 'medio',
+      q: 'Um malware que criptografa os arquivos de uma estação de trabalho e exibe mensagem exigindo pagamento em criptomoedas para devolução da chave de decifragem é classificado como:',
+      a: 'Ransomware.',
+      w: ['Adware.', 'Firewall.', 'Keylogger passivo.', 'Rootkit de backup.'],
+      e: 'Ransomware sequestra dados/sistemas mediante criptografia (ou bloqueio) e exige resgate ("ransom"). Backups isolados/imutáveis e atualizações são medidas essenciais de mitigação.',
+    },
+    {
+      topicId: 'tec-4',
+      topicTitle: 'Proteção de dados, LGPD e gestão de incidentes',
+      diff: 'medio',
+      q: 'Segundo a LGPD (Lei nº 13.709/2018), a pessoa natural ou jurídica, de direito público ou privado, a quem competem as decisões referentes ao tratamento de dados pessoais é o:',
+      a: 'Controlador.',
+      w: ['Operador.', 'Titular.', 'Auditor externo.', 'Fornecedor de nuvem anônimo.'],
+      e: 'Art. 5º, VI da LGPD: Controlador toma as decisões sobre o tratamento; Operador realiza o tratamento em nome do controlador; Encarregado (DPO) atua como canal de comunicação entre controlador, titulares e ANPD.',
+    },
+    {
+      topicId: 'tec-5',
+      topicTitle: 'Inteligência Artificial, Machine Learning e IA Generativa',
+      diff: 'medio',
+      q: 'Em Machine Learning, um algoritmo treinado com dados NÃO rotulados com o objetivo de agrupar registros semelhantes em segmentos (clusterização) emprega aprendizado:',
+      a: 'Não supervisionado.',
+      w: ['Supervisionado de regressão.', 'Por reforço determinístico.', 'Simbólico baseado em regras fixas.', 'De compilação estática.'],
+      e: 'No aprendizado não supervisionado não existem rótulos de saída prévios; o modelo descobre padrões e agrupamentos (clusters) diretamente na estrutura dos dados.',
+    },
+    {
+      topicId: 'tec-5',
+      topicTitle: 'Inteligência Artificial, Machine Learning e IA Generativa',
+      diff: 'dificil',
+      q: 'No desenvolvimento de modelos de Machine Learning, quando um modelo memoriza ruídos do conjunto de treinamento atingindo altíssima acurácia no treino, mas desempenho ruim em dados inéditos de teste, ocorre:',
+      a: 'Overfitting (sobreajuste).',
+      w: ['Underfitting (subajuste).', 'Integridade referencial.', 'Autenticação multifator.', 'Normalização de banco NoSQL.'],
+      e: 'Overfitting ocorre quando o modelo se ajusta excessivamente aos dados de treinamento (incluindo ruídos), perdendo capacidade de generalização em dados novos (conjunto de teste).',
+    },
+    {
+      topicId: 'tec-5',
+      topicTitle: 'Inteligência Artificial, Machine Learning e IA Generativa',
+      diff: 'medio',
+      q: 'Quanto ao uso ético e responsável de IA Generativa no setor público, assinale a prática indispensável recomendada para mitigar riscos de vieses algorítmicos e alucinações:',
+      a: 'Manter supervisão humana qualificada, validação factual das saídas e proteção contra inserção de dados pessoais sigilosos em prompts públicos.',
+      w: [
+        'Delegar decisões administrativas sancionadoras integralmente ao LLM sem revisão.',
+        'Inserir processos sigilosos e CPFs completos em ferramentas abertas para melhorar a resposta.',
+        'Assumir que respostas bem redigidas por LLMs são sempre juridicamente válidas.',
+        'Substituir a base legal da LGPD pelos termos privados do fornecedor de IA.',
+      ],
+      e: 'O edital (item 3.8–3.10) destaca limitações da IA (alucinações, vieses, qualidade de dados) e a necessidade imperativa de avaliação crítica, privacidade e supervisão humana.',
+    },
+    {
+      topicId: 'tec-2',
+      topicTitle: 'SQL básico, normalização e NoSQL',
+      diff: 'facil',
+      q: 'Diferentemente dos bancos relacionais tradicionais (SQL), os bancos de dados NoSQL caracterizam-se geralmente por:',
+      a: 'Esquema flexível (schema-less ou dinâmico), modelos variados (documento, chave-valor, colunar, grafo) e alta escalabilidade horizontal.',
+      w: [
+        'Proibir o armazenamento de dados semiestruturados como JSON.',
+        'Utilizar exclusivamente tabelas bidimensionais rígidas em 3FN.',
+        'Exigir junções (JOINs) complexas obrigatórias em todas as consultas.',
+        'Operar apenas em planilhas locais sem suporte a distribuição.',
+      ],
+      e: 'Bancos NoSQL oferecem flexibilidade de esquema e escalabilidade horizontal para dados semiestruturados/não estruturados (documentos, chave-valor, família de colunas e grafos).',
+    },
+  ];
+
+  const picked = tecBank[(index + Math.floor(rng() * tecBank.length)) % tecBank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  const ctxPrefix = pick(rng, [
+    'No contexto das atividades de suporte técnico no Banco Central: ',
+    'Considerando o conteúdo de Letramento em Tecnologia do Edital BCB 02/2026: ',
+    'Em avaliação técnica sobre sistemas institucionais: ',
+    '',
+  ]);
+  return {
+    id,
+    subjectId: 'tecnologia',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: `${ctxPrefix}${picked.q}`,
+    options,
+    correctIndex,
+    explanation: picked.e,
+  };
+}
+
+// ---------- 4. CIDADANIA ----------
+function genCidadania(index: number, rng: () => number): Question {
+  const id = `GEN-CID-${String(index + 1).padStart(4, '0')}`;
+  const name = pick(rng, NAMES);
+  const unit = pick(rng, BCB_UNITS);
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string; law?: string }[] = [
+    {
+      topicId: 'cid-2',
+      topicTitle: 'Código de Ética Profissional (Decreto nº 1.171/1994)',
+      diff: 'facil',
+      q: `${name}, técnico lotado na ${unit}, recebeu parecer condenatório da Comissão de Ética por violação ao Decreto nº 1.171/1994. A única sanção que essa Comissão tem competência para aplicar é:`,
+      a: 'Censura, fundamentada em parecer assinado por todos os integrantes da Comissão, com ciência do faltoso.',
+      w: [
+        'Suspensão de até 90 dias sem remuneração.',
+        'Advertência verbal sigilosa sem registro em assentamento.',
+        'Demissão a bem do serviço público.',
+        'Multa de 50% sobre o vencimento básico.',
+      ],
+      e: 'Pelo Decreto nº 1.171/1994 (Seção III, XXII), a Comissão de Ética aplica EXCLUSIVAMENTE a pena de censura.',
+      law: 'Decreto nº 1.171/1994, XXII',
+    },
+    {
+      topicId: 'cid-2',
+      topicTitle: 'Código de Ética Profissional (Decreto nº 1.171/1994)',
+      diff: 'medio',
+      q: `Segundo o Decreto nº 1.171/1994, a publicidade de qualquer ato administrativo constitui requisito de eficácia e moralidade, ensejando sua omissão comprometimento ético contra o bem comum, RESSALVADOS os casos de:`,
+      a: 'Segurança nacional, investigações policiais ou interesse superior do Estado e da Administração Pública, declarados previamente em processo sigiloso.',
+      w: [
+        'Conveniência pessoal da chefia imediata para evitar críticas externas.',
+        'Atos relativos a licitações públicas de valor inferior a cem mil reais.',
+        'Nomeações de servidores efetivos aprovados em concurso público.',
+        'Qualquer procedimento interno que envolva atendimento ao público.',
+      ],
+      e: 'Regra Deontológica VII do Decreto nº 1.171/1994: a publicidade é regra geral, salvo segurança nacional, investigações policiais ou interesse superior do Estado e da Administração, declarados em processo previamente sigiloso.',
+      law: 'Decreto nº 1.171/1994, VII',
+    },
+    {
+      topicId: 'cid-2',
+      topicTitle: 'Código de Ética Profissional (Decreto nº 1.171/1994)',
+      diff: 'facil',
+      q: `Conforme o Código de Ética (Decreto nº 1.171/1994), é expressamente VEDADO ao servidor público:`,
+      a: 'Retirar da repartição pública, sem estar legalmente autorizado, qualquer documento, livro ou bem pertencente ao patrimônio público.',
+      w: [
+        'Comunicar imediatamente a seus superiores todo ato ou fato contrário ao interesse público.',
+        'Facilitar a fiscalização de todos os atos ou serviços por quem de direito.',
+        'Zelar, no exercício do direito de greve, pelas exigências específicas da defesa da vida e da segurança coletiva.',
+        'Apresentar-se ao trabalho com vestimentas adequadas ao exercício da função.',
+      ],
+      e: 'Seção II, inciso XV, alínea "l" do Decreto nº 1.171/1994 veda retirar da repartição, sem autorização legal, qualquer documento, livro ou bem público. As demais opções são deveres fundamentais.',
+      law: 'Decreto nº 1.171/1994, XV, "l"',
+    },
+    {
+      topicId: 'cid-3',
+      topicTitle: 'Regime Disciplinar na Lei nº 8.112/1990',
+      diff: 'medio',
+      q: `Na ${unit}, ${name} sofreu processo administrativo disciplinar. Sobre as responsabilidades civil, penal e administrativa previstas na Lei nº 8.112/1990, é correto afirmar que:`,
+      a: 'São independentes entre si e podem cumular-se, mas a responsabilidade administrativa será afastada no caso de absolvição criminal que negue a existência do fato ou sua autoria.',
+      w: [
+        'A absolvição penal por falta de provas sempre impede qualquer punição administrativa.',
+        'Não é possível cumular sanção administrativa com reparação civil de danos.',
+        'A responsabilidade civil independe de dolo ou culpa do servidor perante a Administração.',
+        'A aplicação de penalidade administrativa extingue automaticamente a ação penal.',
+      ],
+      e: 'Arts. 125 e 126 da Lei nº 8.112/1990: as instâncias são independentes e cumuláveis; somente a absolvição criminal por inexistência do fato ou negativa de autoria afasta a esfera administrativa.',
+      law: 'Lei nº 8.112/1990, arts. 125–126',
+    },
+    {
+      topicId: 'cid-3',
+      topicTitle: 'Regime Disciplinar na Lei nº 8.112/1990',
+      diff: 'dificil',
+      q: `De acordo com a Lei nº 8.112/1990, qual das condutas abaixo sujeita o servidor à penalidade de DEMISSÃO (e não apenas advertência ou suspensão)?`,
+      a: 'Valer-se do cargo para lograr proveito pessoal ou de outrem, em detrimento da dignidade da função pública.',
+      w: [
+        'Ausentar-se do serviço durante o expediente, sem prévia autorização do chefe imediato.',
+        'Recusar fé a documentos públicos.',
+        'Opor resistência injustificada ao andamento de documento e processo.',
+        'Promover manifestação de apreço ou desapreço no recinto da repartição.',
+      ],
+      e: 'Art. 132, XIII c/c art. 117, IX da Lei nº 8.112/1990: valer-se do cargo para proveito pessoal gera DEMISSÃO. As demais opções (art. 117, I–V) são punidas, em regra, com advertência.',
+      law: 'Lei nº 8.112/1990, art. 132, XIII',
+    },
+    {
+      topicId: 'cid-4',
+      topicTitle: 'Lei de Improbidade Administrativa (Lei nº 8.429/1992)',
+      diff: 'dificil',
+      q: `Segundo a Lei nº 8.429/1992 (atualizada pela Lei nº 14.230/2021), o prazo prescricional para a propositura da ação de aplicação das sanções de improbidade administrativa é de:`,
+      a: '8 anos, contados a partir da ocorrência do fato ou, no caso de infrações permanentes, do dia em que cessou a permanência.',
+      w: [
+        '5 anos contados exclusivamente do término do vínculo estatutário.',
+        '10 anos, sendo imprescritíveis todas as sanções políticas e multas.',
+        '3 anos contados da instauração do inquérito civil.',
+        '2 anos para violação de princípios e 5 anos para enriquecimento ilícito.',
+      ],
+      e: 'Art. 23 da Lei nº 8.429/1992 (redação da Lei nº 14.230/2021): prescrição geral unificada de 8 anos contados da ocorrência do fato (ou cessação da permanência).',
+      law: 'Lei nº 8.429/1992, art. 23',
+    },
+    {
+      topicId: 'cid-4',
+      topicTitle: 'Lei de Improbidade Administrativa (Lei nº 8.429/1992)',
+      diff: 'medio',
+      q: `Nos termos da Lei nº 8.429/1992 atualizada, os atos de improbidade administrativa que importam enriquecimento ilícito (art. 9º) podem acarretar suspensão dos direitos políticos por até:`,
+      a: '14 anos.',
+      w: ['12 anos.', '8 anos.', '5 anos.', '20 anos.'],
+      e: 'Art. 12, I da Lei nº 8.429/1992: enriquecimento ilícito (art. 9º) ⇒ suspensão dos direitos políticos até 14 anos; prejuízo ao erário (art. 10) ⇒ até 12 anos; violação de princípios (art. 11) ⇒ não prevê suspensão de direitos políticos.',
+      law: 'Lei nº 8.429/1992, art. 12, I',
+    },
+    {
+      topicId: 'cid-1',
+      topicTitle: 'Ética, moral, princípios, valores e democracia',
+      diff: 'facil',
+      q: `Na distinção conceitual clássica entre Ética e Moral no serviço público, afirma-se corretamente que:`,
+      a: 'A moral refere-se ao conjunto de costumes, normas e valores praticados em determinada sociedade, enquanto a ética consiste na reflexão crítica e racional sobre esses princípios e condutas.',
+      w: [
+        'Ética e moral restringem-se exclusivamente ao cumprimento literal de leis penais.',
+        'A moral é universal e imutável, enquanto a ética varia conforme interesses privados.',
+        'No serviço público, o cumprimento estrito da legalidade dispensa qualquer análise ética.',
+        'A ética pública aplica-se apenas a ocupantes de cargos eletivos, excluindo técnicos administrativos.',
+      ],
+      e: 'A moral abarca as normas e costumes socialmente estabelecidos; a ética é a disciplina filosófica e reflexão crítica sobre o agir correto. No setor público, o servidor deve agir de forma legal E honesta/ética.',
+    },
+  ];
+
+  const picked = bank[(index + Math.floor(rng() * bank.length)) % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'cidadania',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+    lawRef: picked.law,
+  };
+}
+
+// ---------- 5. DIREITO CONSTITUCIONAL E ADMINISTRATIVO ----------
+function genDireito(index: number, rng: () => number): Question {
+  const id = `GEN-DIR-${String(index + 1).padStart(4, '0')}`;
+  const name = pick(rng, NAMES);
+  const unit = pick(rng, BCB_UNITS);
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string; law?: string }[] = [
+    {
+      topicId: 'dir-1',
+      topicTitle: 'CF/88: Princípios e Direitos e Garantias Fundamentais',
+      diff: 'facil',
+      q: 'Nos termos do art. 1º da Constituição Federal de 1988, constituem FUNDAMENTOS da República Federativa do Brasil:',
+      a: 'A soberania, a cidadania, a dignidade da pessoa humana, os valores sociais do trabalho e da livre iniciativa e o pluralismo político.',
+      w: [
+        'Erradicar a pobreza, garantir o desenvolvimento nacional e reduzir desigualdades regionais.',
+        'Independência nacional, autodeterminação dos povos e não intervenção.',
+        'Legalidade, impessoalidade, moralidade, publicidade e eficiência.',
+        'Repúdio ao terrorismo, defesa da paz e concessão de asilo político.',
+      ],
+      e: 'Art. 1º da CF/88 (mnemônico SoCiDiVaPlu) lista os fundamentos. Erradicar a pobreza etc. são objetivos (art. 3º); independência/não intervenção são princípios das relações internacionais (art. 4º).',
+      law: 'CF/88, art. 1º',
+    },
+    {
+      topicId: 'dir-2',
+      topicTitle: 'CF/88: Administração Pública e Poderes da União',
+      diff: 'medio',
+      q: `Segundo o art. 37, XVI da Constituição Federal, havendo compatibilidade de horários, é PERMITIDA a acumulação remunerada de:`,
+      a: 'Dois cargos de professor; um cargo de professor com outro técnico ou científico; ou dois cargos/empregos privativos de profissionais de saúde com profissões regulamentadas.',
+      w: [
+        'Dois cargos administrativos de nível médio em autarquias federais distintas.',
+        'Qualquer cargo efetivo com dois cargos em comissão simultaneamente.',
+        'Um cargo de técnico administrativo com outro cargo de analista sem natureza docente.',
+        'Três cargos de professor desde que a soma respeite o teto constitucional.',
+      ],
+      e: 'Art. 37, XVI da CF/88: regra geral é vedação de acumulação remunerada, salvo (havendo compatibilidade de horários): 2 de professor; 1 de professor + 1 técnico/científico; ou 2 privativos de profissionais de saúde.',
+      law: 'CF/88, art. 37, XVI',
+    },
+    {
+      topicId: 'dir-3',
+      topicTitle: 'Atos Administrativos',
+      diff: 'medio',
+      q: 'Nos requisitos (elementos) do ato administrativo, a competência e a finalidade são classificadas pela doutrina tradicional como elementos:',
+      a: 'Sempre vinculados, ainda que o ato seja discricionário.',
+      w: [
+        'Sempre discricionários para permitir agilidade administrativa.',
+        'Facultativos nos atos praticados por autarquias especiais.',
+        'Exclusivos dos atos normativos e punitivos.',
+        'Idênticos ao motivo e ao objeto quanto à liberdade de escolha.',
+      ],
+      e: 'Nos 5 requisitos (COFIFOMO), Competência, Finalidade e (em regra) Forma são vinculados; a discricionariedade reside no Motivo e no Objeto (mérito administrativo).',
+    },
+    {
+      topicId: 'dir-3',
+      topicTitle: 'Atos Administrativos',
+      diff: 'dificil',
+      q: 'O atributo do ato administrativo que autoriza a Administração Pública a executar materialmente suas próprias decisões diretamente, sem necessidade de prévia ordem judicial — presente apenas quando previsto em lei ou em medidas urgentes — denomina-se:',
+      a: 'Autoexecutoriedade.',
+      w: ['Presunção de veracidade.', 'Tipicidade.', 'Imperatividade absoluta.', 'Convalidação tácita.'],
+      e: 'A autoexecutoriedade permite a execução direta pela própria Administração (ex.: interdição sanitária urgente), mas NÃO está presente em todos os atos (ex.: cobrança de multa exige via judicial).',
+    },
+    {
+      topicId: 'dir-4',
+      topicTitle: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens',
+      diff: 'medio',
+      q: `${name}, servidor estável lotado na ${unit}, teve sua demissão invalidada por decisão judicial definitiva. Seu retorno ao cargo anteriormente ocupado, com ressarcimento de todas as vantagens, configura:`,
+      a: 'Reintegração.',
+      w: ['Reversão.', 'Recondução.', 'Readaptação.', 'Aproveitamento.'],
+      e: 'Art. 28 da Lei nº 8.112/1990: Reintegração é a reinvestidura do servidor estável no cargo anteriormente ocupado (ou resultante de sua transformação), quando invalidada a sua demissão por decisão administrativa ou judicial, com ressarcimento de todas as vantagens.',
+      law: 'Lei nº 8.112/1990, art. 28',
+    },
+    {
+      topicId: 'dir-4',
+      topicTitle: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens',
+      diff: 'medio',
+      q: `De acordo com o art. 33 da Lei nº 8.112/1990, são formas de VACÂNCIA de cargo público que NÃO geram simultaneamente novo provimento:`,
+      a: 'Exoneração, demissão, aposentadoria e falecimento.',
+      w: [
+        'Promoção, readaptação e posse em outro cargo inacumulável.',
+        'Nomeação, reversão e aproveitamento.',
+        'Reintegração, recondução e transferência.',
+        'Remoção, redistribuição e substituição.',
+      ],
+      e: 'Art. 33 da Lei 8.112/1990: Vacância = exoneração, demissão, promoção, readaptação, aposentadoria, posse em outro cargo inacumulável e falecimento. Promoção e readaptação são simultaneamente provimento e vacância.',
+      law: 'Lei nº 8.112/1990, art. 33',
+    },
+    {
+      topicId: 'dir-4',
+      topicTitle: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens',
+      diff: 'dificil',
+      q: `Nos termos da Lei nº 8.112/1990, ${name}, servidor estável, foi inabilitado no estágio probatório relativo a outro cargo público federal. O seu retorno ao cargo anteriormente ocupado ocorre por meio de:`,
+      a: 'Recondução.',
+      w: ['Reintegração.', 'Reversão.', 'Redistribuição.', 'Disponibilidade.'],
+      e: 'Art. 29 da Lei nº 8.112/1990: Recondução é o retorno do servidor estável ao cargo anteriormente ocupado e decorre de (I) inabilitação em estágio probatório relativo a outro cargo ou (II) reintegração do anterior ocupante.',
+      law: 'Lei nº 8.112/1990, art. 29',
+    },
+    {
+      topicId: 'dir-4',
+      topicTitle: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens',
+      diff: 'facil',
+      q: 'Na Lei nº 8.112/1990, constituem INDENIZAÇÕES (que não se incorporam ao vencimento ou provento para qualquer efeito):',
+      a: 'Ajuda de custo, diárias, transporte e auxílio-moradia.',
+      w: [
+        'Adicional noturno, adicional de férias e gratificação natalina.',
+        'Vencimento básico, auxílio-natalidade e salário-família.',
+        'Retribuição por função comissionada e adicional de periculosidade.',
+        'Férias proporcionais, décimo terceiro e pensão por morte.',
+      ],
+      e: 'Art. 51 da Lei nº 8.112/1990: constituem indenizações ao servidor ajuda de custo, diárias, transporte e auxílio-moradia (não se incorporam ao vencimento ou provento — art. 49, § 1º).',
+      law: 'Lei nº 8.112/1990, art. 51',
+    },
+    {
+      topicId: 'dir-5',
+      topicTitle: 'Lei nº 8.112/1990: Regime Disciplinar e Seguridade Social',
+      diff: 'medio',
+      q: `Nos termos do art. 97 da Lei nº 8.112/1990, sem qualquer prejuízo, poderá o servidor ${name} ausentar-se do serviço por:`,
+      a: '1 dia para doação de sangue; até 2 dias para alistamento/recadastramento eleitoral; e 8 dias consecutivos em razão de casamento ou falecimento de cônjuge/pais/filhos.',
+      w: [
+        '3 dias para doação de sangue e 5 dias para casamento.',
+        '2 dias para doação de sangue e 15 dias para casamento.',
+        '1 dia para casamento e 5 dias para falecimento de familiares.',
+        '5 dias para alistamento eleitoral e 10 dias para casamento.',
+      ],
+      e: 'Art. 97 da Lei nº 8.112/1990: 1 dia (doação de sangue); até 2 dias (alistamento/recadastramento eleitoral); 8 dias consecutivos (casamento ou falecimento de cônjuge, companheiro, pais, madrasta/padrasto, filhos, enteados, menor sob guarda/tutela e irmãos).',
+      law: 'Lei nº 8.112/1990, art. 97',
+    },
+    {
+      topicId: 'dir-2',
+      topicTitle: 'CF/88: Administração Pública e Poderes da União',
+      diff: 'facil',
+      q: 'De acordo com o art. 37, III da Constituição Federal (também refletido no Edital BCB 02/2026), o prazo de validade do concurso público será de:',
+      a: 'Até 2 anos, prorrogável uma única vez, por igual período.',
+      w: [
+        'Exatamente 2 anos, prorrogável indefinidamente a critério do órgão.',
+        'Até 4 anos, sem possibilidade de prorrogação.',
+        'Mínimo de 1 ano e máximo de 5 anos.',
+        'Até 2 anos, prorrogável duas vezes por períodos sucessivos.',
+      ],
+      e: 'Art. 37, III, CF/88: até 2 anos, prorrogável uma vez, por igual período. No Edital BCB 02/2026 (item 1.2), fixou-se validade de 6 meses, prorrogável uma única vez por igual período (dentro do limite constitucional de até 2 anos).',
+      law: 'CF/88, art. 37, III',
+    },
+  ];
+
+  const picked = bank[(index + Math.floor(rng() * bank.length)) % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'direito',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+    lawRef: picked.law,
+  };
+}
+
+// ---------- 6. GESTÃO PÚBLICA ----------
+function genGestaoPublica(index: number, rng: () => number): Question {
+  const id = `GEN-GP-${String(index + 1).padStart(4, '0')}`;
+  const unit = pick(rng, BCB_UNITS);
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string }[] = [
+    {
+      topicId: 'gp-1',
+      topicTitle: 'Estado, Governo e Sociedade',
+      diff: 'facil',
+      q: 'Quanto à organização político-administrativa da República Federativa do Brasil, a forma de Estado, a forma de Governo e o sistema de Governo adotados são, respectivamente:',
+      a: 'Federação, República e Presidencialismo.',
+      w: [
+        'Estado Unitário, República e Parlamentarismo.',
+        'Federação, Presidencialismo e Democracia Direta.',
+        'República, Federação e Semipresidencialismo.',
+        'Confederação, República e Presidencialismo.',
+      ],
+      e: 'Forma de Estado = Federação (divisão territorial de poder autônomo); Forma de Governo = República (eletividade, temporariedade e responsabilidade); Sistema de Governo = Presidencialismo.',
+    },
+    {
+      topicId: 'gp-2',
+      topicTitle: 'Administração Estratégica, Estrutura e Departamentalização',
+      diff: 'medio',
+      q: `Ao formular o planejamento estratégico da ${unit} com o Balanced Scorecard (BSC), as quatro perspectivas clássicas que equilibram indicadores financeiros e não financeiros são:`,
+      a: 'Financeira/Orçamentária, Clientes/Cidadãos, Processos Internos e Aprendizado e Crescimento.',
+      w: [
+        'Forças, Fraquezas, Oportunidades e Ameaças.',
+        'Planejar, Executar, Verificar e Agir.',
+        'Liderança, Estratégia, Controle e Auditoria.',
+        'Eficiência, Eficácia, Efetividade e Economicidade.',
+      ],
+      e: 'No BSC (Kaplan & Norton), os objetivos se desdobram em 4 perspectivas interdependentes: Financeira (no setor público adaptada a orçamento/valor público), Clientes/Sociedade, Processos Internos e Aprendizado e Crescimento.',
+    },
+    {
+      topicId: 'gp-2',
+      topicTitle: 'Administração Estratégica, Estrutura e Departamentalização',
+      diff: 'medio',
+      q: 'Quando a União cria por lei específica uma autarquia dotada de personalidade jurídica própria de direito público para executar serviço especializado, ocorre:',
+      a: 'Descentralização administrativa por outorga (ou por serviços).',
+      w: [
+        'Desconcentração interna com relação de subordinação hierárquica.',
+        'Centralização administrativa direta.',
+        'Descentralização meramente territorial sem pessoa jurídica própria.',
+        'Delegação precária por contrato de terceirização.',
+      ],
+      e: 'A criação de autarquias (como o Banco Central) mediante lei transfere titularidade e execução do serviço para outra pessoa jurídica: trata-se de descentralização por outorga (funcional/por serviços).',
+    },
+    {
+      topicId: 'gp-3',
+      topicTitle: 'Agentes Públicos e Atendimento ao Cidadão',
+      diff: 'facil',
+      q: 'Conforme a Lei nº 13.460/2017 (Código de Defesa dos Usuários de Serviços Públicos), a Carta de Serviços ao Usuário tem por finalidade principal:',
+      a: 'Informar ao cidadão os serviços prestados pelo órgão, as formas de acesso, os compromissos e os padrões de qualidade de atendimento ao público.',
+      w: [
+        'Estabelecer o plano de carreira e a tabela remuneratória dos servidores.',
+        'Substituir a Lei Orçamentária Anual nos órgãos federais.',
+        'Restringir o acesso do cidadão às ouvidorias públicas.',
+        'Definir exclusivamente sanções disciplinares para terceirizados.',
+      ],
+      e: 'A Carta de Serviços ao Usuário (Lei nº 13.460/2017, art. 7º) dá transparência aos serviços prestados, requisitos, prazos máximos e compromissos de qualidade no atendimento ao cidadão.',
+    },
+    {
+      topicId: 'gp-4',
+      topicTitle: 'Comunicação, Gestão de Conflitos e Governança Pública',
+      diff: 'medio',
+      q: `Na comunicação organizacional da ${unit}, quando uma orientação institucional é distorcida porque o emissor utilizou jargões excessivamente técnicos incompatíveis com o público-alvo, ocorreu uma barreira de comunicação do tipo:`,
+      a: 'Semântica.',
+      w: ['Física/ambiental.', 'Fisiológica.', 'Tecnológica de rede.', 'Hierárquica ascendente.'],
+      e: 'Barreiras semânticas decorrem de diferenças na interpretação de palavras, símbolos ou jargões entre emissor e receptor.',
+    },
+    {
+      topicId: 'gp-4',
+      topicTitle: 'Comunicação, Gestão de Conflitos e Governança Pública',
+      diff: 'dificil',
+      q: 'No debate contemporâneo de Governança Pública, a distinção essencial entre Governança e Gestão consiste em que:',
+      a: 'Governança diz respeito a avaliar, direcionar e monitorar o órgão sob a perspectiva estratégica e de accountability, enquanto Gestão refere-se à execução operacional dos planos e processos.',
+      w: [
+        'Governança é exclusiva do setor privado e Gestão aplica-se apenas a autarquias.',
+        'Gestão define a estratégia de longo prazo e Governança executa rotinas de protocolo.',
+        'Governança e Gestão são sinônimos perfeitos sem distinção funcional.',
+        'Governança elimina a necessidade de controles internos na gestão.',
+      ],
+      e: 'Referencial do TCU: Governança = avaliar, direcionar e monitorar (nível superior/estratégico); Gestão = planejar, executar e controlar os recursos no dia a dia para cumprir as diretrizes da governança.',
+    },
+    {
+      topicId: 'gp-2',
+      topicTitle: 'Administração Estratégica, Estrutura e Departamentalização',
+      diff: 'facil',
+      q: 'Na ferramenta de gestão da qualidade PDCA (Ciclo de Deming), as quatro etapas correspondem, respectivamente, a:',
+      a: 'Planejar (Plan), Executar (Do), Verificar/Checar (Check) e Agir corretivamente/Padronizar (Act).',
+      w: [
+        'Priorizar, Delegar, Controlar e Auditar.',
+        'Prever, Dirigir, Coordenar e Avaliar.',
+        'Pesquisar, Desenhar, Comprar e Armazenar.',
+        'Propor, Discutir, Confirmar e Arquivar.',
+      ],
+      e: 'O ciclo PDCA (Plan, Do, Check, Act) sustenta a melhoria contínua de processos na gestão pública e privada.',
+    },
+  ];
+
+  const picked = bank[(index + Math.floor(rng() * bank.length)) % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'gestao_publica',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+  };
+}
+
+// ---------- 7. GESTÃO DE PESSOAS ----------
+function genGestaoPessoas(index: number, rng: () => number): Question {
+  const id = `GEN-GPE-${String(index + 1).padStart(4, '0')}`;
+  const name = pick(rng, NAMES);
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string }[] = [
+    {
+      topicId: 'gpe-1',
+      topicTitle: 'Modelos de Administração Pública e Papel do RH',
+      diff: 'facil',
+      q: 'No modelo burocrático idealizado por Max Weber, a seleção de pessoal e a progressão na carreira devem basear-se estritamente em:',
+      a: 'Mérito, competência técnica e impessoalidade, por meio de regras formais previamente estabelecidas.',
+      w: [
+        'Laços familiares, lealdade pessoal ao governante e discricionariedade absoluta.',
+        'Resultados comerciais de curto prazo sem normas escritas.',
+        'Indicação informal pelos pares sem registro documental.',
+        'Rotatividade integral dos quadros a cada troca de governo.',
+      ],
+      e: 'A burocracia weberiana combateu o patrimonialismo por meio de impessoalidade, profissionalização, formalismo, hierarquia funcional e meritocracia.',
+    },
+    {
+      topicId: 'gpe-2',
+      topicTitle: 'Recrutamento, Seleção, Benefícios e Qualidade de Vida',
+      diff: 'facil',
+      q: 'Sobre a diferença conceitual entre Recrutamento e Seleção de Pessoas, assinale a afirmação correta:',
+      a: 'O recrutamento busca atrair um conjunto qualificado de candidatos para as vagas, enquanto a seleção escolhe, entre os recrutados, aqueles com maior aderência ao perfil do posto.',
+      w: [
+        'A seleção ocorre antes do recrutamento para restringir a divulgação da vaga.',
+        'O recrutamento interno renova a cultura organizacional trazendo pessoas externas.',
+        'A seleção é um processo exclusivamente positivo de atração sem critérios eliminatórios.',
+        'Ambos os termos designam unicamente a etapa de treinamento pós-admissão.',
+      ],
+      e: 'Recrutamento é processo de comunicação e atração (ampliar o funil); Seleção é processo de comparação e decisão/triagem (escolher os candidatos mais adequados ao cargo).',
+    },
+    {
+      topicId: 'gpe-3',
+      topicTitle: 'Gestão de Desempenho e Foco em Resultados',
+      diff: 'medio',
+      q: `Ao avaliar sua equipe, ${name} evitou atribuir notas muito altas ou muito baixas, concentrando quase todos os servidores exatamente na faixa mediana da escala. Esse erro clássico de avaliação denomina-se:`,
+      a: 'Tendência central.',
+      w: ['Efeito halo.', 'Erro de severidade.', 'Efeito de recenticidade.', 'Erro de contraste.'],
+      e: 'A Tendência Central ocorre quando o avaliador evita extremos (tanto elogios máximos quanto críticas fortes) e concentra todos na média, prejudicando a diferenciação justa de desempenho.',
+    },
+    {
+      topicId: 'gpe-3',
+      topicTitle: 'Gestão de Desempenho e Foco em Resultados',
+      diff: 'medio',
+      q: 'A metodologia de avaliação de desempenho em que o servidor recebe feedback estruturado de múltiplas fontes — chefia imediata, pares, subordinados, autoavaliação e eventualmente usuários — é chamada de:',
+      a: 'Avaliação 360 graus.',
+      w: ['Escala gráfica unidimensional.', 'Lista de verificação binária.', 'Método dos incidentes críticos unilaterais.', 'Avaliação estritamente hierárquica.'],
+      e: 'A Avaliação 360 graus proporciona visão abrangente e menos enviesada ao consolidar percepções de todos os atores que interagem com o avaliado.',
+    },
+    {
+      topicId: 'gpe-4',
+      topicTitle: 'TD&E e Sistemas de Informações de RH',
+      diff: 'medio',
+      q: 'No ciclo de Treinamento, Desenvolvimento e Educação (TD&E), a primeira etapa — destinada a identificar as lacunas (gaps) entre as competências atuais da equipe e as competências exigidas pela estratégia institucional — é:',
+      a: 'Levantamento (Diagnóstico) de Necessidades de Treinamento (LNT).',
+      w: ['Avaliação de reação pós-curso.', 'Execução instrucional em sala.', 'Pagamento de diárias e passagens.', 'Avaliação de impacto organizacional.'],
+      e: 'O ciclo de TD&E inicia-se pelo LNT (análise organizacional, de tarefas e de pessoas), seguido de planejamento/desenho instrucional, execução e avaliação dos resultados.',
+    },
+    {
+      topicId: 'gpe-2',
+      topicTitle: 'Recrutamento, Seleção, Benefícios e Qualidade de Vida',
+      diff: 'facil',
+      q: 'Um programa contemporâneo de Qualidade de Vida no Trabalho (QVT) no serviço público envolve:',
+      a: 'Ergonomia, saúde física e mental, clima organizacional saudável, equilíbrio trabalho-vida e prevenção de riscos psicossociais.',
+      w: [
+        'Apenas o pagamento de horas extras acima do limite legal.',
+        'Substituição do salário-base por premiações informais.',
+        'Eliminação de metas de desempenho em todas as áreas.',
+        'Fiscalização punitiva sem canais de escuta dos servidores.',
+      ],
+      e: 'QVT compreende dimensões físicas (ergonomia, higiene, segurança), psicológicas e sociais voltadas ao bem-estar sustentável e ao alto desempenho saudável.',
+    },
+    {
+      topicId: 'gpe-4',
+      topicTitle: 'TD&E e Sistemas de Informações de RH',
+      diff: 'medio',
+      q: 'Um Sistema de Informações de Recursos Humanos (SIRH) integrado em um órgão federal tem como principal valor estratégico:',
+      a: 'Centralizar dados confiáveis de lotação, competências, capacitação e desempenho para subsidiar decisões gerenciais baseadas em evidências.',
+      w: [
+        'Substituir a legislação estatutária por algoritmos privados.',
+        'Publicar livremente dados médicos sigilosos de servidores na internet.',
+        'Restringir-se exclusivamente à impressão manual de contracheques.',
+        'Dispensar a proteção de dados prevista na LGPD.',
+      ],
+      e: 'O SIRH transforma registros funcionais em inteligência de gestão de pessoas (People Analytics), respeitando rigorosamente a segurança da informação e a LGPD.',
+    },
+  ];
+
+  const picked = bank[(index + Math.floor(rng() * bank.length)) % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'gestao_pessoas',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+  };
+}
+
+// ---------- 8. GESTÃO LOGÍSTICA E PATRIMONIAL ----------
+function genLogistica(index: number, rng: () => number): Question {
+  const id = `GEN-LOG-${String(index + 1).padStart(4, '0')}`;
+  const kind = index % 6;
+  const unit = pick(rng, BCB_UNITS);
+
+  if (kind === 0) {
+    // Ponto de Pedido (cálculo real)
+    const c = intRange(rng, 10, 80);
+    const tr = intRange(rng, 3, 15);
+    const es = intRange(rng, 20, 200);
+    const pp = c * tr + es;
+    const correct = `${pp} unidades`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `${c * tr} unidades`,
+      `${pp + es} unidades`,
+      `${Math.max(1, c * tr - es)} unidades`,
+      `${pp + c} unidades`,
+    ]);
+    return {
+      id,
+      subjectId: 'logistica_patrimonial',
+      topicId: 'log-1',
+      topicTitle: 'Materiais, Nível de Serviço, Suprimento e Compras Públicas',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `No almoxarifado da ${unit}, determinado material de expediente apresenta consumo médio de ${c} unidades/dia, tempo de reposição de ${tr} dias e estoque de segurança de ${es} unidades. Qual é o Ponto de Pedido (PP) desse material?`,
+      options,
+      correctIndex,
+      explanation: `PP = (C × TR) + ES = (${c} × ${tr}) + ${es} = ${c * tr} + ${es} = ${pp} unidades.`,
+    };
+  }
+
+  if (kind === 1) {
+    // Depreciação Linear (cálculo real)
+    const vida = pick(rng, [5, 8, 10]);
+    const depAnual = intRange(rng, 2, 15) * 1000;
+    const residual = intRange(rng, 1, 8) * 1000;
+    const valorBruto = depAnual * vida + residual;
+    const anosUso = intRange(rng, 2, vida - 1);
+    const vcl = valorBruto - depAnual * anosUso;
+    const correct = fmtBRL(vcl);
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      fmtBRL(depAnual * anosUso),
+      fmtBRL(vcl - residual),
+      fmtBRL(vcl + depAnual),
+      fmtBRL(valorBruto - (valorBruto / vida) * anosUso),
+    ]);
+    return {
+      id,
+      subjectId: 'logistica_patrimonial',
+      topicId: 'log-3',
+      topicTitle: 'Administração Patrimonial e Manutenção Predial',
+      difficulty: 'dificil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Um bem permanente incorporado ao patrimônio da ${unit} foi adquirido por ${fmtBRL(valorBruto)}, com valor residual estimado de ${fmtBRL(residual)} e vida útil de ${vida} anos. Pelo método linear, o valor contábil líquido após ${anosUso} anos de utilização será:`,
+      options,
+      correctIndex,
+      explanation: `Valor depreciável = ${fmtBRL(valorBruto)} − ${fmtBRL(residual)} = ${fmtBRL(valorBruto - residual)}. Depreciação anual = ${fmtBRL(depAnual)}. Após ${anosUso} anos, depreciação acumulada = ${fmtBRL(depAnual * anosUso)}. Valor contábil líquido = ${fmtBRL(valorBruto)} − ${fmtBRL(depAnual * anosUso)} = ${fmtBRL(vcl)}.`,
+    };
+  }
+
+  if (kind === 2) {
+    // Avaliação de Estoques PEPS vs Custo Médio (cálculo real)
+    const q1 = intRange(rng, 2, 6) * 10;
+    const p1 = intRange(rng, 10, 30);
+    const q2 = q1;
+    const p2 = p1 + intRange(rng, 4, 16);
+    const saida = q1 + Math.floor(q2 / 2);
+    const cmvPeps = q1 * p1 + (saida - q1) * p2;
+    const estFinalPeps = (q1 + q2 - saida) * p2;
+    const precoMedio = (p1 + p2) / 2;
+    const estFinalMedio = (q1 + q2 - saida) * precoMedio;
+    const askPeps = index % 2 === 0;
+    const correct = fmtBRL(askPeps ? estFinalPeps : estFinalMedio);
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      fmtBRL(askPeps ? estFinalMedio : estFinalPeps),
+      fmtBRL(cmvPeps),
+      fmtBRL((q1 + q2 - saida) * p1),
+      fmtBRL(q1 * p1 + q2 * p2),
+    ]);
+    return {
+      id,
+      subjectId: 'logistica_patrimonial',
+      topicId: 'log-2',
+      topicTitle: 'Armazenagem, Classificação ABC e Avaliação de Estoques',
+      difficulty: 'dificil',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Um estoque inicialmente zerado recebeu em 02/03 um lote de ${q1} unidades a ${fmtBRL(p1)} cada e, em 10/03, outro lote de ${q2} unidades a ${fmtBRL(p2)} cada. Em 15/03, foram requisitadas ${saida} unidades. Utilizando o critério ${askPeps ? 'PEPS (FIFO)' : 'do Custo Médio Ponderado'}, qual é o valor do estoque final remanescente?`,
+      options,
+      correctIndex,
+      explanation: `Restam ${q1 + q2 - saida} unidades em estoque. Pelo PEPS, saem primeiro as ${q1} un. de ${fmtBRL(p1)} e ${saida - q1} un. de ${fmtBRL(p2)}, restando ${q1 + q2 - saida} un. a ${fmtBRL(p2)} = ${fmtBRL(estFinalPeps)}. Pelo Custo Médio Ponderado, custo unitário = (${q1 * p1} + ${q2 * p2}) / ${q1 + q2} = ${fmtBRL(precoMedio)}, logo estoque final = ${fmtBRL(estFinalMedio)}.`,
+    };
+  }
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string }[] = [
+    {
+      topicId: 'log-3',
+      topicTitle: 'Administração Patrimonial e Manutenção Predial',
+      diff: 'medio',
+      q: 'Na classificação de bens móveis inservíveis da Administração Pública Federal (Decreto nº 9.373/2018), o bem que está em perfeitas condições de uso, mas não é aproveitado pela unidade detentora, classifica-se como:',
+      a: 'Ocioso.',
+      w: ['Recuperável.', 'Antieconômico.', 'Irrecuperável.', 'Depreciado.'],
+      e: 'Ocioso: perfeitas condições de uso, mas sem aproveitamento. Recuperável: custo de recuperação ≤ 50% do valor de mercado. Antieconômico: manutenção onerosa ou rendimento precário. Irrecuperável: não serve mais para o fim ou recuperação > 50%.',
+    },
+    {
+      topicId: 'log-4',
+      topicTitle: 'Função Documentação e Gestão Arquivística',
+      diff: 'facil',
+      q: 'De acordo com a Lei de Acesso à Informação (Lei nº 12.527/2011), os prazos máximos de restrição de acesso a documentos classificados como ultrassecreto, secreto e reservado são, respectivamente:',
+      a: '25 anos, 15 anos e 5 anos.',
+      w: ['50 anos, 25 anos e 10 anos.', '30 anos, 15 anos e 5 anos.', '20 anos, 10 anos e 5 anos.', '15 anos, 10 anos e 2 anos.'],
+      e: 'Art. 24, § 1º da LAI: Ultrassecreto = 25 anos; Secreto = 15 anos; Reservado = 5 anos.',
+    },
+    {
+      topicId: 'log-4',
+      topicTitle: 'Função Documentação e Gestão Arquivística',
+      diff: 'facil',
+      q: 'Na teoria das três idades arquivísticas, os documentos que perderam a vigência administrativa imediata mas possuem valor histórico, probatório ou informativo definitivo integram o arquivo:',
+      a: 'Permanente (3ª idade), sendo inalienáveis e imprescritíveis e jamais podendo ser eliminados.',
+      w: [
+        'Corrente (1ª idade), aguardando descarte automático em 5 anos.',
+        'Intermediário (2ª idade), mantido na mesa do setor produtor.',
+        'De protocolo transitório.',
+        'Temporário de eliminação sumária.',
+      ],
+      e: 'Documentos de valor secundário (histórico/probatório/cultural) são recolhidos ao Arquivo Permanente (3ª idade) e preservados definitivamente.',
+    },
+  ];
+  const picked = bank[index % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'logistica_patrimonial',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+  };
+}
+
+// ---------- 9. GESTÃO ORÇAMENTÁRIA E FINANCEIRA ----------
+function genOrcamentaria(index: number, rng: () => number): Question {
+  const id = `GEN-GOF-${String(index + 1).padStart(4, '0')}`;
+  const kind = index % 6;
+
+  if (kind === 0) {
+    // Cálculo real de Limites LRF sobre RCL da União!
+    const rclBilhoes = intRange(rng, 800, 1800);
+    const spheres: { nome: string; pct: number }[] = [
+      { nome: 'União (total)', pct: 50.0 },
+      { nome: 'Poder Executivo Federal', pct: 40.9 },
+      { nome: 'Poder Judiciário Federal', pct: 6.0 },
+      { nome: 'Poder Legislativo Federal (incluindo o TCU)', pct: 2.5 },
+      { nome: 'Ministério Público da União (MPU)', pct: 0.6 },
+    ];
+    const sphere = pick(rng, spheres);
+    const val = Math.round(rclBilhoes * (sphere.pct / 100) * 100) / 100;
+    const correct = `R$ ${val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} bilhões (${sphere.pct}%)`;
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      spheres
+        .filter((s) => s.nome !== sphere.nome)
+        .map((s) => {
+          const v = Math.round(rclBilhoes * (s.pct / 100) * 100) / 100;
+          return `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} bilhões (${s.pct}%)`;
+        })
+    );
+    return {
+      id,
+      subjectId: 'orcamentaria_financeira',
+      topicId: 'gof-4',
+      topicTitle: 'Contabilidade Pública, Controle, Transparência e LRF',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Suponha que a Receita Corrente Líquida (RCL) da União em determinado período de apuração seja de R$ ${rclBilhoes.toLocaleString('pt-BR')},00 bilhões. Nos termos da Lei de Responsabilidade Fiscal (LC nº 101/2000), qual é o limite máximo de despesa total com pessoal aplicável a(o) ${sphere.nome}?`,
+      options,
+      correctIndex,
+      explanation: `Pelo art. 20, I da LRF, o limite de pessoal para ${sphere.nome} corresponde a ${sphere.pct}% da RCL: ${sphere.pct}% × R$ ${rclBilhoes} bi = R$ ${val.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} bilhões.`,
+      lawRef: 'LC nº 101/2000, art. 20, I',
+    };
+  }
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string; law?: string }[] = [
+    {
+      topicId: 'gof-1',
+      topicTitle: 'Fundamentos, BCB (OGU/OAM) e Ciclo Orçamentário (PPA/LDO/LOA)',
+      diff: 'facil',
+      q: 'O princípio orçamentário segundo o qual a Lei Orçamentária Anual não conterá dispositivo estranho à previsão da receita e à fixação da despesa (ressalvadas a autorização para créditos suplementares e operações de crédito) é o princípio da:',
+      a: 'Exclusividade.',
+      w: ['Universalidade.', 'Anualidade.', 'Não afetação das receitas.', 'Orçamento bruto.'],
+      e: 'Art. 165, § 8º da CF/88 consagra o princípio da Exclusividade, evitando as antigas "caudas orçamentárias" (matérias estranhas inseridas na LOA).',
+      law: 'CF/88, art. 165, § 8º',
+    },
+    {
+      topicId: 'gof-2',
+      topicTitle: 'Execução Orçamentária e Financeira',
+      diff: 'medio',
+      q: 'Para um contrato anual de prestação continuada de vigilância e limpeza com valor global conhecido e pagamento em 12 parcelas mensais, qual modalidade de empenho deve ser utilizada?',
+      a: 'Empenho Global.',
+      w: ['Empenho Ordinário.', 'Empenho por Estimativa.', 'Suprimento de Fundos.', 'Resto a Pagar Processado.'],
+      e: 'Empenho Global é utilizado para despesas contratuais ou outras de valor determinado sujeitas a parcelamento (ex.: aluguéis, obras, serviços continuados mensais). Ordinário = valor exato e pagamento único; Estimativa = valor não previamente determinável (ex.: energia/água).',
+      law: 'Lei nº 4.320/1964, art. 60',
+    },
+    {
+      topicId: 'gof-2',
+      topicTitle: 'Execução Orçamentária e Financeira',
+      diff: 'medio',
+      q: 'As despesas legalmente empenhadas no exercício financeiro que foram efetivamente LIQUIDADAS até 31 de dezembro, porém não pagas até o encerramento do exercício, são inscritas como:',
+      a: 'Restos a Pagar Processados.',
+      w: [
+        'Restos a Pagar Não Processados.',
+        'Despesas de Exercícios Anteriores (DEA).',
+        'Créditos Especiais Reabertos.',
+        'Receitas Extraorçamentárias.',
+      ],
+      e: 'Restos a Pagar Processados = despesas empenhadas + liquidadas e não pagas até 31/12. Restos a Pagar Não Processados = empenhadas mas ainda não liquidadas até 31/12.',
+    },
+    {
+      topicId: 'gof-3',
+      topicTitle: 'Gestão de Contratos e Lei nº 14.133/2021',
+      diff: 'medio',
+      q: 'Na fase preparatória das contratações públicas sob a Lei nº 14.133/2021, o documento constitutivo da primeira etapa do planejamento que caracteriza o interesse público envolvido e a melhor solução disponível (avaliando viabilidade técnica e econômica) é o:',
+      a: 'Estudo Técnico Preliminar (ETP).',
+      w: [
+        'Termo de Recebimento Definitivo.',
+        'Ordem Bancária de Pagamento.',
+        'Relatório Resumido da Execução Orçamentária (RREO).',
+        'Ato de Homologação Final.',
+      ],
+      e: 'Art. 6º, XX da Lei nº 14.133/2021: o Estudo Técnico Preliminar (ETP) evidencia o problema a ser resolvido e sua melhor solução, servindo de base ao Termo de Referência (TR) ou anteprojeto.',
+      law: 'Lei nº 14.133/2021, art. 6º, XX',
+    },
+    {
+      topicId: 'gof-4',
+      topicTitle: 'Contabilidade Pública, Controle, Transparência e LRF',
+      diff: 'dificil',
+      q: 'Na Contabilidade Aplicada ao Setor Público (CASP/MCASP), o reconhecimento das Variações Patrimoniais Aumentativas (VPA) e Diminutivas (VPD) sob o enfoque patrimonial obedece rigorosamente ao regime de:',
+      a: 'Competência (no momento da ocorrência do fato gerador, independentemente do recebimento ou pagamento em caixa).',
+      w: [
+        'Caixa estrito tanto para receitas quanto para despesas patrimoniais.',
+        'Empenho orçamentário para todas as contas do ativo imobilizado.',
+        'Compensação exclusivamente extrapatrimonial.',
+        'Arrecadação financeira sem contabilização de depreciação.',
+      ],
+      e: 'Sob o enfoque PATRIMONIAL (MCASP/NBC TSP), aplica-se o regime de competência integral (VPA e VPD). O regime misto (caixa para receita, competência/empenho para despesa — art. 35 Lei 4.320/64) refere-se ao enfoque ORÇAMENTÁRIO.',
+    },
+    {
+      topicId: 'gof-5',
+      topicTitle: 'Análise de Custos, Indicadores, Compliance e Accountability',
+      diff: 'facil',
+      q: 'Nos indicadores de avaliação do gasto público (4 Es), a relação entre os resultados efetivamente entregues (produtos/serviços) e os insumos/recursos consumidos para produzi-los refere-se à:',
+      a: 'Eficiência.',
+      w: ['Eficácia.', 'Efetividade.', 'Economicidade isolada.', 'Legalidade estrita.'],
+      e: 'Eficiência = fazer bem/melhor relação insumo-produto; Eficácia = atingir as metas previstas; Efetividade = gerar impacto/transformação real na sociedade; Economicidade = minimizar custos dos insumos mantendo qualidade.',
+    },
+    {
+      topicId: 'gof-1',
+      topicTitle: 'Fundamentos, BCB (OGU/OAM) e Ciclo Orçamentário (PPA/LDO/LOA)',
+      diff: 'medio',
+      q: 'Conforme o art. 35, § 2º do ADCT da Constituição Federal, os projetos de lei do PPA, da LDO e da LOA da União devem ser encaminhados pelo Poder Executivo ao Congresso Nacional, respectivamente, até:',
+      a: '31 de agosto (PPA), 15 de abril (LDO) e 31 de agosto (LOA).',
+      w: [
+        '15 de abril (PPA), 31 de agosto (LDO) e 22 de dezembro (LOA).',
+        '31 de março (PPA), 17 de julho (LDO) e 31 de outubro (LOA).',
+        '31 de dezembro (PPA), 30 de junho (LDO) e 31 de agosto (LOA).',
+        '15 de abril (PPA), 15 de maio (LDO) e 15 de junho (LOA).',
+      ],
+      e: 'Prazos federais (ADCT art. 35, § 2º): PPA → envio até 31/08 (1º ano mandato); LDO → envio até 15/04 e devolução até 17/07; LOA → envio até 31/08 e devolução até 22/12.',
+      law: 'ADCT/CF88, art. 35, § 2º',
+    },
+  ];
+
+  const picked = bank[(index + Math.floor(rng() * bank.length)) % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'orcamentaria_financeira',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+    lawRef: picked.law,
+  };
+}
+
+// ---------- 10. SEGURANÇA INSTITUCIONAL ----------
+function genSeguranca(index: number, rng: () => number): Question {
+  const id = `GEN-SEG-${String(index + 1).padStart(4, '0')}`;
+  const kind = index % 5;
+  const unit = pick(rng, BCB_UNITS);
+
+  if (kind === 0) {
+    // Matriz de Risco numérica (Probabilidade × Impacto)
+    const pA = intRange(rng, 1, 5);
+    const iA = intRange(rng, 1, 5);
+    const pB = intRange(rng, 1, 5);
+    const iB = intRange(rng, 1, 5);
+    const scoreA = pA * iA;
+    const scoreB = pB * iB;
+    const nivel = scoreA >= 15 ? 'Crítico / Extremo' : scoreA >= 9 ? 'Alto' : scoreA >= 5 ? 'Médio / Moderado' : 'Baixo';
+    const correct = `Nível de risco igual a ${scoreA} (${nivel}), ${scoreA > scoreB ? 'prioritário em relação' : scoreA < scoreB ? 'inferior em prioridade' : 'equivalente em pontuação'} ao Cenário B (${scoreB}).`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `Nível de risco igual a ${pA + iA}, obtido pela soma simples de probabilidade e impacto.`,
+      `Nível de risco nulo, pois a matriz de risco dispensa avaliação de impacto.`,
+      `Nível de risco igual a ${scoreA * 2}, exigindo abandono imediato da atividade institucional.`,
+      `Nível de risco igual a ${Math.abs(scoreA - scoreB)}, independentemente da criticidade do ativo.`,
+    ]);
+    return {
+      id,
+      subjectId: 'seguranca_institucional',
+      topicId: 'seg-1',
+      topicTitle: 'Gerenciamento de Riscos Operacionais Aplicados à Segurança',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `Na matriz 5×5 de riscos operacionais de segurança da ${unit} (Risco = Probabilidade × Impacto), o Cenário A recebeu Probabilidade ${pA} e Impacto ${iA}, enquanto o Cenário B recebeu Probabilidade ${pB} e Impacto ${iB}. Classificando 1–4 Baixo, 5–8 Médio, 9–14 Alto e 15–25 Crítico, conclui-se que o Cenário A possui:`,
+      options,
+      correctIndex,
+      explanation: `Multiplicando Probabilidade × Impacto: Cenário A = ${pA} × ${iA} = ${scoreA} (${nivel}); Cenário B = ${pB} × ${iB} = ${scoreB}.`,
+    };
+  }
+
+  if (kind === 1) {
+    // BIA: RTO e RPO numéricos!
+    const rtoH = pick(rng, [1, 2, 4, 6, 8]);
+    const rpoMin = pick(rng, [15, 30, 60, 120]);
+    const correct = `O serviço deve ser restabelecido em até ${rtoH} hora(s) e os backups devem ocorrer, no máximo, a cada ${rpoMin} minutos.`;
+    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
+      `Os backups podem ser semanais, desde que o sistema volte em ${rpoMin} minutos.`,
+      `O serviço pode ficar indisponível por até ${rpoMin} horas sem impacto institucional.`,
+      `RTO mede a perda aceitável de dados (${rtoH}h) e RPO mede o tempo de restauração (${rpoMin} min).`,
+      `Ambos os parâmetros dispensam testes periódicos do Plano de Continuidade de Negócios.`,
+    ]);
+    return {
+      id,
+      subjectId: 'seguranca_institucional',
+      topicId: 'seg-2',
+      topicTitle: 'Continuidade de Negócios e Gerenciamento de Crises',
+      difficulty: 'medio',
+      source: 'gerada',
+      banca: 'Motor FGV • BCB 2026',
+      statement: `A Análise de Impacto nos Negócios (BIA) de um sistema crítico da ${unit} estabeleceu RTO de ${rtoH} hora(s) e RPO de ${rpoMin} minutos. Isso significa tecnicamente que:`,
+      options,
+      correctIndex,
+      explanation: `RTO (Recovery Time Objective) = tempo máximo tolerável de parada (${rtoH}h). RPO (Recovery Point Objective) = janela máxima aceitável de perda de dados (${rpoMin} min), determinando a periodicidade máxima dos backups/replicações.`,
+    };
+  }
+
+  const bank: { topicId: string; topicTitle: string; diff: Difficulty; q: string; a: string; w: string[]; e: string }[] = [
+    {
+      topicId: 'seg-3',
+      topicTitle: 'Prevenção de Fraudes e Delitos Internos',
+      diff: 'facil',
+      q: 'Um controle preventivo clássico contra fraudes internas na execução de pagamentos e contratos públicos consiste na Segregação de Funções, que determina:',
+      a: 'Dividir as etapas críticas (solicitação, aprovação, liquidação, pagamento e conferência) entre agentes distintos para que ninguém controle todo o ciclo isoladamente.',
+      w: [
+        'Concentrar todas as aprovações financeiras em um único servidor experiente para ganhar velocidade.',
+        'Compartilhar a mesma senha administrativa entre todos os técnicos do setor.',
+        'Eliminar registros de auditoria para simplificar o sistema.',
+        'Permitir que o requisitante também realize o pagamento sem conferência independente.',
+      ],
+      e: 'A segregação de funções reduz diretamente o vértice "Oportunidade" do Triângulo da Fraude, dificultando desvios sem conluio.',
+    },
+    {
+      topicId: 'seg-4',
+      topicTitle: 'Inteligência Competitiva e Segurança da Informação/Comunicações',
+      diff: 'medio',
+      q: 'Um golpista telefona para um técnico fingindo ser da central de suporte e tenta convencê-lo a informar o código do token de autenticação multifator. Essa modalidade específica de engenharia social por voz denomina-se:',
+      a: 'Vishing.',
+      w: ['Smishing.', 'SQL Injection.', 'DDoS.', 'Ransomware polimórfico.'],
+      e: 'Vishing (Voice Phishing) usa ligações telefônicas/voz; Smishing usa SMS; Phishing tradicional usa e-mail; Spear Phishing é altamente direcionado a um alvo específico.',
+    },
+    {
+      topicId: 'seg-4',
+      topicTitle: 'Inteligência Competitiva e Segurança da Informação/Comunicações',
+      diff: 'facil',
+      q: 'No comportamento seguro do usuário em ambientes corporativos de alta sensibilidade (como o Banco Central), a "política de mesa limpa e tela limpa" recomenda:',
+      a: 'Não deixar documentos sigilosos expostos sobre a estação de trabalho e bloquear imediatamente a tela do computador ao se ausentar, mesmo por breves instantes.',
+      w: [
+        'Anotar senhas complexas em etiquetas adesivas sob o teclado.',
+        'Manter a sessão corporativa aberta durante o almoço para evitar atrasos.',
+        'Copiar arquivos restritos para pen drives pessoais como backup alternativo.',
+        'Conectar equipamentos institucionais em redes Wi-Fi públicas sem VPN.',
+      ],
+      e: 'A política de mesa limpa e tela limpa reduz riscos de exposição física/visual ("shoulder surfing") e acesso não autorizado a informações institucionais.',
+    },
+    {
+      topicId: 'seg-4',
+      topicTitle: 'Inteligência Competitiva e Segurança da Informação/Comunicações',
+      diff: 'dificil',
+      q: 'Na arquitetura moderna de segurança corporativa, o modelo Zero Trust ("Confiança Zero") fundamenta-se no princípio:',
+      a: '"Nunca confie, sempre verifique" — autenticando e autorizando continuamente cada usuário, dispositivo e requisição com privilégio mínimo, mesmo dentro da rede interna.',
+      w: [
+        'Confiar automaticamente em todo dispositivo conectado à rede local física do prédio.',
+        'Conceder perfil de administrador a todos os servidores para evitar chamados de TI.',
+        'Substituir autenticação multifator por validação apenas de endereço IP.',
+        'Desativar firewalls internos após a validação inicial de perímetro.',
+      ],
+      e: 'Zero Trust assume que ameaças existem tanto fora quanto dentro do perímetro: exige verificação contínua, microsegmentação e princípio do menor privilégio.',
+    },
+  ];
+  const picked = bank[index % bank.length];
+  const { options, correctIndex } = shuffleWithCorrect(rng, picked.a, picked.w);
+  return {
+    id,
+    subjectId: 'seguranca_institucional',
+    topicId: picked.topicId,
+    topicTitle: picked.topicTitle,
+    difficulty: picked.diff,
+    source: 'gerada',
+    banca: 'Motor FGV • BCB 2026',
+    statement: picked.q,
+    options,
+    correctIndex,
+    explanation: picked.e,
+  };
+}
+
+const GENERATORS: Record<SubjectId, (idx: number, rng: () => number) => Question> = {
+  portugues: genPortugues,
+  rlm: genRLM,
+  tecnologia: genTecnologia,
+  cidadania: genCidadania,
+  direito: genDireito,
+  gestao_publica: genGestaoPublica,
+  gestao_pessoas: genGestaoPessoas,
+  logistica_patrimonial: genLogistica,
+  orcamentaria_financeira: genOrcamentaria,
+  seguranca_institucional: genSeguranca,
+};
+
+const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
+  portugues: 100003,
+  rlm: 200009,
+  tecnologia: 300017,
+  cidadania: 400031,
+  direito: 500041,
+  gestao_publica: 600053,
+  gestao_pessoas: 700067,
+  logistica_patrimonial: 800077,
+  orcamentaria_financeira: 900089,
+  seguranca_institucional: 1000099,
+};
+
+const generatedCache = new Map<string, Question>();
+
+export function generateQuestionAt(subjectId: SubjectId, localIndex: number): Question {
+  const safeIdx = ((localIndex % GENERATED_PER_SUBJECT) + GENERATED_PER_SUBJECT) % GENERATED_PER_SUBJECT;
+  const cacheKey = `${subjectId}:${safeIdx}`;
+  const cached = generatedCache.get(cacheKey);
+  if (cached) return cached;
+
+  const seed = SUBJECT_SEED_OFFSET[subjectId] + safeIdx * 7919 + 1337;
+  const rng = mulberry32(seed);
+  const q = GENERATORS[subjectId](safeIdx, rng);
+  if (generatedCache.size > 1500) {
+    generatedCache.clear();
+  }
+  generatedCache.set(cacheKey, q);
+  return q;
+}
+
+export function getQuestionById(id: string, customQuestions: Question[] = []): Question | null {
+  const custom = customQuestions.find((q) => q.id === id);
+  if (custom) return custom;
+  const curated = CURATED_QUESTIONS.find((q) => q.id === id);
+  if (curated) return curated;
+
+  const match = /^GEN-([A-Z]+)-(\d{4})$/.exec(id);
+  if (match) {
+    const subj = PREFIX_TO_SUBJECT[match[1]];
+    const idx = parseInt(match[2], 10) - 1;
+    if (subj && idx >= 0 && idx < GENERATED_PER_SUBJECT) {
+      return generateQuestionAt(subj, idx);
+    }
+  }
+  return null;
+}
+
+export function getTotalBankSize(customQuestions: Question[] = []): number {
+  return CURATED_QUESTIONS.length + TOTAL_GENERATED_COUNT + customQuestions.length;
+}
+
+export interface QuestionFilter {
+  subjectId: SubjectId | 'all';
+  topicId: string | 'all';
+  difficulty: Difficulty | 'all';
+  source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada';
+  status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
+  search: string;
+  page: number;
+  pageSize: number;
+}
+
+export function queryQuestionPage(
+  filter: QuestionFilter,
+  answeredMap: Record<string, { isCorrect: boolean }>,
+  favorites: string[],
+  customQuestions: Question[]
+): { items: Question[]; totalMatched: number; totalInBank: number } {
+  const favSet = new Set(favorites);
+  const searchLower = filter.search.trim().toLowerCase();
+
+  const matches = (q: Question): boolean => {
+    if (filter.subjectId !== 'all' && q.subjectId !== filter.subjectId) return false;
+    if (filter.topicId !== 'all' && q.topicId !== filter.topicId) return false;
+    if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
+    if (filter.source !== 'all' && q.source !== filter.source) return false;
+
+    const ans = answeredMap[q.id];
+    if (filter.status === 'unanswered' && ans) return false;
+    if (filter.status === 'wrong' && (!ans || ans.isCorrect)) return false;
+    if (filter.status === 'correct' && (!ans || !ans.isCorrect)) return false;
+    if (filter.status === 'favorites' && !favSet.has(q.id)) return false;
+
+    if (searchLower) {
+      const hay = `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''}`.toLowerCase();
+      if (!hay.includes(searchLower)) return false;
+    }
+    return true;
+  };
+
+  // Fast path: when browsing without narrow status/search/topic/difficulty filters, slice directly in O(pageSize)!
+  const isUnfilteredGenerated =
+    filter.topicId === 'all' &&
+    filter.difficulty === 'all' &&
+    filter.status === 'all' &&
+    !searchLower &&
+    (filter.source === 'all' || filter.source === 'gerada');
+
+  const curatedMatches = (filter.source === 'all' || filter.source === 'curada')
+    ? CURATED_QUESTIONS.filter(matches)
+    : [];
+  const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
+    ? customQuestions.filter(matches)
+    : [];
+  const staticItems = [...customMatches, ...curatedMatches];
+
+  const subjectsToScan: SubjectId[] =
+    filter.subjectId === 'all' ? SUBJECTS.map((s) => s.id) : [filter.subjectId];
+
+  if (isUnfilteredGenerated) {
+    const genTotal = subjectsToScan.length * GENERATED_PER_SUBJECT;
+    const totalMatched = staticItems.length + genTotal;
+    const start = filter.page * filter.pageSize;
+    const end = Math.min(totalMatched, start + filter.pageSize);
+    const items: Question[] = [];
+
+    for (let g = start; g < end; g++) {
+      if (g < staticItems.length) {
+        items.push(staticItems[g]);
+      } else {
+        const genOffset = g - staticItems.length;
+        // Interleave subjects when viewing "all" so every page is diverse!
+        if (filter.subjectId === 'all') {
+          const sIdx = genOffset % subjectsToScan.length;
+          const localIdx = Math.floor(genOffset / subjectsToScan.length);
+          items.push(generateQuestionAt(subjectsToScan[sIdx], localIdx));
+        } else {
+          items.push(generateQuestionAt(subjectsToScan[0], genOffset));
+        }
+      }
+    }
+    return { items, totalMatched, totalInBank: getTotalBankSize(customQuestions) };
+  }
+
+  // Status = favorites / wrong / correct: we only need to check IDs in answeredMap or favorites!
+  if (filter.status === 'wrong' || filter.status === 'correct' || filter.status === 'favorites') {
+    const idPool =
+      filter.status === 'favorites'
+        ? favorites
+        : Object.entries(answeredMap)
+            .filter(([, v]) => (filter.status === 'correct' ? v.isCorrect : !v.isCorrect))
+            .map(([k]) => k);
+    const allFound: Question[] = [];
+    for (const qid of idPool) {
+      const q = getQuestionById(qid, customQuestions);
+      if (q && matches(q)) allFound.push(q);
+    }
+    const start = filter.page * filter.pageSize;
+    return {
+      items: allFound.slice(start, start + filter.pageSize),
+      totalMatched: allFound.length,
+      totalInBank: getTotalBankSize(customQuestions),
+    };
+  }
+
+  // Filtered scan across generated questions (fast: scanning up to 1,200–12,000 lightweight objects takes ~15–40ms)
+  const collected: Question[] = [...staticItems];
+  if (filter.source === 'all' || filter.source === 'gerada') {
+    const maxScanPerSubj = searchLower ? 400 : GENERATED_PER_SUBJECT;
+    for (let localIdx = 0; localIdx < maxScanPerSubj; localIdx++) {
+      for (const sId of subjectsToScan) {
+        const q = generateQuestionAt(sId, localIdx);
+        if (matches(q)) collected.push(q);
+      }
+    }
+  }
+
+  const start = filter.page * filter.pageSize;
+  return {
+    items: collected.slice(start, start + filter.pageSize),
+    totalMatched: collected.length,
+    totalInBank: getTotalBankSize(customQuestions),
+  };
+}
+
+export function buildSimuladoQuestions(
+  mode: 'completo_80' | 'meio_40' | 'rapido_20' | 'materia',
+  customQuestions: Question[],
+  focusSubject?: SubjectId
+): Question[] {
+  const seed = Date.now() % 100000;
+  const rng = mulberry32(seed);
+  const result: Question[] = [];
+
+  if (mode === 'materia' && focusSubject) {
+    const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject);
+    const custom = customQuestions.filter((q) => q.subjectId === focusSubject);
+    result.push(...custom.slice(0, 3), ...curated.slice(0, 5));
+    const usedIds = new Set(result.map((q) => q.id));
+    while (result.length < 20) {
+      const q = generateQuestionAt(focusSubject, intRange(rng, 0, GENERATED_PER_SUBJECT - 1));
+      if (!usedIds.has(q.id)) {
+        usedIds.add(q.id);
+        result.push(q);
+      }
+    }
+    return result;
+  }
+
+  const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
+  for (const subj of SUBJECTS) {
+    const count = Math.max(1, Math.round(subj.examQuestions / divisor));
+    const curated = CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id);
+    const usedIds = new Set<string>();
+    let added = 0;
+
+    // Include up to 2 curated questions per subject
+    for (const cq of curated) {
+      if (added >= Math.min(2, count)) break;
+      result.push(cq);
+      usedIds.add(cq.id);
+      added++;
+    }
+
+    while (added < count) {
+      const q = generateQuestionAt(subj.id, intRange(rng, 0, GENERATED_PER_SUBJECT - 1));
+      if (!usedIds.has(q.id)) {
+        usedIds.add(q.id);
+        result.push(q);
+        added++;
+      }
+    }
+  }
+  return result;
+}
+
+export function getSubjectQuestionCounts(customQuestions: Question[]): Record<SubjectId, number> {
+  const counts = {} as Record<SubjectId, number>;
+  for (const s of SUBJECTS) {
+    counts[s.id] =
+      GENERATED_PER_SUBJECT +
+      CURATED_QUESTIONS.filter((q) => q.subjectId === s.id).length +
+      customQuestions.filter((q) => q.subjectId === s.id).length;
+  }
+  return counts;
+}
+
+export function getSubjectLabel(subjectId: SubjectId): string {
+  return SUBJECT_MAP[subjectId]?.name ?? subjectId;
+}

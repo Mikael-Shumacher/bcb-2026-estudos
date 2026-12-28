@@ -1,0 +1,415 @@
+import React, { useEffect, useState } from 'react';
+import { Award, CheckCircle2, Clock, Flag, Play, RotateCcw, XCircle } from 'lucide-react';
+import { Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
+import { EXAM_METADATA, SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { buildSimuladoQuestions } from '../data/questionEngine';
+
+interface SimuladosViewProps {
+  state: UserStudyState;
+  onFinishSimulado: (record: SimuladoRecord, answers: { question: Question; selectedIndex: number }[]) => void;
+}
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
+
+export const SimuladosView: React.FC<SimuladosViewProps> = ({ state, onFinishSimulado }) => {
+  const [activeQuestions, setActiveQuestions] = useState<Question[] | null>(null);
+  const [simMode, setSimMode] = useState<SimuladoRecord['mode']>('completo_80');
+  const [simTitle, setSimTitle] = useState('');
+  const [focusSubject, setFocusSubject] = useState<SubjectId>('direito');
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [selections, setSelections] = useState<Record<string, number>>({});
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
+
+  useEffect(() => {
+    if (!activeQuestions || finishedResult) return;
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [activeQuestions, finishedResult]);
+
+  const startSimulado = (mode: SimuladoRecord['mode']) => {
+    const qs = buildSimuladoQuestions(mode, state.customQuestions, mode === 'materia' ? focusSubject : undefined);
+    const title =
+      mode === 'completo_80'
+        ? 'Simulado Oficial BCB 2026 (80 Questões)'
+        : mode === 'meio_40'
+          ? 'Meio Simulado BCB 2026 (40 Questões)'
+          : mode === 'rapido_20'
+            ? 'Simulado Rápido Geral (20 Questões)'
+            : `Simulado Focado — ${SUBJECT_MAP[focusSubject].shortName}`;
+    setSimMode(mode);
+    setSimTitle(title);
+    setActiveQuestions(qs);
+    setCurrentIdx(0);
+    setSelections({});
+    setElapsedSec(0);
+    setFinishedResult(null);
+  };
+
+  const handleFinish = () => {
+    if (!activeQuestions) return;
+    let geraisCorrect = 0;
+    let geraisTotal = 0;
+    let espCorrect = 0;
+    let espTotal = 0;
+    let score = 0;
+    let maxScore = 0;
+    const bySubject: SimuladoRecord['bySubject'] = {};
+    const answerPairs: { question: Question; selectedIndex: number }[] = [];
+
+    for (const q of activeQuestions) {
+      const subj = SUBJECT_MAP[q.subjectId];
+      const sel = selections[q.id];
+      const ok = sel === q.correctIndex;
+      maxScore += subj.weight;
+      if (!bySubject[q.subjectId]) bySubject[q.subjectId] = { correct: 0, total: 0 };
+      bySubject[q.subjectId]!.total += 1;
+
+      if (subj.module === 'gerais') {
+        geraisTotal += 1;
+        if (ok) {
+          geraisCorrect += 1;
+          score += subj.weight;
+        }
+      } else {
+        espTotal += 1;
+        if (ok) {
+          espCorrect += 1;
+          score += subj.weight;
+        }
+      }
+      if (ok) bySubject[q.subjectId]!.correct += 1;
+      if (sel !== undefined) answerPairs.push({ question: q, selectedIndex: sel });
+    }
+
+    // Regra de corte do Edital 02/2026 (Item 10.11): >= 50% Gerais (15/30) E >= 50% Específicos (25/50)
+    const passedGerais = geraisTotal === 0 || geraisCorrect >= Math.ceil(geraisTotal * 0.5);
+    const passedEsp = espTotal === 0 || espCorrect >= Math.ceil(espTotal * 0.5);
+
+    const record: SimuladoRecord = {
+      id: `SIM-${Date.now()}`,
+      title: simTitle,
+      mode: simMode,
+      createdAt: Date.now(),
+      durationSec: elapsedSec,
+      totalQuestions: activeQuestions.length,
+      geraisCorrect,
+      geraisTotal,
+      especificosCorrect: espCorrect,
+      especificosTotal: espTotal,
+      score: Math.round(score * 100) / 100,
+      maxScore: Math.round(maxScore * 100) / 100,
+      passedCutoff: passedGerais && passedEsp,
+      bySubject,
+    };
+
+    setFinishedResult(record);
+    onFinishSimulado(record, answerPairs);
+  };
+
+  const formatDuration = (sec: number) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  // Tela inicial de seleção de simulado
+  if (!activeQuestions) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="card">
+          <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Award size={20} color="var(--brand)" /> Simulados Oficiais — Padrão Edital BCB nº 02/2026
+          </h1>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>
+            Reproduz fielmente a distribuição oficial: <strong>30 questões de Conhecimentos Gerais (peso 1,0 • corte mín. 15)</strong>{' '}
+            + <strong>50 questões de Conhecimentos Específicos (peso 1,2 • corte mín. 25)</strong> = <strong>90 pontos</strong>.
+            Funciona 100% offline e salva cada resultado no seu histórico sincronizado.
+          </p>
+        </div>
+
+        <div className="grid-2">
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--brand)' }}>Padrão Completo do Edital</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Prova Completa BCB 2026 (80 Questões)</h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              10 Português, 6 RLM, 10 Tecnologia, 4 Cidadania, 10 Direito, 8 Gestão Pública, 8 Gestão de Pessoas,
+              8 Logística/Patrimônio, 8 Orçamentária/Financeira e 8 Segurança Institucional.
+            </p>
+            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('completo_80')}>
+              <Play size={16} /> Iniciar Simulado Completo (80q)
+            </button>
+          </div>
+
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="tag" style={{ alignSelf: 'flex-start' }}>Treino Intermediário</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Meio Simulado Proporcional (40 Questões)</h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              Metade proporcional das 10 matérias com os pesos exatos (1,0 e 1,2) — ideal para treinar ritmo em ~2 horas.
+            </p>
+            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('meio_40')}>
+              <Play size={16} /> Iniciar Meio Simulado (40q)
+            </button>
+          </div>
+
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="tag" style={{ alignSelf: 'flex-start' }}>Sprint Diário</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Rápido Multidisciplinar (20 Questões)</h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              Bateria expressa cobrindo todas as 10 matérias do edital para revisão rápida no celular ou no intervalo.
+            </p>
+            <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('rapido_20')}>
+              <Play size={16} /> Iniciar Sprint (20q)
+            </button>
+          </div>
+
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="tag" style={{ alignSelf: 'flex-start' }}>Ataque a Pontos Fracos</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Focado por Disciplina (20 Questões)</h2>
+            <select
+              className="select"
+              value={focusSubject}
+              onChange={(e) => setFocusSubject(e.target.value as SubjectId)}
+              aria-label="Escolher disciplina do simulado focado"
+            >
+              {SUBJECTS.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+            <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('materia')}>
+              <Play size={16} /> Iniciar Simulado da Matéria (20q)
+            </button>
+          </div>
+        </div>
+
+        {state.simulados.length > 0 && (
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Seus Simulados Anteriores ({state.simulados.length})</h2>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {state.simulados.slice(0, 10).map((s) => (
+                <div
+                  key={s.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{s.title}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                      {new Date(s.createdAt).toLocaleString('pt-BR')} • Duração: {formatDuration(s.durationSec)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <strong className="tabular">{s.score.toFixed(1)} / {s.maxScore.toFixed(1)} pts</strong>
+                    <span
+                      className="tag"
+                      style={{
+                        color: s.passedCutoff ? 'var(--success)' : 'var(--danger)',
+                        background: s.passedCutoff
+                          ? 'color-mix(in srgb, var(--success) 12%, transparent)'
+                          : 'color-mix(in srgb, var(--danger) 12%, transparent)',
+                      }}
+                    >
+                      {s.passedCutoff ? 'Aprovado no Corte' : 'Abaixo do Corte'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Resultado pós-simulado com gabarito comentado
+  if (finishedResult) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card hero-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+            <div>
+              <span className="tag" style={{ background: 'rgb(255 255 255 / 0.16)', color: '#fff' }}>
+                Resultado Salvo na Conta
+              </span>
+              <h1 style={{ margin: '8px 0 4px', fontSize: '1.4rem' }}>{finishedResult.title}</h1>
+              <div className="muted-on-hero" style={{ fontSize: '0.9rem' }}>
+                Tempo total: {formatDuration(finishedResult.durationSec)} •{' '}
+                Gerais: {finishedResult.geraisCorrect}/{finishedResult.geraisTotal} •{' '}
+                Específicos: {finishedResult.especificosCorrect}/{finishedResult.especificosTotal}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div className="stat-value tabular" style={{ color: '#f7d16c' }}>
+                {finishedResult.score.toFixed(1)} / {finishedResult.maxScore.toFixed(1)} pts
+              </div>
+              <div style={{ fontWeight: 700, marginTop: 4, color: finishedResult.passedCutoff ? '#6ee7b7' : '#fca5a5' }}>
+                {finishedResult.passedCutoff ? 'APROVADO NO CRITÉRIO DE CORTE DO EDITAL' : 'ABAIXO DO MÍNIMO ELIMINATÓRIO'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
+            <button type="button" className="btn" style={{ background: '#fff', color: '#071b2e' }} onClick={() => setActiveQuestions(null)}>
+              <RotateCcw size={15} /> Voltar aos Simulados
+            </button>
+          </div>
+        </div>
+
+        <div className="card">
+          <h2 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>Revisão Comentada do Simulado</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {activeQuestions.map((q, idx) => {
+              const sel = selections[q.id];
+              const ok = sel === q.correctIndex;
+              return (
+                <div key={q.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <span className="tag">
+                      #{idx + 1} • {SUBJECT_MAP[q.subjectId].shortName} • {q.id}
+                    </span>
+                    {ok ? (
+                      <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <CheckCircle2 size={15} /> Correta ({LETTERS[q.correctIndex]})
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--danger)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <XCircle size={15} /> Marcada: {sel !== undefined ? LETTERS[sel] : 'Branco'} • Gabarito: {LETTERS[q.correctIndex]}
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ margin: '0 0 8px', fontSize: '0.92rem', fontWeight: 500 }}>{q.statement}</p>
+                  <div className="explanation-box" style={{ marginTop: 6 }}>
+                    <strong>Comentário:</strong> {q.explanation}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Execução ativa do simulado
+  const q = activeQuestions[currentIdx];
+  const subj = SUBJECT_MAP[q.subjectId];
+  const answeredCount = Object.keys(selections).length;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <div style={{ fontWeight: 800 }}>{simTitle}</div>
+          <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            Questão {currentIdx + 1} de {activeQuestions.length} • Respondidas: {answeredCount}/{activeQuestions.length}
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="pill tabular">
+            <Clock size={14} /> {formatDuration(elapsedSec)}
+            {simMode === 'completo_80' && ` / 05:30:00`}
+          </span>
+          <button type="button" className="btn btn-success btn-sm" onClick={handleFinish}>
+            <Flag size={14} /> Finalizar e Corrigir
+          </button>
+        </div>
+      </div>
+
+      {/* Mapa rápido das questões */}
+      <div className="card" style={{ padding: '12px 14px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {activeQuestions.map((item, idx) => {
+            const isAns = selections[item.id] !== undefined;
+            const isCur = idx === currentIdx;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="btn btn-sm tabular"
+                style={{
+                  minWidth: 34,
+                  padding: '4px 6px',
+                  background: isCur
+                    ? 'var(--brand)'
+                    : isAns
+                      ? 'color-mix(in srgb, var(--success) 18%, transparent)'
+                      : 'var(--surface)',
+                  color: isCur ? 'var(--brand-contrast)' : 'var(--text)',
+                  borderColor: isCur ? 'var(--brand)' : isAns ? 'var(--success)' : 'var(--border)',
+                }}
+                onClick={() => setCurrentIdx(idx)}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Questão atual */}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <span className="tag" style={{ background: `color-mix(in srgb, ${subj.color} 15%, transparent)`, color: subj.color }}>
+            {subj.name} (peso {subj.weight.toFixed(1)})
+          </span>
+          <span className="tag">{q.topicTitle}</span>
+        </div>
+
+        <p style={{ margin: 0, fontSize: '1rem', fontWeight: 500, lineHeight: 1.6 }}>
+          <strong>{currentIdx + 1}.</strong> {q.statement}
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {q.options.map((opt, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className={`option-btn ${selections[q.id] === idx ? 'selected' : ''}`}
+              onClick={() => setSelections((prev) => ({ ...prev, [q.id]: idx }))}
+            >
+              <span className="option-letter">{LETTERS[idx]}</span>
+              <span>{opt}</span>
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+          <button
+            type="button"
+            className="btn"
+            disabled={currentIdx === 0}
+            onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+          >
+            Anterior
+          </button>
+          {currentIdx + 1 < activeQuestions.length ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setCurrentIdx((i) => Math.min(activeQuestions.length - 1, i + 1))}
+            >
+              Próxima Questão
+            </button>
+          ) : (
+            <button type="button" className="btn btn-success" onClick={handleFinish}>
+              <Flag size={15} /> Encerrar e Ver Resultado
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div style={{ fontSize: '0.78rem', color: 'var(--muted)', textAlign: 'center' }}>
+        Referência oficial do Edital {EXAM_METADATA.edital}: duração de 5h30 (8h às 13h30) incluindo Prova Objetiva + Discursiva.
+      </div>
+    </div>
+  );
+};

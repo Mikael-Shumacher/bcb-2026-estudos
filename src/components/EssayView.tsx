@@ -1,0 +1,244 @@
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, FileEdit, Save, Trash2 } from 'lucide-react';
+import { EssayDraft, UserStudyState } from '../types';
+import { ESSAY_PROMPTS } from '../data/syllabus';
+
+interface EssayViewProps {
+  state: UserStudyState;
+  onSaveEssay: (draft: EssayDraft) => void;
+  onDeleteEssay: (id: string) => void;
+}
+
+export const EssayView: React.FC<EssayViewProps> = ({
+  state,
+  onSaveEssay,
+  onDeleteEssay,
+}) => {
+  const [selectedPromptId, setSelectedPromptId] = useState(ESSAY_PROMPTS[0].id);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [abordagem, setAbordagem] = useState(17);
+  const [progressao, setProgressao] = useState(17);
+  const [vocabulario, setVocabulario] = useState(5.4);
+  const [normaCulta, setNormaCulta] = useState(9.6);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const prompt = ESSAY_PROMPTS.find((p) => p.id === selectedPromptId) ?? ESSAY_PROMPTS[0];
+
+  const stats = useMemo(() => {
+    const trimmed = text.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    // Estimativa realista de linhas manuscritas (~11 palavras por linha ou quebras explícitas)
+    const explicitLines = trimmed ? trimmed.split(/\r?\n/).length : 0;
+    const estHandwrittenLines = trimmed ? Math.max(explicitLines, Math.ceil(words / 11)) : 0;
+    const totalScore = Math.round((abordagem + progressao + vocabulario + normaCulta) * 10) / 10;
+    return { words, estHandwrittenLines, totalScore };
+  }, [text, abordagem, progressao, vocabulario, normaCulta]);
+
+  const handleSave = () => {
+    if (!text.trim()) return;
+    const draft: EssayDraft = {
+      id: editingId || `ESS-${Date.now()}`,
+      promptId: prompt.id,
+      promptTitle: prompt.title,
+      text,
+      lineCount: stats.estHandwrittenLines,
+      scores: { abordagem, progressao, vocabulario, normaCulta },
+      totalScore: stats.totalScore,
+      updatedAt: Date.now(),
+    };
+    onSaveEssay(draft);
+    setEditingId(draft.id);
+    setSavedNotice('Redação salva offline e pronta para sincronizar na sua conta GitHub!');
+    window.setTimeout(() => setSavedNotice(null), 3500);
+  };
+
+  const handleLoadDraft = (d: EssayDraft) => {
+    setEditingId(d.id);
+    setSelectedPromptId(d.promptId);
+    setText(d.text);
+    setAbordagem(d.scores.abordagem);
+    setProgressao(d.scores.progressao);
+    setVocabulario(d.scores.vocabulario);
+    setNormaCulta(d.scores.normaCulta);
+  };
+
+  const handleNew = () => {
+    setEditingId(null);
+    setText('');
+  };
+
+  const lineStatus =
+    stats.estHandwrittenLines === 0
+      ? 'Escreva entre 20 e 30 linhas'
+      : stats.estHandwrittenLines < 20
+        ? `Abaixo do mínimo (${stats.estHandwrittenLines}/20 linhas)`
+        : stats.estHandwrittenLines > 30
+          ? `Acima do limite (${stats.estHandwrittenLines}/30 linhas)`
+          : `Faixa ideal do Edital (${stats.estHandwrittenLines} linhas)`;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="card">
+        <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <FileEdit size={20} color="var(--brand)" /> Oficina de Redação — Prova Discursiva FGV (60 Pontos)
+        </h1>
+        <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+          Item 11 do Edital nº 02/2026: texto dissertativo-argumentativo de <strong>20 a 30 linhas</strong>, valendo{' '}
+          <strong>60 pontos</strong> (mínimo eliminatório de <strong>30 pontos</strong>).
+        </p>
+      </div>
+
+      <div className="grid-2" style={{ alignItems: 'start' }}>
+        {/* Editor */}
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <label style={{ display: 'grid', gap: 6, fontSize: '0.85rem', fontWeight: 700 }}>
+            Tema Proposto (Alinhado ao Anexo I do BCB 2026)
+            <select
+              className="select"
+              value={selectedPromptId}
+              onChange={(e) => setSelectedPromptId(e.target.value)}
+            >
+              {ESSAY_PROMPTS.map((p) => (
+                <option key={p.id} value={p.id}>{p.title}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="callout-box" style={{ fontSize: '0.85rem' }}>
+            <strong>Proposta:</strong> {prompt.context}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '0.82rem' }}>
+            <span
+              className="tag"
+              style={{
+                color:
+                  stats.estHandwrittenLines >= 20 && stats.estHandwrittenLines <= 30
+                    ? 'var(--success)'
+                    : stats.estHandwrittenLines > 30
+                      ? 'var(--danger)'
+                      : 'var(--warning)',
+              }}
+            >
+              {lineStatus}
+            </span>
+            <span className="tag tabular">{stats.words} palavras</span>
+          </div>
+
+          <textarea
+            className="textarea"
+            rows={15}
+            style={{ lineHeight: 1.7, fontSize: '0.94rem' }}
+            placeholder="Redija aqui sua dissertação argumentativa (Introdução, Desenvolvimento 1, Desenvolvimento 2 e Conclusão)..."
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" onClick={handleSave} disabled={!text.trim()}>
+              <Save size={15} /> Salvar Redação na Conta
+            </button>
+            <button type="button" className="btn" onClick={handleNew}>
+              Nova Redação
+            </button>
+          </div>
+          {savedNotice && (
+            <div style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={15} /> {savedNotice}
+            </div>
+          )}
+        </div>
+
+        {/* Grade Oficial FGV + Histórico */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Grade Oficial FGV (Item 11.6)</h2>
+              <span
+                className="tag tabular"
+                style={{
+                  fontSize: '0.9rem',
+                  color: stats.totalScore >= 30 ? 'var(--success)' : 'var(--danger)',
+                }}
+              >
+                {stats.totalScore.toFixed(1)} / 60 pts ({stats.totalScore >= 30 ? 'Aprovado' : 'Eliminado < 30'})
+              </span>
+            </div>
+
+            <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <span>Parte 1A — Abordagem do Tema (0 a 21 pts): <strong>{abordagem}</strong></span>
+              <input type="range" min={0} max={21} step={0.5} value={abordagem} onChange={(e) => setAbordagem(Number(e.target.value))} />
+            </label>
+
+            <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <span>Parte 1B — Progressão Textual / Coesão (0 a 21 pts): <strong>{progressao}</strong></span>
+              <input type="range" min={0} max={21} step={0.5} value={progressao} onChange={(e) => setProgressao(Number(e.target.value))} />
+            </label>
+
+            <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <span>Parte 2A — Seleção Vocabular (6 pts, -0,6/erro): <strong>{vocabulario.toFixed(1)}</strong></span>
+              <input type="range" min={0} max={6} step={0.6} value={vocabulario} onChange={(e) => setVocabulario(Number(e.target.value))} />
+            </label>
+
+            <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <span>Parte 2B — Norma Culta (12 pts, -1,2/erro): <strong>{normaCulta.toFixed(1)}</strong></span>
+              <input type="range" min={0} max={12} step={1.2} value={normaCulta} onChange={(e) => setNormaCulta(Number(e.target.value))} />
+            </label>
+          </div>
+
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Redações Salvas ({state.essays.length})</h2>
+            {state.essays.length === 0 ? (
+              <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
+                Nenhuma redação salva ainda. Escreva sua primeira discursiva e acompanhe sua evolução até a prova!
+              </div>
+            ) : (
+              state.essays.map((d) => (
+                <div
+                  key={d.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: 10,
+                    padding: '10px 12px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleLoadDraft(d)}
+                    style={{
+                      border: 0,
+                      background: 'transparent',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      flex: 1,
+                      padding: 0,
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{d.promptTitle}</div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                      {new Date(d.updatedAt).toLocaleDateString('pt-BR')} • {d.lineCount} linhas •{' '}
+                      <strong>{d.totalScore.toFixed(1)}/60 pts</strong>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() => onDeleteEssay(d.id)}
+                    aria-label="Excluir redação"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
