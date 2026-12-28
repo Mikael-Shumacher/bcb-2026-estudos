@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -15,6 +15,10 @@ import {
 import { DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
 import { SUBJECTS } from '../data/syllabus';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
+
+const ThreeHeroScene = lazy(() =>
+  import('./ThreeHeroScene').then((m) => ({ default: m.ThreeHeroScene }))
+);
 
 interface DashboardViewProps {
   state: UserStudyState;
@@ -107,33 +111,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ================= ABA 1: RESUMO DE HOJE (ZERO POLUIÇÃO) ================= */}
       {subTab === 'hoje' && (
         <div className="view-stack">
-          {/* Próximo Passo Inteligente */}
+          {/* Próximo Passo Inteligente + Cena 3D Institucional (Three.js) */}
           <section className="card hero-card">
-            <span className="tag hero-tag">Próximo Passo Recomendado</span>
-            <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
-            <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem' }}>
-              {analytics.nextRecommendedAction.subtitle}
-            </p>
-            <div className="btn-row" style={{ marginTop: 14 }}>
-              <button
-                type="button"
-                className="btn hero-cta"
-                onClick={() =>
-                  onNavigate(
-                    analytics.nextRecommendedAction.targetSection,
-                    analytics.nextRecommendedAction.subjectId
-                  )
-                }
-              >
-                Começar Agora <ArrowRight size={16} />
-              </button>
-              <button
-                type="button"
-                className="btn hero-ghost"
-                onClick={() => onNavigate('estudar')}
-              >
-                Livros &amp; Aulas
-              </button>
+            <Suspense fallback={null}>
+              <ThreeHeroScene />
+            </Suspense>
+            <div className="hero-content">
+              <span className="tag hero-tag">Próximo Passo • 3D</span>
+              <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
+              <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem', maxWidth: 560 }}>
+                {analytics.nextRecommendedAction.subtitle}
+              </p>
+              <div className="btn-row" style={{ marginTop: 14 }}>
+                <button
+                  type="button"
+                  className="btn hero-cta"
+                  onClick={() =>
+                    onNavigate(
+                      analytics.nextRecommendedAction.targetSection,
+                      analytics.nextRecommendedAction.subjectId
+                    )
+                  }
+                >
+                  Começar Agora <ArrowRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="btn hero-ghost"
+                  onClick={() => onNavigate('estudar')}
+                >
+                  Apostilas &amp; Lab 3D
+                </button>
+              </div>
             </div>
           </section>
 

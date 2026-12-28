@@ -34,9 +34,26 @@ export interface SubjectInfo {
   topics: SyllabusTopic[];
 }
 
+export interface StudyGlossaryItem {
+  term: string;
+  definition: string;
+  example?: string;
+}
+
+export interface StudyActivity {
+  id: string;
+  type: 'quiz' | 'caso_pratico';
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  feedback: string;
+}
+
 export interface StudyArticle {
   id: string;
   subjectId: SubjectId | 'redacao';
+  topicId?: string;
+  editalCode?: string;
   title: string;
   subtitle: string;
   readTimeMin: number;
@@ -46,7 +63,16 @@ export interface StudyArticle {
     body: string;
     keyPoints?: string[];
     callout?: string;
+    codeBlock?: string;
   }[];
+  glossary?: StudyGlossaryItem[];
+  concreteExample?: {
+    title: string;
+    scenario: string;
+    resolution: string;
+  };
+  fgvTrap?: string;
+  activities?: StudyActivity[];
 }
 
 export interface BookResource {

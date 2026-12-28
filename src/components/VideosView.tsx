@@ -62,10 +62,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
     });
   }, [allVideos, subjectFilter, onlyUnwatched, search, state.watchedVideos]);
 
-  const companionArticle = useMemo(
-    () => STUDY_ARTICLES.find((a) => a.subjectId === activeVideo.subjectId) ?? null,
+  const companionArticles = useMemo(
+    () => STUDY_ARTICLES.filter((a) => a.subjectId === activeVideo.subjectId),
     [activeVideo.subjectId]
   );
+  const [silentChapterIdx, setSilentChapterIdx] = useState(0);
+  const companionArticle = companionArticles[silentChapterIdx] ?? companionArticles[0] ?? null;
 
   const handleAddVideo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,6 +261,21 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   <BookOpen size={14} /> Abrir Apostila Completa
                 </button>
               </div>
+              {companionArticles.length > 1 && (
+                <select
+                  className="select"
+                  value={Math.min(silentChapterIdx, companionArticles.length - 1)}
+                  onChange={(e) => setSilentChapterIdx(Number(e.target.value))}
+                  aria-label="Escolher capítulo da apostila para leitura silenciosa"
+                >
+                  {companionArticles.map((art, i) => (
+                    <option key={art.id} value={i}>
+                      {art.editalCode ? `[${art.editalCode}] ` : ''}
+                      {art.title}
+                    </option>
+                  ))}
+                </select>
+              )}
               {companionArticle ? (
                 <>
                   <h3 style={{ margin: 0, fontSize: '1.06rem' }}>{companionArticle.title}</h3>
@@ -272,6 +289,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
                             <li key={ki} style={{ fontSize: '0.85rem' }}>{kp}</li>
                           ))}
                         </ul>
+                      )}
+                      {sec.codeBlock && (
+                        <pre className="code-block">
+                          <code>{sec.codeBlock}</code>
+                        </pre>
                       )}
                     </div>
                   ))}

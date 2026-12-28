@@ -383,14 +383,33 @@ dialog::backdrop {
 }
 
 .hero-card {
-  background: linear-gradient(135deg, #0b3b60 0%, #092642 62%, #0e3b55 100%);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0b3b60 0%, #071f36 62%, #0e3b55 100%);
   color: #f4f8fc;
   border: 1px solid rgb(255 255 255 / 0.14);
 }
 
-.hero-tag {
-  background: rgb(255 255 255 / 0.14);
+.three-hero-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(90deg, rgb(7 31 54 / 0.78) 0%, rgb(7 31 54 / 0.45) 65%, transparent 100%);
+  margin: calc(clamp(14px, 2vw, 20px) * -1);
+  padding: clamp(16px, 2.5vw, 24px);
+}
+
+.hero-card .hero-tag {
+  background: rgb(255 255 255 / 0.16);
   color: #f7d16c;
+  backdrop-filter: blur(6px);
 }
 
 .hero-title {
@@ -400,19 +419,28 @@ dialog::backdrop {
 }
 
 .muted-on-hero {
-  color: rgb(224 238 250 / 0.84);
+  color: rgb(224 238 250 / 0.9);
 }
 
-.hero-cta {
+.hero-card .hero-cta {
   background: #f7d16c;
   color: #071b2e;
   border-color: #f7d16c;
 }
 
-.hero-ghost {
-  background: rgb(255 255 255 / 0.12);
+.hero-card .hero-cta:hover {
+  background: #fbe092;
+}
+
+.hero-card .hero-ghost {
+  background: rgb(255 255 255 / 0.14);
   color: #ffffff;
-  border-color: rgb(255 255 255 / 0.25);
+  border-color: rgb(255 255 255 / 0.32);
+  backdrop-filter: blur(6px);
+}
+
+.hero-card .hero-ghost:hover {
+  background: rgb(255 255 255 / 0.24);
 }
 
 .countdown-pill {
@@ -990,6 +1018,167 @@ dialog::backdrop {
   line-height: 1.55;
 }
 
+/* Apostilas Detalhadas: Código SQL, Glossário, Exemplo Concreto, Pegadinha FGV e Atividades */
+.code-block {
+  margin: 4px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #0b1628;
+  color: #e2e8f0;
+  border: 1px solid rgb(148 163 184 / 0.25);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.glossary-card {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.glossary-term {
+  font-weight: 800;
+  font-size: 0.9em;
+  color: var(--brand);
+}
+
+.glossary-def {
+  font-size: 0.86em;
+  line-height: 1.55;
+}
+
+.glossary-ex {
+  font-size: 0.8em;
+  color: var(--muted);
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.concrete-example-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--success) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--success) 32%, transparent);
+  border-left: 4px solid var(--success);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.concrete-example-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  color: var(--success);
+  font-size: 0.96em;
+}
+
+.fgv-trap-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warning) 11%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  border-left: 4px solid var(--warning);
+  color: var(--text);
+}
+
+.activity-card {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Laboratório 3D Three.js */
+.three-lab-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.three-lab-stage-wrap {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #071526;
+}
+
+.three-lab-stage {
+  width: 100%;
+  height: clamp(270px, 42vw, 410px);
+  cursor: grab;
+  touch-action: none;
+}
+
+.three-lab-stage:active {
+  cursor: grabbing;
+}
+
+.three-lab-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: rgb(7 21 38 / 0.78);
+  border: 1px solid rgb(56 189 248 / 0.35);
+  pointer-events: none;
+}
+
+.three-lab-fallback {
+  padding: 28px 18px;
+  text-align: center;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+}
+
+.three-lab-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.legend-item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.legend-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
 .error-banner {
   padding: 10px 12px;
   border-radius: 10px;
@@ -1080,7 +1269,8 @@ dialog::backdrop {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .video-layout {
+  .video-layout,
+  .three-lab-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -1111,7 +1301,9 @@ dialog::backdrop {
 
   .grid-3,
   .grid-2,
-  .video-layout {
+  .video-layout,
+  .three-lab-layout,
+  .glossary-grid {
     grid-template-columns: 1fr;
     gap: 12px;
   }
@@ -1181,5 +1373,10 @@ dialog::backdrop {
 
   .question-toolbar .select {
     flex: 1 1 100%;
+  }
+
+  .tab-item {
+    padding: 8px 9px;
+    font-size: 0.8rem;
   }
 }
