@@ -81,9 +81,19 @@ export function createInitialStudyState(): UserStudyState {
     studySessions: [],
     dailyActivity: {},
     eventLog: [],
+    readVadeArticles: [],
+    favoriteVadeArticles: [],
     devices: { [dev.deviceId]: dev },
     dailyGoalQuestions: 25,
     dailyGoalMinutes: 90,
+    settings: {
+      fontSize: 'md',
+      onlyRealAndLawQuestions: false,
+      autoShowExplanation: true,
+      speechRate: 1.0,
+      enable3DEffects: true,
+      simuladoMinutesPerQuestion: 3,
+    },
   };
 }
 

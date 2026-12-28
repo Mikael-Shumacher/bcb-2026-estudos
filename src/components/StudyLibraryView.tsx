@@ -21,6 +21,7 @@ import {
   Sparkles,
   Star,
   Type,
+  Volume2,
   VolumeX,
 } from 'lucide-react';
 import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
@@ -45,6 +46,9 @@ interface StudyLibraryViewProps {
   onToggleBookChapter: (bookId: string, chapterIdx: number) => void;
   onAddCustomBook: (book: BookResource) => void;
   onToggleVadeHighlight?: (articleId: string, color: 'yellow' | 'green' | 'blue') => void;
+  onToggleReadVadeArticle?: (articleId: string) => void;
+  onToggleFavoriteVadeArticle?: (articleId: string) => void;
+  onLogStudyMinutes?: (minutes: number, subjectId?: SubjectId | 'geral') => void;
   onGoToQuestions: (subjectId: SubjectId) => void;
 }
 
@@ -62,12 +66,17 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   onToggleBookChapter,
   onAddCustomBook,
   onToggleVadeHighlight,
+  onToggleReadVadeArticle,
+  onToggleFavoriteVadeArticle,
+  onLogStudyMinutes,
   onGoToQuestions,
 }) => {
   const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'lab3d'>('apostilas');
   const [vadeLawId, setVadeLawId] = useState<string>(VADE_MECUM_LAWS[0].id);
   const [vadeQuery, setVadeQuery] = useState('');
   const [vadeOnlyHighYield, setVadeOnlyHighYield] = useState(false);
+  const [vadeOnlyFav, setVadeOnlyFav] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [localPdfs, setLocalPdfs] = useState<StoredPdfMeta[]>([]);
   const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
   const [activePdfName, setActivePdfName] = useState<string>('');
@@ -1100,20 +1109,46 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         </div>
       )}
 
-      {/* ABA 3: VADE MECUM INTERATIVO (LEI SECA + MARCA-TEXTO) */}
+      {/* ABA 3: VADE MECUM INTERATIVO (LEI SECA + ÁUDIO-AULA + MARCA-TEXTO) */}
       {tab === 'vademecum' && (() => {
         const currentLaw = VADE_MECUM_LAWS.find((l) => l.id === vadeLawId) ?? VADE_MECUM_LAWS[0];
         const q = vadeQuery.trim().toLowerCase();
+        const readSet = new Set(state.readVadeArticles ?? []);
+        const favSet = new Set(state.favoriteVadeArticles ?? []);
         const filteredArts = currentLaw.articles.filter((art) => {
           if (vadeOnlyHighYield && !art.highYield) return false;
+          if (vadeOnlyFav && !favSet.has(art.id)) return false;
           if (!q) return true;
           return `${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`.toLowerCase().includes(q);
         });
+        const readInLaw = currentLaw.articles.filter((a) => readSet.has(a.id)).length;
+        const readPct = currentLaw.articles.length ? Math.round((readInLaw / currentLaw.articles.length) * 100) : 0;
         const highlights = state.vadeHighlights ?? {};
         const hlBg: Record<'yellow' | 'green' | 'blue', string> = {
           yellow: 'rgba(250, 204, 21, 0.18)',
           green: 'rgba(34, 197, 94, 0.16)',
           blue: 'rgba(56, 189, 248, 0.18)',
+        };
+        const stopSpeech = () => {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+          setSpeakingId(null);
+        };
+        const speakText = (id: string, text: string) => {
+          if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+          if (speakingId === id) {
+            stopSpeech();
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'pt-BR';
+          utter.rate = state.settings?.speechRate ?? 1.0;
+          utter.onend = () => setSpeakingId(null);
+          utter.onerror = () => setSpeakingId(null);
+          setSpeakingId(id);
+          window.speechSynthesis.speak(utter);
         };
         return (
           <div className="view-stack">
@@ -1122,7 +1157,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 <select
                   className="select"
                   value={vadeLawId}
-                  onChange={(e) => setVadeLawId(e.target.value)}
+                  onChange={(e) => {
+                    stopSpeech();
+                    setVadeLawId(e.target.value);
+                  }}
                   aria-label="Selecionar lei do Vade Mecum"
                 >
                   {VADE_MECUM_LAWS.map((law) => (
@@ -1133,7 +1171,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 </select>
                 <input
                   className="input"
-                  placeholder="Buscar artigo ou palavra-chave (ex.: art. 37, posse, sigilo)..."
+                  placeholder="Buscar artigo ou palavra-chave (ex.: art. 37, posse, dolo, 5 anos)..."
                   value={vadeQuery}
                   onChange={(e) => setVadeQuery(e.target.value)}
                 />
@@ -1145,12 +1183,35 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   />
                   Só mais cobrados
                 </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={vadeOnlyFav}
+                    onChange={(e) => setVadeOnlyFav(e.target.checked)}
+                  />
+                  Favoritos ({favSet.size})
+                </label>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                  <strong>{currentLaw.title}</strong> • {filteredArts.length} artigo(s) • Grife e salve na sua conta.
+                  <strong>{currentLaw.title}</strong> • {filteredArts.length} artigo(s) •{' '}
+                  <strong style={{ color: 'var(--success)' }}>{readInLaw}/{currentLaw.articles.length} lidos ({readPct}%)</strong>
                 </div>
                 <div className="btn-row">
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${speakingId === `law-${currentLaw.id}` ? 'btn-danger' : 'btn-outline'}`}
+                    onClick={() =>
+                      speakText(
+                        `law-${currentLaw.id}`,
+                        `${currentLaw.title}. ` +
+                          filteredArts.map((a) => `${a.number}, ${a.title}. ${a.text}`).join(' ')
+                      )
+                    }
+                  >
+                    {speakingId === `law-${currentLaw.id}` ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                    {speakingId === `law-${currentLaw.id}` ? 'Parar Áudio' : `Ouvir Lei (${state.settings?.speechRate ?? 1}x)`}
+                  </button>
                   <a href={currentLaw.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
                     <ExternalLink size={13} /> PDF / Texto Oficial
                   </a>
@@ -1162,6 +1223,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     Treinar Questões desta Lei
                   </button>
                 </div>
+              </div>
+              <div className="progress-track" style={{ height: 6 }}>
+                <div className="progress-fill" style={{ width: `${readPct}%`, background: 'var(--success)' }} />
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
                 <span style={{ fontSize: '0.76rem', color: 'var(--muted)', alignSelf: 'center' }}>PDFs Oficiais (Senado/Planalto):</span>
@@ -1175,6 +1239,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
             {filteredArts.map((art) => {
               const hl = highlights[art.id];
+              const isRead = readSet.has(art.id);
+              const isFav = favSet.has(art.id);
+              const isSpeaking = speakingId === art.id;
               return (
                 <article
                   key={art.id}
@@ -1183,7 +1250,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     display: 'grid',
                     gap: 8,
                     background: hl ? hlBg[hl] : undefined,
-                    borderLeft: art.highYield ? '4px solid var(--brand)' : undefined,
+                    borderLeft: isRead ? '4px solid var(--success)' : art.highYield ? '4px solid var(--brand)' : undefined,
                   }}
                 >
                   <div className="header-top-row">
@@ -1191,27 +1258,66 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                       <span className="tag" style={{ color: 'var(--brand)' }}>{art.number}</span>
                       <strong>{art.title}</strong>
                       {art.highYield && <span className="tag" style={{ color: 'var(--accent)' }}>★ Mais Cobrado</span>}
+                      {isRead && <span className="tag" style={{ color: 'var(--success)' }}>✓ Estudado</span>}
                     </div>
-                    {onToggleVadeHighlight && (
-                      <div className="btn-row">
-                        {(['yellow', 'green', 'blue'] as const).map((c) => (
-                          <button
-                            key={c}
-                            type="button"
-                            className={`btn btn-sm ${hl === c ? 'btn-primary' : ''}`}
-                            onClick={() => onToggleVadeHighlight(art.id, c)}
-                            title={`Grifar em ${c === 'yellow' ? 'Amarelo' : c === 'green' ? 'Verde' : 'Azul'}`}
-                          >
-                            {c === 'yellow' ? '🟡' : c === 'green' ? '🟢' : '🔵'}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${isSpeaking ? 'btn-danger' : ''}`}
+                        onClick={() => speakText(art.id, `${art.number}, ${art.title}. ${art.text}`)}
+                        title="Ouvir artigo em áudio-aula offline"
+                      >
+                        {isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                        {isSpeaking ? 'Parar' : 'Ouvir'}
+                      </button>
+                      {onToggleReadVadeArticle && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${isRead ? 'btn-primary' : ''}`}
+                          onClick={() => onToggleReadVadeArticle(art.id)}
+                          title="Marcar artigo como estudado"
+                        >
+                          <CheckCircle2 size={13} /> {isRead ? 'Lido' : 'Marcar Lido'}
+                        </button>
+                      )}
+                      {onToggleFavoriteVadeArticle && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${isFav ? 'btn-primary' : ''}`}
+                          onClick={() => onToggleFavoriteVadeArticle(art.id)}
+                          title="Favoritar artigo"
+                        >
+                          <Star size={13} />
+                        </button>
+                      )}
+                      {onToggleVadeHighlight && (
+                        <>
+                          {(['yellow', 'green', 'blue'] as const).map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              className={`btn btn-sm ${hl === c ? 'btn-primary' : ''}`}
+                              onClick={() => onToggleVadeHighlight(art.id, c)}
+                              title={`Grifar em ${c === 'yellow' ? 'Amarelo' : c === 'green' ? 'Verde' : 'Azul'}`}
+                            >
+                              {c === 'yellow' ? '🟡' : c === 'green' ? '🟢' : '🔵'}
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <p style={{ margin: 0, lineHeight: 1.65, fontSize: '0.92rem' }}>{art.text}</p>
+                  <p style={{ margin: 0, lineHeight: 1.65, fontSize: '0.94rem' }}>{art.text}</p>
                   {art.examTip && (
-                    <div className="callout-box" style={{ fontSize: '0.82rem' }}>
-                      <strong>Dica de Prova:</strong> {art.examTip}
+                    <div className="callout-box" style={{ fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span><strong>Dica / Pegadinha de Banca:</strong> {art.examTip}</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => onGoToQuestions(currentLaw.subjectId)}
+                      >
+                        Treinar Questão
+                      </button>
                     </div>
                   )}
                 </article>
@@ -1324,7 +1430,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </div>
           }
         >
-          <ThreeVisualLab />
+          <ThreeVisualLab
+            state={state}
+            contestConfig={contestConfig}
+            onGoToQuestions={onGoToQuestions}
+            onLogStudyMinutes={onLogStudyMinutes}
+          />
         </Suspense>
       )}
     </div>

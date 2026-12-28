@@ -16,6 +16,7 @@ import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '
 import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage } from '../data/questionEngine';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
+import { EnemDisciplineFilter, fetchEnemPublicQuestions } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
 
 interface QuestionsViewProps {
@@ -52,19 +53,28 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [revealed, setRevealed] = useState(false);
   const [questionSec, setQuestionSec] = useState(0);
 
-  // Modal de importação / criação / gerador por lei
+  const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
+  // Modal de importação / criação / gerador por lei / API Pública
   const importDialogRef = useRef<HTMLDialogElement>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [importTab, setImportTab] = useState<'create' | 'law' | 'bulk'>('law');
+  const [importTab, setImportTab] = useState<'law' | 'api' | 'create' | 'bulk'>('law');
   const [bulkText, setBulkText] = useState('');
   const [lawTitleInput, setLawTitleInput] = useState('Lei Estadual nº 6.107/1994 (MA)');
   const [lawRawText, setLawRawText] = useState('');
+  const [enemYear, setEnemYear] = useState<number>(2023);
+  const [enemDiscipline, setEnemDiscipline] = useState<EnemDisciplineFilter>('linguagens');
+  const [enemLimit, setEnemLimit] = useState<number>(15);
+  const [enemLoading, setEnemLoading] = useState(false);
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [newStmt, setNewStmt] = useState('');
   const [newOpts, setNewOpts] = useState<[string, string, string, string, string]>(['', '', '', '', '']);
   const [newCorrect, setNewCorrect] = useState(0);
   const [newExp, setNewExp] = useState('');
+
+  useEffect(() => {
+    setOnlyRealAndLaw(Boolean(state.settings?.onlyRealAndLawQuestions));
+  }, [state.settings?.onlyRealAndLawQuestions]);
 
   useEffect(() => {
     setSubjectId(initialSubject);
@@ -99,13 +109,24 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const queryRes = useMemo(
     () =>
       queryQuestionPage(
-        { subjectId, topicId, difficulty, source, status, banca: bancaFilter, search, page: cursor, pageSize: 1 },
+        {
+          subjectId,
+          topicId,
+          difficulty,
+          source,
+          status,
+          banca: bancaFilter,
+          onlyRealAndLaw,
+          search,
+          page: cursor,
+          pageSize: 1,
+        },
         state.answers,
         state.favorites,
         state.customQuestions,
         contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, bancaFilter, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [subjectId, topicId, difficulty, source, status, bancaFilter, onlyRealAndLaw, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   const currentQuestion = queryRes.items[0] ?? null;
@@ -318,6 +339,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <option value="IBFC">IBFC (IBGE)</option>
                 <option value="EJEF">EJEF / TJ-MG (Técnico Judiciário)</option>
                 <option value="Consulplan">Consulplan (Provas Gerais / História)</option>
+                <option value="INEP">INEP / ENEM (API Pública)</option>
                 <option value="Vade Mecum">Lei Seca • Vade Mecum</option>
               </select>
 
@@ -335,6 +357,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   }}
                 />
               </div>
+
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={onlyRealAndLaw}
+                  onChange={(e) => {
+                    setOnlyRealAndLaw(e.target.checked);
+                    setCursor(0);
+                  }}
+                />
+                Somente Provas Reais + Lei Seca
+              </label>
             </div>
 
             {activeFilterCount > 0 && (
@@ -525,6 +559,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'law'} onClick={() => setImportTab('law')}>
               Gerar da Lei (Vade Mecum)
             </button>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'api'} onClick={() => setImportTab('api')}>
+              API Pública (ENEM Real)
+            </button>
             <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} onClick={() => setImportTab('create')}>
               Criar Questão
             </button>
@@ -533,7 +570,76 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
           </div>
 
-          {importTab === 'law' ? (
+          {importTab === 'api' ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                Conecte-se gratuitamente à API pública oficial do ENEM (<code>api.enem.dev</code>) para baixar questões reais de provas anteriores (Português, Matemática/RLM e Humanas) e salvá-las offline no seu banco:
+              </div>
+              <div className="grid-3" style={{ gap: 10 }}>
+                <div>
+                  <label className="field-label">Ano da Prova</label>
+                  <select className="select" value={enemYear} onChange={(e) => setEnemYear(Number(e.target.value))}>
+                    {[2023, 2022, 2021, 2020, 2019, 2018].map((y) => (
+                      <option key={y} value={y}>ENEM {y}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Área / Disciplina</label>
+                  <select
+                    className="select"
+                    value={enemDiscipline}
+                    onChange={(e) => setEnemDiscipline(e.target.value as EnemDisciplineFilter)}
+                  >
+                    <option value="linguagens">Linguagens / Português</option>
+                    <option value="matematica">Matemática / RLM</option>
+                    <option value="ciencias-humanas">Ciências Humanas (Hist./Geo.)</option>
+                    <option value="all">Todas as Áreas</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Quantidade</label>
+                  <select className="select" value={enemLimit} onChange={(e) => setEnemLimit(Number(e.target.value))}>
+                    <option value={10}>10 questões</option>
+                    <option value={15}>15 questões</option>
+                    <option value={25}>25 questões</option>
+                  </select>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={enemLoading}
+                onClick={async () => {
+                  setEnemLoading(true);
+                  setImportFeedback(null);
+                  try {
+                    const existingIds = new Set(state.customQuestions.map((q) => q.id));
+                    const offset = enemDiscipline === 'ciencias-humanas' ? 45 : enemDiscipline === 'matematica' ? 135 : 0;
+                    const fetched = await fetchEnemPublicQuestions({
+                      year: enemYear,
+                      discipline: enemDiscipline,
+                      limit: enemLimit,
+                      offset,
+                    });
+                    const fresh = fetched.filter((q) => !existingIds.has(q.id));
+                    if (fresh.length === 0) {
+                      setImportFeedback('Nenhuma questão nova encontrada (ou todas deste bloco já foram importadas).');
+                    } else {
+                      onAddCustomQuestions(fresh);
+                      setImportFeedback(`${fresh.length} questão(ões) real(is) do ENEM ${enemYear} importada(s) e salva(s) offline!`);
+                    }
+                  } catch (err) {
+                    setImportFeedback(`Erro ao consultar API pública: ${err instanceof Error ? err.message : 'verifique sua conexão'}`);
+                  } finally {
+                    setEnemLoading(false);
+                  }
+                }}
+              >
+                <Upload size={15} /> {enemLoading ? 'Buscando da API ENEM...' : `Baixar Questões Reais (ENEM ${enemYear})`}
+              </button>
+            </div>
+          ) : importTab === 'law' ? (
             <div style={{ display: 'grid', gap: 10 }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
                 Cole artigos de qualquer lei ou trecho de PDF do Vade Mecum (ex.: <code>Art. 17. A posse ocorrerá...</code>) e gere questões inéditas e únicas automaticamente:

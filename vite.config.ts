@@ -12,6 +12,18 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ['three'],
+          'data-guides': [
+            './src/data/detailedGuidesPart1',
+            './src/data/detailedGuidesPart2',
+            './src/data/extraGuides',
+            './src/data/studyLibrary',
+          ],
+          'data-exams': [
+            './src/data/importedPdfExams',
+            './src/data/realExams',
+            './src/data/curatedQuestions',
+            './src/data/extraQuestions',
+          ],
         },
       },
     },

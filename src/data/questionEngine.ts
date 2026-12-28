@@ -1986,6 +1986,7 @@ export interface QuestionFilter {
   source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real';
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
   banca?: string;
+  onlyRealAndLaw?: boolean;
   search: string;
   page: number;
   pageSize: number;
@@ -2029,6 +2030,7 @@ export function queryQuestionPage(
 
   // Fast path: when browsing without narrow status/search/topic/difficulty/banca filters
   const isUnfilteredGenerated =
+    !filter.onlyRealAndLaw &&
     filter.topicId === 'all' &&
     filter.difficulty === 'all' &&
     filter.status === 'all' &&
@@ -2118,7 +2120,7 @@ export function queryQuestionPage(
   };
   staticItems.forEach(pushUnique);
 
-  if (filter.source === 'all' || filter.source === 'gerada') {
+  if (!filter.onlyRealAndLaw && (filter.source === 'all' || filter.source === 'gerada')) {
     const maxScanPerSubj = searchLower || bancaLower !== 'all' ? 200 : 120;
     for (let localIdx = 0; localIdx < maxScanPerSubj; localIdx++) {
       for (const sId of subjectsToScan) {

@@ -11,10 +11,12 @@ import {
   Menu,
   Moon,
   RefreshCw,
+  Settings,
   Sun,
   X,
 } from 'lucide-react';
 import {
+  AppSettings,
   BookResource,
   CloudBackendConfig,
   ContestProfile,
@@ -60,6 +62,7 @@ const EditalView = lazy(() => import('./components/EditalView').then((m) => ({ d
 const EssayView = lazy(() => import('./components/EssayView').then((m) => ({ default: m.EssayView })));
 const SyncDialog = lazy(() => import('./components/SyncDialog').then((m) => ({ default: m.SyncDialog })));
 const ContestDialog = lazy(() => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog })));
+const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -95,6 +98,7 @@ export const App: React.FC = () => {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
   const [contestDialogOpen, setContestDialogOpen] = useState(false);
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(loadThemePref);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -120,6 +124,12 @@ export const App: React.FC = () => {
     else root.setAttribute('data-theme', theme);
     saveThemePref(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const sz = state.settings?.fontSize ?? 'md';
+    const px = sz === 'sm' ? '14.5px' : sz === 'lg' ? '17.5px' : sz === 'xl' ? '19.5px' : '16px';
+    document.documentElement.style.fontSize = px;
+  }, [state.settings?.fontSize]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -819,6 +829,71 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
+  const handleToggleReadVadeArticle = useCallback(
+    (articleId: string) => {
+      mutateState((prev) => {
+        const list = prev.readVadeArticles ?? [];
+        const exists = list.includes(articleId);
+        return {
+          ...prev,
+          readVadeArticles: exists ? list.filter((id) => id !== articleId) : [...list, articleId],
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleToggleFavoriteVadeArticle = useCallback(
+    (articleId: string) => {
+      mutateState((prev) => {
+        const list = prev.favoriteVadeArticles ?? [];
+        const exists = list.includes(articleId);
+        return {
+          ...prev,
+          favoriteVadeArticles: exists ? list.filter((id) => id !== articleId) : [...list, articleId],
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleUpdateSettings = useCallback(
+    (patch: Partial<AppSettings>, goals?: { dailyGoalQuestions?: number; dailyGoalMinutes?: number }) => {
+      mutateState((prev) => ({
+        ...prev,
+        dailyGoalQuestions: goals?.dailyGoalQuestions ?? prev.dailyGoalQuestions,
+        dailyGoalMinutes: goals?.dailyGoalMinutes ?? prev.dailyGoalMinutes,
+        settings: {
+          fontSize: 'md',
+          onlyRealAndLawQuestions: false,
+          autoShowExplanation: true,
+          speechRate: 1.0,
+          enable3DEffects: true,
+          simuladoMinutesPerQuestion: 3,
+          ...(prev.settings || {}),
+          ...patch,
+        },
+      }));
+    },
+    [mutateState]
+  );
+
+  const handleImportFullState = useCallback(
+    (incoming: UserStudyState, mode: 'merge' | 'replace') => {
+      const normalized = { ...createInitialStudyState(), ...incoming };
+      if (mode === 'replace') {
+        mutateState(() => normalized);
+      } else {
+        mutateState((prev) => mergeStudyStates(prev, normalized));
+      }
+    },
+    [mutateState]
+  );
+
+  const handleResetState = useCallback(() => {
+    mutateState(() => createInitialStudyState());
+  }, [mutateState]);
+
   const handleConnectBackend = async (params: {
     mode: SyncBackendMode;
     token: string;
@@ -940,6 +1015,16 @@ export const App: React.FC = () => {
             )}
           </button>
 
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setSettingsDialogOpen(true)}
+            aria-label="Configurações do aplicativo e backup"
+            title="Configurações Gerais e Exportar/Importar Dados"
+          >
+            <Settings size={15} /> <span className="nav-label">Configurações</span>
+          </button>
+
           {installPrompt && (
             <button type="button" className="btn btn-primary btn-sm" onClick={handleInstallPWA} aria-label="Instalar aplicativo offline">
               <Download size={14} /> <span className="nav-label">Instalar App</span>
@@ -1057,6 +1142,9 @@ export const App: React.FC = () => {
                   onToggleBookChapter={handleToggleBookChapter}
                   onAddCustomBook={handleAddCustomBook}
                   onToggleVadeHighlight={handleToggleVadeHighlight}
+                  onToggleReadVadeArticle={handleToggleReadVadeArticle}
+                  onToggleFavoriteVadeArticle={handleToggleFavoriteVadeArticle}
+                  onLogStudyMinutes={(m, subj) => handleLogStudyMinutes(m, subj ?? 'geral')}
                   onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
                 />
               )}
@@ -1240,6 +1328,18 @@ export const App: React.FC = () => {
 
           <button
             type="button"
+            className="btn"
+            style={{ width: '100%' }}
+            onClick={() => {
+              setDrawerOpen(false);
+              setSettingsDialogOpen(true);
+            }}
+          >
+            <Settings size={16} /> Configurações &amp; Backup (.json)
+          </button>
+
+          <button
+            type="button"
             className="btn btn-primary"
             style={{ width: '100%' }}
             onClick={() => {
@@ -1286,6 +1386,18 @@ export const App: React.FC = () => {
           onSyncNow={() => performSync()}
           onDisconnect={handleDisconnectBackend}
           onImportBackup={handleImportBackup}
+        />
+
+        {/* App Settings & Export/Import Dialog */}
+        <SettingsDialog
+          open={settingsDialogOpen}
+          onClose={() => setSettingsDialogOpen(false)}
+          state={state}
+          theme={theme}
+          onChangeTheme={setTheme}
+          onUpdateSettings={handleUpdateSettings}
+          onImportState={handleImportFullState}
+          onResetState={handleResetState}
         />
       </Suspense>
     </div>

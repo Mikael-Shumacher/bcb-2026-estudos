@@ -304,6 +304,15 @@ export interface DailyActivity {
   flashcardsReviewed?: number;
 }
 
+export interface AppSettings {
+  fontSize: 'sm' | 'md' | 'lg' | 'xl';
+  onlyRealAndLawQuestions: boolean;
+  autoShowExplanation: boolean;
+  speechRate: number;
+  enable3DEffects: boolean;
+  simuladoMinutesPerQuestion: number;
+}
+
 export interface UserStudyState {
   version: number;
   updatedAt: number;
@@ -319,6 +328,8 @@ export interface UserStudyState {
   favoriteBooks: string[];
   customBooks: BookResource[];
   vadeHighlights?: Record<string, 'yellow' | 'green' | 'blue'>;
+  readVadeArticles?: string[];
+  favoriteVadeArticles?: string[];
   watchedVideos: string[];
   favoriteVideos: string[];
   videoNotes: Record<string, string>;
@@ -334,6 +345,7 @@ export interface UserStudyState {
   devices: Record<string, SyncedDeviceInfo>;
   dailyGoalQuestions: number;
   dailyGoalMinutes: number;
+  settings?: AppSettings;
 }
 
 export type SyncBackendMode = 'github_gist' | 'github_repo' | 'custom_api';

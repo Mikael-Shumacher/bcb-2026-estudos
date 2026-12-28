@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
   Archive,
   Box,
+  CheckCircle2,
+  Clock,
   Cpu,
   Database,
   Pause,
@@ -10,10 +12,12 @@ import {
   RotateCcw,
   Scale,
   ShieldCheck,
+  Target,
   TrendingUp,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { ContestConfig, SubjectId, UserStudyState } from '../types';
 
 type LabSceneId =
   | 'database'
@@ -288,11 +292,164 @@ const LAB_SCENES: LabSceneMeta[] = [
   },
 ];
 
-export const ThreeVisualLab: React.FC = () => {
-  const [sceneId, setSceneId] = useState<LabSceneId>('database');
+interface ScenePracticeItem {
+  subjectId: SubjectId;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+const SCENE_PRACTICE: Record<LabSceneId, ScenePracticeItem> = {
+  seguridade_rpps: {
+    subjectId: 'previdenciario',
+    question: 'Na Seguridade Social (CF/88, arts. 194–204), qual ramo exige caráter contributivo e filiação obrigatória?',
+    options: [
+      'Apenas a Assistência Social (BPC/LOAS).',
+      'Apenas a Saúde Pública (SUS).',
+      'A Previdência Social (RGPS e RPPS).',
+      'Todos os três ramos exigem contribuição prévia.',
+    ],
+    correctIndex: 2,
+    explanation: 'Saúde e Assistência independem de contribuição; somente a Previdência Social (art. 201 e art. 40) tem caráter contributivo.',
+  },
+  maranhao_geo: {
+    subjectId: 'historia_geo_ma',
+    question: 'Quais bacias hidrográficas são consideradas genuinamente maranhenses e qual revolta popular ocorreu no MA entre 1838 e 1841?',
+    options: [
+      'São Francisco e Parnaíba; Revolta da Chibata.',
+      'Itapecuru e Mearim; Balaiada.',
+      'Tocantins e Araguaia; Revolta de Beckman.',
+      'Gurupi e Tapajós; Cabanagem.',
+    ],
+    correctIndex: 1,
+    explanation: 'Itapecuru e Mearim nascem e deságuam no Maranhão; a Balaiada (1838–1841) foi a grande revolta popular maranhense do Período Regencial.',
+  },
+  cpc_prazos: {
+    subjectId: 'direito',
+    question: 'No CPC/2015, qual é o prazo para os Embargos de Declaração e como se contam os prazos processuais em dias?',
+    options: [
+      '15 dias corridos.',
+      '5 dias úteis (exceção à regra geral de 15 dias úteis).',
+      '10 dias úteis.',
+      '5 dias corridos.',
+    ],
+    correctIndex: 1,
+    explanation: 'Art. 219 (dias úteis) e art. 1.023 (5 dias úteis para Embargos de Declaração; 15 dias úteis para os demais recursos — art. 1.003 § 5º).',
+  },
+  ibge_censo: {
+    subjectId: 'ibge_tecnicos',
+    question: 'Qual é a menor unidade territorial contínua de coleta do IBGE percorrida por um único agente/recenseador?',
+    options: [
+      'Mesorregião Estatística.',
+      'Setor Censitário.',
+      'Área de Ponderação.',
+      'Distrito Federal.',
+    ],
+    correctIndex: 1,
+    explanation: 'O Setor Censitário é a menor unidade territorial de coleta, com limites físicos identificáveis em campo.',
+  },
+  database: {
+    subjectId: 'tecnologia',
+    question: 'Qual princípio da Modelagem Relacional garante que uma Chave Estrangeira (FK) só aponte para um registro válido existente?',
+    options: [
+      'Integridade de Domínio.',
+      'Integridade Referencial.',
+      'Primeira Forma Normal (1FN).',
+      'Atomicidade de Transação.',
+    ],
+    correctIndex: 1,
+    explanation: 'Integridade Referencial impede valores órfãos na Foreign Key, exigindo correspondência com a Primary Key da tabela pai.',
+  },
+  neural: {
+    subjectId: 'tecnologia',
+    question: 'Qual camada do modelo OSI / TCP-IP é responsável pelo roteamento lógico por endereço IP entre redes distintas?',
+    options: [
+      'Camada de Enlace (MAC).',
+      'Camada de Rede (IP).',
+      'Camada de Transporte (TCP/UDP).',
+      'Camada Física.',
+    ],
+    correctIndex: 1,
+    explanation: 'A Camada de Rede (Camada 3 OSI) realiza o endereçamento lógico (IP) e o roteamento de pacotes.',
+  },
+  security: {
+    subjectId: 'tecnologia',
+    question: 'Na LGPD (Lei nº 13.709/2018), qual é a diferença entre Dado Pessoal Sensível e Dado Anonimizado?',
+    options: [
+      'O dado anonimizado exige consentimento expresso sempre.',
+      'O dado sensível envolve origem racial, saúde, biometria, religião etc.; o anonimizado perde a possibilidade de associação ao titular e não se sujeita à LGPD (se irreversível).',
+      'Ambos têm exatamente o mesmo tratamento jurídico.',
+      'Dado sensível é apenas o CPF.',
+    ],
+    correctIndex: 1,
+    explanation: 'Art. 5º, II (dado sensível) e art. 12 da LGPD (dados anonimizados não são considerados dados pessoais salvo reversão).',
+  },
+  law_budget: {
+    subjectId: 'orcamentaria_financeira',
+    question: 'Qual é a sequência obrigatória dos 3 estágios da Despesa Pública na Lei nº 4.320/1964?',
+    options: [
+      'Liquidação → Empenho → Pagamento.',
+      'Empenho → Liquidação → Pagamento.',
+      'Previsão → Arrecadação → Recolhimento.',
+      'Pagamento → Empenho → Liquidação.',
+    ],
+    correctIndex: 1,
+    explanation: 'Despesa: Empenho (reserva orçamentária) → Liquidação (verificação do direito adquirido) → Pagamento. (Receita é Previsão, Lançamento, Arrecadação, Recolhimento).',
+  },
+  finance: {
+    subjectId: 'rlm',
+    question: 'Comparando o Sistema SAC com a Tabela Price para um mesmo valor, prazo e taxa de juros:',
+    options: [
+      'A Tabela Price paga menos juros totais ao final.',
+      'No SAC, a amortização é constante, a 1ª parcela é maior, mas o total de juros pagos ao final é menor.',
+      'No SAC, todas as parcelas são iguais do início ao fim.',
+      'Na Tabela Price, a amortização é constante.',
+    ],
+    correctIndex: 1,
+    explanation: 'No SAC a amortização é constante (PV/n), reduzindo o saldo devedor mais rápido e gerando menos juros totais.',
+  },
+  logistics: {
+    subjectId: 'logistica_patrimonial',
+    question: 'Na classificação ABC de estoques e nas 3 Idades Arquivísticas (Lei nº 8.159/91), é CORRETO afirmar:',
+    options: [
+      'Classe A possui a maior quantidade física de itens e o Arquivo Permanente permite eliminação sumária.',
+      'Classe A concentra ~80% do valor financeiro com poucos itens; documentos do Arquivo Permanente jamais são eliminados.',
+      'Classe C representa 80% do faturamento.',
+      'Arquivo Corrente guarda documentos sem uso administrativo.',
+    ],
+    correctIndex: 1,
+    explanation: 'Na Curva ABC, Classe A = maior valor monetário (~80% do valor, ~20% dos itens). Na Arquivologia, o Arquivo Permanente é inalienável e imprescritível.',
+  },
+};
+
+export interface ThreeVisualLabProps {
+  state?: UserStudyState;
+  contestConfig?: ContestConfig;
+  onGoToQuestions?: (subjectId: SubjectId) => void;
+  onLogStudyMinutes?: (minutes: number, subjectId?: SubjectId | 'geral') => void;
+}
+
+export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
+  state,
+  contestConfig,
+  onGoToQuestions,
+  onLogStudyMinutes,
+}) => {
+  const [sceneId, setSceneId] = useState<LabSceneId>('seguridade_rpps');
   const [autoRotate, setAutoRotate] = useState(true);
   const [zoomZ, setZoomZ] = useState(8.2);
   const [webglFailed, setWebglFailed] = useState(false);
+
+  // Quiz prático da cena
+  const [quizChoice, setQuizChoice] = useState<number | null>(null);
+  const [quizRevealed, setQuizRevealed] = useState(false);
+
+  // Cronômetro Pomodoro 3D integrado
+  const [pomodoroMin, setPomodoroMin] = useState(25);
+  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerMsg, setTimerMsg] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const autoRotateRef = useRef(autoRotate);
@@ -303,6 +460,40 @@ export const ThreeVisualLab: React.FC = () => {
   zoomRef.current = zoomZ;
 
   const activeMeta = LAB_SCENES.find((s) => s.id === sceneId) ?? LAB_SCENES[0];
+  const practice = SCENE_PRACTICE[sceneId];
+  const enable3D = state?.settings?.enable3DEffects ?? true;
+
+  useEffect(() => {
+    setQuizChoice(null);
+    setQuizRevealed(false);
+  }, [sceneId]);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          onLogStudyMinutes?.(pomodoroMin, practice.subjectId);
+          setTimerMsg(`+${pomodoroMin} min registrados na sua evolução!`);
+          return pomodoroMin * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning, pomodoroMin, practice.subjectId, onLogStudyMinutes]);
+
+  const subjectStats = useMemo(() => {
+    if (!state || !contestConfig) return [];
+    const answers = Object.values(state.answers || {});
+    return contestConfig.subjects.slice(0, 6).map((s) => {
+      const subAns = answers.filter((a) => a.subjectId === s.id);
+      const ok = subAns.filter((a) => a.isCorrect).length;
+      const pct = subAns.length ? Math.round((ok / subAns.length) * 100) : 0;
+      return { id: s.id, name: s.shortName || s.name, total: subAns.length, pct };
+    });
+  }, [state, contestConfig]);
 
   const handleResetView = () => {
     rotRef.current = { x: 0.25, y: 0.45 };
@@ -310,6 +501,7 @@ export const ThreeVisualLab: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!enable3D) return;
     const container = stageRef.current;
     if (!container) return;
 
@@ -930,7 +1122,10 @@ export const ThreeVisualLab: React.FC = () => {
         container.removeChild(el);
       }
     };
-  }, [sceneId]);
+  }, [sceneId, enable3D]);
+
+  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const secs = String(secondsLeft % 60).padStart(2, '0');
 
   return (
     <div className="view-stack">
@@ -938,10 +1133,10 @@ export const ThreeVisualLab: React.FC = () => {
         <div className="header-top-row">
           <div>
             <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Box size={18} color="var(--brand)" /> Laboratório Visual 3D Interativo (10 Modelos • Three.js)
+              <Box size={18} color="var(--brand)" /> Laboratório Prático 3D (Estudo + Mini-Quiz + Pomodoro)
             </h2>
             <p className="page-sub">
-              Arraste em 360° e dê zoom para fixar visualmente Banco de Dados, IA, Segurança/LGPD, Direito/AFO, SAC×Price e Curva ABC/Arquivos.
+              Explore o modelo 3D, responda o desafio prático da cena e registre seu tempo de estudo diretamente na sua evolução.
             </p>
           </div>
           <div className="btn-row">
@@ -980,9 +1175,13 @@ export const ThreeVisualLab: React.FC = () => {
 
         <div className="three-lab-layout">
           <div className="three-lab-stage-wrap">
-            {webglFailed ? (
+            {!enable3D ? (
               <div className="three-lab-fallback">
-                WebGL indisponível neste dispositivo — a legenda didática ao lado continua 100% acessível offline.
+                Modo Econômico ativo nas Configurações (3D desativado). O desafio prático e o cronômetro abaixo continuam 100% ativos.
+              </div>
+            ) : webglFailed ? (
+              <div className="three-lab-fallback">
+                WebGL indisponível neste dispositivo — a legenda didática e o quiz ao lado continuam 100% acessíveis offline.
               </div>
             ) : (
               <div
@@ -1015,10 +1214,169 @@ export const ThreeVisualLab: React.FC = () => {
               ))}
             </div>
 
-            <div className="callout-box" style={{ marginTop: 4 }}>
-              <strong>Como cai na FGV:</strong> {activeMeta.fgvTip}
+            <div className="callout-box" style={{ marginTop: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span><strong>Como cai na prova:</strong> {activeMeta.fgvTip}</span>
+              {onGoToQuestions && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onGoToQuestions(practice.subjectId)}
+                >
+                  <Target size={13} /> Treinar esta Matéria
+                </button>
+              )}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Ferramenta Prática 1: Desafio Rápido da Cena 3D */}
+      <div className="grid-2" style={{ gap: 14 }}>
+        <div className="card" style={{ display: 'grid', gap: 10 }}>
+          <div className="header-top-row">
+            <strong style={{ fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={16} color="var(--brand)" /> Desafio Prático da Cena: {activeMeta.shortLabel}
+            </strong>
+            <span className="tag">Fixação Imediata</span>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, fontWeight: 500 }}>{practice.question}</p>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {practice.options.map((opt, idx) => {
+              const isSelected = quizChoice === idx;
+              const isRight = idx === practice.correctIndex;
+              let bg: string | undefined;
+              let border: string | undefined;
+              if (quizRevealed) {
+                if (isRight) {
+                  bg = 'rgba(16, 185, 129, 0.14)';
+                  border = '1px solid var(--success)';
+                } else if (isSelected) {
+                  bg = 'rgba(239, 68, 68, 0.14)';
+                  border = '1px solid var(--danger)';
+                }
+              } else if (isSelected) {
+                bg = 'rgba(37, 99, 235, 0.12)';
+                border = '1px solid var(--brand)';
+              }
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className="btn btn-sm"
+                  style={{
+                    justifyContent: 'flex-start',
+                    textAlign: 'left',
+                    whiteSpace: 'normal',
+                    height: 'auto',
+                    padding: '8px 10px',
+                    background: bg,
+                    border,
+                  }}
+                  onClick={() => {
+                    setQuizChoice(idx);
+                    setQuizRevealed(true);
+                  }}
+                >
+                  <strong style={{ marginRight: 6 }}>{String.fromCharCode(65 + idx)})</strong> {opt}
+                </button>
+              );
+            })}
+          </div>
+          {quizRevealed && (
+            <div className="callout-box" style={{ fontSize: '0.82rem' }}>
+              <strong>{quizChoice === practice.correctIndex ? '✓ Correto!' : '✗ Atenção:'}</strong> {practice.explanation}
+            </div>
+          )}
+        </div>
+
+        {/* Ferramenta Prática 2: Cronômetro Pomodoro Integrado + Domínio das Disciplinas */}
+        <div className="card" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+          <div className="header-top-row">
+            <strong style={{ fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Clock size={16} color="var(--brand)" /> Cronômetro Pomodoro de Estudo
+            </strong>
+            <select
+              className="select"
+              style={{ width: 'auto', padding: '4px 8px', fontSize: '0.8rem' }}
+              value={pomodoroMin}
+              onChange={(e) => {
+                const m = Number(e.target.value);
+                setTimerRunning(false);
+                setPomodoroMin(m);
+                setSecondsLeft(m * 60);
+              }}
+            >
+              <option value={15}>15 min (Sprint)</option>
+              <option value={25}>25 min (Pomodoro)</option>
+              <option value={50}>50 min (Bloco Profundo)</option>
+            </select>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: '2rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--brand)' }}>
+              {mins}:{secs}
+            </div>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setTimerMsg(null);
+                  setTimerRunning((r) => !r);
+                }}
+              >
+                {timerRunning ? <Pause size={14} /> : <Play size={14} />}
+                {timerRunning ? 'Pausar' : 'Iniciar Foco'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setSecondsLeft(pomodoroMin * 60);
+                }}
+              >
+                <RotateCcw size={14} />
+              </button>
+              {onLogStudyMinutes && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    const elapsedMin = Math.max(1, Math.round((pomodoroMin * 60 - secondsLeft) / 60) || 5);
+                    onLogStudyMinutes(elapsedMin, practice.subjectId);
+                    setTimerMsg(`+${elapsedMin} min salvos no seu histórico!`);
+                  }}
+                >
+                  + Registrar Tempo
+                </button>
+              )}
+            </div>
+          </div>
+          {timerMsg && <div style={{ fontSize: '0.82rem', color: 'var(--success)', fontWeight: 600 }}>{timerMsg}</div>}
+
+          {subjectStats.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 8, color: 'var(--muted)' }}>
+                Domínio nas Disciplinas do Concurso (clique para treinar):
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
+                {subjectStats.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ justifyContent: 'space-between', padding: '6px 8px', fontSize: '0.78rem' }}
+                    onClick={() => onGoToQuestions?.(st.id)}
+                  >
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st.name}</span>
+                    <strong style={{ color: st.pct >= 70 ? 'var(--success)' : st.total === 0 ? 'var(--muted)' : 'var(--accent)' }}>
+                      {st.total > 0 ? `${st.pct}%` : '—'}
+                    </strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
