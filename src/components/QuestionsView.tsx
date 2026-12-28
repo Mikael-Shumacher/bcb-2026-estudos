@@ -316,6 +316,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <option value="Cebraspe">Cebraspe (INSS / BCB)</option>
                 <option value="Cesgranrio">Cesgranrio (Banco do Brasil)</option>
                 <option value="IBFC">IBFC (IBGE)</option>
+                <option value="EJEF">EJEF / TJ-MG (Técnico Judiciário)</option>
+                <option value="Consulplan">Consulplan (Provas Gerais / História)</option>
                 <option value="Vade Mecum">Lei Seca • Vade Mecum</option>
               </select>
 

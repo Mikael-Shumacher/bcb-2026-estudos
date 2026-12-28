@@ -1,4 +1,5 @@
 import { Question } from '../types';
+import { IMPORTED_PDF_QUESTIONS } from './importedPdfExams';
 
 export interface PastExamPaper {
   id: string;
@@ -763,5 +764,6 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     lawRef: 'PDRAE (1995) — Evolução da Administração Pública',
     examInfo: { banca: 'FCC', orgao: 'Administração Pública', ano: 2022, cargo: 'Técnico / Analista', contestId: 'iprev-ma-2026' },
   },
+  ...IMPORTED_PDF_QUESTIONS,
 ];
 

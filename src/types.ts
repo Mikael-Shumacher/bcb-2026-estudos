@@ -199,7 +199,7 @@ export interface Question {
   source: 'curada' | 'gerada' | 'importada' | 'propria' | 'prova_real';
   banca: string;
   statement: string;
-  options: [string, string, string, string, string];
+  options: string[];
   correctIndex: number;
   explanation: string;
   lawRef?: string;
