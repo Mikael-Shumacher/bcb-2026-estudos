@@ -272,7 +272,7 @@ export const EXTRA_DETAILED_GUIDES: StudyArticle[] = [
     ],
   },
   {
-    id: 'guide-ma-2',
+    id: 'guide-ma-3',
     subjectId: 'historia_geo_ma',
     topicId: 'ma-3',
     editalCode: 'MA 3',

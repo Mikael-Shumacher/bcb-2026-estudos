@@ -71,6 +71,7 @@ export interface ContestConfig {
   color: string;
   subjects: SubjectInfo[];
   essayPrompts: EssayPromptItem[];
+  editalPreamble?: string[];
 }
 
 export interface StudyGlossaryItem {

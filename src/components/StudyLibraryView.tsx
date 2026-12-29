@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
 import { BOOK_RESOURCES, STUDY_ARTICLES } from '../data/studyLibrary';
-import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { ALL_SUBJECTS, SUBJECT_MAP, TOPIC_TO_SUBJECT } from '../data/syllabus';
 import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
 
@@ -38,7 +38,13 @@ interface StudyLibraryViewProps {
   state: UserStudyState;
   activeContestId: string;
   contestConfig: ContestConfig;
-  navRequest?: { subjectId: SubjectId | 'redacao' | 'all'; topicId?: string; nonce: number };
+  navRequest?: {
+    subjectId: SubjectId | 'redacao' | 'all';
+    topicId?: string;
+    tab?: 'apostilas' | 'vademecum';
+    vadeLawId?: string;
+    nonce: number;
+  };
   onToggleReadArticle: (articleId: string) => void;
   onSaveArticleNote: (articleId: string, note: string) => void;
   onToggleReadBook: (bookId: string) => void;
@@ -166,6 +172,15 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
   useEffect(() => {
     if (!navRequest || navRequest.nonce === 0) return;
+    if (navRequest.tab === 'vademecum') {
+      setTab('vademecum');
+      setOpenArticle(null);
+      setOpenBook(null);
+      if (navRequest.vadeLawId && VADE_MECUM_LAWS.some((l) => l.id === navRequest.vadeLawId)) {
+        setVadeLawId(navRequest.vadeLawId);
+      }
+      return;
+    }
     setTab('apostilas');
     setSubjectFilter(navRequest.subjectId);
     if (navRequest.subjectId !== 'all') {
@@ -184,7 +199,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     } else {
       setOpenArticle(null);
     }
-  }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId, contestEffectiveTopicIds]);
+  }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId, navRequest?.tab, navRequest?.vadeLawId, contestEffectiveTopicIds]);
 
   useEffect(() => {
     if (subjectFilter !== 'all' && subjectFilter !== 'redacao' && !visibleSubjectIds.has(subjectFilter)) {
@@ -201,9 +216,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     [state.customBooks]
   );
 
-  const filteredArticles = useMemo(() => {
+  const { filteredArticles, bodyOnlyMatches } = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return STUDY_ARTICLES.filter((a) => {
+    const matchedBodyOnly = new Set<string>();
+    const list = STUDY_ARTICLES.filter((a) => {
       if (!showAllCatalog) {
         if (a.subjectId === 'redacao') {
           if (!contestConfig.hasDiscursiva && subjectFilter !== 'redacao') return false;
@@ -215,12 +231,40 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       if (subjectFilter !== 'all' && a.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readArticles.includes(a.id)) return false;
       if (!q) return true;
+      const headerText = `${a.title} ${a.subtitle} ${a.editalCode ?? ''}`.toLowerCase();
+      if (headerText.includes(q)) return true;
+
       const glossaryText = (a.glossary ?? []).map((g) => `${g.term} ${g.definition}`).join(' ');
-      return `${a.title} ${a.subtitle} ${a.editalCode ?? ''} ${a.tags.join(' ')} ${glossaryText}`
-        .toLowerCase()
-        .includes(q);
+      const sectionsText = a.sections
+        .map((s) => `${s.heading} ${s.body} ${(s.keyPoints ?? []).join(' ')} ${s.codeBlock ?? ''} ${s.callout ?? ''}`)
+        .join(' ');
+      const exText = a.concreteExample
+        ? `${a.concreteExample.title} ${a.concreteExample.scenario} ${a.concreteExample.resolution}`
+        : '';
+      const topicDetails =
+        a.subjectId !== 'redacao' && a.topicId
+          ? (contestSubjMap[a.subjectId]?.topics ?? SUBJECT_MAP[a.subjectId].topics).find((t) => t.id === a.topicId)
+              ?.details ?? ''
+          : '';
+      const fullBodyText = `${a.tags.join(' ')} ${glossaryText} ${sectionsText} ${a.fgvTrap ?? ''} ${exText} ${topicDetails}`.toLowerCase();
+      if (fullBodyText.includes(q)) {
+        matchedBodyOnly.add(a.id);
+        return true;
+      }
+      return false;
     });
-  }, [subjectFilter, onlyUnread, search, state.readArticles, showAllCatalog, visibleSubjectIds, contestEffectiveTopicIds, contestConfig.hasDiscursiva]);
+    return { filteredArticles: list, bodyOnlyMatches: matchedBodyOnly };
+  }, [
+    subjectFilter,
+    onlyUnread,
+    search,
+    state.readArticles,
+    showAllCatalog,
+    visibleSubjectIds,
+    contestEffectiveTopicIds,
+    contestConfig.hasDiscursiva,
+    contestSubjMap,
+  ]);
 
   const groupedArticles = useMemo(() => {
     return disciplineOrder.map((subjId) => {
@@ -340,7 +384,13 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   // ==================== LEITOR INTERATIVO DE APOSTILA DETALHADA ====================
   if (openArticle) {
     const isRead = state.readArticles.includes(openArticle.id);
-    const sameSubjectChapters = STUDY_ARTICLES.filter((a) => a.subjectId === openArticle.subjectId);
+    const sameSubjectChapters = STUDY_ARTICLES.filter((a) => {
+      if (a.subjectId !== openArticle.subjectId) return false;
+      if (!showAllCatalog && a.subjectId !== 'redacao' && a.topicId && !contestEffectiveTopicIds.has(a.topicId)) {
+        return false;
+      }
+      return true;
+    });
     const chapterIndex = sameSubjectChapters.findIndex((a) => a.id === openArticle.id);
     const prevChapter = chapterIndex > 0 ? sameSubjectChapters[chapterIndex - 1] : null;
     const nextChapter =
@@ -1137,6 +1187,17 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                                 <span className="tag" style={{ color: 'var(--brand)' }}>
                                   {art.editalCode ?? group.shortLabel}
                                 </span>
+                                {bodyOnlyMatches.has(art.id) && (
+                                  <span
+                                    className="tag"
+                                    style={{
+                                      color: 'var(--accent)',
+                                      background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                                    }}
+                                  >
+                                    Encontrado no capítulo
+                                  </span>
+                                )}
                                 {isRead && (
                                   <span
                                     className="tag"
@@ -1363,7 +1424,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     checked={vadeSearchAllLaws}
                     onChange={(e) => setVadeSearchAllLaws(e.target.checked)}
                   />
-                  Todas as 10 leis
+                  Todas as {VADE_MECUM_LAWS.length} normas/súmulas
                 </label>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
                   <input
@@ -1515,7 +1576,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        onClick={() => onGoToQuestions(lawSubjectId)}
+                        onClick={() =>
+                          onGoToQuestions(
+                            art.quizFact ? (TOPIC_TO_SUBJECT[art.quizFact.topicId] ?? lawSubjectId) : lawSubjectId,
+                            art.quizFact?.topicId
+                          )
+                        }
                       >
                         Treinar Questão
                       </button>

@@ -90,7 +90,13 @@ export const App: React.FC = () => {
     subjectId: 'all',
     nonce: 0,
   });
-  const [libraryNavReq, setLibraryNavReq] = useState<{ subjectId: SubjectId | 'redacao' | 'all'; topicId?: string; nonce: number }>({
+  const [libraryNavReq, setLibraryNavReq] = useState<{
+    subjectId: SubjectId | 'redacao' | 'all';
+    topicId?: string;
+    tab?: 'apostilas' | 'vademecum';
+    vadeLawId?: string;
+    nonce: number;
+  }>({
     subjectId: 'all',
     nonce: 0,
   });
@@ -978,7 +984,15 @@ export const App: React.FC = () => {
   };
 
   const handleOpenStudyLibrary = (subjectId: SubjectId | 'redacao', topicId?: string) => {
-    setLibraryNavReq((r) => ({ subjectId, topicId, nonce: r.nonce + 1 }));
+    setLibraryNavReq((r) => ({ subjectId, topicId, tab: 'apostilas', vadeLawId: undefined, nonce: r.nonce + 1 }));
+    setSection('estudar');
+    setStudyTab('livros');
+    setDrawerOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenVadeMecum = (lawId?: string) => {
+    setLibraryNavReq((r) => ({ subjectId: 'all', topicId: undefined, tab: 'vademecum', vadeLawId: lawId, nonce: r.nonce + 1 }));
     setSection('estudar');
     setStudyTab('livros');
     setDrawerOpen(false);
@@ -1278,6 +1292,7 @@ export const App: React.FC = () => {
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
                   onOpenStudyLibrary={(subj, topicId) => handleOpenStudyLibrary(subj, topicId)}
+                  onOpenVadeMecum={handleOpenVadeMecum}
                 />
               ) : (
                 <ReviewView

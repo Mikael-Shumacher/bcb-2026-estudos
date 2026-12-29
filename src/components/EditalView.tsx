@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle } from 'lucide-react';
+import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Scale, Search } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 
@@ -10,6 +10,7 @@ interface EditalViewProps {
   onMarkTopicReviewedToday: (topicId: string) => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
   onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
+  onOpenVadeMecum?: (lawId?: string) => void;
 }
 
 export const EditalView: React.FC<EditalViewProps> = ({
@@ -19,8 +20,12 @@ export const EditalView: React.FC<EditalViewProps> = ({
   onMarkTopicReviewedToday,
   onGoToQuestions,
   onOpenStudyLibrary,
+  onOpenVadeMecum,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'started' | 'done' | 'review_due'>('all');
+  const [editalQuery, setEditalQuery] = useState('');
+  const [expandAllDetails, setExpandAllDetails] = useState(false);
+  const [openDetailsMap, setOpenDetailsMap] = useState<Record<string, boolean>>({});
   const [openSubjectId, setOpenSubjectId] = useState<SubjectId | null>(contestConfig.subjects[0]?.id ?? 'portugues');
 
   useEffect(() => {
@@ -30,6 +35,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
   }, [contestConfig, openSubjectId]);
 
   const now = Date.now();
+  const queryNorm = editalQuery.trim().toLowerCase();
   const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
   const totalTopics = contestConfig.subjects.reduce((acc, s) => acc + s.topics.length, 0);
   const contestTopicIds = new Set(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id)));
@@ -55,6 +61,16 @@ export const EditalView: React.FC<EditalViewProps> = ({
     state.readBooks.filter((id) => bookSet.has(id)).length +
     state.watchedVideos.filter((id) => videoSet.has(id)).length;
   const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
+
+  const handleToggleAllDetails = () => {
+    const next = !expandAllDetails;
+    setExpandAllDetails(next);
+    const updated: Record<string, boolean> = {};
+    for (const s of contestConfig.subjects) {
+      for (const t of s.topics) updated[t.id] = next;
+    }
+    setOpenDetailsMap(updated);
+  };
 
   return (
     <div className="view-stack">
@@ -97,10 +113,70 @@ export const EditalView: React.FC<EditalViewProps> = ({
             <option value="done">Concluídos</option>
             <option value="review_due">Revisão pendente hoje</option>
           </select>
+
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={15}
+              style={{
+                position: 'absolute',
+                left: 10,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--muted)',
+              }}
+            />
+            <input
+              type="search"
+              className="input"
+              style={{ paddingLeft: 32 }}
+              placeholder="Buscar no edital (ex.: OAM, 7.4, 236, crase, LGPD)..."
+              aria-label="Buscar no conteúdo programático do edital"
+              value={editalQuery}
+              onChange={(e) => setEditalQuery(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="button"
+            className={`btn btn-sm ${expandAllDetails ? 'btn-primary' : ''}`}
+            aria-expanded={expandAllDetails}
+            onClick={handleToggleAllDetails}
+          >
+            {expandAllDetails ? 'Recolher subitens' : 'Expandir todos os subitens'}
+          </button>
         </div>
       </div>
 
-      {/* Acordeões limpos — 1 disciplina aberta por vez! */}
+      {/* Diretrizes oficiais do conteúdo programático (legislação, doutrina e súmulas) */}
+      {contestConfig.editalPreamble && contestConfig.editalPreamble.length > 0 && (
+        <section
+          className="card callout-box"
+          aria-label="Diretrizes Oficiais do Conteúdo Programático"
+          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+        >
+          <div className="header-top-row" style={{ gap: 8 }}>
+            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand)', fontSize: '0.92rem' }}>
+              <Scale size={16} /> Diretrizes Oficiais do Edital — Legislação, Doutrina e Súmulas
+            </strong>
+            {onOpenVadeMecum && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onOpenVadeMecum('law-sumulas-juris')}
+              >
+                <BookOpen size={14} /> Abrir Súmulas &amp; Jurisprudência
+              </button>
+            )}
+          </div>
+          {contestConfig.editalPreamble.map((line, i) => (
+            <p key={i} style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55 }}>
+              {line}
+            </p>
+          ))}
+        </section>
+      )}
+
+      {/* Acordeões limpos */}
       <div className="view-stack" style={{ gap: 10 }}>
         {contestConfig.subjects.map((subj) => {
           const visibleTopics = subj.topics.filter((topic) => {
@@ -109,10 +185,15 @@ export const EditalView: React.FC<EditalViewProps> = ({
             const isFull = Boolean(p && p.theoryDone && p.reviewDone && p.practiceDone);
             const isDue = Boolean(isStarted && p?.nextReviewAt && p.nextReviewAt <= now);
 
-            if (statusFilter === 'pending') return !isStarted;
-            if (statusFilter === 'started') return isStarted && !isFull;
-            if (statusFilter === 'done') return isFull;
-            if (statusFilter === 'review_due') return isDue;
+            if (statusFilter === 'pending' && isStarted) return false;
+            if (statusFilter === 'started' && !(isStarted && !isFull)) return false;
+            if (statusFilter === 'done' && !isFull) return false;
+            if (statusFilter === 'review_due' && !isDue) return false;
+
+            if (queryNorm) {
+              const hay = `${subj.name} ${topic.code} ${topic.title} ${topic.details}`.toLowerCase();
+              if (!hay.includes(queryNorm)) return false;
+            }
             return true;
           });
 
@@ -123,7 +204,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
             return p && (p.theoryDone || p.videoDone || p.practiceDone);
           }).length;
           const pctSubj = Math.round((doneInSubj / subj.topics.length) * 100);
-          const isOpen = openSubjectId === subj.id || statusFilter !== 'all';
+          const isOpen = openSubjectId === subj.id || statusFilter !== 'all' || queryNorm.length > 0 || expandAllDetails;
 
           return (
             <section key={subj.id} className="card accordion-card">
@@ -131,7 +212,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                 type="button"
                 className="accordion-trigger"
                 aria-expanded={isOpen}
-                onClick={() => setOpenSubjectId(isOpen ? null : subj.id)}
+                onClick={() => setOpenSubjectId(isOpen && !queryNorm && !expandAllDetails ? null : subj.id)}
               >
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
@@ -171,6 +252,11 @@ export const EditalView: React.FC<EditalViewProps> = ({
                       updatedAt: 0,
                     };
                     const isMastered = tp.theoryDone && tp.reviewDone && tp.practiceDone;
+                    const subItems = topic.details
+                      .split(/[;.]\s+(?=\d|[A-Za-zÀ-ÿ])/)
+                      .map((part) => part.trim().replace(/[;.]$/, ''))
+                      .filter((part) => part.length > 2);
+                    const detailsOpen = Boolean(openDetailsMap[topic.id] || queryNorm.length > 0);
 
                     return (
                       <div key={topic.id} className="topic-item-card">
@@ -243,9 +329,20 @@ export const EditalView: React.FC<EditalViewProps> = ({
                           </button>
                         </div>
 
-                        <details className="clean-details">
-                          <summary>Detalhes do edital e anotações</summary>
-                          <p style={{ margin: '8px 0', fontSize: '0.82rem', color: 'var(--muted)' }}>{topic.details}</p>
+                        <details
+                          className="clean-details"
+                          open={detailsOpen}
+                          onToggle={(e) => {
+                            const nextOpen = e.currentTarget.open;
+                            setOpenDetailsMap((prev) => ({ ...prev, [topic.id]: nextOpen }));
+                          }}
+                        >
+                          <summary>Subitens literais do edital ({subItems.length}) e anotações</summary>
+                          <ul style={{ margin: '8px 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: '0.82rem', color: 'var(--muted)' }}>
+                            {subItems.map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
                           <input
                             type="text"
                             className="input"

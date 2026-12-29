@@ -57,11 +57,11 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#2563eb',
     summary: 'Interpretação de textos, coesão, morfossintaxe, crase, regência, concordância e reescrita estilo FGV.',
     topics: [
-      { id: 'pt-1', code: '1–2', title: 'Compreensão, interpretação e gêneros textuais', details: 'Compreensão e interpretação de textos de gêneros variados; reconhecimento de tipos e gêneros textuais.' },
-      { id: 'pt-2', code: '3–4', title: 'Ortografia oficial e coesão textual', details: 'Domínio da ortografia oficial; referenciação, substituição, repetição, conectores, tempos e modos verbais.' },
-      { id: 'pt-3', code: '5.1–5.4', title: 'Morfossintaxe: classes, coordenação, subordinação e pontuação', details: 'Emprego das classes de palavras; relações de coordenação e subordinação; emprego dos sinais de pontuação.' },
-      { id: 'pt-4', code: '5.5–5.8', title: 'Concordância, regência, crase e colocação pronominal', details: 'Concordância verbal e nominal; regência verbal e nominal; sinal indicativo de crase; pronomes átonos.' },
-      { id: 'pt-5', code: '6', title: 'Reescrita de frases, significação e formalidade', details: 'Significação das palavras; substituição de trechos; reorganização de orações e períodos; níveis de formalidade.' },
+      { id: 'pt-1', code: '1–2', title: 'Compreensão, interpretação e gêneros textuais', details: '1. Compreensão e interpretação de textos de gêneros variados; 2. Reconhecimento de tipos e gêneros textuais.' },
+      { id: 'pt-2', code: '3–4.2', title: 'Ortografia oficial, coesão textual e tempos/modos verbais', details: '3. Domínio da ortografia oficial; 4. Domínio dos mecanismos de coesão textual; 4.1 Emprego de elementos de referenciação, substituição e repetição, de conectores e de outros elementos de sequenciação textual; 4.2 Emprego de tempos e modos verbais.' },
+      { id: 'pt-3', code: '5.1–5.4', title: 'Morfossintaxe: classes, coordenação, subordinação e pontuação', details: '5. Domínio da estrutura morfossintática do período; 5.1 Emprego das classes de palavras; 5.2 Relações de coordenação entre orações e entre termos da oração; 5.3 Relações de subordinação entre orações e entre termos da oração; 5.4 Emprego dos sinais de pontuação.' },
+      { id: 'pt-4', code: '5.5–5.8', title: 'Concordância, regência, crase e colocação pronominal', details: '5.5 Concordância verbal e nominal; 5.6 Regência verbal e nominal; 5.7 Emprego do sinal indicativo de crase; 5.8 Colocação dos pronomes átonos.' },
+      { id: 'pt-5', code: '6.1–6.4', title: 'Reescrita de frases e parágrafos, significação e formalidade', details: '6. Reescrita de frases e parágrafos do texto; 6.1 Significação das palavras; 6.2 Substituição de palavras ou de trechos de texto; 6.3 Reorganização da estrutura de orações e de períodos do texto; 6.4 Reescrita de textos de diferentes gêneros e níveis de formalidade.' },
     ],
   },
   {
@@ -75,11 +75,11 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#7c3aed',
     summary: 'Lógica proposicional, argumentação, combinatória, probabilidade, estatística básica e matemática financeira completa.',
     topics: [
-      { id: 'rlm-1', code: '1–2', title: 'Lógica proposicional, equivalências e negações', details: 'Proposições simples e compostas, conectivos, tabelas-verdade, tautologia, Leis de De Morgan, condicional, bicondicional e quantificadores.' },
-      { id: 'rlm-2', code: '3–4', title: 'Argumentação lógica e raciocínio quantitativo', details: 'Premissas, conclusões, validade de argumentos, diagramas lógicos, sequências, padrões e orientação espacial/temporal.' },
-      { id: 'rlm-3', code: '5–6', title: 'Combinatória, probabilidade, conjuntos e estatística', details: 'Contagem, permutações, arranjos, combinações, probabilidades, Diagrama de Venn, gráficos, média, moda, mediana e dispersão.' },
-      { id: 'rlm-4', code: '7.1–7.3', title: 'Juros, taxas, descontos e séries de pagamentos', details: 'Juros simples e compostos; taxas nominais, efetivas, equivalentes e reais; descontos comercial/racional; VP, VF e séries uniformes.' },
-      { id: 'rlm-5', code: '7.4–7.6', title: 'Sistemas de amortização, VPL/TIR e inflação', details: 'SAC, Price, SAM; VPL, TIR, payback simples e descontado; inflação, poder de compra, indexação e custo efetivo.' },
+      { id: 'rlm-1', code: '1–2', title: 'Lógica proposicional, equivalências e negações', details: '1. Lógica proposicional: proposições simples e compostas, conectivos lógicos, tabelas-verdade, tautologia, contradição e contingência; 2. Equivalência e negação lógica: Leis de De Morgan, condicional, bicondicional e negação de quantificadores.' },
+      { id: 'rlm-2', code: '3–4', title: 'Lógica de argumentação e raciocínio lógico-quantitativo', details: '3. Lógica de argumentação: premissas, conclusões, validade de argumentos e diagramas lógicos; 4. Raciocínio lógico-quantitativo: sequências lógicas (números, letras, palavras e figuras), padrões, orientação espacial e temporal, problemas com dados, figuras ou palitos.' },
+      { id: 'rlm-3', code: '5–6', title: 'Análise combinatória, probabilidade, conjuntos e estatística básica', details: '5. Análise combinatória e probabilidade: princípios de contagem, permutações, arranjos, combinações, espaços amostrais e cálculo de probabilidades; 6. Conjuntos e estatística básica: operações com conjuntos, diagrama de Venn, leitura e interpretação de gráficos e tabelas, médias, moda, mediana e medidas de dispersão.' },
+      { id: 'rlm-4', code: '7.1–7.3', title: 'Regimes de capitalização, descontos e séries de pagamentos', details: '7. Matemática financeira; 7.1 Regimes de capitalização e equivalência de capitais: juros simples e juros compostos, taxas nominais, efetivas, equivalentes, reais e aparentes, convenções linear e exponencial, datas focais e deslocamento de fluxos de caixa no tempo; 7.2 Descontos: descontos simples e compostos (comercial/por fora, racional/por dentro e bancário), relação entre taxas de desconto e taxas efetivas de juros; 7.3 Fluxos de caixa e séries de pagamentos (ou recebimentos): séries uniformes, variáveis, postecipadas, antecipadas e diferidas, valor presente (VP), valor futuro (VF) e determinação de taxa ou prazo por equivalência financeira.' },
+      { id: 'rlm-5', code: '7.4–7.6', title: 'Amortização (SAC/Price/SAM), VPL/TIR e aplicações econômico-financeiras', details: '7.4 Sistemas de amortização de empréstimos e financiamentos: Sistema de Amortização Constante (SAC), Sistema de Amortização Francês (Tabela Price), Sistema de Amortização Misto (SAM); 7.5 Critérios de avaliação de investimentos e análise de fluxos de caixa: Valor Presente Líquido (VPL), Taxa Interna de Retorno (TIR), payback simples e descontado, e comparação entre projetos em cenários determinísticos ou condicionais; 7.6 Aplicações quantitativas ao contexto econômico-financeiro: inflação e poder de compra, indexação, custo efetivo de operações e modelagem quantitativa aplicada à resolução de problemas lógicos.' },
     ],
   },
   {
@@ -93,11 +93,11 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#0891b2',
     summary: 'Bancos de dados relacionais/NoSQL e SQL, Segurança da Informação + LGPD, e Inteligência Artificial / LLMs.',
     topics: [
-      { id: 'tec-1', code: '1.1–1.4', title: 'Banco de dados, modelagem e chaves', details: 'SGBD, tabelas, registros, campos, entidades, atributos, relacionamentos, cardinalidade, chaves primárias e estrangeiras.' },
-      { id: 'tec-2', code: '1.5–1.8', title: 'SQL básico, normalização e NoSQL', details: 'Inclusão, consulta, atualização e exclusão; SQL básico; integridade referencial, normalização; Relacional vs NoSQL.' },
-      { id: 'tec-3', code: '2.1–2.6', title: 'Segurança da Informação, autenticação e ameaças', details: 'Tríade CID, autenticação, autorização, MFA, biometria, malware, ransomware, phishing, engenharia social, firewall, criptografia e backup.' },
-      { id: 'tec-4', code: '2.7–2.9', title: 'Proteção de dados, LGPD e gestão de incidentes', details: 'Segurança em armazenamento e transmissão; princípios da LGPD (Lei 13.709/2018); prevenção e resposta a incidentes.' },
-      { id: 'tec-5', code: '3.1–3.10', title: 'Inteligência Artificial, Machine Learning e IA Generativa', details: 'IA, ML, Deep Learning; aprendizado supervisionado, não supervisionado e por reforço; LLMs, prompts, alucinações, vieses, ética e supervisão humana.' },
+      { id: 'tec-1', code: '1.1–1.4', title: 'Noções básicas de banco de dados, modelagem e chaves', details: '1.1 Conceitos fundamentais de banco de dados, sistemas gerenciadores de bancos de dados (SGBD) e suas principais funcionalidades; 1.2 Organização e estruturação de dados: tabelas, registros, campos, atributos e relacionamentos; 1.3 Modelagem de dados: conceitos de entidades, atributos, relacionamentos e cardinalidade; 1.4 Chaves primárias e estrangeiras e sua importância para a integridade e consistência dos dados.' },
+      { id: 'tec-2', code: '1.5–1.8', title: 'Manipulação, SQL básico, normalização e NoSQL', details: '1.5 Operações básicas de manipulação de dados: inclusão, consulta, atualização e exclusão de registros; 1.6 Noções de linguagem SQL: comandos básicos de consulta e manipulação de dados; 1.7 Integridade referencial, redundância e normalização de dados: conceitos e finalidades; 1.8 Diferenças entre bancos de dados relacionais e não relacionais (NoSQL).' },
+      { id: 'tec-3', code: '2.1–2.6', title: 'Segurança da Informação, autenticação, ameaças e proteção', details: '2.1 Conceitos fundamentais e objetivos da segurança da informação; 2.2 Princípios da confidencialidade, integridade e disponibilidade da informação (tríade CID); 2.3 Autenticação, autorização, controle de acesso e gerenciamento de privilégios; 2.4 Métodos de autenticação: senhas, autenticação multifator e biometria; 2.5 Ameaças e vulnerabilidades: malware, ransomware, phishing, engenharia social e ataques cibernéticos; 2.6 Medidas de proteção: antivírus, firewall, criptografia, cópias de segurança (backup) e atualizações de sistemas.' },
+      { id: 'tec-4', code: '2.7–2.9', title: 'Armazenamento/transmissão, LGPD e gestão de incidentes', details: '2.7 Segurança no armazenamento, compartilhamento e transmissão de informações; 2.8 Proteção de dados pessoais e princípios fundamentais da Lei Geral de Proteção de Dados Pessoais (LGPD); 2.9 Gestão de incidentes de segurança da informação e medidas preventivas e corretivas.' },
+      { id: 'tec-5', code: '3.1–3.10', title: 'Inteligência Artificial (IA), Machine Learning, Deep Learning e LLMs', details: '3.1 Conceitos fundamentais de Inteligência Artificial e suas principais aplicações; 3.2 Diferenças entre Inteligência Artificial, Aprendizado de Máquina (Machine Learning) e Aprendizado Profundo (Deep Learning); 3.3 Aprendizado supervisionado, não supervisionado e por reforço: conceitos e aplicações; 3.4 Dados de treinamento, validação e teste e sua importância no desenvolvimento de modelos de IA; 3.5 Aplicações de IA em processos organizacionais: automação, classificação, reconhecimento de padrões, previsão e apoio à tomada de decisão; 3.6 Inteligência Artificial generativa: conceitos, funcionamento básico e aplicações de modelos de linguagem; 3.7 Conceitos de prompts, modelos de linguagem de grande escala (LLMs) e geração de conteúdo; 3.8 Limitações dos sistemas de IA: alucinações, vieses algorítmicos, erros de classificação e dependência da qualidade dos dados; 3.9 Ética, transparência, privacidade e responsabilidade no uso de sistemas de Inteligência Artificial; 3.10 Avaliação crítica dos resultados produzidos por ferramentas de IA e necessidade de supervisão humana.' },
     ],
   },
   {
@@ -111,10 +111,10 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#059669',
     summary: 'Ética no serviço público, Decreto nº 1.171/1994, regime disciplinar da Lei nº 8.112/1990 e Improbidade (Lei nº 8.429/1992).',
     topics: [
-      { id: 'cid-1', code: '1', title: 'Ética, moral, princípios, valores e democracia', details: 'Ética e moral; princípios e valores; exercício da cidadania; ética e função pública.' },
-      { id: 'cid-2', code: '2.1', title: 'Código de Ética Profissional (Decreto nº 1.171/1994)', details: 'Regras deontológicas, principais deveres, vedações ao servidor público e Comissões de Ética.' },
-      { id: 'cid-3', code: '2.2', title: 'Regime Disciplinar na Lei nº 8.112/1990', details: 'Deveres (art. 116), proibições (art. 117), acumulação, responsabilidades civil/penal/administrativa e penalidades.' },
-      { id: 'cid-4', code: '2.3', title: 'Lei de Improbidade Administrativa (Lei nº 8.429/1992)', details: 'Disposições gerais e atos de improbidade administrativa (com as alterações da Lei nº 14.230/2021).' },
+      { id: 'cid-1', code: '1.1–1.4', title: 'Ética no Serviço Público: moral, valores, democracia e função pública', details: '1. Ética no Serviço Público; 1.1 Ética e moral; 1.2 Ética, princípios e valores; 1.3 Ética e democracia: exercício da cidadania; 1.4 Ética e função pública.' },
+      { id: 'cid-2', code: '2.1', title: 'Código de Ética Profissional (Decreto nº 1.171/1994)', details: '2. Ética no Setor Público; 2.1 Código de Ética Profissional do Serviço Público (Decreto nº 1.171/1994): regras deontológicas, deveres, vedações e Comissões de Ética.' },
+      { id: 'cid-3', code: '2.2', title: 'Lei nº 8.112/1990 e alterações: regime disciplinar', details: '2.2 Lei nº 8.112/1990 e alterações: regime disciplinar (deveres e proibições, acumulação, responsabilidades, penalidades).' },
+      { id: 'cid-4', code: '2.3', title: 'Lei nº 8.429/1992: disposições gerais e improbidade administrativa', details: '2.3 Lei nº 8.429/1992: das disposições gerais, dos atos de improbidade administrativa (com as alterações da Lei nº 14.230/2021 e jurisprudência do STF).' },
     ],
   },
   {
@@ -128,11 +128,11 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#dc2626',
     summary: 'CF/88 (princípios, direitos fundamentais, Administração Pública, Poderes), Atos Administrativos e Lei nº 8.112/1990.',
     topics: [
-      { id: 'dir-1', code: 'DC 1.1–1.2', title: 'CF/88: Princípios e Direitos e Garantias Fundamentais', details: 'Princípios fundamentais (arts. 1º–4º); direitos e deveres individuais e coletivos (art. 5º); direitos sociais (arts. 6º–11).' },
-      { id: 'dir-2', code: 'DC 1.3–1.4', title: 'CF/88: Administração Pública e Poderes da União', details: 'Disposições gerais (art. 37), servidores públicos civis (arts. 39–41) e organização dos Poderes da União.' },
-      { id: 'dir-3', code: 'DA 1', title: 'Atos Administrativos', details: 'Conceito, requisitos/elementos (COFIFOMO), atributos (PATI), classificação, invalidação, revogação e convalidação.' },
-      { id: 'dir-4', code: 'DA 2.1–2.4', title: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens', details: 'Arts. 1º–4º, provimento (arts. 5º–32), vacância (arts. 33–35), direitos, vencimentos, licenças e vantagens (arts. 40–115).' },
-      { id: 'dir-5', code: 'DA 2.5–2.7', title: 'Lei nº 8.112/1990: Regime Disciplinar e Seguridade Social', details: 'Regime disciplinar (arts. 116–142), seguridade social do servidor (arts. 183–231) e disposições gerais (arts. 236–242).' },
+      { id: 'dir-1', code: 'DC 1.1–1.2', title: 'CF/88: Princípios e Direitos e Garantias Fundamentais', details: '1. A Constituição da República Federativa do Brasil (1988); 1.1 Princípios Fundamentais; 1.2 Direitos e Garantias Fundamentais: direitos e deveres individuais e coletivos, direitos sociais.' },
+      { id: 'dir-2', code: 'DC 1.3–1.4', title: 'CF/88: Administração Pública e Poderes da União', details: '1.3 Administração Pública: disposições gerais, servidores públicos civis; 1.4 Poderes da União (Legislativo, Executivo e Judiciário).' },
+      { id: 'dir-3', code: 'DA 1', title: 'Atos Administrativos', details: '1. Atos Administrativos: conceito, requisitos, atributos, classificação, invalidação (anulação, revogação, convalidação e Súmula 473/STF).' },
+      { id: 'dir-4', code: 'DA 2.1–2.4', title: 'Lei nº 8.112/1990: Preliminares, Provimento, Vacância, Direitos e Vantagens', details: '2. Servidor Público; regime jurídico dos servidores públicos civis (Lei nº 8.112/1990 e alterações); 2.1 Disposições preliminares (do art. 1º ao 4º); 2.2 Provimento (do art. 5º ao 22 e do art. 24 ao 32); 2.3 Vacância (do art. 33 ao 35); 2.4 Direitos e vantagens (do art. 40 ao 115).' },
+      { id: 'dir-5', code: 'DA 2.5–2.7', title: 'Lei nº 8.112/1990: Regime Disciplinar, Seguridade e Disposições Gerais', details: '2.5 Regime disciplinar (do art. 116 ao 142); 2.6 Seguridade social do servidor (do art. 183 ao 231); 2.7 Disposições gerais (do art. 236 ao 242).' },
     ],
   },
   {
@@ -146,10 +146,10 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#d97706',
     summary: 'Estado, Governo e Sociedade, Administração Estratégica, organização estatal, atendimento, conflitos e governança pública.',
     topics: [
-      { id: 'gp-1', code: '1', title: 'Estado, Governo e Sociedade', details: 'Evolução do Estado contemporâneo; formação do Estado brasileiro; formas e sistemas de governo.' },
-      { id: 'gp-2', code: '2–4', title: 'Administração Estratégica, Estrutura e Departamentalização', details: 'Planejamento estratégico, SWOT, BSC; organização do Estado; departamentalização, descentralização e desconcentração.' },
-      { id: 'gp-3', code: '5–6', title: 'Agentes Públicos e Atendimento ao Cidadão', details: 'Gestão dos agentes públicos, normas constitucionais e excelência no serviço de atendimento ao cidadão.' },
-      { id: 'gp-4', code: '7–9', title: 'Comunicação, Gestão de Conflitos e Governança Pública', details: 'Comunicação interna e externa; trabalho em equipe; gestão de conflitos; mecanismos de governança na gestão pública.' },
+      { id: 'gp-1', code: 'GP 1', title: 'Estado, Governo e Sociedade', details: '1. Estado, Governo e Sociedade: conceito e evolução do Estado contemporâneo; aspectos fundamentais na formação do estado brasileiro; teorias das formas e dos sistemas de governo.' },
+      { id: 'gp-2', code: 'GP 2–4', title: 'Administração Estratégica, Organização e Departamentalização', details: '2. Administração Estratégica; 3. Organização do Estado e da gestão; 4. Departamentalização; descentralização; desconcentração.' },
+      { id: 'gp-3', code: 'GP 5–6', title: 'Agentes Públicos e Serviço de Atendimento ao Cidadão', details: '5. Os agentes públicos e a sua gestão, normas legais e constitucionais aplicáveis; 6. Serviço de atendimento ao cidadão.' },
+      { id: 'gp-4', code: 'GP 7–9', title: 'Comunicação, Gestão de Conflitos e Governança Pública', details: '7. Comunicação interna e externa; relacionamento interpessoal e trabalho em equipe; 8. Gestão de conflitos; 9. Governança na gestão pública.' },
     ],
   },
   {
@@ -163,10 +163,10 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#db2777',
     summary: 'Modelos de Administração Pública, R&S, QVT, avaliação de desempenho, gestão por resultados, TD&E e SIRH.',
     topics: [
-      { id: 'gpe-1', code: '1–2', title: 'Modelos de Administração Pública e Papel do RH', details: 'Patrimonialismo, burocracia, Nova Gestão Pública e papéis do Estado; papel estratégico da área de RH.' },
-      { id: 'gpe-2', code: '3–4', title: 'Recrutamento, Seleção, Benefícios e Qualidade de Vida', details: 'Formas de recrutamento, perfil do candidato/posto, técnicas seletivas; benefícios, higiene, segurança e QVT.' },
-      { id: 'gpe-3', code: '5–6', title: 'Gestão de Desempenho e Foco em Resultados', details: 'Métodos de avaliação de desempenho, vieses avaliativos, feedback, reconhecimento e equipes de alto desempenho.' },
-      { id: 'gpe-4', code: '7–8', title: 'TD&E e Sistemas de Informações de RH', details: 'Treinamento, Desenvolvimento e Educação (LNT, execução, avaliação); bancos de dados e sistemas de informações de RH.' },
+      { id: 'gpe-1', code: 'GPE 1–2', title: 'Modelos de Administração Pública e Papel do RH', details: '1. Principais modelos de administração pública: patrimonialista, burocrático, nova gestão pública e papéis do Estado; 2. O papel da área de recursos humanos.' },
+      { id: 'gpe-2', code: 'GPE 3–4', title: 'Recrutamento e Seleção, Benefícios e Qualidade de Vida', details: '3. Recrutamento e seleção – formas de recrutamento, perfil do candidato, perfil do posto, técnicas seletivas; 4. Benefícios, higiene, segurança e qualidade de vida.' },
+      { id: 'gpe-3', code: 'GPE 5–6', title: 'Gestão de Desempenho e Foco em Resultados', details: '5. Gestão de desempenho: avaliação de desempenho, feedback, reconhecimento, elementos que favorecem desempenho de equipes; 6. Gestão de pessoas com foco em resultados.' },
+      { id: 'gpe-4', code: 'GPE 7–8', title: 'TD&E e Sistemas de Informações de Recursos Humanos', details: '7. Treinamento, Desenvolvimento e Educação: conceitos e importância, operacionalização e rotinas; 8. Bancos de dados e sistemas de informações de recursos humanos.' },
     ],
   },
   {
@@ -180,10 +180,10 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#ea580c',
     summary: 'Recursos materiais, suprimentos, estoques, Curva ABC, armazenagem, patrimônio imobilizado, manutenção predial e arquivologia.',
     topics: [
-      { id: 'log-1', code: '1–4', title: 'Materiais, Nível de Serviço, Suprimento e Compras Públicas', details: 'Previsão de demanda, estoque de segurança, ponto de pedido, licitações, SRP, pregão eletrônico e economicidade.' },
-      { id: 'log-2', code: '5', title: 'Armazenagem, Classificação ABC e Avaliação de Estoques', details: 'Especificação, codificação, Curva ABC, estocagem, movimentação, inventário físico, acurácia, PEPS/UEPS/Média e custos.' },
-      { id: 'log-3', code: '6', title: 'Administração Patrimonial e Manutenção Predial', details: 'Ativo imobilizado, depreciação, tombamento, baixa patrimonial; imóveis, serviços gerais; manutenção preventiva, corretiva e preditiva.' },
-      { id: 'log-4', code: '7', title: 'Função Documentação e Gestão Arquivística', details: 'Protocolo, distribuição, classificação, arquivamento, sigilo/proteção da documentação e tabela de temporalidade.' },
+      { id: 'log-1', code: 'LOG 1–4', title: 'Recursos Materiais, Nível de Serviço, Ética e Função Suprimento', details: '1. Recursos materiais e patrimoniais: definição e objetivos; 2. Nível de serviço: atendimento, pontualidade e flexibilidade; 3. Ética na administração de materiais; 4. Função suprimento: métodos de previsão da demanda; reposição de estoques: estoque de segurança e sistema ponto de pedido; compras e contratações: princípios, modalidades e tipos de licitação; seleção de fornecedores e propostas; sistemas registro de preços, pregão e pregão eletrônico; e economicidade na função suprimento.' },
+      { id: 'log-2', code: 'LOG 5', title: 'Função Armazenagem, Classificação ABC e Avaliação de Estoques', details: '5. Função armazenagem: seleção e classificação de materiais: especificação, classificação e codificação; classificação ABC; armazenagem de materiais: técnicas de estocagem e movimentação de materiais; recebimento e localização dos materiais; embalagens de proteção; inventário físico e acurácia dos estoques; avaliação financeira dos estoques; e custos na função armazenagem.' },
+      { id: 'log-3', code: 'LOG 6', title: 'Administração Patrimonial e Sistemas Prediais', details: '6. Função administração patrimonial: o ativo imobilizado; administração, contabilização e controle do ativo imobilizado; depreciação, tombamento e baixa patrimonial; administração e manutenção de imóveis e prestação de serviços gerais; e sistemas prediais: manutenções preventiva, corretiva e preditiva.' },
+      { id: 'log-4', code: 'LOG 7', title: 'Função Documentação: Protocolo, Arquivamento e Temporalidade', details: '7. Função documentação: serviços de protocolo, distribuição, classificação e arquivamento de documentos; sigilo e proteção da documentação; e tabela de temporalidade.' },
     ],
   },
   {
@@ -197,11 +197,11 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#0d9488',
     summary: 'AFO, autonomia e estrutura OGU/OAM do BCB, PPA/LDO/LOA, execução da despesa, Lei nº 14.133/2021, CASP, LRF e governança.',
     topics: [
-      { id: 'gof-1', code: '1–2', title: 'Fundamentos, BCB (OGU/OAM) e Ciclo Orçamentário (PPA/LDO/LOA)', details: 'Autonomia do BCB, OGU e OAM; PPA, LDO, LOA, princípios orçamentários, classificação da despesa e créditos adicionais.' },
-      { id: 'gof-2', code: '3', title: 'Execução Orçamentária e Financeira', details: 'Programação financeira, descentralização, empenho, liquidação, pagamento, restos a pagar, DEA e suprimento de fundos.' },
-      { id: 'gof-3', code: '4', title: 'Gestão de Contratos e Lei nº 14.133/2021', details: 'Despesas de custeio/investimento, contratos continuados, reajustes/repactuações, PCA, ETP, TR, pesquisa de preços e Lei 14.133/2021.' },
-      { id: 'gof-4', code: '5–6', title: 'Contabilidade Pública, Controle, Transparência e LRF', details: 'Sistemas contábeis, regimes, patrimônio público, demonstrações contábeis, controle interno/externo e LC 101/2000 (LRF).' },
-      { id: 'gof-5', code: '7–8', title: 'Análise de Custos, Indicadores, Compliance e Accountability', details: 'Economicidade/eficiência/eficácia/efetividade, custos fixos e variáveis, controles preventivos, segregação de funções e compliance.' },
+      { id: 'gof-1', code: 'GOF 1–2', title: 'Fundamentos, BCB (OGU/OAM) e Planejamento/Orçamento Público', details: '1. Fundamentos da gestão orçamentária e financeira no setor público: conceitos, objetivos e fundamentos; orçamento público como instrumento de planejamento, gestão e controle; organização da administração financeira federal; autonomia administrativa e financeira do Banco Central do Brasil; estrutura orçamentária do Banco Central: Orçamento Geral da União (OGU) e Orçamento de Receitas e Encargos das Operações de Autoridade Monetária (OAM); 2. Planejamento e orçamento público: PPA, LDO e LOA; princípios e ciclo orçamentário; elaboração, aprovação e avaliação; classificação e estrutura da despesa orçamentária; créditos orçamentários iniciais e adicionais; programação e alterações orçamentárias; despesas obrigatórias e discricionárias; orçamento-programa.' },
+      { id: 'gof-2', code: 'GOF 3', title: 'Execução Orçamentária e Financeira', details: '3. Execução orçamentária e financeira: programação financeira; descentralização de créditos e movimentação de recursos financeiros; estágios da despesa pública: empenho, liquidação e pagamento; modalidades de empenho; restos a pagar processados e não processados; despesas de exercícios anteriores; suprimento de fundos e regime de adiantamento; cronograma de desembolso; disponibilidade orçamentária e financeira.' },
+      { id: 'gof-3', code: 'GOF 4', title: 'Gestão Financeira de Despesas Administrativas, Contratos e Lei nº 14.133/2021', details: '4. Gestão financeira de despesas administrativas e contratos: planejamento e acompanhamento de despesas de custeio e investimento; gestão financeira de contratos administrativos; despesas com serviços continuados, manutenção, tecnologia da informação e infraestrutura; conferência de documentos fiscais e comprovação da prestação de serviços; acompanhamento de faturas, medições, liquidações e pagamentos; controle de saldos contratuais e impactos financeiros; reajustes e repactuações; planejamento de contratações públicas, PCA, ETP, TR, pesquisa e estimativa de preços; Lei nº 14.133/2021 (Lei de Licitações e Contratos Administrativos).' },
+      { id: 'gof-4', code: 'GOF 5–6', title: 'Contabilidade Pública, Controle, Transparência e LRF', details: '5. Contabilidade aplicada à gestão orçamentária e financeira: fundamentos de contabilidade pública; registros contábeis de operações típicas; sistemas orçamentário, financeiro, patrimonial e de compensação; regimes contábeis e reconhecimento de receitas e despesas; patrimônio público e variações patrimoniais; depreciação, amortização e baixa de bens públicos sob a perspectiva contábil; conciliação e conformidade dos registros contábeis; demonstrações contábeis aplicadas ao setor público; relação entre execução orçamentária, financeira e patrimonial; 6. Controle, acompanhamento e transparência da gestão financeira: monitoramento e avaliação da execução das despesas; prestação de contas e conformidade; controle interno e externo; auditoria e fiscalização; transparência e divulgação; Lei Complementar nº 101/2000 (LRF): princípios, conceitos, instrumentos de planejamento, limites e mecanismos de controle da gestão fiscal.' },
+      { id: 'gof-5', code: 'GOF 7–8', title: 'Análise de Custos, Tomada de Decisão, Controles Gerenciais e Governança', details: '7. Gestão orçamentária, análise de custos e tomada de decisão: orçamento como instrumento de planejamento e gestão; priorização da alocação de recursos; análise de custos e benefícios; economicidade, eficiência, eficácia e efetividade dos gastos públicos; análise de desvios entre valores orçados e realizados; projeção de despesas e revisão de estimativas; análise de custos fixos e variáveis nas despesas administrativas; avaliação de alternativas de contratação e aquisição; indicadores de desempenho orçamentário e financeiro; análise de resultados e apoio à tomada de decisão; 8. Controles gerenciais e governança orçamentária: controles internos; segregação de funções e controles preventivos; gestão de riscos orçamentários e financeiros; monitoramento de limites e procedimentos de controle; identificação e tratamento de inconsistências; gestão de conformidade (compliance); governança, responsabilização dos agentes públicos e accountability.' },
     ],
   },
   {
@@ -215,10 +215,10 @@ export const SUBJECTS: SubjectInfo[] = [
     color: '#4f46e5',
     summary: 'Gerenciamento de riscos operacionais, continuidade de negócios, gestão de crises, prevenção a fraudes, inteligência competitiva e SI.',
     topics: [
-      { id: 'seg-1', code: '1', title: 'Gerenciamento de Riscos Operacionais Aplicados à Segurança', details: 'Identificação e classificação de ativos, vulnerabilidades, ameaças, probabilidades, impactos e alternativas de mitigação.' },
-      { id: 'seg-2', code: '2', title: 'Continuidade de Negócios e Gerenciamento de Crises', details: 'BIA, RTO, RPO, planos de continuidade (PCN), recuperação de desastres (PRD) e gestão de crises institucionais.' },
-      { id: 'seg-3', code: '3', title: 'Prevenção de Fraudes e Delitos Internos', details: 'Triângulo da fraude, segregação de funções, controles internos, monitoramento de anomalias e canais de integridade.' },
-      { id: 'seg-4', code: '4–5', title: 'Inteligência Competitiva e Segurança da Informação/Comunicações', details: 'Ciclo de inteligência na segurança corporativa; comportamento seguro do usuário; riscos e ameaças digitais mais comuns.' },
+      { id: 'seg-1', code: 'SEG 1', title: 'Gerenciamento de Riscos Operacionais Aplicados à Segurança', details: '1. Noções de gerenciamento de riscos operacionais aplicados à segurança: conceitos de identificação e classificação de ativos, vulnerabilidades, ameaças, probabilidades, impactos e alternativas de mitigação.' },
+      { id: 'seg-2', code: 'SEG 2', title: 'Continuidade de Negócios e Gerenciamento de Crises', details: '2. Continuidade de negócios e gerenciamento de crises aplicados à segurança (BIA, RTO, RPO, MTPD, PCN, PRD e gabinete de crise).' },
+      { id: 'seg-3', code: 'SEG 3', title: 'Prevenção de Fraudes e Delitos Internos', details: '3. Prevenção de fraudes e delitos internos (Triângulo e Diamante da Fraude, segregação de funções, sinais de alerta, canais de denúncia e cadeia de custódia).' },
+      { id: 'seg-4', code: 'SEG 4–5', title: 'Inteligência Competitiva e Segurança da Informação e Comunicações', details: '4. Inteligência competitiva: métodos e técnicas aplicados à segurança corporativa; 5. Segurança da informação e das comunicações: comportamento seguro do usuário; gestão de riscos de segurança da informação e comunicações; ameaças mais comuns no ambiente digital.' },
     ],
   },
 ];
@@ -371,6 +371,13 @@ export const ALL_VALID_TOPIC_IDS: Set<string> = new Set([
   ...ALL_SUBJECTS.flatMap((s) => s.topics.map((t) => t.id)),
   MA_STATUTE_TOPIC.id,
 ]);
+
+export const TOPIC_TO_SUBJECT: Record<string, SubjectId> = {
+  ...(Object.fromEntries(
+    ALL_SUBJECTS.flatMap((s) => s.topics.map((t) => [t.id, s.id]))
+  ) as Record<string, SubjectId>),
+  [MA_STATUTE_TOPIC.id]: 'direito',
+};
 
 export const SUBJECT_MAP: Record<SubjectId, SubjectInfo> = ALL_SUBJECTS.reduce(
   (acc, item) => {

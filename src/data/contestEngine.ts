@@ -47,6 +47,10 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       theme: p.title,
       guidance: p.context,
     })),
+    editalPreamble: [
+      'O conteúdo programático contempla legislação, jurisprudência e doutrina pertinentes aos temas. As alterações legislativas ocorridas após a publicação do Edital poderão ser exigidas nas provas.',
+      'Em todas as matérias deverão ser considerados os enunciados de súmulas, sejam eles vinculantes ou não, recursos repetitivos e entendimento jurisprudencial dominante dos Tribunais Superiores.',
+    ],
   },
 
   'iprev-ma-2026': {

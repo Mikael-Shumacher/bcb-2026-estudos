@@ -1,5 +1,6 @@
 import { Difficulty, Question, SubjectId } from '../types';
 import { VADE_MECUM_LAWS, VadeArticle, VadeLaw } from './vadeMecum';
+import { TOPIC_TO_SUBJECT } from './syllabus';
 
 function shuffleOptions(
   rng: () => number,
@@ -34,6 +35,7 @@ export function generateQuestionFromVadeArticle(
 ): Question | null {
   if (!art.quizFact) return null;
   const f = art.quizFact;
+  const effectiveSubjectId = TOPIC_TO_SUBJECT[f.topicId] ?? law.subjectId;
   const diff: Difficulty = variant % 3 === 0 ? 'facil' : variant % 3 === 1 ? 'medio' : 'dificil';
   const mode = variant % 2;
 
@@ -41,7 +43,7 @@ export function generateQuestionFromVadeArticle(
     const { options, correctIndex } = shuffleOptions(rng, f.correct, f.distractors);
     return {
       id: `${idPrefix}-${art.id.toUpperCase()}-${variant}`,
-      subjectId: law.subjectId,
+      subjectId: effectiveSubjectId,
       topicId: f.topicId,
       topicTitle: f.topicTitle,
       difficulty: diff,
@@ -55,9 +57,6 @@ export function generateQuestionFromVadeArticle(
     };
   }
 
-  // Modo 1: Questão de "EXCETO / INCORRETA" usando os distratores como afirmação errada ou inversão!
-  // Para manter 100% de precisão jurídica, apresentamos a regra correta como 1 afirmativa certa + 4 erros claros,
-  // variando o enunciado contextualizado para nunca repetir o mesmo texto.
   const { options, correctIndex } = shuffleOptions(rng, f.correct, f.distractors);
   const contexts = [
     `Em análise jurídica fundamentada no texto literal do ${art.number} (${law.shortTitle}), assinale a única proposição compatível com a norma:`,
@@ -66,7 +65,7 @@ export function generateQuestionFromVadeArticle(
   ];
   return {
     id: `${idPrefix}-${art.id.toUpperCase()}-${variant}`,
-    subjectId: law.subjectId,
+    subjectId: effectiveSubjectId,
     topicId: f.topicId,
     topicTitle: f.topicTitle,
     difficulty: diff,
@@ -82,7 +81,7 @@ export function generateQuestionFromVadeArticle(
 
 /**
  * Retorna todas as questões únicas derivadas dos artigos do Vade Mecum
- * (opcionalmente filtradas por lei ou disciplina).
+ * (opcionalmente filtradas pela disciplina efetiva do tópico de cada artigo).
  */
 export function getAllVadeMecumQuestions(subjectFilter?: SubjectId): Question[] {
   const result: Question[] = [];
@@ -92,8 +91,9 @@ export function getAllVadeMecumQuestions(subjectFilter?: SubjectId): Question[] 
     return seed / 4294967296;
   };
   for (const law of VADE_MECUM_LAWS) {
-    if (subjectFilter && law.subjectId !== subjectFilter) continue;
     for (const art of law.articles) {
+      const effectiveSubjectId = (art.quizFact && TOPIC_TO_SUBJECT[art.quizFact.topicId]) || law.subjectId;
+      if (subjectFilter && effectiveSubjectId !== subjectFilter) continue;
       const q = generateQuestionFromVadeArticle(law, art, 0, nextRng, 'VADE', 'Lei Seca • Vade Mecum');
       if (q) result.push(q);
     }
