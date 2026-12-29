@@ -106,3 +106,83 @@ export async function fetchEnemPublicQuestions(params: {
 
   return out;
 }
+
+export async function fetchExternalQuestionsApi(params: {
+  endpointUrl: string;
+  apiKey?: string;
+  targetSubjectId: SubjectId;
+  defaultBanca?: string;
+}): Promise<Question[]> {
+  const url = params.endpointUrl.trim();
+  if (!url) throw new Error('Informe a URL do endpoint da API ou JSON.');
+
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const key = params.apiKey?.trim();
+  if (key) {
+    headers['Authorization'] = `Bearer ${key}`;
+    headers['x-api-key'] = key;
+  }
+
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(`A API retornou HTTP ${res.status}`);
+  }
+  const json = (await res.json()) as unknown;
+  const rawArr: Record<string, unknown>[] = Array.isArray(json)
+    ? json
+    : Array.isArray((json as Record<string, unknown>)?.questions)
+      ? ((json as Record<string, unknown>).questions as Record<string, unknown>[])
+      : Array.isArray((json as Record<string, unknown>)?.data)
+        ? ((json as Record<string, unknown>).data as Record<string, unknown>[])
+        : Array.isArray((json as Record<string, unknown>)?.items)
+          ? ((json as Record<string, unknown>).items as Record<string, unknown>[])
+          : [];
+
+  const out: Question[] = [];
+  const stamp = Date.now().toString(36);
+  rawArr.forEach((item, idx) => {
+    const stmt = String(item.statement ?? item.enunciado ?? item.pergunta ?? item.text ?? '').trim();
+    const rawOpts = item.options ?? item.alternativas ?? item.choices;
+    let opts: string[] = [];
+    if (Array.isArray(rawOpts)) {
+      opts = rawOpts
+        .map((o) => (typeof o === 'string' ? o : String((o as Record<string, unknown>)?.text ?? (o as Record<string, unknown>)?.texto ?? '')))
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (rawOpts && typeof rawOpts === 'object') {
+      opts = ['a', 'b', 'c', 'd', 'e', 'A', 'B', 'C', 'D', 'E']
+        .map((k) => (rawOpts as Record<string, unknown>)[k])
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    }
+    if (!stmt || opts.length < 4) return;
+
+    let correctIndex = 0;
+    const rawGab = item.correctIndex ?? item.gabarito ?? item.resposta ?? item.correctAlternative;
+    if (typeof rawGab === 'number' && rawGab >= 0 && rawGab < opts.length) {
+      correctIndex = rawGab;
+    } else if (typeof rawGab === 'string') {
+      const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(rawGab.trim().toUpperCase());
+      if (letterIdx >= 0 && letterIdx < opts.length) correctIndex = letterIdx;
+    }
+
+    const banca = String(item.banca ?? params.defaultBanca ?? 'API Concursos').trim();
+    const ano = Number(item.ano ?? item.year ?? 2025) || 2025;
+    out.push({
+      id: String(item.id ?? `EXT-${stamp}-${idx + 1}`),
+      subjectId: params.targetSubjectId,
+      topicId: `${params.targetSubjectId}-api`,
+      topicTitle: String(item.topicTitle ?? item.assunto ?? item.materia ?? `${banca} (${ano})`),
+      difficulty: 'medio',
+      source: 'importada',
+      banca: `${banca} (${ano})`,
+      statement: stmt.startsWith('(') ? stmt : `(${banca} • ${ano}) ${stmt}`,
+      options: opts,
+      correctIndex,
+      explanation: String(item.explanation ?? item.comentario ?? `Questão importada via API (${banca} • ${ano}). Gabarito: ${['A', 'B', 'C', 'D', 'E'][correctIndex]}.`),
+      lawRef: String(item.lawRef ?? `${banca} • ${ano}`),
+    });
+  });
+
+  return out;
+}
+

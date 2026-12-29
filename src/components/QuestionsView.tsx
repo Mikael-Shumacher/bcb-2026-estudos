@@ -17,7 +17,7 @@ import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '
 import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage, reshuffleQuestionOptions } from '../data/questionEngine';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
-import { EnemDisciplineFilter, fetchEnemPublicQuestions } from '../services/publicExamApi';
+import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi } from '../services/publicExamApi';
 import { importQuestionsFromPdfFiles } from '../services/pdfExamImporter';
 import { parseImportedQuestions } from '../services/githubSync';
 
@@ -83,6 +83,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [enemDiscipline, setEnemDiscipline] = useState<EnemDisciplineFilter>('linguagens');
   const [enemLimit, setEnemLimit] = useState<number>(15);
   const [enemLoading, setEnemLoading] = useState(false);
+  const [extApiUrl, setExtApiUrl] = useState('');
+  const [extApiKey, setExtApiKey] = useState('');
+  const [extApiLoading, setExtApiLoading] = useState(false);
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [newStmt, setNewStmt] = useState('');
@@ -894,6 +897,69 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               >
                 <Upload size={15} /> {enemLoading ? 'Buscando da API ENEM...' : `Baixar Questões Reais (ENEM ${enemYear})`}
               </button>
+
+              <hr style={{ border: 0, borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+
+              <div style={{ display: 'grid', gap: 8 }}>
+                <strong style={{ fontSize: '0.86rem' }}>Conector Opcional: Quest API / API das Questões / JSON (Traga Sua Chave)</strong>
+                <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                  Quer conectar provas jurídicas/concursos via <strong>Quest API</strong> (teste grátis 7 dias / 3.000 créditos em{' '}
+                  <a href="https://www.quest.api.br/" target="_blank" rel="noopener noreferrer">quest.api.br ↗</a>),{' '}
+                  <a href="https://www.apidasquestoes.com.br/questoes" target="_blank" rel="noopener noreferrer">API das Questões ↗</a>{' '}
+                  ou qualquer URL JSON? Cole o endpoint e sua chave (opcional):
+                </div>
+                <div className="grid-2" style={{ gap: 8 }}>
+                  <input
+                    className="input"
+                    placeholder="URL do endpoint JSON (ex.: https://api.exemplo/questoes?banca=FCC)"
+                    value={extApiUrl}
+                    onChange={(e) => setExtApiUrl(e.target.value)}
+                  />
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="API Key / Bearer Token (opcional)"
+                    value={extApiKey}
+                    onChange={(e) => setExtApiKey(e.target.value)}
+                  />
+                </div>
+                <div className="grid-2" style={{ gap: 8 }}>
+                  <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+                    {contestConfig.subjects.map((s) => (
+                      <option key={s.id} value={s.id}>Destino: {s.shortName}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={!extApiUrl.trim() || extApiLoading}
+                    onClick={async () => {
+                      setExtApiLoading(true);
+                      setImportFeedback(null);
+                      try {
+                        const imported = await fetchExternalQuestionsApi({
+                          endpointUrl: extApiUrl,
+                          apiKey: extApiKey,
+                          targetSubjectId: newSubj,
+                          defaultBanca: contestConfig.banca,
+                        });
+                        if (imported.length === 0) {
+                          setImportFeedback('O endpoint respondeu, mas nenhuma questão no formato padrão foi encontrada.');
+                        } else {
+                          onAddCustomQuestions(imported);
+                          setImportFeedback(`${imported.length} questão(ões) importada(s) da API externa e salva(s) offline!`);
+                        }
+                      } catch (err) {
+                        setImportFeedback(`Erro na API externa: ${err instanceof Error ? err.message : 'verifique URL/CORS/chave'}`);
+                      } finally {
+                        setExtApiLoading(false);
+                      }
+                    }}
+                  >
+                    <Upload size={14} /> {extApiLoading ? 'Importando...' : 'Importar de Endpoint / Quest API'}
+                  </button>
+                </div>
+              </div>
             </div>
           ) : importTab === 'law' ? (
             <div style={{ display: 'grid', gap: 10 }}>
