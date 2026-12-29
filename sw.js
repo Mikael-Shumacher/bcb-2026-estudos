@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bcb-2026-pwa-v19';
+const CACHE_NAME = 'bcb-2026-pwa-v20';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,27 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+
+  // Runtime cache-first for official ENEM diagram images so they remain visible offline after viewing
+  if (url.hostname === 'enem.dev' || url.hostname.endsWith('.enem.dev')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request)
+            .then((response) => {
+              if (response && (response.status === 200 || response.type === 'opaque')) {
+                cache.put(request, response.clone()).catch(() => {});
+              }
+              return response;
+            })
+            .catch(() => new Response('Offline', { status: 503 }));
+        })
+      )
+    );
+    return;
+  }
+
   if (
     url.origin !== self.location.origin ||
     url.hostname.includes('api.github.com') ||
