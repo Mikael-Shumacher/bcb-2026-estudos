@@ -58,6 +58,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<DashboardSubTab>('hoje');
   const [calendarSnap, setCalendarSnap] = useState<OnlineCalendarSnapshot | null>(null);
+  const [cycleIdx, setCycleIdx] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('concursos_cycle_idx_v1') || '0') || 0;
+    } catch {
+      return 0;
+    }
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -412,6 +419,105 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           </section>
+
+          {/* Patente/XP (QConcursos) + Ciclo de Estudos Automático (Estudaqui/Estudei) */}
+          {(() => {
+            const answersArr = Object.values(state.answers || {});
+            const correctCount = answersArr.filter((a) => a.isCorrect).length;
+            const wrongCount = answersArr.length - correctCount;
+            const vadeCount = state.readVadeArticles?.length ?? 0;
+            const xp = correctCount * 15 + wrongCount * 4 + vadeCount * 10 + state.simulados.length * 50;
+            const ranks = [
+              { name: 'Recruta', min: 0 },
+              { name: 'Técnico Júnior', min: 250 },
+              { name: 'Analista Pleno', min: 800 },
+              { name: 'Auditor Fiscal', min: 2000 },
+              { name: 'Aprovado(a) Elite', min: 4500 },
+            ];
+            let rankIdx = 0;
+            for (let i = 0; i < ranks.length; i++) {
+              if (xp >= ranks[i].min) rankIdx = i;
+            }
+            const curRank = ranks[rankIdx];
+            const nextRank = ranks[rankIdx + 1];
+            const rankPct = nextRank
+              ? Math.min(100, Math.round(((xp - curRank.min) / (nextRank.min - curRank.min)) * 100))
+              : 100;
+
+            const cycleList = [...analytics.bySubject]
+              .sort((a, b) => {
+                const pa = (a.weight * a.examQuestions) * (1 + (100 - (a.accuracy ?? 40)) / 100);
+                const pb = (b.weight * b.examQuestions) * (1 + (100 - (b.accuracy ?? 40)) / 100);
+                return pb - pa;
+              })
+              .map((s) => ({
+                subjectId: s.subjectId,
+                name: s.shortName,
+                color: s.color,
+                accuracy: s.accuracy,
+                minutes: s.weight >= 2 || s.examQuestions >= 15 ? 45 : 30,
+              }));
+            const currentBlock = cycleList[cycleIdx % Math.max(1, cycleList.length)];
+
+            const advanceCycle = (logMinutes: boolean) => {
+              if (logMinutes && currentBlock) {
+                onLogStudyMinutes(currentBlock.minutes, currentBlock.subjectId);
+              }
+              const next = (cycleIdx + 1) % Math.max(1, cycleList.length);
+              setCycleIdx(next);
+              try {
+                localStorage.setItem('concursos_cycle_idx_v1', String(next));
+              } catch {
+                // ignore
+              }
+            };
+
+            return (
+              <section className="grid-2" style={{ gap: 12 }}>
+                <div className="card" style={{ display: 'grid', gap: 8 }}>
+                  <div className="header-top-row">
+                    <strong style={{ fontSize: '0.94rem' }}>Patente de Estudo: {curRank.name}</strong>
+                    <span className="tag" style={{ color: 'var(--brand)' }}>{xp.toLocaleString('pt-BR')} XP</span>
+                  </div>
+                  <div className="progress-track" style={{ height: 8 }}>
+                    <div className="progress-fill" style={{ width: `${rankPct}%`, background: 'var(--brand)' }} />
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                    {nextRank
+                      ? `Faltam ${(nextRank.min - xp).toLocaleString('pt-BR')} XP para ${nextRank.name} (+15 XP/acerto, +10 XP/artigo Vade Mecum).`
+                      : 'Patente máxima alcançada! Continue mantendo sua constância.'}
+                  </div>
+                </div>
+
+                {currentBlock && (
+                  <div className="card" style={{ display: 'grid', gap: 8, borderLeft: `4px solid ${currentBlock.color}` }}>
+                    <div className="header-top-row">
+                      <strong style={{ fontSize: '0.94rem' }}>
+                        Ciclo Automático: {currentBlock.name} ({currentBlock.minutes} min)
+                      </strong>
+                      <span className="tag">
+                        Bloco {(cycleIdx % cycleList.length) + 1}/{cycleList.length}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                      Priorizado pelo peso no edital e sua taxa de acerto ({currentBlock.accuracy !== null ? `${currentBlock.accuracy}%` : 'sem treino ainda'}).
+                    </div>
+                    <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => advanceCycle(true)}>
+                        ✓ Concluir Bloco (+{currentBlock.minutes}m)
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => onNavigate('questoes', currentBlock.subjectId)}>
+                        Treinar {currentBlock.name}
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => advanceCycle(false)}>
+                        Pular →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* Metas do Dia + Pomodoro com Orbe 3D Respiratório */}
           <section className="grid-2">

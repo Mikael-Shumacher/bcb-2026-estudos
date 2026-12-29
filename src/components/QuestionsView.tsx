@@ -18,6 +18,7 @@ import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage, reshuffleQuestionOptions } from '../data/questionEngine';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions } from '../services/publicExamApi';
+import { importQuestionsFromPdfFiles } from '../services/pdfExamImporter';
 import { parseImportedQuestions } from '../services/githubSync';
 
 interface QuestionsViewProps {
@@ -27,6 +28,7 @@ interface QuestionsViewProps {
   onAnswer: (question: Question, selectedIndex: number, timeSpentSec: number) => void;
   onToggleFavorite: (questionId: string) => void;
   onAddCustomQuestions: (questions: Question[]) => void;
+  onOpenStudyLibrary?: (subjectId: SubjectId) => void;
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
@@ -38,6 +40,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onAnswer,
   onToggleFavorite,
   onAddCustomQuestions,
+  onOpenStudyLibrary,
 }) => {
   const [subjectId, setSubjectId] = useState<SubjectId | 'all'>(initialSubject);
   const [topicId, setTopicId] = useState<string>('all');
@@ -53,15 +56,29 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [draftSelection, setDraftSelection] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [questionSec, setQuestionSec] = useState(0);
+  const [sessionScore, setSessionScore] = useState<{ correct: number; wrong: number }>({ correct: 0, wrong: 0 });
+  const [eliminatedOpts, setEliminatedOpts] = useState<Record<number, boolean>>({});
+  const [showNoteBox, setShowNoteBox] = useState(false);
+  const [qNotes, setQNotes] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('concursos_qnotes_v1') || '{}');
+    } catch {
+      return {};
+    }
+  });
 
   const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
-  // Modal de importação / criação / gerador por lei / API Pública
+  // Modal de importação / criação / gerador por lei / API Pública / PDF
   const importDialogRef = useRef<HTMLDialogElement>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [importTab, setImportTab] = useState<'law' | 'api' | 'create' | 'bulk'>('law');
+  const [importTab, setImportTab] = useState<'law' | 'api' | 'pdf' | 'create' | 'bulk'>('law');
   const [bulkText, setBulkText] = useState('');
   const [lawTitleInput, setLawTitleInput] = useState('Lei Estadual nº 6.107/1994 (MA)');
   const [lawRawText, setLawRawText] = useState('');
+  const [pdfExamFile, setPdfExamFile] = useState<File | null>(null);
+  const [pdfGabFile, setPdfGabFile] = useState<File | null>(null);
+  const [pdfBancaName, setPdfBancaName] = useState('FGV / FCC');
+  const [pdfLoading, setPdfLoading] = useState(false);
   const [enemYear, setEnemYear] = useState<number>(2023);
   const [enemDiscipline, setEnemDiscipline] = useState<EnemDisciplineFilter>('linguagens');
   const [enemLimit, setEnemLimit] = useState<number>(15);
@@ -169,6 +186,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       setRevealed(false);
     }
     setQuestionSec(0);
+    setEliminatedOpts({});
+    setShowNoteBox(false);
   }, [currentQuestion?.id, activeOptionSeed]);
 
   // Cronômetro real por questão (para telemetria)
@@ -206,6 +225,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     } else if (lastWrongInSessionRef.current === currentQuestion.id) {
       lastWrongInSessionRef.current = null;
     }
+    setSessionScore((prev) => ({
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      wrong: prev.wrong + (isCorrect ? 0 : 1),
+    }));
     onAnswer(currentQuestion, draftSelection, Math.max(2, questionSec));
     setRevealed(true);
   };
@@ -219,6 +242,44 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     bumpRetryIfWrongOnLeave();
     if (cursor > 0) setCursor((c) => c - 1);
   };
+
+  // Atalhos de teclado profissionais (A-E / 1-5 marcar, Enter confirmar/próxima, Setas navegar, F favoritar)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (importOpen) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!currentQuestion) return;
+
+      const key = e.key.toUpperCase();
+      const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(key);
+      const numIdx = ['1', '2', '3', '4', '5'].indexOf(key);
+      const optIdx = letterIdx >= 0 ? letterIdx : numIdx;
+      if (optIdx >= 0 && optIdx < currentQuestion.options.length && !revealed) {
+        e.preventDefault();
+        setDraftSelection(optIdx);
+      } else if (e.key === 'Enter') {
+        if (!revealed && draftSelection !== null) {
+          e.preventDefault();
+          handleConfirmAnswer();
+        } else if (revealed) {
+          e.preventDefault();
+          goNext();
+        }
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (key === 'F') {
+        e.preventDefault();
+        onToggleFavorite(currentQuestion.id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   const handleCreateQuestion = (e: React.FormEvent) => {
     e.preventDefault();
@@ -286,6 +347,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </select>
 
           <div className="btn-row">
+            {(sessionScore.correct + sessionScore.wrong > 0) && (
+              <span className="tag tabular" title="Desempenho nesta sessão de treino">
+                Sessão: <strong style={{ color: 'var(--success)', marginLeft: 4 }}>{sessionScore.correct}✓</strong>{' '}
+                <strong style={{ color: 'var(--danger)', marginLeft: 4 }}>{sessionScore.wrong}✗</strong>{' '}
+                ({Math.round((sessionScore.correct / (sessionScore.correct + sessionScore.wrong)) * 100)}%)
+              </span>
+            )}
             <button
               type="button"
               className="btn btn-sm"
@@ -475,6 +543,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <span className="tag tabular"><Clock size={12} /> {questionSec}s</span>
               <button
                 type="button"
+                className={`btn btn-sm ${showNoteBox || qNotes[currentQuestion.id] ? 'btn-primary' : ''}`}
+                onClick={() => setShowNoteBox((s) => !s)}
+                title="Anotação pessoal / macete desta questão"
+              >
+                📝 {qNotes[currentQuestion.id] ? 'Nota' : 'Anotar'}
+              </button>
+              <button
+                type="button"
                 className="btn btn-sm"
                 onClick={() => onToggleFavorite(currentQuestion.id)}
                 aria-pressed={state.favorites.includes(currentQuestion.id)}
@@ -491,6 +567,27 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           <p className="question-statement">{currentQuestion.statement}</p>
 
+          {showNoteBox && (
+            <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, background: 'var(--bg-soft)', border: '1px solid var(--border)' }}>
+              <label className="field-label" style={{ marginBottom: 4 }}>Minha Anotação / Macete nesta Questão (salvo offline):</label>
+              <textarea
+                className="textarea"
+                rows={2}
+                placeholder="Ex.: Pegadinha da banca — lembrar do prazo de 5 dias úteis nos Embargos..."
+                value={qNotes[currentQuestion.id] ?? ''}
+                onChange={(e) => {
+                  const next = { ...qNotes, [currentQuestion.id]: e.target.value };
+                  setQNotes(next);
+                  try {
+                    localStorage.setItem('concursos_qnotes_v1', JSON.stringify(next));
+                  } catch {
+                    // ignore
+                  }
+                }}
+              />
+            </div>
+          )}
+
           <div className="options-stack">
             {currentQuestion.options.map((opt, idx) => {
               let cls = 'option-btn';
@@ -500,19 +597,41 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               } else if (draftSelection === idx) {
                 cls += ' selected';
               }
+              const isEliminated = Boolean(eliminatedOpts[idx]) && !revealed;
               return (
-                <button
-                  key={idx}
-                  type="button"
-                  className={cls}
-                  onClick={() => {
-                    setDraftSelection(idx);
-                    if (revealed) setRevealed(false);
-                  }}
-                >
-                  <span className="option-letter">{LETTERS[idx]}</span>
-                  <span style={{ fontSize: '0.92rem' }}>{opt}</span>
-                </button>
+                <div key={idx} style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
+                  <button
+                    type="button"
+                    className={cls}
+                    style={{
+                      flex: 1,
+                      opacity: isEliminated ? 0.42 : 1,
+                      textDecoration: isEliminated ? 'line-through' : 'none',
+                    }}
+                    onClick={() => {
+                      if (isEliminated) {
+                        setEliminatedOpts((prev) => ({ ...prev, [idx]: false }));
+                      }
+                      setDraftSelection(idx);
+                      if (revealed) setRevealed(false);
+                    }}
+                  >
+                    <span className="option-letter">{LETTERS[idx]}</span>
+                    <span style={{ fontSize: '0.92rem' }}>{opt}</span>
+                  </button>
+                  {!revealed && (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isEliminated ? 'btn-danger' : ''}`}
+                      onClick={() => setEliminatedOpts((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                      title={isEliminated ? 'Restaurar alternativa' : 'Riscar / eliminar alternativa'}
+                      aria-label={`Riscar alternativa ${LETTERS[idx]}`}
+                      style={{ paddingInline: 8, alignSelf: 'center' }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -556,11 +675,22 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           {revealed && (
             <div className="explanation-box">
               <strong>Resolução Comentada:</strong> {currentQuestion.explanation}
-              {currentQuestion.lawRef && (
-                <div style={{ marginTop: 6, fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
-                  Base legal: {currentQuestion.lawRef}
-                </div>
-              )}
+              <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                {currentQuestion.lawRef ? (
+                  <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
+                    Base legal: {currentQuestion.lawRef}
+                  </span>
+                ) : <span />}
+                {onOpenStudyLibrary && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline"
+                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId)}
+                  >
+                    📖 Estudo Reverso: Ver Teoria / Lei
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -587,6 +717,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <button type="button" className="btn btn-sm" disabled={cursor + 1 >= queryRes.totalMatched} onClick={goNext}>
               Próxima <ChevronRight size={15} />
             </button>
+          </div>
+          <div style={{ fontSize: '0.72rem', color: 'var(--muted)', textAlign: 'center' }}>
+            Atalhos: <code>A–E</code> / <code>1–5</code> marcar • <code>Enter</code> confirmar / próxima • <code>←</code> <code>→</code> navegar • <code>F</code> favoritar
           </div>
         </article>
       )}
@@ -616,6 +749,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'api'} onClick={() => setImportTab('api')}>
               API Pública (ENEM Real)
             </button>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'pdf'} onClick={() => setImportTab('pdf')}>
+              Extrair de PDF (Offline)
+            </button>
             <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} onClick={() => setImportTab('create')}>
               Criar Questão
             </button>
@@ -624,7 +760,73 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
           </div>
 
-          {importTab === 'api' ? (
+          {importTab === 'pdf' ? (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                Envie qualquer <strong>PDF de prova</strong> (e opcionalmente o <strong>PDF do gabarito</strong>) para extrair questões diretamente no navegador, 100% offline:
+              </div>
+              <div className="grid-2" style={{ gap: 10 }}>
+                <div>
+                  <label className="field-label">Disciplina destino</label>
+                  <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+                    {contestConfig.subjects.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Nome da Banca / Prova</label>
+                  <input className="input" value={pdfBancaName} onChange={(e) => setPdfBancaName(e.target.value)} placeholder="Ex.: FGV / FCC / TJ-MA" />
+                </div>
+              </div>
+              <div className="grid-2" style={{ gap: 10 }}>
+                <label className="card" style={{ padding: 10, cursor: 'pointer', fontSize: '0.82rem' }}>
+                  <strong>1. PDF da Prova *</strong>
+                  <div className="muted" style={{ marginTop: 4 }}>{pdfExamFile ? pdfExamFile.name : 'Selecionar arquivo .pdf'}</div>
+                  <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => setPdfExamFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <label className="card" style={{ padding: 10, cursor: 'pointer', fontSize: '0.82rem' }}>
+                  <strong>2. PDF do Gabarito (opcional)</strong>
+                  <div className="muted" style={{ marginTop: 4 }}>{pdfGabFile ? pdfGabFile.name : 'Selecionar arquivo .pdf'}</div>
+                  <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => setPdfGabFile(e.target.files?.[0] ?? null)} />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!pdfExamFile || pdfLoading}
+                onClick={async () => {
+                  if (!pdfExamFile) return;
+                  setPdfLoading(true);
+                  setImportFeedback(null);
+                  try {
+                    const examBuf = await pdfExamFile.arrayBuffer();
+                    const gabBuf = pdfGabFile ? await pdfGabFile.arrayBuffer() : null;
+                    const extracted = await importQuestionsFromPdfFiles({
+                      examBuffer: examBuf,
+                      gabaritoBuffer: gabBuf,
+                      subjectId: newSubj,
+                      bancaName: pdfBancaName.trim() || 'PDF Importado',
+                    });
+                    if (extracted.length === 0) {
+                      setImportFeedback('Nenhuma questão numerada (ex.: 01) ... A) ... E)) foi detectada nesse PDF.');
+                    } else {
+                      onAddCustomQuestions(extracted);
+                      setPdfExamFile(null);
+                      setPdfGabFile(null);
+                      setImportFeedback(`${extracted.length} questão(ões) extraída(s) do PDF e salva(s) offline!`);
+                    }
+                  } catch (err) {
+                    setImportFeedback(`Erro ao processar PDF: ${err instanceof Error ? err.message : 'arquivo inválido'}`);
+                  } finally {
+                    setPdfLoading(false);
+                  }
+                }}
+              >
+                <Upload size={15} /> {pdfLoading ? 'Extraindo questões do PDF...' : 'Extrair e Salvar Questões do PDF'}
+              </button>
+            </div>
+          ) : importTab === 'api' ? (
             <div style={{ display: 'grid', gap: 10 }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
                 Conecte-se gratuitamente à API pública oficial do ENEM (<code>api.enem.dev</code>) para baixar questões reais de provas anteriores (Português, Matemática/RLM e Humanas) e salvá-las offline no seu banco:

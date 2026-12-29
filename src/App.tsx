@@ -1197,6 +1197,7 @@ export const App: React.FC = () => {
                   onAnswer={handleAnswer}
                   onToggleFavorite={handleToggleFavorite}
                   onAddCustomQuestions={handleAddCustomQuestions}
+                  onOpenStudyLibrary={handleOpenStudyLibrary}
                 />
               ) : (
                 <SimuladosView state={state} contestConfig={contestConfig} onFinishSimulado={handleFinishSimulado} />

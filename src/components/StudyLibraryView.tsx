@@ -76,6 +76,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [vadeQuery, setVadeQuery] = useState('');
   const [vadeOnlyHighYield, setVadeOnlyHighYield] = useState(false);
   const [vadeOnlyFav, setVadeOnlyFav] = useState(false);
+  const [vadeSearchAllLaws, setVadeSearchAllLaws] = useState(false);
+  const [vadeFlashMode, setVadeFlashMode] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [localPdfs, setLocalPdfs] = useState<StoredPdfMeta[]>([]);
   const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
@@ -1115,12 +1117,24 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         const q = vadeQuery.trim().toLowerCase();
         const readSet = new Set(state.readVadeArticles ?? []);
         const favSet = new Set(state.favoriteVadeArticles ?? []);
-        const filteredArts = currentLaw.articles.filter((art) => {
+        const useGlobalSearch = vadeSearchAllLaws && q.length >= 2;
+        const sourceEntries = useGlobalSearch
+          ? VADE_MECUM_LAWS.flatMap((law) =>
+              law.articles.map((art) => ({ art, lawShort: law.shortTitle, lawSubjectId: law.subjectId }))
+            )
+          : currentLaw.articles.map((art) => ({
+              art,
+              lawShort: currentLaw.shortTitle,
+              lawSubjectId: currentLaw.subjectId,
+            }));
+
+        const filteredEntries = sourceEntries.filter(({ art, lawShort }) => {
           if (vadeOnlyHighYield && !art.highYield) return false;
           if (vadeOnlyFav && !favSet.has(art.id)) return false;
           if (!q) return true;
-          return `${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`.toLowerCase().includes(q);
+          return `${lawShort} ${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`.toLowerCase().includes(q);
         });
+        const filteredArts = filteredEntries.map((e) => e.art);
         const readInLaw = currentLaw.articles.filter((a) => readSet.has(a.id)).length;
         const readPct = currentLaw.articles.length ? Math.round((readInLaw / currentLaw.articles.length) * 100) : 0;
         const highlights = state.vadeHighlights ?? {};
@@ -1178,6 +1192,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
                   <input
                     type="checkbox"
+                    checked={vadeSearchAllLaws}
+                    onChange={(e) => setVadeSearchAllLaws(e.target.checked)}
+                  />
+                  Todas as 10 leis
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
                     checked={vadeOnlyHighYield}
                     onChange={(e) => setVadeOnlyHighYield(e.target.checked)}
                   />
@@ -1191,10 +1213,18 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   />
                   Favoritos ({favSet.size})
                 </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={vadeFlashMode}
+                    onChange={(e) => setVadeFlashMode(e.target.checked)}
+                  />
+                  ⚡ Modo Pegadinhas
+                </label>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                  <strong>{currentLaw.title}</strong> • {filteredArts.length} artigo(s) •{' '}
+                  <strong>{useGlobalSearch ? `Busca Global (${VADE_MECUM_LAWS.length} leis)` : currentLaw.title}</strong> • {filteredArts.length} artigo(s) •{' '}
                   <strong style={{ color: 'var(--success)' }}>{readInLaw}/{currentLaw.articles.length} lidos ({readPct}%)</strong>
                 </div>
                 <div className="btn-row">
@@ -1237,7 +1267,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </div>
             </div>
 
-            {filteredArts.map((art) => {
+            {filteredEntries.map(({ art, lawShort, lawSubjectId }) => {
               const hl = highlights[art.id];
               const isRead = readSet.has(art.id);
               const isFav = favSet.has(art.id);
@@ -1255,6 +1285,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 >
                   <div className="header-top-row">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      {useGlobalSearch && <span className="tag">{lawShort}</span>}
                       <span className="tag" style={{ color: 'var(--brand)' }}>{art.number}</span>
                       <strong>{art.title}</strong>
                       {art.highYield && <span className="tag" style={{ color: 'var(--accent)' }}>★ Mais Cobrado</span>}
@@ -1307,14 +1338,16 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                       )}
                     </div>
                   </div>
-                  <p style={{ margin: 0, lineHeight: 1.65, fontSize: '0.94rem' }}>{art.text}</p>
+                  {!vadeFlashMode && (
+                    <p style={{ margin: 0, lineHeight: 1.65, fontSize: '0.94rem' }}>{art.text}</p>
+                  )}
                   {art.examTip && (
                     <div className="callout-box" style={{ fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <span><strong>Dica / Pegadinha de Banca:</strong> {art.examTip}</span>
                       <button
                         type="button"
                         className="btn btn-sm btn-outline"
-                        onClick={() => onGoToQuestions(currentLaw.subjectId)}
+                        onClick={() => onGoToQuestions(lawSubjectId)}
                       >
                         Treinar Questão
                       </button>

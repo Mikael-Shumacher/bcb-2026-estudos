@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, FileEdit, Save, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, FileEdit, Pause, Play, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { ContestConfig, EssayDraft, UserStudyState } from '../types';
 import { ESSAY_PROMPTS } from '../data/syllabus';
 
@@ -25,6 +25,16 @@ export const EssayView: React.FC<EssayViewProps> = ({
   const [vocabulario, setVocabulario] = useState(5.4);
   const [normaCulta, setNormaCulta] = useState(9.6);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [essaySecLeft, setEssaySecLeft] = useState(60 * 60);
+  const [essayRunning, setEssayRunning] = useState(false);
+
+  useEffect(() => {
+    if (!essayRunning) return;
+    const id = window.setInterval(() => {
+      setEssaySecLeft((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [essayRunning]);
 
   useEffect(() => {
     if (!activePrompts.some((p) => p.id === selectedPromptId)) {
@@ -153,7 +163,41 @@ export const EssayView: React.FC<EssayViewProps> = ({
             >
               {lineStatus}
             </span>
-            <span className="tag tabular">{stats.words} palavras</span>
+            <div className="btn-row">
+              <span className="tag tabular">
+                <Clock size={12} /> {String(Math.floor(essaySecLeft / 60)).padStart(2, '0')}:
+                {String(essaySecLeft % 60).padStart(2, '0')}
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => setEssayRunning((r) => !r)}>
+                {essayRunning ? <Pause size={12} /> : <Play size={12} />}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setEssayRunning(false);
+                  setEssaySecLeft(60 * 60);
+                }}
+              >
+                <RotateCcw size={12} />
+              </button>
+              <span className="tag tabular">{stats.words} palavras</span>
+            </div>
+          </div>
+
+          <div className="progress-track" style={{ height: 6 }} title="Régua de linhas (meta: 20 a 30 linhas)">
+            <div
+              className="progress-fill"
+              style={{
+                width: `${Math.min(100, Math.round((stats.estHandwrittenLines / 30) * 100))}%`,
+                background:
+                  stats.estHandwrittenLines >= 20 && stats.estHandwrittenLines <= 30
+                    ? 'var(--success)'
+                    : stats.estHandwrittenLines > 30
+                      ? 'var(--danger)'
+                      : 'var(--warning)',
+              }}
+            />
           </div>
 
           <textarea
