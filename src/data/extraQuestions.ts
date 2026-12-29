@@ -807,6 +807,764 @@ export function generateExtraSubjectQuestion(
     };
   }
 
+  if (subjectId === 'fisica') {
+    const id = `GEN-FIS-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 4;
+    if (kind === 0) {
+      const v0 = 10 + (index % 5) * 5;
+      const a = 2 + (index % 4);
+      const t = 4 + (index % 5);
+      const dist = v0 * t + 0.5 * a * t * t;
+      const { options, correctIndex } = shuffleWithCorrect(rng, `${dist} m`, [
+        `${v0 * t} m`,
+        `${dist + a * t} m`,
+        `${Math.round(dist * 0.75)} m`,
+        `${v0 * t + a * t * t} m`,
+      ]);
+      return {
+        id,
+        subjectId,
+        topicId: 'fis-1',
+        topicTitle: 'Cinemática (MRUV)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM / ITA (Paramétrica)',
+        statement: `Um móvel parte com velocidade inicial de ${v0} m/s e aceleração constante de ${a} m/s². Qual é a distância percorrida nos primeiros ${t} segundos?`,
+        options,
+        correctIndex,
+        explanation: `Pelo MRUV: ΔS = v₀·t + (a·t²)/2 = ${v0}·${t} + (${a}·${t * t})/2 = ${v0 * t} + ${0.5 * a * t * t} = ${dist} m.`,
+        lawRef: 'Física • Cinemática Escalada',
+      };
+    }
+    if (kind === 1) {
+      const r1 = 6 + (index % 4) * 6;
+      const r2 = r1;
+      const v = 12 + (index % 4) * 12;
+      const req = (r1 * r2) / (r1 + r2);
+      const i = v / req;
+      const pot = v * i;
+      const { options, correctIndex } = shuffleWithCorrect(rng, `${pot} W`, [
+        `${Math.round(pot / 2)} W`,
+        `${Math.round(pot / 4)} W`,
+        `${pot * 2} W`,
+        `${Math.round(v * i * 0.75)} W`,
+      ]);
+      return {
+        id,
+        subjectId,
+        topicId: 'fis-3',
+        topicTitle: 'Circuitos Elétricos (Ohm & Potência)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM / ITA (Paramétrica)',
+        statement: `Dois resistores idênticos de ${r1} Ω são ligados em paralelo sob tensão constante de ${v} V. A potência total dissipada pela associação é igual a:`,
+        options,
+        correctIndex,
+        explanation: `Em paralelo: Req = ${r1}/2 = ${req} Ω. Corrente total i = U/Req = ${v}/${req} = ${i} A. Potência P = U·i = ${v}·${i} = ${pot} W.`,
+        lawRef: 'Eletrodinâmica • Leis de Ohm',
+      };
+    }
+    if (kind === 2) {
+      const m = 2 + (index % 6);
+      const v = 4 + (index % 5) * 2;
+      const ec = 0.5 * m * v * v;
+      const { options, correctIndex } = shuffleWithCorrect(rng, `${ec} J`, [
+        `${m * v} J`,
+        `${m * v * v} J`,
+        `${Math.round(ec / 2)} J`,
+        `${ec + m * 10} J`,
+      ]);
+      return {
+        id,
+        subjectId,
+        topicId: 'fis-1',
+        topicTitle: 'Energia Cinética e Trabalho',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM / ITA (Paramétrica)',
+        statement: `Um corpo de massa ${m} kg desloca-se em trajetória retilínea com velocidade constante de ${v} m/s. Sua energia cinética vale:`,
+        options,
+        correctIndex,
+        explanation: `Ec = (m·v²)/2 = (${m}·${v}²)/2 = ${ec} J.`,
+        lawRef: 'Teorema Trabalho-Energia',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'A energia cinética máxima dos fotoelétrons depende da frequência da radiação incidente e da função trabalho do metal, e não apenas da intensidade.',
+      [
+        'Aumentar a intensidade da luz abaixo da frequência de corte libera elétrons após alguns minutos de exposição.',
+        'A energia de cada fóton é inversamente proporcional à sua frequência segundo a constante de Planck.',
+        'O efeito fotoelétrico comprova exclusivamente o caráter ondulatório contínuo da radiação eletromagnética.',
+        'A função trabalho do metal é uma grandeza que cresce com o aumento da área iluminada.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'fis-3',
+      topicTitle: 'Física Moderna (Efeito Fotoelétrico)',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'ITA / ENEM',
+      statement: `No efeito fotoelétrico explicado por Albert Einstein (1905), assinale a afirmativa correta:`,
+      options,
+      correctIndex,
+      explanation: `Ec_max = h·f − Φ. Logo, a emissão só ocorre se f ≥ f₀ (frequência de corte); a intensidade controla o número de fótons (corrente), não a energia de cada fóton.`,
+      lawRef: 'Física Moderna • Planck-Einstein',
+    };
+  }
+
+  if (subjectId === 'quimica') {
+    const id = `GEN-QUI-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const ph = 1 + (index % 6);
+      const poh = 14 - ph;
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        `pOH = ${poh} e [H⁺] = 10⁻${ph} mol/L (meio ácido).`,
+        [
+          `pOH = ${poh} e [OH⁻] = 10⁻${ph} mol/L (meio básico).`,
+          `pOH = ${ph} e [H⁺] = 10⁻${poh} mol/L (meio ácido).`,
+          `pOH = ${14 + ph} e [H⁺] = 10⁻${ph} mol/L (meio neutro).`,
+          `pOH = ${poh} e [H⁺] = 10⁻${poh} mol/L (meio alcalino).`,
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'qui-2',
+        topicTitle: 'Equilíbrio Iônico (pH e pOH)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM / ITA (Paramétrica)',
+        statement: `Uma solução aquosa a 25 °C (Kw = 10⁻¹⁴) apresenta pH igual a ${ph}. Pode-se concluir corretamente que:`,
+        options,
+        correctIndex,
+        explanation: `A 25 °C: pH + pOH = 14 → pOH = 14 − ${ph} = ${poh}. Como pH = −log[H⁺], temos [H⁺] = 10⁻${ph} mol/L (pH < 7 → ácido).`,
+        lawRef: 'Físico-Química • Escala de pH',
+      };
+    }
+    if (kind === 1) {
+      const mols = 1 + (index % 5);
+      const vol = 0.5 * (1 + (index % 4));
+      const conc = (mols / vol).toFixed(2).replace('.', ',');
+      const { options, correctIndex } = shuffleWithCorrect(rng, `${conc} mol/L`, [
+        `${(mols * vol).toFixed(2).replace('.', ',')} mol/L`,
+        `${((mols / vol) * 2).toFixed(2).replace('.', ',')} mol/L`,
+        `${(vol / mols).toFixed(2).replace('.', ',')} mol/L`,
+        `${((mols / vol) * 0.5).toFixed(2).replace('.', ',')} mol/L`,
+      ]);
+      return {
+        id,
+        subjectId,
+        topicId: 'qui-2',
+        topicTitle: 'Soluções e Concentração Molar',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM / ITA (Paramétrica)',
+        statement: `Dissolvem-se ${mols} mol(s) de soluto em água suficiente para perfazer ${String(vol).replace('.', ',')} L de solução. A molaridade (concentração em quantidade de matéria) dessa solução é:`,
+        options,
+        correctIndex,
+        explanation: `M = n / V = ${mols} / ${String(vol).replace('.', ',')} = ${conc} mol/L.`,
+        lawRef: 'Química • Soluções',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'Na pilha de Daniell, o ânodo sofre oxidação (polo negativo) e os elétrons fluem externamente do ânodo para o cátodo.',
+      [
+        'O cátodo é o eletrodo onde ocorre oxidação espontânea e perda de elétrons.',
+        'A ponte salina serve para transportar elétrons livres de uma semicela à outra.',
+        'Na pilha espontânea, a diferença de potencial ΔE° é necessariamente negativa.',
+        'O eletrodo de menor potencial padrão de redução funciona como cátodo.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'qui-2',
+      topicTitle: 'Eletroquímica (Pilhas e Eletrólise)',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'ENEM / ITA',
+      statement: `Sobre o funcionamento de células galvânicas (pilhas), assinale a alternativa correta:`,
+      options,
+      correctIndex,
+      explanation: `Macete CRAO: Cátodo = Redução (+ na pilha); Ânodo = Oxidação (− na pilha). Elétrons vão pelo fio do ânodo ao cátodo; íons equilibram as soluções pela ponte salina.`,
+      lawRef: 'Eletroquímica • Pilhas',
+    };
+  }
+
+  if (subjectId === 'biologia') {
+    const id = `GEN-BIO-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const e0 = (1 + (index % 5)) * 10000;
+      const e2 = e0 / 100;
+      const { options, correctIndex } = shuffleWithCorrect(rng, `${e2.toLocaleString('pt-BR')} kcal`, [
+        `${(e0 / 10).toLocaleString('pt-BR')} kcal`,
+        `${(e0 / 1000).toLocaleString('pt-BR')} kcal`,
+        `${(e0 * 0.5).toLocaleString('pt-BR')} kcal`,
+        `${(e0 * 0.2).toLocaleString('pt-BR')} kcal`,
+      ]);
+      return {
+        id,
+        subjectId,
+        topicId: 'bio-1',
+        topicTitle: 'Fluxo de Energia em Cadeias Alimentares',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM (Paramétrica)',
+        statement: `Considerando a regra ecológica dos 10% de transferência energética entre níveis tróficos, se os produtores armazenam ${e0.toLocaleString('pt-BR')} kcal, a energia disponível aos consumidores secundários será de aproximadamente:`,
+        options,
+        correctIndex,
+        explanation: `Produtores (${e0.toLocaleString('pt-BR')}) → Consumidores primários (${(e0 / 10).toLocaleString('pt-BR')}) → Consumidores secundários (${e2.toLocaleString('pt-BR')} kcal).`,
+        lawRef: 'Ecologia • Pirâmide de Energia',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'Vacinas promovem imunização ativa artificial (estimulando produção de anticorpos e memória); soros promovem imunização passiva (anticorpos prontos).',
+        [
+          'Soros estimulam a produção lenta de células de memória para proteção vitalícia.',
+          'Vacinas são utilizadas prioritariamente em emergências com veneno ofídico já inoculado.',
+          'Tanto vacinas quanto soros fornecem exclusivamente anticorpos prontos extraídos de cavalos.',
+          'Antibióticos atuam de forma específica na eliminação direta de partículas virais intracelulares.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'bio-3',
+        topicTitle: 'Imunologia: Vacina vs. Soro',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM',
+        statement: `A respeito dos mecanismos de imunização humana, assinale a alternativa correta:`,
+        options,
+        correctIndex,
+        explanation: `Vacina = antígeno (prevenção, imunização ativa, duradoura). Soro = anticorpos prontos (tratamento imediato, imunização passiva, temporária).`,
+        lawRef: 'Imunologia • Biologia ENEM',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'Na eutrofização, o excesso de nutrientes gera proliferação de algas, bloqueio da luz, morte vegetal e explosão de bactérias aeróbias que consomem o O₂.',
+      [
+        'A eutrofização aumenta permanentemente o oxigênio dissolvido devido ao excesso de algas no fundo.',
+        'A chuva ácida é provocada principalmente pela emissão direta de gás nitrogênio (N₂) puro.',
+        'As bactérias nitrificantes retiram gás carbônico atmosférico para transformá-lo em oxigênio puro.',
+        'O efeito estufa natural é um fenômeno inteiramente artificial criado na Revolução Industrial.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'bio-1',
+      topicTitle: 'Impactos Ambientais (Eutrofização)',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'ENEM',
+      statement: `Sobre impactos ecológicos recorrentes no ENEM, é correto afirmar que:`,
+      options,
+      correctIndex,
+      explanation: `Nitrogênio e fósforo em excesso → floração de algas/cianobactérias → redução de luz → decomposição aeróbia intensa → queda do O₂ (hipóxia) e mortandade de peixes.`,
+      lawRef: 'Ecologia • Ciclos e Poluição',
+    };
+  }
+
+  if (subjectId === 'humanas_filosofia') {
+    const id = `GEN-HUM-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'Para Émile Durkheim, o fato social caracteriza-se por coercitividade, exterioridade e generalidade sobre o indivíduo.',
+        [
+          'Karl Marx define o fato social como a ação social dotada de sentido subjetivo individual.',
+          'Max Weber sustenta que a consciência coletiva apaga inteiramente o papel da ação social.',
+          'Augusto Comte defendia a abolição imediata da ciência em favor da teologia medieval.',
+          'Gilberto Freyre analisou a formação social brasileira exclusivamente pelo conceito de mais-valia.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'hum-3',
+        topicTitle: 'Sociologia Clássica (Durkheim, Marx e Weber)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM',
+        statement: `Acerca dos clássicos da Sociologia, assinale a alternativa correta:`,
+        options,
+        correctIndex,
+        explanation: `Durkheim → Fato social (CEG: Coercitivo, Exterior, Geral). Weber → Ação social com sentido. Marx → Luta de classes, materialismo histórico e mais-valia.`,
+        lawRef: 'Sociologia • Ciências Humanas',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'O Estado Novo (1937–1945) concentrou poderes no Executivo federal, instaurou o DIP e consolidou a legislação trabalhista (CLT, 1943).',
+        [
+          'A Constituição de 1937 instituiu eleições diretas semestrais e liberdade irrestrita de imprensa.',
+          'O Coronelismo foi típico da Nova República após a aprovação da Constituição de 1988.',
+          'O AI-5 (1968) ampliou o habeas corpus para crimes políticos e restabeleceu partidos livres.',
+          'A Guerra de Canudos ocorreu durante o Primeiro Reinado sob governo de Dom Pedro I.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'hum-2',
+        topicTitle: 'História do Brasil (República e Era Vargas)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM',
+        statement: `Sobre a História Republicana do Brasil, assinale a afirmativa correta:`,
+        options,
+        correctIndex,
+        explanation: `A Era Vargas (1930–1945) teve fase autoritária no Estado Novo (Constituição Polaca de 1937), censura pelo DIP e promulgação da CLT em 1943.`,
+        lawRef: 'História do Brasil • República',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'Na ética deontológica de Immanuel Kant, uma ação tem valor moral quando praticada por dever, segundo uma máxima universalizável (imperativo categórico).',
+      [
+        'Para Kant, a moralidade depende apenas da maximização prazerosa das consequências individuais.',
+        'Thomas Hobbes sustentava que o estado de natureza é de paz perpétua sem necessidade de soberano.',
+        'John Locke defendia o absolutismo monárquico irrestrito sem respeito à propriedade privada.',
+        'Nicolau Maquiavel condicionava o sucesso político do príncipe ao abandono das decisões práticas.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'hum-3',
+      topicTitle: 'Filosofia Moderna (Kant e Contratualistas)',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'ENEM',
+      statement: `Considerando os fundamentos da Filosofia Moderna e da Ética, assinale a opção correta:`,
+      options,
+      correctIndex,
+      explanation: `Kant propõe a ética do dever e o imperativo categórico ("age apenas segundo uma máxima tal que possas querer que ela se torne lei universal").`,
+      lawRef: 'Filosofia • Ética Moderna',
+    };
+  }
+
+  if (subjectId === 'ingles') {
+    const id = `GEN-ING-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'actually = na verdade / de fato; pretend = fingir; push = empurrar.',
+        [
+          'actually = atualmente; pretend = pretender; push = puxar.',
+          'parents = parentes; library = livraria; novel = novela de TV.',
+          'support = suportar (tolerar) sempre; college = colégio fundamental.',
+          'lunch = lanche rápido da tarde; costume = costume social cotidiano.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ing-1',
+        topicTitle: 'False Friends (Falsos Cognatos)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ENEM / ITA',
+        statement: `Assinale a alternativa que apresenta corretamente a tradução dos falsos cognatos (false friends) em inglês:`,
+        options,
+        correctIndex,
+        explanation: `Clássicos de prova: actually (na verdade), pretend (fingir), push (empurrar), parents (pais), library (biblioteca), novel (romance literário), lunch (almoço).`,
+        lawRef: 'Reading Comprehension • ENEM/ITA',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'Had the engineers checked the valve, the launch would not have been delayed.',
+        [
+          'If the engineers checked the valve, the launch would not have been delayed.',
+          'Had the engineers check the valve, the launch will not be delayed.',
+          'Were the engineers had checked the valve, the launch would not delay.',
+          'Should the engineers checked the valve, the launch had been delayed.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ing-2',
+        topicTitle: 'Third Conditional & Inversion (ITA)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ITA',
+        statement: `Choose the grammatically correct inverted Third Conditional sentence (style commonly tested at ITA):`,
+        options,
+        correctIndex,
+        explanation: `Inversão do 3rd Conditional: "If + subject + had + V3" equivale a "Had + subject + V3" combinado com "would/could/might + have + V3".`,
+        lawRef: 'Advanced English Grammar • ITA',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'nevertheless / nonetheless / yet (contrast or concession).',
+      [
+        'therefore / hence / thus (opposition and contrast).',
+        'furthermore / moreover / besides (consequence and result).',
+        'because / since / as (addition of similar arguments).',
+        'despite of / although of (mandatory preposition pairing).',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'ing-3',
+      topicTitle: 'Discourse Markers / Linkers',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'ENEM / ITA',
+      statement: `Which group of linkers correctly expresses contrast/concession in academic English?`,
+      options,
+      correctIndex,
+      explanation: `Contraste: however, nevertheless, nonetheless, whereas, although, despite (+ noun, SEM "of"). Conclusão: therefore, hence, thus. Adição: moreover, furthermore.`,
+      lawRef: 'Cohesion & Linkers • ENEM/ITA',
+    };
+  }
+
+  if (subjectId === 'matematica_ita') {
+    const id = `GEN-ITAM-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const k = 2 + (index % 5);
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        `i^${4 * k + 3} = −i`,
+        [
+          `i^${4 * k + 3} = i`,
+          `i^${4 * k + 3} = 1`,
+          `i^${4 * k + 3} = −1`,
+          `i^${4 * k + 3} = 0`,
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ita-mat-1',
+        topicTitle: 'Números Complexos (Potências de i)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ITA (Paramétrica)',
+        statement: `Considerando a unidade imaginária i (i² = −1) e o inteiro positivo n = ${4 * k + 3}, o valor de iⁿ corresponde a:`,
+        options,
+        correctIndex,
+        explanation: `Dividindo ${4 * k + 3} por 4, o resto é 3. Portanto, iⁿ = i³ = −i.`,
+        lawRef: 'Complexos • Matemática ITA',
+      };
+    }
+    if (kind === 1) {
+      const n = 5 + (index % 4);
+      const r1 = 2 + (index % 3);
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        `Se p(x) tem coeficientes reais e ${r1} + i é raiz, então ${r1} − i também é raiz de mesma multiplicidade.`,
+        [
+          `Um polinômio de grau ${n} com coeficientes complexos pode não ter nenhuma raiz em ℂ.`,
+          `A soma das raízes de x³ + 6x² + 11x + 6 = 0 é igual a +6 pelas Relações de Girard.`,
+          `O resto da divisão de p(x) por (x − a) é igual a p(−a).`,
+          `Polinômios de grau par com coeficientes reais possuem sempre ao menos duas raízes reais distintas.`,
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'ita-mat-1',
+        topicTitle: 'Polinômios e Raízes Complexas Conjugadas',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'ITA',
+        statement: `Com base na Teoria das Equações Algébricas e no Teorema Fundamental da Álgebra, assinale a alternativa correta:`,
+        options,
+        correctIndex,
+        explanation: `Teorema das Raízes Conjugadas: se P(x) ∈ ℝ[x] e z = a + bi é raiz, então z̄ = a − bi também é raiz com igual multiplicidade.`,
+        lawRef: 'Álgebra • Polinômios ITA',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'Uma matriz quadrada A de ordem n é inversível se, e somente se, det(A) ≠ 0 (posto máximo n).',
+      [
+        'Se A e B são matrizes n×n inversíveis, então (A·B)⁻¹ = A⁻¹·B⁻¹.',
+        'Em toda matriz real A, vale sempre det(2A) = 2·det(A).',
+        'A soma de duas matrizes de posto 1 possui necessariamente posto igual a 1.',
+        'Se A·B = 0 (matriz nula) com matrizes quadradas, então obrigatoriamente A = 0 ou B = 0.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'ita-mat-2',
+      topicTitle: 'Matrizes, Inversas e Característica',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'ITA',
+      statement: `Assinale a afirmação verdadeira sobre álgebra matricial e determinantes:`,
+      options,
+      correctIndex,
+      explanation: `det(A) ≠ 0 ⇔ A é inversível ⇔ rank(A) = n. Cuidado: (AB)⁻¹ = B⁻¹A⁻¹; det(2A) = 2ⁿ·det(A); e existem divisores de zero entre matrizes não nulas.`,
+      lawRef: 'Matrizes • Matemática ITA',
+    };
+  }
+
+  if (subjectId === 'oab_etica') {
+    const id = `GEN-OABE-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'A violação de prerrogativa profissional permite ao advogado comunicar-se reservadamente com cliente preso, mesmo sem procuração.',
+        [
+          'O advogado só pode ingressar em sala de audiência com autorização expressa e escrita do juiz.',
+          'Em caso de prisão em flagrante por crime inafiançável, o advogado tem direito à presença de representante da OAB apenas após 24 horas.',
+          'O escritório do advogado pode ser violado por ordem policial direta sem mandado judicial específico.',
+          'Os honorários de sucumbência pertencem integralmente à parte vencedora, salvo renúncia escrita.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'oab-et-1',
+        topicTitle: 'Prerrogativas do Advogado (Art. 7º Lei 8.906/94)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / OAB',
+        statement: `Nos termos do Estatuto da Advocacia e da OAB (Lei nº 8.906/1994), é prerrogativa garantida ao advogado:`,
+        options,
+        correctIndex,
+        explanation: `Art. 7º, III da Lei nº 8.906/94: direito de comunicar-se com clientes, pessoal e reservadamente, mesmo sem procuração, quando presos/detidos.`,
+        lawRef: 'Lei nº 8.906/1994, art. 7º, III',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'A incompatibilidade proíbe totalmente o exercício da advocacia, enquanto o impedimento gera proibição apenas parcial.',
+        [
+          'O impedimento proíbe totalmente o exercício da advocacia, enquanto a incompatibilidade é parcial.',
+          'Servidores públicos da administração direta são sempre incompatíveis com a advocacia.',
+          'Deputados federais e estaduais são totalmente incompatíveis, mesmo contra particulares.',
+          'Policiais e militares podem advogar livremente em causas cíveis particulares.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'oab-et-2',
+        topicTitle: 'Incompatibilidades vs. Impedimentos (Arts. 28 e 30)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / OAB',
+        statement: `Acerca das incompatibilidades e dos impedimentos previstos no Estatuto da OAB, assinale a correta:`,
+        options,
+        correctIndex,
+        explanation: `Art. 27: Incompatibilidade = proibição TOTAL (ex.: magistrados, MP, policiais). Impedimento = proibição PARCIAL (ex.: servidores contra a Fazenda que os remunera).`,
+        lawRef: 'Lei nº 8.906/1994, arts. 27–30',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'A exclusão exige manifestação favorável de 2/3 dos membros do Conselho Seccional competente.',
+      [
+        'A pena de censura pode ser aplicada apenas após três advertências públicas em jornal.',
+        'A suspensão impede o exercício da advocacia exclusivamente na subseção do advogado faltoso.',
+        'A prescrição disciplinar ocorre em 10 anos contados da constatação do fato pela OAB.',
+        'A multa disciplinar pode ser aplicada isoladamente sem censura nem suspensão.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'oab-et-3',
+      topicTitle: 'Sanções Disciplinares (Arts. 35–38 Lei 8.906/94)',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'FGV / OAB',
+      statement: `Sobre as sanções disciplinares e o processo ético na OAB, assinale a alternativa correta:`,
+      options,
+      correctIndex,
+      explanation: `Art. 38, parágrafo único: a aplicação da sanção de exclusão exige quórum qualificado de 2/3 dos membros do Conselho Seccional competente.`,
+      lawRef: 'Lei nº 8.906/1994, art. 38',
+    };
+  }
+
+  if (subjectId === 'oab_privado') {
+    const id = `GEN-OABP-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'O prazo decadencial para reclamar vícios aparentes ou de fácil constatação é de 30 dias (não duráveis) e 90 dias (duráveis).',
+        [
+          'A pretensão de reparação por fato do produto (acidente de consumo) prescreve em 90 dias.',
+          'O prazo decadencial para vícios ocultos começa a correr sempre da data da compra na nota fiscal.',
+          'A responsabilidade do comerciante por fato do produto é sempre solidária e incondicional.',
+          'O CDC proíbe qualquer inversão judicial do ônus da prova em favor do consumidor.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'oab-priv-2',
+        topicTitle: 'CDC: Vício vs. Fato do Produto',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / OAB',
+        statement: `De acordo com o Código de Defesa do Consumidor (Lei nº 8.078/1990), assinale a alternativa correta:`,
+        options,
+        correctIndex,
+        explanation: `Vício (art. 26 CDC) = decadência de 30d (não duráveis) ou 90d (duráveis). Fato/acidente de consumo (art. 27 CDC) = prescrição de 5 anos.`,
+        lawRef: 'CDC, arts. 26 e 27',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'O prazo geral para apelação, agravo de instrumento, contestação e recurso especial é de 15 dias úteis; embargos de declaração, 5 dias úteis.',
+        [
+          'No CPC/2015, todos os prazos processuais civis são contados em dias corridos, inclusive férias.',
+          'Os embargos de declaração possuem prazo de 15 dias úteis e não interrompem o prazo para apelação.',
+          'O agravo de instrumento é cabível apenas contra sentenças de mérito terminativas.',
+          'A contestação no procedimento comum deve ser apresentada obrigatoriamente em 5 dias úteis.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'oab-priv-3',
+        topicTitle: 'Prazos e Recursos no CPC/2015',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / OAB',
+        statement: `Sobre a sistemática de prazos e recursos no Código de Processo Civil (CPC/2015), é correto afirmar:`,
+        options,
+        correctIndex,
+        explanation: `Art. 219 e art. 1.003, § 5º CPC: prazos em dias úteis; regra geral 15 dias úteis; Embargos de Declaração = 5 dias úteis (interrompem o prazo para os demais recursos).`,
+        lawRef: 'CPC/2015, arts. 219 e 1.003',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'Na falta de regra especial no Código Civil, a prescrição geral ocorre em 10 anos e a pretensão de reparação civil prescreve em 3 anos.',
+      [
+        'A decadência legal pode ser renunciada livremente pela parte antes da consumação.',
+        'Os negócios jurídicos celebrados por absolutamente incapaz são apenas anuláveis.',
+        'O erro e o dolo geram nulidade absoluta imprescritível do negócio jurídico.',
+        'A prescrição impede apenas a existência do direito material, sendo irrelevante a pretensão.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'oab-priv-1',
+      topicTitle: 'Direito Civil: Prescrição e Invalidades',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'FGV / OAB',
+      statement: `À luz da Parte Geral do Código Civil (Lei nº 10.406/2002), assinale a alternativa correta:`,
+      options,
+      correctIndex,
+      explanation: `Arts. 205 e 206, § 3º, V CC: prazo prescricional geral = 10 anos; reparação civil = 3 anos. Incapaz absoluto = nulidade absoluta (art. 166).`,
+      lawRef: 'Código Civil, arts. 205 e 206',
+    };
+  }
+
+  if (subjectId === 'oab_trabalho_trib') {
+    const id = `GEN-OABT-${String(index + 1).padStart(4, '0')}`;
+    const kind = index % 3;
+    if (kind === 0) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'O prazo uniforme para os principais recursos trabalhistas (RO, RR, Agravo de Petição) é de 8 dias úteis.',
+        [
+          'Todos os recursos trabalhistas seguem o prazo geral de 15 dias úteis previsto no CPC.',
+          'O procedimento sumaríssimo aplica-se às causas trabalhistas de até 60 salários mínimos.',
+          'Os embargos de declaração trabalhistas têm prazo de 8 dias corridos.',
+          'O depósito recursal é exigido inclusive da Fazenda Pública e do beneficiário da justiça gratuita.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'oab-tt-2',
+        topicTitle: 'Recursos e Ritos Trabalhistas (CLT)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / OAB',
+        statement: `Conforme a Consolidação das Leis do Trabalho (CLT) e a Lei nº 5.584/70, assinale a afirmativa correta:`,
+        options,
+        correctIndex,
+        explanation: `RO, RR, Agravo de Petição e Agravo de Instrumento trabalhistas: 8 dias úteis. Sumaríssimo: até 40 salários mínimos (art. 852-A CLT).`,
+        lawRef: 'CLT, arts. 775, 852-A e 895',
+      };
+    }
+    if (kind === 1) {
+      const { options, correctIndex } = shuffleWithCorrect(
+        rng,
+        'São causas de exclusão do crédito tributário exclusivamente a isenção e a anistia (art. 175 do CTN).',
+        [
+          'A remissão e a anistia são igualmente causas de suspensão do crédito tributário.',
+          'A moratória e o parcelamento extinguem definitivamente o crédito tributário.',
+          'O pagamento antecipado impede o reconhecimento de decadência sobre diferença residual.',
+          'A isenção dispensa obrigatoriamente o cumprimento das obrigações tributárias acessórias.',
+        ]
+      );
+      return {
+        id,
+        subjectId,
+        topicId: 'oab-tt-3',
+        topicTitle: 'Crédito Tributário (CTN: Suspensão/Extinção/Exclusão)',
+        difficulty: diff,
+        source: 'gerada',
+        banca: 'FGV / OAB',
+        statement: `Nos termos do Código Tributário Nacional (CTN), assinale a alternativa correta sobre o crédito tributário:`,
+        options,
+        correctIndex,
+        explanation: `Macete: Exclusão = AI (Anistia e Isenção, art. 175). Suspensão = MO-DE-RE-CO-PA-L (art. 151). Extinção = pagamento, compensação, prescrição, decadência, remissão (art. 156).`,
+        lawRef: 'CTN, arts. 151, 156 e 175',
+      };
+    }
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      'Imposto de Renda (IR) observa a anterioridade anual, mas é exceção à anterioridade nonagesimal (noventena).',
+      [
+        'O Imposto de Importação (II) exige respeito tanto à anterioridade anual quanto à noventena.',
+        'As contribuições para a seguridade social sujeitam-se exclusivamente à anterioridade anual.',
+        'O IPI observa a anterioridade anual, sendo dispensado da espera de noventa dias.',
+        'A alteração de base de cálculo do IPVA e do IPTU nunca se submete à anterioridade anual.',
+      ]
+    );
+    return {
+      id,
+      subjectId,
+      topicId: 'oab-tt-3',
+      topicTitle: 'Anterioridade Tributária (Art. 150, III, CF)',
+      difficulty: diff,
+      source: 'gerada',
+      banca: 'FGV / OAB',
+      statement: `Sobre as exceções constitucionais ao princípio da anterioridade tributária (art. 150, § 1º, CF/88), assinale a correta:`,
+      options,
+      correctIndex,
+      explanation: `IR e base de cálculo de IPTU/IPVA: respeitam anterioridade anual, exceção à noventena. IPI e contribuições sociais: exceção à anual, respeitam noventena. II, IE, IOF: imediatos.`,
+      lawRef: 'CF/88, art. 150, § 1º',
+    };
+  }
+
   const id = `GEN-TR-${String(index + 1).padStart(4, '0')}`;
   const kind = index % 3;
   if (kind === 0) {

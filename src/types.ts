@@ -16,7 +16,16 @@ export type SubjectId =
   | 'controle_externo'
   | 'legislacao_transito'
   | 'ibge_tecnicos'
-  | 'geografia_geral';
+  | 'geografia_geral'
+  | 'fisica'
+  | 'quimica'
+  | 'biologia'
+  | 'humanas_filosofia'
+  | 'ingles'
+  | 'matematica_ita'
+  | 'oab_etica'
+  | 'oab_privado'
+  | 'oab_trabalho_trib';
 
 export type ModuleType = 'gerais' | 'especificos';
 
@@ -201,6 +210,8 @@ export interface Question {
   banca: string;
   statement: string;
   options: string[];
+  optionImages?: (string | null)[];
+  images?: string[];
   correctIndex: number;
   explanation: string;
   lawRef?: string;
@@ -314,6 +325,18 @@ export interface AppSettings {
   simuladoMinutesPerQuestion: number;
 }
 
+export type KanbanTaskStage = 'todo' | 'p25' | 'p50' | 'p75' | 'done';
+
+export interface KanbanTaskItem {
+  id: string;
+  title: string;
+  priority: 'high' | 'medium' | 'low';
+  stage: KanbanTaskStage;
+  subjectId?: SubjectId | 'redacao' | 'geral';
+  contestId?: string;
+  updatedAt: number;
+}
+
 export interface UserStudyState {
   version: number;
   updatedAt: number;
@@ -348,6 +371,9 @@ export interface UserStudyState {
   dailyGoalQuestions: number;
   dailyGoalMinutes: number;
   settings?: AppSettings;
+  kanbanTasks?: KanbanTaskItem[];
+  completedDriveIds?: string[];
+  completedEnemUnitItems?: string[];
 }
 
 export type SyncBackendMode = 'github_gist' | 'github_repo' | 'custom_api';

@@ -3,10 +3,11 @@ import { GENERAL_DETAILED_GUIDES } from './detailedGuidesPart1';
 import { SPECIFIC_DETAILED_GUIDES } from './detailedGuidesPart2';
 import { EXTRA_DETAILED_GUIDES } from './extraGuides';
 import { EXTRA_DETAILED_GUIDES_PART2 } from './extraGuidesPart2';
+import { EXTRA_DETAILED_GUIDES_PART3 } from './extraGuidesPart3';
 
 /**
- * 75 Apostilas Detalhadas Tópico-a-Tópico (Cobertura 100% dos Editais BCB 2026,
- * IBGE Recenseador/APM, IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA, INSS e BB + Redação).
+ * 102 Apostilas Detalhadas Tópico-a-Tópico (Cobertura 100% dos Editais BCB 2026,
+ * IBGE Recenseador/APM, IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA, INSS, BB, ENEM, ITA e OAB + Redação).
  * Cada capítulo traz linguagem descomplicada, glossário completo de termos, exemplos concretos,
  * alertas de pegadinhas de banca e atividades interativas pós-leitura.
  */
@@ -15,6 +16,7 @@ export const STUDY_ARTICLES: StudyArticle[] = [
   ...SPECIFIC_DETAILED_GUIDES,
   ...EXTRA_DETAILED_GUIDES,
   ...EXTRA_DETAILED_GUIDES_PART2,
+  ...EXTRA_DETAILED_GUIDES_PART3,
 ];
 
 export const BOOK_RESOURCES: BookResource[] = [
@@ -441,6 +443,78 @@ export const BOOK_RESOURCES: BookResource[] = [
       { title: 'FEPA e Vinculação ao RPPS-MA', content: 'Titulares de cargo efetivo integram obrigatoriamente o RPPS estadual gerido pelo IPREV-MA. Comissionados exclusivos, temporários e celetistas vinculam-se ao RGPS (INSS).' },
       { title: 'Prazos Estatutários do Maranhão (Lei 6.107/94)', content: 'Posse: 30 dias da publicação (prorrogável por mais 30 dias a requerimento). Exercício: 15 dias contados da posse. Estabilidade: 3 anos de efetivo exercício e avaliação especial de desempenho (CF, art. 41).' },
     ],
+  },
+  {
+    id: 'book-enem-manual-red',
+    subjectId: 'redacao',
+    contestId: 'enem-2026',
+    title: 'Manual de Redação do ENEM — Revisão Final (Drive Pessoal)',
+    author: 'Acervo Google Drive — ESTUDOS/REDAÇÃO',
+    type: 'apostila',
+    description: 'PDF salvo no seu Google Drive com as 5 Competências do INEP, estrutura da proposta de intervenção e repertórios nota 1000.',
+    url: 'https://drive.google.com/file/d/1GiRd6j4CHHFolDyUGljSlZ_99cJ2BZcI/view',
+    offlineExcerpt: 'A competência V avalia a proposta de intervenção respeitando os direitos humanos: Agente + Ação + Meio/Modo + Efeito/Finalidade + Detalhamento.',
+    offlineChapters: [
+      { title: 'As 5 Competências (0–200 pts cada)', content: 'C1: Norma culta (desvios gramaticais). C2: Compreensão do tema e repertório produtivo. C3: Projeto de texto e autoria argumentativa. C4: Coesão inter e intraparágrafos (operadores argumentativos). C5: Proposta de intervenção completa com 5 elementos.' },
+    ],
+  },
+  {
+    id: 'book-ita-poliedro-mat',
+    subjectId: 'matematica_ita',
+    contestId: 'ita-2027',
+    title: 'Coleção Poliedro IME/ITA — Matemática, Física e Química (Drive)',
+    author: 'Sistema Poliedro — Pasta no seu Google Drive',
+    type: 'apostila',
+    description: 'Acesso direto aos volumes de Matemática 0–4, Física 1–4 + Moderna, Química 1–4, Português 1–4 e Inglês salvos na sua pasta IME-ITA Poliedro.',
+    url: 'https://drive.google.com/drive/folders/1RXSKULtyV93WQDvbnz2YaLhsO1-GMcsI',
+    offlineExcerpt: 'Roteiro ITA: resolva primeiro as listas de Matemática 1–4 (complexos, polinômios, matrizes e cônicas) combinadas com as Provas Antigas (1989–2025).',
+    offlineChapters: [
+      { title: 'Como combinar Poliedro + Provas Antigas', content: 'Estude cada capítulo teórico do Poliedro, resolva os exercícios propostos e finalize com os cadernos separados por matéria na pasta ITA - Questões por Matéria.' },
+    ],
+  },
+  {
+    id: 'book-ita-o-que-cai',
+    subjectId: 'fisica',
+    contestId: 'ita-2027',
+    title: 'Ebook — O Que Mais Cai no ITA & Apostila Eleva IME/ITA (Drive)',
+    author: 'Acervo Google Drive — Books/',
+    type: 'apostila',
+    description: 'Guia estatístico de incidência de Física, Matemática e Química nas provas do ITA/IME salvo diretamente na sua pasta Books/.',
+    url: 'https://drive.google.com/file/d/1XzUQaPnyJWmRKQyPZAqKhXbkoFBeYZPn/view',
+    offlineExcerpt: 'Mecânica, Eletromagnetismo, Termodinâmica, Complexos, Polinômios, Equilíbrio Químico e Eletroquímica concentram a maior parte da pontuação da 1ª e 2ª Fases.',
+  },
+  {
+    id: 'book-oab-estatuto',
+    subjectId: 'oab_etica',
+    contestId: 'oab-exame-ordem',
+    title: 'Estatuto da Advocacia e da OAB (Lei nº 8.906/1994) + CED',
+    author: 'Planalto / CFOAB (Domínio Público)',
+    type: 'legislacao',
+    description: 'Texto oficial compilado da Lei nº 8.906/1994 — base das 8 questões de Ética Profissional na 1ª Fase OAB/FGV.',
+    url: 'https://www.planalto.gov.br/ccivil_03/leis/l8906.htm',
+    offlineExcerpt: 'Art. 6º Não há hierarquia nem subordinação entre advogados, magistrados e membros do Ministério Público, devendo todos tratar-se com consideração e respeito recíprocos.',
+  },
+  {
+    id: 'book-oab-clt-ctn',
+    subjectId: 'oab_trabalho_trib',
+    contestId: 'oab-exame-ordem',
+    title: 'CLT (Reforma Trabalhista) & Código Tributário Nacional (CTN)',
+    author: 'Planalto — Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Legislação seca essencial para 1ª e 2ª Fases da OAB em Direito do Trabalho, Processo do Trabalho e Direito Tributário.',
+    url: 'https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm',
+    offlineExcerpt: 'Art. 3º CTN: Tributo é toda prestação pecuniária compulsória, em moeda, que não constitua sanção de ato ilícito, instituída em lei e cobrada mediante atividade administrativa plenamente vinculada.',
+  },
+  {
+    id: 'book-oab-civil-cpc',
+    subjectId: 'oab_privado',
+    contestId: 'oab-exame-ordem',
+    title: 'Código Civil (2002), CDC (Lei 8.078/90) e CPC/2015',
+    author: 'Planalto — Presidência da República (Domínio Público)',
+    type: 'legislacao',
+    description: 'Tripé de maior peso na 1ª Fase da OAB (22 questões somadas entre Civil, Consumidor, Empresarial e Processo Civil).',
+    url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13105.htm',
+    offlineExcerpt: 'Art. 219 CPC: Na contagem de prazo em dias, estabelecido por lei ou pelo juiz, computar-se-ão somente os dias úteis.',
   },
 ];
 

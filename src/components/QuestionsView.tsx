@@ -17,9 +17,10 @@ import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '
 import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage, reshuffleQuestionOptions } from '../data/questionEngine';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
-import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi } from '../services/publicExamApi';
+import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
 import { importQuestionsFromPdfFiles } from '../services/pdfExamImporter';
 import { parseImportedQuestions } from '../services/githubSync';
+import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 
 interface QuestionsViewProps {
   state: UserStudyState;
@@ -65,6 +66,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const qNotes = state.questionNotes ?? {};
 
   const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
+  const [onlyWithImages, setOnlyWithImages] = useState<boolean>(false);
   // Modal de importação / criação / gerador por lei / API Pública / PDF
   const importDialogRef = useRef<HTMLDialogElement>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -80,12 +82,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [enemDiscipline, setEnemDiscipline] = useState<EnemDisciplineFilter>('linguagens');
   const [enemLimit, setEnemLimit] = useState<number>(15);
   const [enemLoading, setEnemLoading] = useState(false);
+  const [enemRepairing, setEnemRepairing] = useState(false);
   const [extApiUrl, setExtApiUrl] = useState('');
   const [extApiKey, setExtApiKey] = useState('');
   const [extApiLoading, setExtApiLoading] = useState(false);
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [newStmt, setNewStmt] = useState('');
+  const [newImageUrl, setNewImageUrl] = useState('');
   const [newOpts, setNewOpts] = useState<[string, string, string, string, string]>(['', '', '', '', '']);
   const [newCorrect, setNewCorrect] = useState(0);
   const [newExp, setNewExp] = useState('');
@@ -141,6 +145,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           status,
           banca: bancaFilter,
           onlyRealAndLaw,
+          onlyWithImages,
           shuffleSeed,
           search,
           page: cursor,
@@ -151,7 +156,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.customQuestions,
         contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, bancaFilter, onlyRealAndLaw, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [subjectId, topicId, difficulty, source, status, bancaFilter, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   const rawQuestion = queryRes.items[0] ?? null;
@@ -211,6 +216,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     (source !== 'all' ? 1 : 0) +
     (bancaFilter !== 'all' ? 1 : 0) +
     (onlyRealAndLaw ? 1 : 0) +
+    (onlyWithImages ? 1 : 0) +
     (status !== 'all' ? 1 : 0) +
     (search.trim() ? 1 : 0);
 
@@ -293,6 +299,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       return;
     }
     const subj = SUBJECT_MAP[newSubj];
+    const cleanImg = newImageUrl.trim();
     const q: Question = {
       id: `USR-${Date.now()}`,
       subjectId: newSubj,
@@ -303,11 +310,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       banca: 'Questão Própria',
       statement: newStmt.trim(),
       options: [newOpts[0].trim(), newOpts[1].trim(), newOpts[2].trim(), newOpts[3].trim(), newOpts[4].trim()],
+      ...(cleanImg ? { images: [cleanImg] } : {}),
       correctIndex: newCorrect,
       explanation: newExp.trim() || 'Questão adicionada pelo estudante.',
     };
     onAddCustomQuestions([q]);
     setNewStmt('');
+    setNewImageUrl('');
     setNewOpts(['', '', '', '', '']);
     setNewExp('');
     setImportFeedback('Questão criada e salva na sua conta!');
@@ -442,9 +451,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 }}
               >
                 <option value="all">Origem: Todo o acervo</option>
-                <option value="prova_real">★ Provas Reais Anteriores (FGV/FCC/Cebraspe)</option>
+                <option value="prova_real">★ Provas Reais (FGV/FCC/Cebraspe/ENEM/ITA/OAB)</option>
                 <option value="curada">Curadas &amp; Vade Mecum</option>
-                <option value="gerada">Motor Paramétrico (21.600)</option>
+                <option value="gerada">Motor Paramétrico (32.400)</option>
                 <option value="propria">Minhas Questões</option>
                 <option value="importada">Importadas</option>
               </select>
@@ -459,14 +468,16 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 aria-label="Filtrar por banca examinadora"
               >
                 <option value="all">Banca: Todas</option>
+                <option value="INEP">INEP / ENEM (Oficial)</option>
+                <option value="ITA">ITA / DCTA (Exatas)</option>
+                <option value="OAB">OAB / FGV (Exame de Ordem)</option>
                 <option value="FCC">FCC (Maranhão / IPREV-MA)</option>
-                <option value="FGV">FGV (IBGE / BCB)</option>
+                <option value="FGV">FGV (IBGE / BCB / OAB)</option>
                 <option value="Cebraspe">Cebraspe (INSS / BCB)</option>
                 <option value="Cesgranrio">Cesgranrio (Banco do Brasil)</option>
                 <option value="IBFC">IBFC (IBGE)</option>
                 <option value="EJEF">EJEF / TJ-MG (Técnico Judiciário)</option>
                 <option value="Consulplan">Consulplan (Provas Gerais / História)</option>
-                <option value="INEP">INEP / ENEM (API Pública)</option>
                 <option value="Vade Mecum">Lei Seca • Vade Mecum</option>
               </select>
 
@@ -496,6 +507,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 />
                 Somente Provas Reais + Lei Seca
               </label>
+
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={onlyWithImages}
+                  onChange={(e) => {
+                    setOnlyWithImages(e.target.checked);
+                    setCursor(0);
+                  }}
+                />
+                🖼️ Com Imagem / Figura
+              </label>
             </div>
 
             {activeFilterCount > 0 && (
@@ -509,6 +532,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     setSource('all');
                     setBancaFilter('all');
                     setOnlyRealAndLaw(false);
+                    setOnlyWithImages(false);
                     setStatus('all');
                     setSearch('');
                     setCursor(0);
@@ -574,6 +598,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           <p className="question-statement">{currentQuestion.statement}</p>
 
+          <QuestionImagesBlock images={currentQuestion.images} label={currentQuestion.id} />
+
           {showNoteBox && (
             <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, background: 'var(--bg-soft)', border: '1px solid var(--border)' }}>
               <label className="field-label" style={{ marginBottom: 4 }}>Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
@@ -599,6 +625,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 cls += ' selected';
               }
               const isEliminated = Boolean(eliminatedOpts[idx]) && !revealed;
+              const optImg = currentQuestion.optionImages?.[idx];
               return (
                 <div key={idx} style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
                   <button
@@ -618,7 +645,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     }}
                   >
                     <span className="option-letter">{LETTERS[idx]}</span>
-                    <span style={{ fontSize: '0.92rem' }}>{opt}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: '0.92rem' }}>{opt}</span>
+                      {optImg && (
+                        <QuestionOptionMedia
+                          src={optImg}
+                          alt={`Figura da alternativa ${LETTERS[idx]} da questão ${currentQuestion.id}`}
+                        />
+                      )}
+                    </div>
                   </button>
                   {!revealed && (
                     <button
@@ -864,8 +899,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     onChange={(e) => setEnemDiscipline(e.target.value as EnemDisciplineFilter)}
                   >
                     <option value="linguagens">Linguagens / Português</option>
+                    <option value="ingles">Língua Inglesa (ENEM / Base ITA)</option>
+                    <option value="ciencias-humanas">Ciências Humanas (Hist./Geo./Filo.)</option>
+                    <option value="ciencias-natureza">Ciências da Natureza (Fís./Quím./Bio.)</option>
                     <option value="matematica">Matemática / RLM</option>
-                    <option value="ciencias-humanas">Ciências Humanas (Hist./Geo.)</option>
                     <option value="all">Todas as Áreas</option>
                   </select>
                 </div>
@@ -878,38 +915,79 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   </select>
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={enemLoading}
-                onClick={async () => {
-                  setEnemLoading(true);
-                  setImportFeedback(null);
-                  try {
-                    const existingIds = new Set(state.customQuestions.map((q) => q.id));
-                    const offset = enemDiscipline === 'ciencias-humanas' ? 45 : enemDiscipline === 'matematica' ? 135 : 0;
-                    const fetched = await fetchEnemPublicQuestions({
-                      year: enemYear,
-                      discipline: enemDiscipline,
-                      limit: enemLimit,
-                      offset,
-                    });
-                    const fresh = fetched.filter((q) => !existingIds.has(q.id));
-                    if (fresh.length === 0) {
-                      setImportFeedback('Nenhuma questão nova encontrada (ou todas deste bloco já foram importadas).');
-                    } else {
-                      onAddCustomQuestions(fresh);
-                      setImportFeedback(`${fresh.length} questão(ões) real(is) do ENEM ${enemYear} importada(s) e salva(s) offline!`);
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ flex: '1 1 220px' }}
+                  disabled={enemLoading}
+                  onClick={async () => {
+                    setEnemLoading(true);
+                    setImportFeedback(null);
+                    try {
+                      const existingIds = new Set(state.customQuestions.map((q) => q.id));
+                      const offset =
+                        enemDiscipline === 'ciencias-humanas'
+                          ? 45
+                          : enemDiscipline === 'ciencias-natureza'
+                            ? 90
+                            : enemDiscipline === 'matematica'
+                              ? 135
+                              : 0;
+                      const fetched = await fetchEnemPublicQuestions({
+                        year: enemYear,
+                        discipline: enemDiscipline,
+                        limit: enemLimit,
+                        offset,
+                      });
+                      const fresh = fetched.filter((q) => !existingIds.has(q.id));
+                      if (fresh.length === 0) {
+                        setImportFeedback('Nenhuma questão nova encontrada (ou todas deste bloco já foram importadas).');
+                      } else {
+                        onAddCustomQuestions(fresh);
+                        const imgCount = fresh.filter(
+                          (q) => (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean))
+                        ).length;
+                        setImportFeedback(
+                          `${fresh.length} questão(ões) do ENEM ${enemYear} salva(s) offline (${imgCount} com figura/alternativa visual)!`
+                        );
+                      }
+                    } catch (err) {
+                      setImportFeedback(`Erro ao consultar API pública: ${err instanceof Error ? err.message : 'verifique sua conexão'}`);
+                    } finally {
+                      setEnemLoading(false);
                     }
-                  } catch (err) {
-                    setImportFeedback(`Erro ao consultar API pública: ${err instanceof Error ? err.message : 'verifique sua conexão'}`);
-                  } finally {
-                    setEnemLoading(false);
-                  }
-                }}
-              >
-                <Upload size={15} /> {enemLoading ? 'Buscando da API ENEM...' : `Baixar Questões Reais (ENEM ${enemYear})`}
-              </button>
+                  }}
+                >
+                  <Upload size={15} /> {enemLoading ? 'Buscando da API ENEM...' : `Baixar Questões Reais (ENEM ${enemYear})`}
+                </button>
+                {state.customQuestions.some((q) => /^ENEM-\d{4}-Q\d+$/.test(q.id)) && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={enemRepairing}
+                    onClick={async () => {
+                      setEnemRepairing(true);
+                      setImportFeedback(null);
+                      try {
+                        const { updated, fixedCount } = await repairExistingEnemImages(state.customQuestions);
+                        if (fixedCount > 0) {
+                          onAddCustomQuestions(updated);
+                          setImportFeedback(`${fixedCount} questão(ões) ENEM salva(s) receberam as figuras oficiais!`);
+                        } else {
+                          setImportFeedback('Todas as questões ENEM salvas verificadas já estão atualizadas ou sem figuras externas.');
+                        }
+                      } catch {
+                        setImportFeedback('Não foi possível reparar as imagens agora. Verifique sua conexão.');
+                      } finally {
+                        setEnemRepairing(false);
+                      }
+                    }}
+                  >
+                    {enemRepairing ? 'Reparando...' : '🔄 Reparar Imagens ENEM'}
+                  </button>
+                )}
+              </div>
 
               <hr style={{ border: 0, borderTop: '1px solid var(--border)', margin: '4px 0' }} />
 
@@ -1029,6 +1107,38 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 ))}
               </select>
               <textarea className="textarea" rows={3} placeholder="Enunciado da questão..." value={newStmt} onChange={(e) => setNewStmt(e.target.value)} required />
+              <div style={{ display: 'grid', gap: 6 }}>
+                <input
+                  className="input"
+                  placeholder="URL da imagem/figura do enunciado (opcional — ex.: https://...)"
+                  value={newImageUrl.startsWith('data:') ? 'Imagem offline anexada ✓' : newImageUrl}
+                  onChange={(e) => setNewImageUrl(e.target.value)}
+                />
+                <label className="btn btn-sm btn-outline" style={{ justifySelf: 'flex-start', cursor: 'pointer' }}>
+                  🖼️ Ou enviar imagem offline (PNG/JPG/SVG/WebP até 800KB)
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 800 * 1024) {
+                        setImportFeedback('Imagem muito grande. Use um arquivo de até 800 KB.');
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          setNewImageUrl(reader.result);
+                          setImportFeedback(`Imagem "${file.name}" anexada offline!`);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </div>
               {LETTERS.map((letter, idx) => (
                 <input
                   key={letter}

@@ -134,6 +134,22 @@ export const INITIAL_FLASHCARDS: Flashcard[] = [
   { id: 'fc-ibge-4', subjectId: 'geografia_geral', tag: 'Regionalização', front: 'Na divisão oficial do IBGE, a qual região pertence o Maranhão e a qual pertence o Tocantins?', back: 'Maranhão = Região Nordeste; Tocantins = Região Norte (a divisão oficial do IBGE respeita divisas estaduais, diferente dos complexos geoeconômicos).' },
   { id: 'fc-ibge-7', subjectId: 'geografia_geral', tag: 'Fusos', front: 'Quantos fusos horários oficiais o Brasil possui e qual o do Maranhão?', back: '4 fusos, todos a oeste de Greenwich: -2h (ilhas), -3h (Brasília e todo o Nordeste, incluindo MA), -4h (MT/MS/RO/RR/AM leste) e -5h (AC/AM oeste).' },
   { id: 'fc-ibge-8', subjectId: 'geografia_geral', tag: 'Projeções', front: 'Diferencie Projeção de Mercator e Projeção de Peters.', back: 'Mercator (conforme): preserva ângulos/formas, mas distorce áreas nos polos. Peters (equivalente): preserva proporção real das áreas, mas alonga/distorce formas.' },
+
+  // ENEM, ITA & OAB
+  { id: 'fc-fis-1', subjectId: 'fisica', tag: 'Carnot', front: 'Qual cuidado obrigatório ao calcular o rendimento de Carnot η = 1 − Tf/Tq?', back: 'Converter SEMPRE as temperaturas para Kelvin (T_K = T_C + 273) antes de dividir!' },
+  { id: 'fc-fis-2', subjectId: 'fisica', tag: 'Ondas', front: 'Qual fenômeno ondulatório é exclusivo de ondas transversais (luz sim; som no ar não)?', back: 'Polarização! Na refração, a frequência nunca muda (v = λ·f).' },
+  { id: 'fc-qui-1', subjectId: 'quimica', tag: 'Eletroquímica', front: 'O que significa o macete CRAO em pilhas e eletrólise?', back: 'Cátodo = Redução (polo + na pilha, − na eletrólise) | Ânodo = Oxidação (polo − na pilha, + na eletrólise).' },
+  { id: 'fc-qui-2', subjectId: 'quimica', tag: 'Cinética', front: 'O que um catalisador altera — e o que ele NÃO altera — em uma reação reversível?', back: 'Reduz a energia de ativação (Ea) e acelera a reação. NÃO altera ΔH nem desloca Kc/equilíbrio!' },
+  { id: 'fc-bio-1', subjectId: 'biologia', tag: 'Imunologia', front: 'Diferencie Vacina de Soro quanto ao tipo de imunização e finalidade.', back: 'Vacina = antígeno (imunização ativa, cria memória, prevenção). Soro = anticorpos prontos (passiva, imediata, tratamento).' },
+  { id: 'fc-bio-2', subjectId: 'biologia', tag: 'Genética', front: 'Regra rápida de heredograma: pais iguais com filho diferente significa quê?', back: 'O fenótipo diferente do filho é RECESSIVO (pais heterozigotos Aa × Aa → filho aa).' },
+  { id: 'fc-hum-1', subjectId: 'humanas_filosofia', tag: 'Sociologia', front: 'Quais as 3 características do fato social de Émile Durkheim (CEG)?', back: 'Coercitividade, Exterioridade e Generalidade sobre o indivíduo.' },
+  { id: 'fc-ing-1', subjectId: 'ingles', tag: 'ITA Grammar', front: 'Como funciona o Mandative Subjunctive após "insist/demand/suggest that"?', back: 'Usa-se o bare infinitive (verbo sem -s e sem "to"): "They insisted that the test be repeated."' },
+  { id: 'fc-ing-2', subjectId: 'ingles', tag: 'False Friends', front: 'Traduza os false friends: actually, pretend, attend e parents.', back: 'actually = na verdade; pretend = fingir; attend = comparecer; parents = pais.' },
+  { id: 'fc-itam-1', subjectId: 'matematica_ita', tag: 'MMC ITA', front: 'Se N = ∏ p_i^(e_i), quantos pares ordenados e não ordenados (A,B) têm MMC(A,B) = N?', back: 'Ordenados: ∏ (2e_i + 1). Não ordenados {(A,B) ≡ (B,A)}: (∏(2e_i + 1) + 1) / 2.' },
+  { id: 'fc-itam-2', subjectId: 'matematica_ita', tag: 'Matrizes', front: 'Em uma matriz quadrada n×n, qual o efeito de multiplicar por escalar k no determinante?', back: 'det(k·A) = kⁿ · det(A). E na inversa de produto: (A·B)⁻¹ = B⁻¹ · A⁻¹.' },
+  { id: 'fc-oab-et-1', subjectId: 'oab_etica', tag: 'EOAB', front: 'Qual o quórum para aplicar a sanção de EXCLUSÃO na OAB e qual a prescrição intercorrente?', back: 'Exclusão: 2/3 dos membros do Conselho Seccional. Prescrição geral: 5 anos da constatação oficial; intercorrente: 3 anos.' },
+  { id: 'fc-oab-priv-1', subjectId: 'oab_privado', tag: 'CDC / CPC', front: 'Diferencie decadência de vício (CDC) e prescrição de fato/acidente de consumo (CDC).', back: 'Vício (art. 26): decadência 30d (não durável) / 90d (durável). Fato (art. 27): prescrição 5 anos!' },
+  { id: 'fc-oab-tt-1', subjectId: 'oab_trabalho_trib', tag: 'CLT / CTN', front: 'Qual o prazo geral dos recursos trabalhistas e quais são as 2 causas de EXCLUSÃO no CTN?', back: 'Recursos CLT (RO, RR, AP, AI): 8 dias úteis. Exclusão CTN (art. 175 — AI): apenas Anistia e Isenção!' },
 ];
 
 export const CHEAT_SHEETS: CheatSheet[] = [
@@ -359,6 +375,67 @@ export const CHEAT_SHEETS: CheatSheet[] = [
       { label: 'Mercator vs. Peters', value: 'Mercator: forma (conforme) | Peters: área (equiv.)', tip: 'Latitude = Equador (N/S); Longitude = Greenwich (L/O)' },
       { label: '4 Fusos do Brasil (Oeste)', value: '-2h ilhas • -3h Brasília/MA • -4h MT/AM • -5h AC', tip: 'Maranhão fica 100% no horário oficial de Brasília (-3h)' },
       { label: 'Divisão IBGE (2017)', value: '5 Grandes • 133 Intermediárias • 510 Imediatas', tip: 'Maior bacia totalmente BR: Tocantins-Araguaia' },
+    ],
+  },
+  {
+    id: 'cs-enem-ita-fisica',
+    subjectId: 'fisica',
+    title: 'Tabela de Ouro — Física ENEM & ITA (Fórmulas Essenciais)',
+    subtitle: 'Mecânica, Termodinâmica, Ondas, Óptica e Eletrodinâmica em 1 tela',
+    rows: [
+      { label: 'MRUV / Torricelli', value: 'v² = v₀² + 2·a·ΔS | ΔS = v₀t + at²/2', tip: 'Área de v×t = distância percorrida' },
+      { label: 'Energia & Impulso', value: 'Ec = mv²/2 | I = F·Δt = ΔQ', tip: 'Colisão inelástica conserva Q, perde Ec' },
+      { label: 'Carnot (Máx. Rend.)', value: 'η = 1 − Tf / Tq', tip: 'Temperaturas SEMPRE em Kelvin (+273)!' },
+      { label: 'Ondas & Óptica', value: 'v = λ·f | 1/f = 1/p + 1/p′', tip: 'Na refração, a frequência nunca muda' },
+      { label: 'Potência Elétrica', value: 'P = U·i = R·i² = U²/R', tip: 'Chuveiro (U fixo): menor R = maior P' },
+    ],
+  },
+  {
+    id: 'cs-enem-ita-quimica',
+    subjectId: 'quimica',
+    title: 'Tabela de Ouro — Química Geral, Físico-Química & Orgânica',
+    subtitle: 'CRAO, Le Chatelier, pH, forças intermoleculares e reações orgânicas',
+    rows: [
+      { label: 'Eletronegatividade', value: 'F > O > N > Cl > Br > I > S > C > H', tip: 'Macete FONClBrISCH' },
+      { label: 'Forças (PE crescente)', value: 'London < Dipolo < Lig. H (H–F/O/N)', tip: 'Semelhante dissolve semelhante' },
+      { label: 'pH / pOH (25 °C)', value: 'pH + pOH = 14 | pH = −log[H⁺]', tip: 'Catalisador muda Ea, NÃO muda ΔH nem Kc' },
+      { label: 'Pilha vs. Eletrólise', value: 'CRAO: Cátodo=Redução | Ânodo=Oxidação', tip: 'Pilha: ânodo (−) | Eletrólise: ânodo (+)' },
+    ],
+  },
+  {
+    id: 'cs-ita-mat',
+    subjectId: 'matematica_ita',
+    title: 'Tabela de Ouro — Matemática Avançada ITA / IME',
+    subtitle: 'Complexos, Matrizes, Posto, Binômio, MMC e Cônicas',
+    rows: [
+      { label: 'Potências de i', value: 'i⁰=1 | i¹=i | i²=−1 | i³=−i', tip: 'Use resto da divisão do expoente por 4' },
+      { label: 'Determinantes', value: 'det(k·Aₙₓₙ) = kⁿ·det(A) | (AB)⁻¹ = B⁻¹A⁻¹', tip: 'Inversível ⇔ det(A) ≠ 0 ⇔ posto = n' },
+      { label: 'Pares com MMC = N', value: 'Ord.: ∏(2eᵢ+1) | Não ord.: (Ord.+1)/2', tip: 'N = p₁^e₁ · p₂^e₂ · ...' },
+      { label: 'Cônicas (e = c/a)', value: 'Elipse: a²=b²+c² | Hipérbole: c²=a²+b²', tip: 'Parábola tem excentricidade e = 1' },
+    ],
+  },
+  {
+    id: 'cs-oab-etica',
+    subjectId: 'oab_etica',
+    title: 'Tabela de Ouro — Estatuto da OAB (8 Questões na 1ª Fase FGV)',
+    subtitle: 'Prazos, quóruns, incompatibilidades e prerrogativas',
+    rows: [
+      { label: 'Inscrição Suplementar', value: '> 5 causas/ano em outra UF', tip: 'Não conta sustabelecimento eventual' },
+      { label: 'Incomp. vs. Imped.', value: 'Art. 28: TOTAL | Art. 30: PARCIAL', tip: 'Policial/juiz = total; servidor comum = parcial' },
+      { label: 'Exclusão (Quórum)', value: '2/3 do Conselho Seccional', tip: 'Suspensão: 30d a 12m (vale no Brasil todo!)' },
+      { label: 'Prescrição OAB', value: '5 anos (ciência oficial) | Interc. 3 anos', tip: 'Honorários: ação prescreve em 5 anos' },
+    ],
+  },
+  {
+    id: 'cs-oab-trib-trab',
+    subjectId: 'oab_trabalho_trib',
+    title: 'Tabela de Ouro — CLT (Reforma) & CTN Tributário (OAB)',
+    subtitle: 'Prazos recursais trabalhistas e crédito tributário em 1 minuto',
+    rows: [
+      { label: 'Recursos CLT', value: 'RO, RR, AP, AI = 8 dias úteis', tip: 'Embargos de Declaração = 5 dias úteis' },
+      { label: 'Rito Sumaríssimo', value: 'Até 40 SM • máx. 2 testemunhas', tip: 'NÃO cabe contra Adm. Pública direta/autarq.' },
+      { label: 'Exclusão CTN (art. 175)', value: 'AI = APENAS Anistia e Isenção', tip: 'Remissão (tributo) = Extinção (art. 156)' },
+      { label: 'Anterioridades (CF)', value: 'Imediatos: II, IE, IOF | Só anual: IR', tip: 'Só noventena: IPI e Contrib. Sociais' },
     ],
   },
 ];

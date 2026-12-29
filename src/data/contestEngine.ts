@@ -366,17 +366,261 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     ],
     essayPrompts: [],
   },
+
+  'enem-2026': {
+    id: 'enem-2026',
+    name: 'ENEM — 1º e 2º Dias + Redação 1000',
+    orgao: 'INEP / Ministério da Educação (MEC)',
+    cargo: 'Exame Nacional do Ensino Médio (SiSU / ProUni / FIES)',
+    banca: 'INEP / MEC',
+    estado: 'Nacional (Todo o Brasil)',
+    escolaridade: 'Ensino Médio / Vestibular',
+    remuneracao: 'Vagas em Universidades Públicas / Medicina',
+    statusLabel: 'Exame Nacional • TRI + Redação 1000',
+    examDate: '2026-11-08',
+    durationMin: 330,
+    totalQuestions: 180,
+    maxScore: 1000,
+    hasDiscursiva: true,
+    discursivaMaxPoints: 1000,
+    minGeraisPct: 50,
+    minEspecificosPct: 50,
+    portalUrl: 'https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem',
+    color: '#0284c7',
+    subjects: [
+      customizeSubject('portugues', {
+        name: 'Linguagens, Códigos e Interpretação (ENEM)',
+        shortName: 'Linguagens',
+        module: 'gerais',
+        examQuestions: 40,
+        weight: 1.0,
+      }),
+      customizeSubject('ingles', {
+        name: 'Língua Inglesa (5q ENEM)',
+        shortName: 'Inglês',
+        module: 'gerais',
+        examQuestions: 5,
+        weight: 1.0,
+      }),
+      customizeSubject('humanas_filosofia', {
+        name: 'História, Filosofia e Sociologia (ENEM)',
+        shortName: 'Humanas/Filo',
+        module: 'gerais',
+        examQuestions: 25,
+        weight: 1.0,
+      }),
+      customizeSubject('geografia_geral', {
+        name: 'Geografia Geral, do Brasil e Cartografia (ENEM)',
+        shortName: 'Geografia',
+        module: 'gerais',
+        examQuestions: 20,
+        weight: 1.0,
+      }),
+      customizeSubject('rlm', {
+        name: 'Matemática e suas Tecnologias (45q ENEM)',
+        shortName: 'Matemática',
+        module: 'especificos',
+        examQuestions: 45,
+        weight: 1.2,
+      }),
+      customizeSubject('fisica', { module: 'especificos', examQuestions: 15, weight: 1.1 }),
+      customizeSubject('quimica', { module: 'especificos', examQuestions: 15, weight: 1.1 }),
+      customizeSubject('biologia', { module: 'especificos', examQuestions: 15, weight: 1.1 }),
+    ],
+    essayPrompts: [
+      {
+        id: 'enem-red-1',
+        title: 'Desafios da alfabetização científica e combate à desinformação em saúde no Brasil',
+        theme: 'Saúde Pública e Ciência (5 Competências)',
+        guidance: 'Modelo ENEM (até 30 linhas, nota 0–1000): C1 norma culta; C2 repertório sociocultural produtivo; C3 projeto de texto argumentativo; C4 conectivos inter/intraparágrafos; C5 proposta de intervenção com 5 elementos (Agente, Ação, Meio/Modo, Efeito/Finalidade e Detalhamento).',
+      },
+      {
+        id: 'enem-red-2',
+        title: 'Caminhos para reduzir a desigualdade educacional digital entre jovens de baixa renda no Brasil',
+        theme: 'Educação e Inclusão Digital (5 Competências)',
+        guidance: 'Articule dados de conectividade, papel do Estado (CF/88 art. 205), repertório sociológico/filosófico (Zygmunt Bauman, Paulo Freire ou Constituição Cidadã) e conclua com proposta de intervenção completa respeitando os direitos humanos.',
+      },
+      {
+        id: 'enem-red-3',
+        title: 'Impactos das mudanças climáticas e preservação dos biomas brasileiros na segurança alimentar',
+        theme: 'Meio Ambiente e Sociedade (5 Competências)',
+        guidance: 'Relacione Amazônia, Cerrado e Mata dos Cocais (MA) com economia sustentável, direitos das comunidades tradicionais e proposta de intervenção com os 5 elementos exigidos pelo INEP.',
+      },
+    ],
+    editalPreamble: [
+      'Avaliação pela Teoria de Resposta ao Item (TRI): valorize a coerência pedagógica — priorize acertar questões fáceis e médias antes de gastar tempo excessivo em itens difíceis.',
+      'Estrutura oficial: 1º Dia (5h30) = 45 Linguagens + 45 Ciências Humanas + Redação (0–1000 pts); 2º Dia (5h00) = 45 Matemática + 45 Ciências da Natureza (Física, Química e Biologia).',
+    ],
+  },
+
+  'ita-2027': {
+    id: 'ita-2027',
+    name: 'ITA — Instituto Tecnológico de Aeronáutica (1ª e 2ª Fases)',
+    orgao: 'Instituto Tecnológico de Aeronáutica (ITA / DCTA)',
+    cargo: 'Vestibular Engenharia Aeroespacial, Computação, Eletrônica e Mecânica',
+    banca: 'ITA / DCTA',
+    estado: 'Nacional (São José dos Campos — SP / Fortaleza — CE)',
+    escolaridade: 'Ensino Médio (Alto Nível Exatas)',
+    remuneracao: 'Formação Gratuita + Carreira Engenharia de Ponta',
+    statusLabel: '1ª Fase Objetiva + 2ª Fase Discursiva',
+    examDate: '2026-10-18',
+    durationMin: 300,
+    totalQuestions: 60,
+    maxScore: 100,
+    hasDiscursiva: true,
+    discursivaMaxPoints: 100,
+    minGeraisPct: 40,
+    minEspecificosPct: 50,
+    portalUrl: 'https://www.vestibular.ita.br/',
+    color: '#1e3a8a',
+    subjects: [
+      customizeSubject('matematica_ita', {
+        name: 'Matemática ITA (Complexos, Polinômios, Matrizes & Analítica)',
+        shortName: 'Mat. ITA',
+        module: 'especificos',
+        examQuestions: 12,
+        weight: 2.0,
+      }),
+      customizeSubject('fisica', {
+        name: 'Física ITA (Mecânica, Eletromagnetismo, Óptica & Moderna)',
+        shortName: 'Física ITA',
+        module: 'especificos',
+        examQuestions: 12,
+        weight: 2.0,
+      }),
+      customizeSubject('quimica', {
+        name: 'Química ITA (Físico-Química, Inorgânica & Orgânica)',
+        shortName: 'Química ITA',
+        module: 'especificos',
+        examQuestions: 12,
+        weight: 2.0,
+      }),
+      customizeSubject('portugues', {
+        name: 'Português, Gramática Avançada e Literatura (ITA)',
+        shortName: 'Port./Lit.',
+        module: 'gerais',
+        examQuestions: 12,
+        weight: 1.5,
+      }),
+      customizeSubject('ingles', {
+        name: 'Língua Inglesa ITA (Gramática, Phrasal Verbs & Leitura)',
+        shortName: 'Inglês ITA',
+        module: 'gerais',
+        examQuestions: 12,
+        weight: 1.0,
+      }),
+    ],
+    essayPrompts: [
+      {
+        id: 'ita-red-1',
+        title: 'A responsabilidade ética da engenharia e da inteligência artificial diante dos limites do progresso tecnológico',
+        theme: 'Filosofia da Ciência e Tecnologia (Estilo ITA)',
+        guidance: 'Redação dissertativo-argumentativa de alto rigor conceitual e precisão lexical, sem obrigatoriedade de proposta interventiva estilo ENEM: privilegie tese crítica original, argumentação lógica e repertório filosófico/científico.',
+      },
+      {
+        id: 'ita-red-2',
+        title: 'A tensão entre mérito individual, cooperação científica e desenvolvimento soberano nacional',
+        theme: 'Ciência, Sociedade e Soberania (Estilo ITA)',
+        guidance: 'Construa uma análise aprofundada com coesão coesa, variedade sintática culta e progressão argumentativa rigorosa, característica das provas discursivas do ITA.',
+      },
+    ],
+    editalPreamble: [
+      '1ª Fase Objetiva: 60 questões (12 de Matemática, 12 de Física, 12 de Química, 12 de Português e 12 de Inglês) em 5 horas — exige domínio conceitual, álgebra limpa e eliminação rápida de absurdos dimensionais.',
+      '2ª Fase Discursiva: Provas analíticas de Matemática, Física e Química (10 questões cada) + Redação — use os PDFs Poliedro, Eleva, Saraeva, Farias Brito e Provas Antigas disponíveis na aba Estudar → Drive & Cursos.',
+    ],
+  },
+
+  'oab-exame-ordem': {
+    id: 'oab-exame-ordem',
+    name: 'OAB — Exame de Ordem Unificado (1ª e 2ª Fases FGV)',
+    orgao: 'Ordem dos Advogados do Brasil (CFOAB)',
+    cargo: 'Advogado — Habilitação Profissional (FGV)',
+    banca: 'FGV Conhecimento',
+    estado: 'Nacional (Todas as Seccionais / OAB-MA)',
+    escolaridade: 'Bacharelado / Estudante de Direito',
+    remuneracao: 'Exercício Pleno da Advocacia',
+    statusLabel: 'Exame Nacional • Corte 40/80 (50%)',
+    examDate: '2027-02-28',
+    durationMin: 300,
+    totalQuestions: 80,
+    maxScore: 80,
+    hasDiscursiva: true,
+    discursivaMaxPoints: 10,
+    minGeraisPct: 50,
+    minEspecificosPct: 50,
+    portalUrl: 'https://oab.fgv.br/',
+    color: '#991b1b',
+    subjects: [
+      customizeSubject('oab_etica', { module: 'especificos', examQuestions: 8, weight: 1.0 }),
+      customizeSubject('direito', {
+        name: 'Direito Constitucional, Administrativo & Direitos Humanos',
+        shortName: 'Const/Adm/DH',
+        module: 'especificos',
+        examQuestions: 15,
+        weight: 1.0,
+      }),
+      customizeSubject('oab_privado', { module: 'especificos', examQuestions: 22, weight: 1.0 }),
+      customizeSubject('penal_processual', {
+        name: 'Direito Penal e Processo Penal (OAB)',
+        shortName: 'Penal/CPP',
+        module: 'especificos',
+        examQuestions: 14,
+        weight: 1.0,
+      }),
+      customizeSubject('oab_trabalho_trib', { module: 'especificos', examQuestions: 16, weight: 1.0 }),
+      customizeSubject('cidadania', {
+        name: 'Filosofia do Direito, Ética e Legislação Complementar',
+        shortName: 'Filo/Ética',
+        module: 'gerais',
+        examQuestions: 5,
+        weight: 1.0,
+      }),
+    ],
+    essayPrompts: [
+      {
+        id: 'oab-peca-1',
+        title: '2ª Fase OAB (Constitucional): Mandado de Segurança com Pedido Liminar',
+        theme: 'Peça Prático-Profissional (0–5,0 pts)',
+        guidance: 'Estruture: Endereçamento correto, qualificação (sem inventar dados!), cabimento (art. 5º, LXIX, CF e Lei 12.016/09), autoridade coatora e pessoa jurídica interessada, fatos, fundamentos jurídicos, liminar (fumus boni iuris e periculum in mora), pedidos e valor da causa.',
+      },
+      {
+        id: 'oab-peca-2',
+        title: '2ª Fase OAB (Civil): Petição Inicial de Ação Indenizatória c/c Tutela de Urgência',
+        theme: 'Peça Prático-Profissional (0–5,0 pts)',
+        guidance: 'Observe os requisitos do art. 319 do CPC/2015: juízo competente, qualificação, fatos e fundamentos jurídicos (responsabilidade civil/CDC), tutela provisória de urgência (art. 300 CPC), pedidos determinados, provas, opção pela audiência (art. 334) e valor da causa.',
+      },
+      {
+        id: 'oab-peca-3',
+        title: '2ª Fase OAB (Trabalho): Reclamação Trabalhista (Rito Ordinário / Sumaríssimo)',
+        theme: 'Peça Prático-Profissional (0–5,0 pts)',
+        guidance: 'Indique competência territorial (art. 651 CLT), indicação do rito, preliminares (justiça gratuita / tutela), mérito item a item com indicação líquida do valor de cada pedido (art. 840, § 1º, CLT), honorários advocatícios sucumbenciais (art. 791-A CLT) e requerimentos finais.',
+      },
+    ],
+    editalPreamble: [
+      '1ª Fase (Objetiva FGV): 80 questões de múltipla escolha (A–D) em 5 horas. Aprovação com mínimo de 40 acertos (50%) — Ética Profissional, Civil, CPC, Constitucional, Trabalho e Penal somam mais de 60% da prova.',
+      '2ª Fase (Prático-Profissional): 1 Peça Profissional (5,0 pts) + 4 Questões Discursivas (1,25 pt cada). Aprovação com nota mínima 6,0 pontos. Consulte o Vade Mecum atualizado (Estatuto OAB, CLT, CTN, CF/88 e Súmulas STF/STJ) direto na aba Estudar!',
+    ],
+  },
 };
 
 export function inferSubjectFromLabel(raw: string): SubjectId {
   const s = raw.toLowerCase();
+  if (s.includes('oab') || s.includes('estatuto da advocacia') || s.includes('prerrogativ') || s.includes('honorário')) return 'oab_etica';
+  if (s.includes('clt') || s.includes('trabalh') || s.includes('tribut') || s.includes('ctn') || s.includes('icms')) return 'oab_trabalho_trib';
+  if (s.includes('consumidor') || s.includes('cdc') || s.includes('empresarial') || s.includes('falência') || s.includes('civil') || s.includes('cpc')) return 'oab_privado';
+  if (s.includes('física') || s.includes('fisica') || s.includes('mecân') || s.includes('termodin') || s.includes('óptica') || s.includes('eletromag')) return 'fisica';
+  if (s.includes('químic') || s.includes('quimic') || s.includes('estequio') || s.includes('orgânic') || s.includes('ph ') || s.includes('átomo')) return 'quimica';
+  if (s.includes('biolog') || s.includes('ecolog') || s.includes('genétic') || s.includes('citolog') || s.includes('fisiolog')) return 'biologia';
+  if (s.includes('filosof') || s.includes('sociolog') || s.includes('história geral') || s.includes('história do brasil') || s.includes('humanas')) return 'humanas_filosofia';
+  if (s.includes('inglês') || s.includes('ingles') || s.includes('english') || s.includes('phrasal')) return 'ingles';
+  if (s.includes('complexo') || s.includes('polinôm') || s.includes('cônica') || s.includes('ita') || s.includes('ime')) return 'matematica_ita';
   if (s.includes('ibge') || s.includes('censo') || s.includes('pnad') || s.includes('setor censit')) return 'ibge_tecnicos';
   if (s.includes('previden') || s.includes('rpps') || s.includes('rgps') || s.includes('inss') || s.includes('iprev')) return 'previdenciario';
   if (s.includes('maranh') || (s.includes('hist') && s.includes('ma'))) return 'historia_geo_ma';
   if (s.includes('geograf') || s.includes('cartograf') || s.includes('bioma')) return 'geografia_geral';
-  if (s.includes('hist')) return 'historia_geo_ma';
+  if (s.includes('hist')) return 'humanas_filosofia';
   if (s.includes('bancar') || s.includes('sfn') || s.includes('mercado financ') || s.includes('vendas')) return 'conhecimentos_bancarios';
-  if (s.includes('penal') || s.includes('civil') || s.includes('process')) return 'penal_processual';
+  if (s.includes('penal') || s.includes('process')) return 'penal_processual';
   if (s.includes('controle') || s.includes('auditor') || s.includes('contab')) return 'controle_externo';
   if (s.includes('transit') || s.includes('trânsit') || s.includes('ctb') || s.includes('detran')) return 'legislacao_transito';
   if (s.includes('portug') || s.includes('redaç') || s.includes('reda')) return 'portugues';

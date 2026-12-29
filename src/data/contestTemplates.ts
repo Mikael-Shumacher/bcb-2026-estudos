@@ -43,6 +43,48 @@ export const BUILTIN_IBGE_CONTEST: ContestProfile = {
   createdAt: 1766880002000,
 };
 
+export const BUILTIN_ENEM_CONTEST: ContestProfile = {
+  id: 'enem-2026',
+  name: BUILTIN_CONTEST_CONFIGS['enem-2026'].name,
+  orgao: BUILTIN_CONTEST_CONFIGS['enem-2026'].orgao,
+  cargo: BUILTIN_CONTEST_CONFIGS['enem-2026'].cargo,
+  banca: BUILTIN_CONTEST_CONFIGS['enem-2026'].banca,
+  examDate: BUILTIN_CONTEST_CONFIGS['enem-2026'].examDate,
+  color: BUILTIN_CONTEST_CONFIGS['enem-2026'].color,
+  notes: 'ENEM completo: 180 questões (Linguagens, Humanas, Natureza e Matemática) com imagens reais, 36 Unidades do Drive e Redação 1000.',
+  isBuiltin: true,
+  customTopics: [],
+  createdAt: 1766880003000,
+};
+
+export const BUILTIN_ITA_CONTEST: ContestProfile = {
+  id: 'ita-2027',
+  name: BUILTIN_CONTEST_CONFIGS['ita-2027'].name,
+  orgao: BUILTIN_CONTEST_CONFIGS['ita-2027'].orgao,
+  cargo: BUILTIN_CONTEST_CONFIGS['ita-2027'].cargo,
+  banca: BUILTIN_CONTEST_CONFIGS['ita-2027'].banca,
+  examDate: BUILTIN_CONTEST_CONFIGS['ita-2027'].examDate,
+  color: BUILTIN_CONTEST_CONFIGS['ita-2027'].color,
+  notes: 'ITA 1ª e 2ª Fases: Matemática Avançada, Física, Química, Português e Inglês + Apostilas Poliedro, Eleva e Provas Antigas no Drive.',
+  isBuiltin: true,
+  customTopics: [],
+  createdAt: 1766880004000,
+};
+
+export const BUILTIN_OAB_CONTEST: ContestProfile = {
+  id: 'oab-exame-ordem',
+  name: BUILTIN_CONTEST_CONFIGS['oab-exame-ordem'].name,
+  orgao: BUILTIN_CONTEST_CONFIGS['oab-exame-ordem'].orgao,
+  cargo: BUILTIN_CONTEST_CONFIGS['oab-exame-ordem'].cargo,
+  banca: BUILTIN_CONTEST_CONFIGS['oab-exame-ordem'].banca,
+  examDate: BUILTIN_CONTEST_CONFIGS['oab-exame-ordem'].examDate,
+  color: BUILTIN_CONTEST_CONFIGS['oab-exame-ordem'].color,
+  notes: 'Exame de Ordem Unificado FGV: 80 questões (corte 40) + Peça 2ª Fase + Vade Mecum (Lei 8.906/94, CLT, CTN, CF/88 e Súmulas).',
+  isBuiltin: true,
+  customTopics: [],
+  createdAt: 1766880005000,
+};
+
 export interface ContestTemplate {
   templateId: string;
   idOverride?: string;
@@ -214,6 +256,66 @@ export const FUTURE_CONTEST_TEMPLATES: ContestTemplate[] = [
       { subject: 'Conhecimentos Técnicos IBGE', title: 'Setor Censitário, PNAD Contínua, Censo e Sigilo (Lei 5.534/68)' },
       { subject: 'Geografia & Cartografia', title: 'Escalas, Fusos Horários, Regionalização IBGE e Biomas' },
       { subject: 'Ética IBGE', title: 'Código de Ética do IBGE e Lei nº 8.112/90' },
+    ],
+  },
+  {
+    templateId: 'enem-2026',
+    idOverride: 'enem-2026',
+    name: 'ENEM — 1º e 2º Dias + Redação 1000',
+    orgao: 'INEP / MEC',
+    cargo: 'Exame Nacional do Ensino Médio (SiSU / ProUni / FIES)',
+    banca: 'INEP / MEC',
+    estado: 'Nacional (Todo o Brasil)',
+    escolaridade: 'Ensino Médio / Vestibular',
+    statusLabel: 'TRI + 36 Unidades do Drive',
+    color: '#0284c7',
+    examDate: '2026-11-08',
+    description:
+      'Grade completa do ENEM (180 questões): Linguagens, Inglês, Humanas/Filo/Socio, Geografia, Matemática, Física, Química, Biologia e Redação 1000.',
+    topics: [
+      { subject: 'Linguagens & Inglês', title: 'Interpretação, Charges, Funções da Linguagem e Leitura Instrumental' },
+      { subject: 'Natureza & Matemática', title: 'Física, Química, Biologia e Matemática Aplicada (TRI)' },
+      { subject: 'Humanas & Redação', title: 'História, Geografia, Filosofia, Sociologia e 5 Competências' },
+    ],
+  },
+  {
+    templateId: 'ita-2027',
+    idOverride: 'ita-2027',
+    name: 'ITA — 1ª e 2ª Fases (Exatas Alto Nível)',
+    orgao: 'Instituto Tecnológico de Aeronáutica (ITA / DCTA)',
+    cargo: 'Engenharia Aeroespacial / Computação / Eletrônica / Mecânica',
+    banca: 'ITA / DCTA',
+    estado: 'Nacional (SJC-SP / Fortaleza-CE)',
+    escolaridade: 'Ensino Médio (Exatas)',
+    statusLabel: '1ª Fase + 2ª Fase Discursiva',
+    color: '#1e3a8a',
+    examDate: '2026-10-18',
+    description:
+      'Modo avançado ITA/IME: Complexos, Polinômios, Matrizes/Posto, Cônicas, Mecânica, Eletromagnetismo, Físico-Química, Português e Inglês + PDFs Poliedro/Eleva do Drive.',
+    topics: [
+      { subject: 'Matemática ITA', title: 'Complexos, Polinômios, Matrizes/Posto, Binômio e Cônicas' },
+      { subject: 'Física & Química ITA', title: 'Mecânica, Eletromagnetismo, Termodinâmica, Equilíbrio e Orgânica' },
+      { subject: 'Inglês & Português ITA', title: 'Gramática Avançada, Phrasal Verbs e Análise Literária' },
+    ],
+  },
+  {
+    templateId: 'oab-exame-ordem',
+    idOverride: 'oab-exame-ordem',
+    name: 'OAB — Exame de Ordem Unificado (FGV)',
+    orgao: 'Ordem dos Advogados do Brasil (CFOAB)',
+    cargo: 'Advogado — 1ª Fase Objetiva + 2ª Fase Prático-Profissional',
+    banca: 'FGV Conhecimento',
+    estado: 'Nacional (Todas as Seccionais / OAB-MA)',
+    escolaridade: 'Direito',
+    statusLabel: 'Exame de Ordem • Corte 40/80',
+    color: '#991b1b',
+    examDate: '2027-02-28',
+    description:
+      'Preparação FGV/OAB: Ética Profissional (Lei 8.906/94), Constitucional/Adm, Civil/CDC/Empresarial/CPC, Penal/CPP, Trabalho/CLT e Tributário/CTN + Vade Mecum.',
+    topics: [
+      { subject: 'Ética OAB', title: 'Estatuto da Advocacia (Lei 8.906/94), CED e Prerrogativas' },
+      { subject: 'Civil / CPC / CDC', title: 'Obrigações, Contratos, Recursos CPC/2015 e Defesa do Consumidor' },
+      { subject: 'Trabalho / Tributário', title: 'CLT (Reforma Trabalhista), Recursos 8d e CTN (Crédito Tributário)' },
     ],
   },
 ];

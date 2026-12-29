@@ -4,6 +4,7 @@ import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } fr
 import { SUBJECT_MAP } from '../data/syllabus';
 import { buildSimuladoQuestions, getQuestionById, reshuffleQuestionOptions } from '../data/questionEngine';
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
+import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 
 interface SimuladosViewProps {
   state: UserStudyState;
@@ -395,6 +396,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                     )}
                   </div>
                   <p style={{ margin: '0 0 8px', fontSize: '0.92rem', fontWeight: 500 }}>{q.statement}</p>
+                  <QuestionImagesBlock images={q.images} label={q.id} lazy />
                   <div className="explanation-box" style={{ marginTop: 6 }}>
                     <strong>Comentário:</strong> {q.explanation}
                   </div>
@@ -507,18 +509,28 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <strong>{currentIdx + 1}.</strong> {q.statement}
         </p>
 
+        <QuestionImagesBlock images={q.images} label={q.id} />
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {q.options.map((opt, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`option-btn ${selections[q.id] === idx ? 'selected' : ''}`}
-              onClick={() => setSelections((prev) => ({ ...prev, [q.id]: idx }))}
-            >
-              <span className="option-letter">{LETTERS[idx]}</span>
-              <span>{opt}</span>
-            </button>
-          ))}
+          {q.options.map((opt, idx) => {
+            const optImg = q.optionImages?.[idx];
+            return (
+              <button
+                key={idx}
+                type="button"
+                className={`option-btn ${selections[q.id] === idx ? 'selected' : ''}`}
+                onClick={() => setSelections((prev) => ({ ...prev, [q.id]: idx }))}
+              >
+                <span className="option-letter">{LETTERS[idx]}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <span>{opt}</span>
+                  {optImg && (
+                    <QuestionOptionMedia src={optImg} alt={`Figura da alternativa ${LETTERS[idx]} da questão ${q.id}`} />
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>

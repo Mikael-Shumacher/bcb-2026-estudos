@@ -1,5 +1,6 @@
 import { Question } from '../types';
 import { IMPORTED_PDF_QUESTIONS } from './importedPdfExams';
+import { ENEM_ITA_OAB_QUESTIONS } from './enemItaOabQuestions';
 
 export interface PastExamPaper {
   id: string;
@@ -91,6 +92,50 @@ export const PAST_EXAM_PAPERS: PastExamPaper[] = [
     cargo: 'Analista / Técnico BCB',
     escolaridade: 'Médio / Superior',
     provaUrl: 'https://www.pciconcursos.com.br/provas/banco-central',
+  },
+  {
+    id: 'paper-enem-inep',
+    contestIds: ['enem-2026'],
+    title: 'ENEM — Cadernos Oficiais & Gabaritos INEP (2009–2024)',
+    banca: 'INEP / MEC',
+    orgao: 'INEP',
+    ano: 2024,
+    cargo: '1º e 2º Dias + Redação',
+    escolaridade: 'Ensino Médio',
+    provaUrl: 'https://www.gov.br/inep/pt-br/areas-de-atuacao/avaliacao-e-exames-educacionais/enem/provas-e-gabaritos',
+  },
+  {
+    id: 'paper-ita-vest',
+    contestIds: ['ita-2027'],
+    title: 'ITA — Provas Anteriores (1989–2025) & Coletânea Física (no Drive)',
+    banca: 'ITA / DCTA',
+    orgao: 'ITA',
+    ano: 2025,
+    cargo: '1ª e 2ª Fases',
+    escolaridade: 'Ensino Médio (Exatas)',
+    provaUrl: 'https://drive.google.com/drive/folders/12vWVJK-t8NUbaJEdLQFIg2134RN9wNKZ',
+  },
+  {
+    id: 'paper-oab-fgv',
+    contestIds: ['oab-exame-ordem'],
+    title: 'OAB — Exames de Ordem Unificados (1ª e 2ª Fases FGV)',
+    banca: 'FGV / OAB',
+    orgao: 'CFOAB',
+    ano: 2025,
+    cargo: 'Advogado (1ª Fase e Peça)',
+    escolaridade: 'Direito',
+    provaUrl: 'https://oab.fgv.br/',
+  },
+  {
+    id: 'paper-paes-uema',
+    contestIds: ['enem-2026', 'iprev-ma-2026'],
+    title: 'PAES UEMA — Provas Anteriores (2009–2023 • Pasta no seu Drive)',
+    banca: 'UEMA',
+    orgao: 'Universidade Estadual do Maranhão',
+    ano: 2023,
+    cargo: 'Vestibular Estadual MA',
+    escolaridade: 'Ensino Médio',
+    provaUrl: 'https://drive.google.com/drive/folders/10m0TiHC2Xi7ELByG0kcYQxF-9hXKYi0H',
   },
 ];
 
@@ -765,5 +810,6 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     examInfo: { banca: 'FCC', orgao: 'Administração Pública', ano: 2022, cargo: 'Técnico / Analista', contestId: 'iprev-ma-2026' },
   },
   ...IMPORTED_PDF_QUESTIONS,
+  ...ENEM_ITA_OAB_QUESTIONS,
 ];
 

@@ -14,7 +14,16 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react';
-import { ContestConfig, ContestProfile, DashboardSubTab, MainSection, SubjectId, UserStudyState } from '../types';
+import {
+  ContestConfig,
+  ContestProfile,
+  DashboardSubTab,
+  KanbanTaskItem,
+  KanbanTaskStage,
+  MainSection,
+  SubjectId,
+  UserStudyState,
+} from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
 import {
   buildGoogleCalendarUrl,
@@ -24,6 +33,7 @@ import {
   OnlineCalendarSnapshot,
   syncOnlineCalendar,
 } from '../services/calendarService';
+import { KanbanBoardSection } from './KanbanBoardSection';
 
 const ThreeHeroScene = lazy(() =>
   import('./ThreeHeroScene').then((m) => ({ default: m.ThreeHeroScene }))
@@ -44,6 +54,10 @@ interface DashboardViewProps {
   onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
+  onUpsertKanbanTask?: (task: KanbanTaskItem) => void;
+  onMoveKanbanTask?: (taskId: string, stage: KanbanTaskStage) => void;
+  onDeleteKanbanTask?: (taskId: string) => void;
+  onGenerateWeaknessKanbanTasks?: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -55,6 +69,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onLogStudyMinutes,
   onUpdateGoals,
+  onUpsertKanbanTask,
+  onMoveKanbanTask,
+  onDeleteKanbanTask,
+  onGenerateWeaknessKanbanTasks,
 }) => {
   const [subTab, setSubTab] = useState<DashboardSubTab>('hoje');
   const [calendarSnap, setCalendarSnap] = useState<OnlineCalendarSnapshot | null>(null);
@@ -211,7 +229,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             aria-selected={subTab === 'plano'}
             onClick={() => setSubTab('plano')}
           >
-            Plano &amp; Relatórios
+            Plano &amp; Kanban
           </button>
         </div>
       </div>
@@ -902,9 +920,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* ================= ABA 3: PLANO SEMANAL & TELEMETRIA ================= */}
+      {/* ================= ABA 3: PLANO SEMANAL & KANBAN ================= */}
       {subTab === 'plano' && (
         <div className="view-stack">
+          <KanbanBoardSection
+            state={state}
+            contestId={activeContest.id}
+            contestConfig={contestConfig}
+            onUpsertKanbanTask={onUpsertKanbanTask}
+            onMoveKanbanTask={onMoveKanbanTask}
+            onDeleteKanbanTask={onDeleteKanbanTask}
+            onGenerateWeaknessKanbanTasks={onGenerateWeaknessKanbanTasks}
+          />
+
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="header-top-row">
               <div>

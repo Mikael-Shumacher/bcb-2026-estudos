@@ -8,16 +8,24 @@ import { balanceQuestionOptions } from './questionBalancer';
 import { ALL_SUBJECTS, SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
 
-function shuffleCuratedDeterministic(q: Question, idx: number): Question {
-  const opts = [...q.options];
-  const correctText = opts[q.correctIndex];
-  let s = (idx + 1) * 2654435761;
-  for (let i = opts.length - 1; i > 0; i--) {
+function permuteQuestionOptions(q: Question, seed: number): Question {
+  const indices = q.options.map((_, i) => i);
+  let s = (seed >>> 0) || 1;
+  for (let i = indices.length - 1; i > 0; i--) {
     s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1) >>> 0;
     const j = s % (i + 1);
-    [opts[i], opts[j]] = [opts[j], opts[i]];
+    [indices[i], indices[j]] = [indices[j], indices[i]];
   }
-  return { ...q, options: opts, correctIndex: opts.indexOf(correctText) };
+  return {
+    ...q,
+    options: indices.map((i) => q.options[i]),
+    ...(q.optionImages ? { optionImages: indices.map((i) => q.optionImages?.[i] ?? null) } : {}),
+    correctIndex: indices.indexOf(q.correctIndex),
+  };
+}
+
+function shuffleCuratedDeterministic(q: Question, idx: number): Question {
+  return permuteQuestionOptions(q, (idx + 1) * 2654435761);
 }
 
 const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
@@ -28,12 +36,12 @@ const ALL_CURATED_QUESTIONS = [
 ].map(balanceQuestionOptions);
 
 /**
- * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + Nacional)
- * 1.200 questões determinísticas por disciplina × 18 disciplinas = 21.600 questões geradas
- * + questões editoriais curadas + questões de Provas Reais (FGV, FCC, Cebraspe, Cesgranrio, IBFC) + próprias.
+ * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + BCB + ENEM + ITA + OAB)
+ * 1.200 questões determinísticas por disciplina × 27 disciplinas = 32.400 questões geradas
+ * + questões editoriais curadas + questões de Provas Reais (FGV, FCC, Cebraspe, Cesgranrio, IBFC, ENEM, ITA, OAB) + próprias.
  */
 export const GENERATED_PER_SUBJECT = 1200;
-export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * ALL_SUBJECTS.length; // 21.600
+export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * ALL_SUBJECTS.length;
 
 const SUBJECT_PREFIX: Record<SubjectId, string> = {
   portugues: 'PT',
@@ -54,6 +62,15 @@ const SUBJECT_PREFIX: Record<SubjectId, string> = {
   legislacao_transito: 'TR',
   ibge_tecnicos: 'IBGE',
   geografia_geral: 'GEO',
+  fisica: 'FIS',
+  quimica: 'QUI',
+  biologia: 'BIO',
+  humanas_filosofia: 'HUM',
+  ingles: 'ING',
+  matematica_ita: 'ITAM',
+  oab_etica: 'OABE',
+  oab_privado: 'OABP',
+  oab_trabalho_trib: 'OABT',
 };
 
 const PREFIX_TO_SUBJECT: Record<string, SubjectId> = Object.fromEntries(
@@ -1924,6 +1941,15 @@ const GENERATORS: Record<SubjectId, (idx: number, rng: () => number) => Question
   legislacao_transito: (idx, rng) => generateExtraSubjectQuestion('legislacao_transito', idx, rng),
   ibge_tecnicos: (idx, rng) => generateExtraSubjectQuestion('ibge_tecnicos', idx, rng),
   geografia_geral: (idx, rng) => generateExtraSubjectQuestion('geografia_geral', idx, rng),
+  fisica: (idx, rng) => generateExtraSubjectQuestion('fisica', idx, rng),
+  quimica: (idx, rng) => generateExtraSubjectQuestion('quimica', idx, rng),
+  biologia: (idx, rng) => generateExtraSubjectQuestion('biologia', idx, rng),
+  humanas_filosofia: (idx, rng) => generateExtraSubjectQuestion('humanas_filosofia', idx, rng),
+  ingles: (idx, rng) => generateExtraSubjectQuestion('ingles', idx, rng),
+  matematica_ita: (idx, rng) => generateExtraSubjectQuestion('matematica_ita', idx, rng),
+  oab_etica: (idx, rng) => generateExtraSubjectQuestion('oab_etica', idx, rng),
+  oab_privado: (idx, rng) => generateExtraSubjectQuestion('oab_privado', idx, rng),
+  oab_trabalho_trib: (idx, rng) => generateExtraSubjectQuestion('oab_trabalho_trib', idx, rng),
 };
 
 const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
@@ -1945,6 +1971,15 @@ const SUBJECT_SEED_OFFSET: Record<SubjectId, number> = {
   legislacao_transito: 1600169,
   ibge_tecnicos: 1700179,
   geografia_geral: 1800191,
+  fisica: 1900211,
+  quimica: 2000227,
+  biologia: 2100239,
+  humanas_filosofia: 2200253,
+  ingles: 2300269,
+  matematica_ita: 2400281,
+  oab_etica: 2500297,
+  oab_privado: 2600309,
+  oab_trabalho_trib: 2700323,
 };
 
 const generatedCache = new Map<string, Question>();
@@ -2007,6 +2042,7 @@ export interface QuestionFilter {
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
   banca?: string;
   onlyRealAndLaw?: boolean;
+  onlyWithImages?: boolean;
   shuffleSeed?: number;
   search: string;
   page: number;
@@ -2036,15 +2072,7 @@ function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
 }
 
 export function reshuffleQuestionOptions(q: Question, seed: number): Question {
-  const opts = [...q.options];
-  const correctText = opts[q.correctIndex];
-  let s = (seed >>> 0) || 1;
-  for (let i = opts.length - 1; i > 0; i--) {
-    s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1) >>> 0;
-    const j = s % (i + 1);
-    [opts[i], opts[j]] = [opts[j], opts[i]];
-  }
-  return { ...q, options: opts, correctIndex: opts.indexOf(correctText) };
+  return permuteQuestionOptions(q, seed);
 }
 
 export function queryQuestionPage(
@@ -2069,6 +2097,10 @@ export function queryQuestionPage(
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
     if (filter.source !== 'all' && q.source !== filter.source) return false;
     if (bancaLower !== 'all' && !q.banca.toLowerCase().includes(bancaLower)) return false;
+    if (filter.onlyWithImages) {
+      const hasImg = (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean));
+      if (!hasImg) return false;
+    }
 
     const ans = answeredMap[q.id];
     // Apenas questões ACERTADAS contam como concluídas; questões erradas permanecem livres para refazer!
@@ -2084,9 +2116,10 @@ export function queryQuestionPage(
     return true;
   };
 
-  // Fast path: when browsing without narrow status/search/topic/difficulty/banca filters
+  // Fast path: when browsing without narrow status/search/topic/difficulty/banca/image filters
   const isUnfilteredGenerated =
     !filter.onlyRealAndLaw &&
+    !filter.onlyWithImages &&
     filter.topicId === 'all' &&
     filter.difficulty === 'all' &&
     filter.status === 'all' &&

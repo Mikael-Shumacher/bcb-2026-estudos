@@ -14,26 +14,95 @@ export interface EnemApiQuestion {
   language?: string | null;
   year: number;
   context?: string | null;
+  files?: string[];
   alternativesIntroduction?: string | null;
   correctAlternative: string;
   alternatives: EnemApiAlternative[];
 }
 
-export type EnemDisciplineFilter = 'all' | 'linguagens' | 'ciencias-humanas' | 'matematica';
+export type EnemDisciplineFilter =
+  | 'all'
+  | 'linguagens'
+  | 'ingles'
+  | 'ciencias-humanas'
+  | 'ciencias-natureza'
+  | 'matematica';
 
-function mapEnemDiscipline(discipline: string, context: string): { subjectId: SubjectId; topicId: string; topicTitle: string } {
+const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
+
+function mapEnemDiscipline(
+  discipline: string,
+  language: string | null | undefined,
+  context: string
+): { subjectId: SubjectId; topicId: string; topicTitle: string } {
+  if (language === 'ingles') {
+    return {
+      subjectId: 'ingles',
+      topicId: 'ing-1',
+      topicTitle: 'Língua Inglesa — Leitura e Interpretação (ENEM/INEP)',
+    };
+  }
   if (discipline === 'linguagens') {
-    return { subjectId: 'portugues', topicId: 'pt-1', topicTitle: 'Interpretação e Linguagens (ENEM/INEP)' };
+    return {
+      subjectId: 'portugues',
+      topicId: 'pt-1',
+      topicTitle: 'Interpretação e Linguagens (ENEM/INEP)',
+    };
   }
   if (discipline === 'matematica') {
-    return { subjectId: 'rlm', topicId: 'rlm-1', topicTitle: 'Matemática e Raciocínio Lógico (ENEM/INEP)' };
+    return {
+      subjectId: 'rlm',
+      topicId: 'rlm-1',
+      topicTitle: 'Matemática e Raciocínio Lógico (ENEM/INEP)',
+    };
   }
   const lower = context.toLowerCase();
-  const isGeo = /(clima|relevo|bioma|migraç|urbanizaç|cartograf|geopol|ibge|agricultura|solo|bacia hidro)/.test(lower);
-  if (isGeo) {
-    return { subjectId: 'geografia_geral', topicId: 'geo-1', topicTitle: 'Geografia e Atualidades (ENEM/INEP)' };
+  if (discipline === 'ciencias-natureza') {
+    const isChem = /(mol\b|molar|átomo|estequiom|ph\b|poh\b|ácido|reaç[ãõ]|orgânic|carbono|soluç[ãõ]|entalpia|eletroquím|oxidaç|hidrocarbonet|ligação covalente|iônic|tabela periódica)/.test(lower);
+    if (isChem) {
+      return {
+        subjectId: 'quimica',
+        topicId: 'qui-1',
+        topicTitle: 'Química — Ciências da Natureza (ENEM/INEP)',
+      };
+    }
+    const isBio = /(célula|dna\b|rna\b|genétic|ecolog|espécie|bactér|vírus|enzima|fotossínt|fisiolog|vacina|soro|cromossom|gene\b|mitose|meiose|bioma|ciclo do nitrog)/.test(lower);
+    if (isBio) {
+      return {
+        subjectId: 'biologia',
+        topicId: 'bio-1',
+        topicTitle: 'Biologia — Ciências da Natureza (ENEM/INEP)',
+      };
+    }
+    return {
+      subjectId: 'fisica',
+      topicId: 'fis-1',
+      topicTitle: 'Física — Ciências da Natureza (ENEM/INEP)',
+    };
   }
-  return { subjectId: 'historia_geo_ma', topicId: 'hgm-1', topicTitle: 'Ciências Humanas e História (ENEM/INEP)' };
+  const isGeo = /(clima|relevo|bioma|migraç|urbanizaç|cartograf|geopol|ibge|agricultura|solo|bacia hidro|latitude|longitude|escala cartogr)/.test(lower);
+  if (isGeo) {
+    return {
+      subjectId: 'geografia_geral',
+      topicId: 'geo-1',
+      topicTitle: 'Geografia e Atualidades (ENEM/INEP)',
+    };
+  }
+  return {
+    subjectId: 'humanas_filosofia',
+    topicId: 'hum-1',
+    topicTitle: 'Ciências Humanas, História e Filosofia (ENEM/INEP)',
+  };
+}
+
+function extractMarkdownImages(txt: string): string[] {
+  const urls: string[] = [];
+  const regex = /!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(txt)) !== null) {
+    if (m[1]) urls.push(m[1].trim());
+  }
+  return urls;
 }
 
 function cleanMarkdown(txt: string): string {
@@ -42,6 +111,74 @@ function cleanMarkdown(txt: string): string {
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+function mapRawEnemItem(item: EnemApiQuestion): Question | null {
+  if (!item.alternatives || item.alternatives.length < 4) return null;
+
+  const hasAnyAltImg = item.alternatives.some((a) => Boolean(a.file?.trim()));
+  const optionImages = hasAnyAltImg
+    ? item.alternatives.map((a) => a.file?.trim() || null)
+    : undefined;
+
+  const opts = item.alternatives.map((a, idx) => {
+    const cleaned = a.text ? cleanMarkdown(a.text) : '';
+    if (cleaned) return cleaned;
+    if (a.file?.trim()) {
+      return `Figura da alternativa ${a.letter || LETTERS[idx] || String(idx + 1)}`;
+    }
+    return '';
+  });
+  if (opts.some((o) => !o)) return null;
+
+  const correctIdx = item.alternatives.findIndex(
+    (a) => a.isCorrect || a.letter === item.correctAlternative
+  );
+  if (correctIdx < 0) return null;
+
+  const images = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(item.files) ? item.files : []),
+        ...extractMarkdownImages(item.context ?? ''),
+        ...extractMarkdownImages(item.alternativesIntroduction ?? ''),
+      ]
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => /^https?:\/\//i.test(u))
+    )
+  );
+
+  const ctx = item.context ? cleanMarkdown(item.context) : '';
+  const intro = item.alternativesIntroduction ? cleanMarkdown(item.alternativesIntroduction) : '';
+  const combinedStmt = [ctx, intro].filter(Boolean).join('\n\n');
+  const minLen = images.length > 0 || hasAnyAltImg ? 10 : 25;
+  if (combinedStmt.length < minLen) return null;
+
+  const mapped = mapEnemDiscipline(item.discipline, item.language, combinedStmt);
+
+  return {
+    id: `ENEM-${item.year}-Q${item.index}`,
+    subjectId: mapped.subjectId,
+    topicId: mapped.topicId,
+    topicTitle: mapped.topicTitle,
+    difficulty: 'medio',
+    source: 'importada',
+    banca: `INEP / ENEM ${item.year}`,
+    statement: `(INEP • ENEM ${item.year} — Questão ${item.index}) ${combinedStmt}`,
+    options: opts,
+    ...(optionImages ? { optionImages } : {}),
+    ...(images.length > 0 ? { images } : {}),
+    correctIndex: correctIdx,
+    explanation: `Questão oficial do ENEM ${item.year} (API pública api.enem.dev). Gabarito oficial: alternativa ${item.correctAlternative}.`,
+    lawRef: `Prova Oficial ENEM ${item.year} • Q.${item.index}`,
+    examInfo: {
+      banca: 'INEP / ENEM',
+      orgao: 'MEC / INEP',
+      ano: item.year,
+      cargo: 'Ensino Médio / Vestibular',
+      contestId: 'enem-2026',
+    },
+  };
 }
 
 export async function fetchEnemPublicQuestions(params: {
@@ -63,48 +200,76 @@ export async function fetchEnemPublicQuestions(params: {
   const out: Question[] = [];
   for (const item of rawList) {
     if (out.length >= limit) break;
-    // Skip foreign language items (ingles/espanhol) so all Linguagens questions are Português
-    if (item.language && item.language !== 'portugues') continue;
-    if (discipline !== 'all' && item.discipline !== discipline) continue;
-    if (!item.alternatives || item.alternatives.length < 4) continue;
-
-    const opts = item.alternatives.map((a) => (a.text ? cleanMarkdown(a.text) : '')).filter(Boolean);
-    if (opts.length !== item.alternatives.length) continue;
-
-    const correctIdx = item.alternatives.findIndex((a) => a.isCorrect || a.letter === item.correctAlternative);
-    if (correctIdx < 0) continue;
-
-    const ctx = item.context ? cleanMarkdown(item.context) : '';
-    const intro = item.alternativesIntroduction ? cleanMarkdown(item.alternativesIntroduction) : '';
-    const combinedStmt = [ctx, intro].filter(Boolean).join('\n\n');
-    if (combinedStmt.length < 25) continue;
-
-    const mapped = mapEnemDiscipline(item.discipline, combinedStmt);
-
-    out.push({
-      id: `ENEM-${item.year}-Q${item.index}`,
-      subjectId: mapped.subjectId,
-      topicId: mapped.topicId,
-      topicTitle: mapped.topicTitle,
-      difficulty: 'medio',
-      source: 'importada',
-      banca: `INEP / ENEM ${item.year}`,
-      statement: `(INEP • ENEM ${item.year} — Questão ${item.index}) ${combinedStmt}`,
-      options: opts,
-      correctIndex: correctIdx,
-      explanation: `Questão oficial do ENEM ${item.year} (API pública api.enem.dev). Gabarito oficial: alternativa ${item.correctAlternative}.`,
-      lawRef: `Prova Oficial ENEM ${item.year} • Q.${item.index}`,
-      examInfo: {
-        banca: 'INEP / ENEM',
-        orgao: 'MEC / INEP',
-        ano: item.year,
-        cargo: 'Ensino Médio / Base Geral',
-        contestId: 'all',
-      },
-    });
+    if (discipline === 'ingles') {
+      if (item.language !== 'ingles') continue;
+    } else if (discipline === 'linguagens') {
+      if (item.language && item.language !== 'portugues') continue;
+      if (item.discipline !== 'linguagens') continue;
+    } else if (discipline === 'all') {
+      if (item.language && item.language !== 'portugues' && item.language !== 'ingles') continue;
+    } else {
+      if (item.discipline !== discipline) continue;
+    }
+    const mapped = mapRawEnemItem(item);
+    if (mapped) out.push(mapped);
   }
 
   return out;
+}
+
+export async function repairExistingEnemImages(
+  questions: Question[]
+): Promise<{ updated: Question[]; fixedCount: number }> {
+  const candidates: { idx: number; year: number; qNum: number }[] = [];
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const hasImg = (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean));
+    if (hasImg) continue;
+    const match = /^ENEM-(\d{4})-Q(\d+)$/.exec(q.id);
+    if (match) {
+      candidates.push({ idx: i, year: Number(match[1]), qNum: Number(match[2]) });
+    }
+  }
+
+  if (candidates.length === 0) {
+    return { updated: questions, fixedCount: 0 };
+  }
+
+  const batch = candidates.slice(0, 30);
+  const updated = [...questions];
+  let fixedCount = 0;
+
+  for (let start = 0; start < batch.length; start += 5) {
+    const chunk = batch.slice(start, start + 5);
+    await Promise.all(
+      chunk.map(async ({ idx, year, qNum }) => {
+        try {
+          const res = await fetch(`https://api.enem.dev/v1/exams/${year}/questions/${qNum}`);
+          if (!res.ok) return;
+          const raw = (await res.json()) as EnemApiQuestion;
+          const rebuilt = mapRawEnemItem(raw);
+          if (!rebuilt) return;
+          const foundMedia =
+            (rebuilt.images && rebuilt.images.length > 0) ||
+            (rebuilt.optionImages && rebuilt.optionImages.some(Boolean));
+          if (foundMedia) {
+            updated[idx] = {
+              ...updated[idx],
+              images: rebuilt.images,
+              optionImages: rebuilt.optionImages,
+              options: rebuilt.options,
+              correctIndex: rebuilt.correctIndex,
+            };
+            fixedCount++;
+          }
+        } catch {
+          // keep existing item if network fails
+        }
+      })
+    );
+  }
+
+  return { updated, fixedCount };
 }
 
 export async function fetchExternalQuestionsApi(params: {
@@ -146,7 +311,11 @@ export async function fetchExternalQuestionsApi(params: {
     let opts: string[] = [];
     if (Array.isArray(rawOpts)) {
       opts = rawOpts
-        .map((o) => (typeof o === 'string' ? o : String((o as Record<string, unknown>)?.text ?? (o as Record<string, unknown>)?.texto ?? '')))
+        .map((o) =>
+          typeof o === 'string'
+            ? o
+            : String((o as Record<string, unknown>)?.text ?? (o as Record<string, unknown>)?.texto ?? '')
+        )
         .map((s) => s.trim())
         .filter(Boolean);
     } else if (rawOpts && typeof rawOpts === 'object') {
@@ -155,6 +324,13 @@ export async function fetchExternalQuestionsApi(params: {
         .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
     }
     if (!stmt || opts.length < 4) return;
+
+    const rawImages = item.images ?? item.files ?? item.image ?? item.imagem;
+    const images: string[] = Array.isArray(rawImages)
+      ? rawImages.filter((u): u is string => typeof u === 'string' && /^(https?:|data:image\/)/i.test(u.trim()))
+      : typeof rawImages === 'string' && /^(https?:|data:image\/)/i.test(rawImages.trim())
+        ? [rawImages.trim()]
+        : [];
 
     let correctIndex = 0;
     const rawGab = item.correctIndex ?? item.gabarito ?? item.resposta ?? item.correctAlternative;
@@ -177,12 +353,16 @@ export async function fetchExternalQuestionsApi(params: {
       banca: `${banca} (${ano})`,
       statement: stmt.startsWith('(') ? stmt : `(${banca} • ${ano}) ${stmt}`,
       options: opts,
+      ...(images.length > 0 ? { images } : {}),
       correctIndex,
-      explanation: String(item.explanation ?? item.comentario ?? `Questão importada via API (${banca} • ${ano}). Gabarito: ${['A', 'B', 'C', 'D', 'E'][correctIndex]}.`),
+      explanation: String(
+        item.explanation ??
+          item.comentario ??
+          `Questão importada via API (${banca} • ${ano}). Gabarito: ${LETTERS[correctIndex]}.`
+      ),
       lawRef: String(item.lawRef ?? `${banca} • ${ano}`),
     });
   });
 
   return out;
 }
-

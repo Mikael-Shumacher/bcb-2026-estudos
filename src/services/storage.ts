@@ -1,5 +1,21 @@
 import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
-import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from '../data/contestTemplates';
+import {
+  BUILTIN_BCB_CONTEST,
+  BUILTIN_ENEM_CONTEST,
+  BUILTIN_IBGE_CONTEST,
+  BUILTIN_IPREV_MA_CONTEST,
+  BUILTIN_ITA_CONTEST,
+  BUILTIN_OAB_CONTEST,
+} from '../data/contestTemplates';
+
+const ALL_BUILTIN_CONTESTS = [
+  BUILTIN_IPREV_MA_CONTEST,
+  BUILTIN_BCB_CONTEST,
+  BUILTIN_IBGE_CONTEST,
+  BUILTIN_ENEM_CONTEST,
+  BUILTIN_ITA_CONTEST,
+  BUILTIN_OAB_CONTEST,
+];
 
 const DB_NAME = 'bcb2026_study_db';
 const DB_VERSION = 2;
@@ -56,10 +72,10 @@ export function getOrCreateDeviceInfo(): SyncedDeviceInfo {
 export function createInitialStudyState(): UserStudyState {
   const dev = getOrCreateDeviceInfo();
   return {
-    version: 5,
+    version: 6,
     updatedAt: Date.now(),
     activeContestId: BUILTIN_IPREV_MA_CONTEST.id,
-    contests: [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST],
+    contests: [...ALL_BUILTIN_CONTESTS],
     answers: {},
     favorites: [],
     topicProgress: {},
@@ -96,6 +112,9 @@ export function createInitialStudyState(): UserStudyState {
       enable3DEffects: true,
       simuladoMinutesPerQuestion: 3,
     },
+    kanbanTasks: [],
+    completedDriveIds: [],
+    completedEnemUnitItems: [],
   };
 }
 
@@ -176,11 +195,13 @@ export async function loadStudyState(): Promise<UserStudyState> {
   }
   const savedContests = Array.isArray(saved.contests) && saved.contests.length > 0
     ? saved.contests
-    : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST];
+    : [...ALL_BUILTIN_CONTESTS];
   let contests = [...savedContests];
-  if (!contests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)) contests = [BUILTIN_BCB_CONTEST, ...contests];
-  if (!contests.some((c) => c.id === BUILTIN_IPREV_MA_CONTEST.id)) contests = [BUILTIN_IPREV_MA_CONTEST, ...contests];
-  if (!contests.some((c) => c.id === BUILTIN_IBGE_CONTEST.id)) contests = [...contests, BUILTIN_IBGE_CONTEST];
+  for (const bc of ALL_BUILTIN_CONTESTS) {
+    if (!contests.some((c) => c.id === bc.id)) {
+      contests = [...contests, bc];
+    }
+  }
   return {
     ...base,
     ...saved,
@@ -216,6 +237,9 @@ export async function loadStudyState(): Promise<UserStudyState> {
     eventLog: Array.isArray(saved.eventLog) ? saved.eventLog.slice(0, 300) : [],
     devices: { ...(saved.devices ?? {}), [dev.deviceId]: dev },
     settings: { ...base.settings!, ...(saved.settings ?? {}) },
+    kanbanTasks: Array.isArray(saved.kanbanTasks) ? saved.kanbanTasks : [],
+    completedDriveIds: Array.isArray(saved.completedDriveIds) ? saved.completedDriveIds : [],
+    completedEnemUnitItems: Array.isArray(saved.completedEnemUnitItems) ? saved.completedEnemUnitItems : [],
   };
 }
 
@@ -349,13 +373,15 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   };
 
   const mergedContests = mergeById(
-    remote.contests?.length ? remote.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST],
-    local.contests?.length ? local.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]
+    remote.contests?.length ? remote.contests : [...ALL_BUILTIN_CONTESTS],
+    local.contests?.length ? local.contests : [...ALL_BUILTIN_CONTESTS]
   );
   let contests = [...mergedContests];
-  if (!contests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)) contests = [BUILTIN_BCB_CONTEST, ...contests];
-  if (!contests.some((c) => c.id === BUILTIN_IPREV_MA_CONTEST.id)) contests = [BUILTIN_IPREV_MA_CONTEST, ...contests];
-  if (!contests.some((c) => c.id === BUILTIN_IBGE_CONTEST.id)) contests = [...contests, BUILTIN_IBGE_CONTEST];
+  for (const bc of ALL_BUILTIN_CONTESTS) {
+    if (!contests.some((c) => c.id === bc.id)) {
+      contests = [...contests, bc];
+    }
+  }
 
   const simulados = mergeById(remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
   const essays = mergeById(remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -367,6 +393,19 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   const eventLog = mergeById(remote.eventLog ?? [], local.eventLog ?? [])
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 300);
+
+  const kanbanMap = new Map<string, NonNullable<UserStudyState['kanbanTasks']>[number]>();
+  for (const t of [...(remote.kanbanTasks ?? []), ...(local.kanbanTasks ?? [])]) {
+    const ex = kanbanMap.get(t.id);
+    if (!ex || t.updatedAt >= ex.updatedAt) kanbanMap.set(t.id, t);
+  }
+  const kanbanTasks = Array.from(kanbanMap.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  const completedDriveIds = Array.from(
+    new Set([...(remote.completedDriveIds ?? []), ...(local.completedDriveIds ?? [])])
+  );
+  const completedEnemUnitItems = Array.from(
+    new Set([...(remote.completedEnemUnitItems ?? []), ...(local.completedEnemUnitItems ?? [])])
+  );
 
   const devices: UserStudyState['devices'] = { ...(remote.devices ?? {}) };
   for (const [devId, info] of Object.entries(local.devices ?? {})) {
@@ -397,7 +436,7 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     : remote.activeContestId || BUILTIN_IPREV_MA_CONTEST.id;
 
   return {
-    version: Math.max(local.version, remote.version, 5),
+    version: Math.max(local.version, remote.version, 6),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, Date.now()),
     activeContestId: contests.some((c) => c.id === activeContestId)
       ? activeContestId
@@ -432,5 +471,8 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     dailyGoalQuestions: localNewer ? local.dailyGoalQuestions : remote.dailyGoalQuestions,
     dailyGoalMinutes: localNewer ? local.dailyGoalMinutes : remote.dailyGoalMinutes,
     settings,
+    kanbanTasks,
+    completedDriveIds,
+    completedEnemUnitItems,
   };
 }

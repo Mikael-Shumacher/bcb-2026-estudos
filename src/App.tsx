@@ -22,6 +22,8 @@ import {
   ContestProfile,
   EssayDraft,
   Flashcard,
+  KanbanTaskItem,
+  KanbanTaskStage,
   MainSection,
   Question,
   QuestionsSubTab,
@@ -48,6 +50,7 @@ import {
   saveThemePref,
 } from './services/storage';
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
+import { repairExistingEnemImages } from './services/publicExamApi';
 import { getTotalBankSize } from './data/questionEngine';
 import { STUDY_ARTICLES } from './data/studyLibrary';
 import { SUBJECT_MAP } from './data/syllabus';
@@ -93,7 +96,7 @@ export const App: React.FC = () => {
   const [libraryNavReq, setLibraryNavReq] = useState<{
     subjectId: SubjectId | 'redacao' | 'all';
     topicId?: string;
-    tab?: 'apostilas' | 'vademecum';
+    tab?: 'apostilas' | 'vademecum' | 'drive';
     vadeLawId?: string;
     nonce: number;
   }>({
@@ -207,6 +210,29 @@ export const App: React.FC = () => {
       performSync();
     }
   }, [isOnline, loaded, performSync]);
+
+  // Auto-repair missing images on previously imported ENEM questions once when online
+  const enemRepairDoneRef = useRef(false);
+  useEffect(() => {
+    if (!loaded || !isOnline || enemRepairDoneRef.current) return;
+    const hasMissing = stateRef.current.customQuestions.some(
+      (q) =>
+        /^ENEM-\d{4}-Q\d+$/.test(q.id) &&
+        !(q.images && q.images.length > 0) &&
+        !(q.optionImages && q.optionImages.some(Boolean))
+    );
+    if (!hasMissing) return;
+    enemRepairDoneRef.current = true;
+    void repairExistingEnemImages(stateRef.current.customQuestions).then(({ updated, fixedCount }) => {
+      if (fixedCount > 0) {
+        setState((prev) => {
+          const next = { ...prev, customQuestions: updated, updatedAt: Date.now() };
+          void saveStudyState(next);
+          return next;
+        });
+      }
+    });
+  }, [loaded, isOnline]);
 
   // Flush sync when user switches tab / closes app on mobile
   useEffect(() => {
@@ -420,10 +446,14 @@ export const App: React.FC = () => {
 
   const handleAddCustomQuestions = useCallback(
     (questions: Question[]) => {
-      mutateState((prev) => ({
-        ...prev,
-        customQuestions: [...questions, ...prev.customQuestions],
-      }));
+      mutateState((prev) => {
+        const incomingById = new Map(questions.map((q) => [q.id, q]));
+        const kept = prev.customQuestions.filter((q) => !incomingById.has(q.id));
+        return {
+          ...prev,
+          customQuestions: [...questions, ...kept],
+        };
+      });
     },
     [mutateState]
   );
@@ -911,6 +941,123 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
+  const handleToggleCompletedDriveId = useCallback(
+    (id: string) => {
+      mutateState((prev) => {
+        const list = prev.completedDriveIds ?? [];
+        const exists = list.includes(id);
+        return {
+          ...prev,
+          completedDriveIds: exists ? list.filter((x) => x !== id) : [...list, id],
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleToggleEnemUnitItem = useCallback(
+    (id: string) => {
+      mutateState((prev) => {
+        const list = prev.completedEnemUnitItems ?? [];
+        const exists = list.includes(id);
+        return {
+          ...prev,
+          completedEnemUnitItems: exists ? list.filter((x) => x !== id) : [...list, id],
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleUpsertKanbanTask = useCallback(
+    (task: KanbanTaskItem) => {
+      mutateState((prev) => {
+        const list = prev.kanbanTasks ?? [];
+        const idx = list.findIndex((t) => t.id === task.id);
+        const next = idx >= 0 ? list.map((t) => (t.id === task.id ? { ...task, updatedAt: Date.now() } : t)) : [{ ...task, updatedAt: Date.now() }, ...list];
+        return { ...prev, kanbanTasks: next };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleMoveKanbanTask = useCallback(
+    (taskId: string, stage: KanbanTaskStage) => {
+      mutateState((prev) => ({
+        ...prev,
+        kanbanTasks: (prev.kanbanTasks ?? []).map((t) =>
+          t.id === taskId ? { ...t, stage, updatedAt: Date.now() } : t
+        ),
+      }));
+    },
+    [mutateState]
+  );
+
+  const handleDeleteKanbanTask = useCallback(
+    (taskId: string) => {
+      mutateState((prev) => ({
+        ...prev,
+        kanbanTasks: (prev.kanbanTasks ?? []).filter((t) => t.id !== taskId),
+      }));
+    },
+    [mutateState]
+  );
+
+  const handleGenerateWeaknessKanbanTasks = useCallback(() => {
+    mutateState((prev) => {
+      const contestList = prev.contests?.length ? prev.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST];
+      const active = contestList.find((c) => c.id === prev.activeContestId) ?? contestList[0];
+      const cfg = getContestConfig(active);
+      const existing = prev.kanbanTasks ?? [];
+      const existingTitles = new Set(existing.filter((t) => t.stage !== 'done').map((t) => t.title.toLowerCase()));
+      const allAnswers = Object.values(prev.answers);
+      const readSet = new Set(prev.readArticles);
+
+      const ranked = cfg.subjects
+        .map((s) => {
+          const ans = allAnswers.filter((a) => a.subjectId === s.id);
+          const correct = ans.filter((a) => a.isCorrect).length;
+          const wrong = ans.length - correct;
+          const acc = ans.length > 0 ? correct / ans.length : -1;
+          const unread = STUDY_ARTICLES.filter((a) => a.subjectId === s.id && !readSet.has(a.id));
+          return { s, answered: ans.length, wrong, acc, unread, importance: s.examQuestions * s.weight };
+        })
+        .sort((a, b) => {
+          if (a.wrong > 0 && b.wrong === 0) return -1;
+          if (b.wrong > 0 && a.wrong === 0) return 1;
+          if (a.acc >= 0 && b.acc >= 0 && a.acc !== b.acc) return a.acc - b.acc;
+          return b.importance - a.importance;
+        });
+
+      const created: KanbanTaskItem[] = [];
+      const now = Date.now();
+      for (const item of ranked.slice(0, 4)) {
+        const title =
+          item.wrong > 0
+            ? `Refazer ${Math.min(item.wrong, 10)} erro(s) e 10 novas de ${item.s.shortName}`
+            : item.unread.length > 0
+              ? `Ler apostila: ${item.unread[0].title.slice(0, 62)}`
+              : `Simular bloco de 15 questões de ${item.s.shortName}`;
+        if (existingTitles.has(title.toLowerCase())) continue;
+        existingTitles.add(title.toLowerCase());
+        created.push({
+          id: `kb-auto-${item.s.id}-${now}-${created.length}`,
+          title,
+          priority: item.wrong >= 2 ? 'high' : item.acc >= 0 && item.acc < 0.7 ? 'high' : 'medium',
+          stage: 'todo',
+          subjectId: item.s.id,
+          contestId: active.id,
+          updatedAt: now + created.length,
+        });
+      }
+
+      if (created.length === 0) {
+        return prev;
+      }
+      return { ...prev, kanbanTasks: [...created, ...existing] };
+    });
+  }, [mutateState]);
+
   const handleUpdateSettings = useCallback(
     (patch: Partial<AppSettings>, goals?: { dailyGoalQuestions?: number; dailyGoalMinutes?: number }) => {
       mutateState((prev) => ({
@@ -1174,6 +1321,10 @@ export const App: React.FC = () => {
               onNavigate={handleNavigate}
               onLogStudyMinutes={handleLogStudyMinutes}
               onUpdateGoals={handleUpdateGoals}
+              onUpsertKanbanTask={handleUpsertKanbanTask}
+              onMoveKanbanTask={handleMoveKanbanTask}
+              onDeleteKanbanTask={handleDeleteKanbanTask}
+              onGenerateWeaknessKanbanTasks={handleGenerateWeaknessKanbanTasks}
             />
           )}
 
@@ -1209,6 +1360,8 @@ export const App: React.FC = () => {
                   onToggleVadeHighlight={handleToggleVadeHighlight}
                   onToggleReadVadeArticle={handleToggleReadVadeArticle}
                   onToggleFavoriteVadeArticle={handleToggleFavoriteVadeArticle}
+                  onToggleCompletedDriveId={handleToggleCompletedDriveId}
+                  onToggleEnemUnitItem={handleToggleEnemUnitItem}
                   onLogStudyMinutes={(m, subj) => handleLogStudyMinutes(m, subj ?? 'geral')}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
                 />

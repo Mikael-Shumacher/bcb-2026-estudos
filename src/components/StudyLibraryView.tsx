@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Cloud,
   ExternalLink,
   FileText,
   GraduationCap,
@@ -29,6 +30,7 @@ import { BOOK_RESOURCES, STUDY_ARTICLES } from '../data/studyLibrary';
 import { ALL_SUBJECTS, SUBJECT_MAP, TOPIC_TO_SUBJECT } from '../data/syllabus';
 import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
+import { DriveCatalogSection } from './DriveCatalogSection';
 
 const ThreeVisualLab = lazy(() =>
   import('./ThreeVisualLab').then((m) => ({ default: m.ThreeVisualLab }))
@@ -41,7 +43,7 @@ interface StudyLibraryViewProps {
   navRequest?: {
     subjectId: SubjectId | 'redacao' | 'all';
     topicId?: string;
-    tab?: 'apostilas' | 'vademecum';
+    tab?: 'apostilas' | 'vademecum' | 'drive';
     vadeLawId?: string;
     nonce: number;
   };
@@ -54,6 +56,8 @@ interface StudyLibraryViewProps {
   onToggleVadeHighlight?: (articleId: string, color: 'yellow' | 'green' | 'blue') => void;
   onToggleReadVadeArticle?: (articleId: string) => void;
   onToggleFavoriteVadeArticle?: (articleId: string) => void;
+  onToggleCompletedDriveId?: (id: string) => void;
+  onToggleEnemUnitItem?: (id: string) => void;
   onLogStudyMinutes?: (minutes: number, subjectId?: SubjectId | 'geral') => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
 }
@@ -74,10 +78,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   onToggleVadeHighlight,
   onToggleReadVadeArticle,
   onToggleFavoriteVadeArticle,
+  onToggleCompletedDriveId,
+  onToggleEnemUnitItem,
   onLogStudyMinutes,
   onGoToQuestions,
 }) => {
-  const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'lab3d'>('apostilas');
+  const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'drive' | 'lab3d'>('apostilas');
   const [vadeLawId, setVadeLawId] = useState<string>(VADE_MECUM_LAWS[0].id);
   const [vadeQuery, setVadeQuery] = useState('');
   const [vadeOnlyHighYield, setVadeOnlyHighYield] = useState(false);
@@ -179,6 +185,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       if (navRequest.vadeLawId && VADE_MECUM_LAWS.some((l) => l.id === navRequest.vadeLawId)) {
         setVadeLawId(navRequest.vadeLawId);
       }
+      return;
+    }
+    if (navRequest.tab === 'drive') {
+      setTab('drive');
+      setOpenArticle(null);
+      setOpenBook(null);
       return;
     }
     setTab('apostilas');
@@ -969,6 +981,16 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
+            aria-selected={tab === 'drive'}
+            onClick={() => setTab('drive')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          >
+            <Cloud size={14} /> Drive &amp; Cursos
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
             aria-selected={tab === 'lab3d'}
             onClick={() => setTab('lab3d')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
@@ -977,7 +999,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </button>
         </div>
 
-        {tab !== 'lab3d' && (
+        {tab !== 'lab3d' && tab !== 'drive' && (
           <div className="filter-bar">
             <select
               className="select"
@@ -1698,7 +1720,19 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         </div>
       )}
 
-      {/* ABA 5: LABORATÓRIO VISUAL 3D (THREE.JS) */}
+      {/* ABA 5: GOOGLE DRIVE, CURSOS GDC & CRONOGRAMA ENEM */}
+      {tab === 'drive' && (
+        <DriveCatalogSection
+          state={state}
+          activeContestId={activeContestId}
+          onAddCustomBook={onAddCustomBook}
+          onToggleCompletedDriveId={onToggleCompletedDriveId}
+          onToggleEnemUnitItem={onToggleEnemUnitItem}
+          onGoToQuestions={onGoToQuestions}
+        />
+      )}
+
+      {/* ABA 6: LABORATÓRIO VISUAL 3D (THREE.JS) */}
       {tab === 'lab3d' && (
         <Suspense
           fallback={
