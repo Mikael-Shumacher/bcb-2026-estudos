@@ -65,6 +65,7 @@ export function createInitialStudyState(): UserStudyState {
     topicProgress: {},
     readArticles: [],
     articleNotes: {},
+    questionNotes: {},
     readBooks: [],
     bookReadChapters: {},
     favoriteBooks: [],
@@ -81,6 +82,7 @@ export function createInitialStudyState(): UserStudyState {
     studySessions: [],
     dailyActivity: {},
     eventLog: [],
+    vadeHighlights: {},
     readVadeArticles: [],
     favoriteVadeArticles: [],
     devices: { [dev.deviceId]: dev },
@@ -159,10 +161,22 @@ export async function loadStudyState(): Promise<UserStudyState> {
   const saved = await idbGet<Partial<UserStudyState>>(STATE_KEY);
   const base = createInitialStudyState();
   const dev = getOrCreateDeviceInfo();
-  if (!saved) return base;
+  let legacyQNotes: Record<string, string> = {};
+  try {
+    const rawNotes = localStorage.getItem('concursos_qnotes_v1');
+    if (rawNotes) {
+      const parsed = JSON.parse(rawNotes);
+      if (parsed && typeof parsed === 'object') legacyQNotes = parsed as Record<string, string>;
+    }
+  } catch {
+    // ignore
+  }
+  if (!saved) {
+    return Object.keys(legacyQNotes).length > 0 ? { ...base, questionNotes: legacyQNotes } : base;
+  }
   const savedContests = Array.isArray(saved.contests) && saved.contests.length > 0
     ? saved.contests
-    : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST];
+    : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST];
   let contests = [...savedContests];
   if (!contests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)) contests = [BUILTIN_BCB_CONTEST, ...contests];
   if (!contests.some((c) => c.id === BUILTIN_IPREV_MA_CONTEST.id)) contests = [BUILTIN_IPREV_MA_CONTEST, ...contests];
@@ -180,10 +194,14 @@ export async function loadStudyState(): Promise<UserStudyState> {
     topicProgress: saved.topicProgress ?? {},
     readArticles: Array.isArray(saved.readArticles) ? saved.readArticles : [],
     articleNotes: saved.articleNotes ?? {},
+    questionNotes: { ...legacyQNotes, ...(saved.questionNotes ?? {}) },
     readBooks: Array.isArray(saved.readBooks) ? saved.readBooks : [],
     bookReadChapters: saved.bookReadChapters ?? {},
     favoriteBooks: Array.isArray(saved.favoriteBooks) ? saved.favoriteBooks : [],
     customBooks: Array.isArray(saved.customBooks) ? saved.customBooks : [],
+    vadeHighlights: saved.vadeHighlights ?? {},
+    readVadeArticles: Array.isArray(saved.readVadeArticles) ? saved.readVadeArticles : [],
+    favoriteVadeArticles: Array.isArray(saved.favoriteVadeArticles) ? saved.favoriteVadeArticles : [],
     watchedVideos: Array.isArray(saved.watchedVideos) ? saved.watchedVideos : [],
     favoriteVideos: Array.isArray(saved.favoriteVideos) ? saved.favoriteVideos : [],
     videoNotes: saved.videoNotes ?? {},
@@ -197,6 +215,7 @@ export async function loadStudyState(): Promise<UserStudyState> {
     dailyActivity: saved.dailyActivity ?? {},
     eventLog: Array.isArray(saved.eventLog) ? saved.eventLog.slice(0, 300) : [],
     devices: { ...(saved.devices ?? {}), [dev.deviceId]: dev },
+    settings: { ...base.settings!, ...(saved.settings ?? {}) },
   };
 }
 
@@ -304,6 +323,23 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
 
   const videoNotes = { ...remote.videoNotes, ...local.videoNotes };
   const articleNotes = { ...(remote.articleNotes ?? {}), ...(local.articleNotes ?? {}) };
+  const localNewer = local.updatedAt >= remote.updatedAt;
+  const questionNotes = localNewer
+    ? { ...(remote.questionNotes ?? {}), ...(local.questionNotes ?? {}) }
+    : { ...(local.questionNotes ?? {}), ...(remote.questionNotes ?? {}) };
+  const vadeHighlights = localNewer
+    ? { ...(remote.vadeHighlights ?? {}), ...(local.vadeHighlights ?? {}) }
+    : { ...(local.vadeHighlights ?? {}), ...(remote.vadeHighlights ?? {}) };
+  const readVadeArticles = Array.from(
+    new Set([...(remote.readVadeArticles ?? []), ...(local.readVadeArticles ?? [])])
+  );
+  const favoriteVadeArticles = Array.from(
+    new Set([...(remote.favoriteVadeArticles ?? []), ...(local.favoriteVadeArticles ?? [])])
+  );
+  const defaultSettings = createInitialStudyState().settings!;
+  const settings = localNewer
+    ? { ...defaultSettings, ...(remote.settings ?? {}), ...(local.settings ?? {}) }
+    : { ...defaultSettings, ...(local.settings ?? {}), ...(remote.settings ?? {}) };
 
   const mergeById = <T extends { id: string }>(a: T[], b: T[]): T[] => {
     const map = new Map<string, T>();
@@ -313,12 +349,13 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   };
 
   const mergedContests = mergeById(
-    remote.contests?.length ? remote.contests : [BUILTIN_BCB_CONTEST],
-    local.contests?.length ? local.contests : [BUILTIN_BCB_CONTEST]
+    remote.contests?.length ? remote.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST],
+    local.contests?.length ? local.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]
   );
-  const contests = mergedContests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)
-    ? mergedContests
-    : [BUILTIN_BCB_CONTEST, ...mergedContests];
+  let contests = [...mergedContests];
+  if (!contests.some((c) => c.id === BUILTIN_BCB_CONTEST.id)) contests = [BUILTIN_BCB_CONTEST, ...contests];
+  if (!contests.some((c) => c.id === BUILTIN_IPREV_MA_CONTEST.id)) contests = [BUILTIN_IPREV_MA_CONTEST, ...contests];
+  if (!contests.some((c) => c.id === BUILTIN_IBGE_CONTEST.id)) contests = [...contests, BUILTIN_IBGE_CONTEST];
 
   const simulados = mergeById(remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
   const essays = mergeById(remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -355,27 +392,30 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     }
   }
 
-  const activeContestId =
-    local.updatedAt >= remote.updatedAt
-      ? local.activeContestId || BUILTIN_BCB_CONTEST.id
-      : remote.activeContestId || BUILTIN_BCB_CONTEST.id;
+  const activeContestId = localNewer
+    ? local.activeContestId || BUILTIN_IPREV_MA_CONTEST.id
+    : remote.activeContestId || BUILTIN_IPREV_MA_CONTEST.id;
 
   return {
-    version: Math.max(local.version, remote.version, 4),
+    version: Math.max(local.version, remote.version, 5),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, Date.now()),
     activeContestId: contests.some((c) => c.id === activeContestId)
       ? activeContestId
-      : BUILTIN_BCB_CONTEST.id,
+      : BUILTIN_IPREV_MA_CONTEST.id,
     contests,
     answers,
     favorites,
     topicProgress,
     readArticles,
     articleNotes,
+    questionNotes,
     readBooks,
     bookReadChapters,
     favoriteBooks,
     customBooks,
+    vadeHighlights,
+    readVadeArticles,
+    favoriteVadeArticles,
     watchedVideos,
     favoriteVideos,
     videoNotes,
@@ -389,7 +429,8 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     dailyActivity,
     eventLog,
     devices,
-    dailyGoalQuestions: local.updatedAt >= remote.updatedAt ? local.dailyGoalQuestions : remote.dailyGoalQuestions,
-    dailyGoalMinutes: local.updatedAt >= remote.updatedAt ? local.dailyGoalMinutes : remote.dailyGoalMinutes,
+    dailyGoalQuestions: localNewer ? local.dailyGoalQuestions : remote.dailyGoalQuestions,
+    dailyGoalMinutes: localNewer ? local.dailyGoalMinutes : remote.dailyGoalMinutes,
+    settings,
   };
 }

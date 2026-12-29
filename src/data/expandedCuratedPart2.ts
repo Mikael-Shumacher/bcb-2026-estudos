@@ -7,7 +7,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-POR-01',
     subjectId: 'portugues',
-    topicId: 'por-1',
+    topicId: 'pt-4',
     topicTitle: 'Crase e Regência Verbal',
     difficulty: 'medio',
     source: 'curada',
@@ -27,7 +27,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-POR-02',
     subjectId: 'portugues',
-    topicId: 'por-2',
+    topicId: 'pt-4',
     topicTitle: 'Colocação Pronominal e Próclise',
     difficulty: 'medio',
     source: 'curada',
@@ -47,7 +47,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-POR-03',
     subjectId: 'portugues',
-    topicId: 'por-3',
+    topicId: 'pt-5',
     topicTitle: 'Redação Oficial — Pronomes de Tratamento',
     difficulty: 'facil',
     source: 'curada',
@@ -317,7 +317,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-GPU-01',
     subjectId: 'gestao_publica',
-    topicId: 'gpu-1',
+    topicId: 'gp-4',
     topicTitle: 'Ciclo PDCA e Melhoria Contínua',
     difficulty: 'facil',
     source: 'curada',
@@ -337,7 +337,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-GPU-02',
     subjectId: 'gestao_publica',
-    topicId: 'gpu-2',
+    topicId: 'gp-4',
     topicTitle: 'Governança Pública — Decreto 9.203/2017',
     difficulty: 'medio',
     source: 'curada',
@@ -357,7 +357,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-GPU-03',
     subjectId: 'gestao_publica',
-    topicId: 'gpu-3',
+    topicId: 'gp-2',
     topicTitle: 'Planejamento Estratégico — Matriz SWOT',
     difficulty: 'facil',
     source: 'curada',
@@ -503,7 +503,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-AFO-01',
     subjectId: 'orcamentaria_financeira',
-    topicId: 'afo-1',
+    topicId: 'gof-2',
     topicTitle: 'Estágios da Despesa Pública',
     difficulty: 'facil',
     source: 'curada',
@@ -523,7 +523,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-AFO-02',
     subjectId: 'orcamentaria_financeira',
-    topicId: 'afo-2',
+    topicId: 'gof-1',
     topicTitle: 'Princípio da Anualidade Orçamentária',
     difficulty: 'medio',
     source: 'curada',
@@ -543,7 +543,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-AFO-03',
     subjectId: 'orcamentaria_financeira',
-    topicId: 'afo-3',
+    topicId: 'gof-4',
     topicTitle: 'LRF — Limites de Despesa com Pessoal',
     difficulty: 'dificil',
     source: 'curada',
@@ -627,7 +627,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-PRE-01',
     subjectId: 'previdenciario',
-    topicId: 'pre-1',
+    topicId: 'prev-1',
     topicTitle: 'Princípios da Seguridade Social — CF/88',
     difficulty: 'medio',
     source: 'curada',
@@ -647,7 +647,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-PRE-02',
     subjectId: 'previdenciario',
-    topicId: 'pre-2',
+    topicId: 'prev-2',
     topicTitle: 'Regime Próprio (RPPS) — Art. 40 da CF/88',
     difficulty: 'dificil',
     source: 'curada',
@@ -667,7 +667,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-PRE-03',
     subjectId: 'previdenciario',
-    topicId: 'pre-3',
+    topicId: 'prev-3',
     topicTitle: 'IPREV-MA / FEPA — Dependentes Previdenciários',
     difficulty: 'medio',
     source: 'curada',
@@ -751,7 +751,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-BAN-01',
     subjectId: 'conhecimentos_bancarios',
-    topicId: 'ban-1',
+    topicId: 'cb-1',
     topicTitle: 'Autonomia do Banco Central — LC 179/2021',
     difficulty: 'medio',
     source: 'curada',
@@ -771,7 +771,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-BAN-02',
     subjectId: 'conhecimentos_bancarios',
-    topicId: 'ban-2',
+    topicId: 'cb-2',
     topicTitle: 'COPOM e Taxa Meta Selic',
     difficulty: 'facil',
     source: 'curada',
@@ -791,7 +791,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-BAN-03',
     subjectId: 'conhecimentos_bancarios',
-    topicId: 'ban-3',
+    topicId: 'cb-1',
     topicTitle: 'Sistema Financeiro Nacional — CMN',
     difficulty: 'medio',
     source: 'curada',
@@ -813,7 +813,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-PEN-01',
     subjectId: 'penal_processual',
-    topicId: 'pen-1',
+    topicId: 'pcp-1',
     topicTitle: 'Crimes contra a Administração — Peculato',
     difficulty: 'medio',
     source: 'curada',
@@ -833,7 +833,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-PEN-02',
     subjectId: 'penal_processual',
-    topicId: 'pen-2',
+    topicId: 'pcp-1',
     topicTitle: 'Princípio da Insignificância e Crimes Funcionais',
     difficulty: 'dificil',
     source: 'curada',
@@ -853,7 +853,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-PEN-03',
     subjectId: 'penal_processual',
-    topicId: 'pen-3',
+    topicId: 'pcp-4',
     topicTitle: 'Inquérito Policial — Características',
     difficulty: 'facil',
     source: 'curada',
@@ -875,7 +875,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-CON-01',
     subjectId: 'controle_externo',
-    topicId: 'con-1',
+    topicId: 'ce-1',
     topicTitle: 'Tribunal de Contas — Competência Constitucional',
     difficulty: 'medio',
     source: 'curada',
@@ -895,7 +895,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-CON-02',
     subjectId: 'controle_externo',
-    topicId: 'con-2',
+    topicId: 'ce-1',
     topicTitle: 'Tomada de Contas Especial',
     difficulty: 'medio',
     source: 'curada',
@@ -915,7 +915,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-CON-03',
     subjectId: 'controle_externo',
-    topicId: 'con-3',
+    topicId: 'ce-1',
     topicTitle: 'CF/88 art. 70 — Critérios de Fiscalização',
     difficulty: 'dificil',
     source: 'curada',
@@ -937,7 +937,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-TRA-01',
     subjectId: 'legislacao_transito',
-    topicId: 'tra-1',
+    topicId: 'tr-3',
     topicTitle: 'CTB — Classificação das Infrações e Pontuação',
     difficulty: 'facil',
     source: 'curada',
@@ -957,7 +957,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-TRA-02',
     subjectId: 'legislacao_transito',
-    topicId: 'tra-2',
+    topicId: 'tr-1',
     topicTitle: 'CTB — Preferência em Cruzamentos Não Sinalizados',
     difficulty: 'medio',
     source: 'curada',
@@ -977,7 +977,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-TRA-03',
     subjectId: 'legislacao_transito',
-    topicId: 'tra-3',
+    topicId: 'tr-2',
     topicTitle: 'CTB — Limite de Pontos para Suspensão (Lei 14.071/2020)',
     difficulty: 'medio',
     source: 'curada',
@@ -999,7 +999,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-IBG-01',
     subjectId: 'ibge_tecnicos',
-    topicId: 'ibg-1',
+    topicId: 'ibge-1',
     topicTitle: 'Setor Censitário e Trabalho de Campo',
     difficulty: 'facil',
     source: 'curada',
@@ -1019,7 +1019,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-IBG-02',
     subjectId: 'ibge_tecnicos',
-    topicId: 'ibg-2',
+    topicId: 'ibge-3',
     topicTitle: 'Sigilo Estatístico — Lei nº 5.534/1968',
     difficulty: 'medio',
     source: 'curada',
@@ -1039,7 +1039,7 @@ export const EXPANDED_CURATED_PART2: Question[] = [
   {
     id: 'CUR-EXP2-IBG-03',
     subjectId: 'ibge_tecnicos',
-    topicId: 'ibg-3',
+    topicId: 'ibge-2',
     topicTitle: 'Domicílio Particular Permanente vs Improvisado',
     difficulty: 'medio',
     source: 'curada',

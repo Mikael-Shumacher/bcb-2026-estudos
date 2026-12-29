@@ -2,9 +2,11 @@ import { BookResource, StudyArticle, VideoLesson } from '../types';
 import { GENERAL_DETAILED_GUIDES } from './detailedGuidesPart1';
 import { SPECIFIC_DETAILED_GUIDES } from './detailedGuidesPart2';
 import { EXTRA_DETAILED_GUIDES } from './extraGuides';
+import { EXTRA_DETAILED_GUIDES_PART2 } from './extraGuidesPart2';
 
 /**
- * 57 Apostilas Detalhadas Tópico-a-Tópico (Edital BCB 2026 + Concursos do Maranhão IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA e Carreiras).
+ * 75 Apostilas Detalhadas Tópico-a-Tópico (Cobertura 100% dos Editais BCB 2026,
+ * IBGE Recenseador/APM, IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA, INSS e BB + Redação).
  * Cada capítulo traz linguagem descomplicada, glossário completo de termos, exemplos concretos,
  * alertas de pegadinhas de banca e atividades interativas pós-leitura.
  */
@@ -12,6 +14,7 @@ export const STUDY_ARTICLES: StudyArticle[] = [
   ...GENERAL_DETAILED_GUIDES,
   ...SPECIFIC_DETAILED_GUIDES,
   ...EXTRA_DETAILED_GUIDES,
+  ...EXTRA_DETAILED_GUIDES_PART2,
 ];
 
 export const BOOK_RESOURCES: BookResource[] = [
@@ -411,6 +414,34 @@ export const BOOK_RESOURCES: BookResource[] = [
       { title: 'Cartografia Prática para Provas', content: 'Escala E = d / D. Ex.: na escala 1:50.000, 1 cm = 500 m; na escala 1:100.000, 1 cm = 1 km. Quanto menor o denominador, maior a escala e maior o nível de detalhe.' },
     ],
   },
+  {
+    id: 'book-controle-mcasp',
+    subjectId: 'controle_externo',
+    title: 'Manual de Contabilidade Aplicada ao Setor Público (MCASP) & NBASP — TCE/TCU',
+    author: 'Secretaria do Tesouro Nacional (STN) & IRB (Gratuito)',
+    type: 'manual_oficial',
+    description: 'Referência oficial para Controle Externo (CF arts. 70–75), PCASP (8 classes), VPA/VPD, Demonstrações Contábeis Públicas (BO, BF, DVP, BP) e Auditoria Governamental.',
+    url: 'https://www.gov.br/tesouronacional/pt-br/contabilidade-e-custos/manuais',
+    offlineExcerpt: 'A fiscalização contábil, financeira, orçamentária, operacional e patrimonial abrange os aspectos de legalidade, legitimidade, economicidade, aplicação das subvenções e renúncia de receitas (CF/88, art. 70).',
+    offlineChapters: [
+      { title: 'Controle Externo & Tribunais de Contas (Arts. 70–75 CF)', content: 'O Tribunal de Contas emite parecer prévio sobre as contas anuais do Chefe do Executivo (julgamento cabe ao Legislativo) e julga as contas dos administradores e demais responsáveis por dinheiros, bens e valores públicos.' },
+      { title: 'PCASP, DVP e Elementos do Achado', content: 'PCASP separa Natureza Patrimonial (1–4), Orçamentária (5–6) e de Controle (7–8). Na Auditoria Governamental (NBASP), todo achado reúne Critério, Condição, Causa e Efeito (CCCE), sustentados por evidências suficientes e apropriadas.' },
+    ],
+  },
+  {
+    id: 'book-iprev-fepa-ma',
+    subjectId: 'previdenciario',
+    title: 'LC Estadual-MA nº 73/2004 (FEPA / IPREV-MA) & Lei Estadual nº 6.107/1994',
+    author: 'Assembleia Legislativa do Estado do Maranhão (Domínio Público)',
+    type: 'legislacao',
+    description: 'Base legislativa estadual para Técnico Previdenciário (IPREV-MA) e carreiras estaduais do Maranhão: RPPS estadual, dependentes, custeio e regras estatutárias.',
+    url: 'https://www.iprev.ma.gov.br/',
+    offlineExcerpt: 'O Fundo Estadual de Pensão e Aposentadoria (FEPA), gerido pelo IPREV-MA, destina-se ao custeio dos benefícios previdenciários dos servidores estaduais titulares de cargo efetivo e seus dependentes.',
+    offlineChapters: [
+      { title: 'FEPA e Vinculação ao RPPS-MA', content: 'Titulares de cargo efetivo integram obrigatoriamente o RPPS estadual gerido pelo IPREV-MA. Comissionados exclusivos, temporários e celetistas vinculam-se ao RGPS (INSS).' },
+      { title: 'Prazos Estatutários do Maranhão (Lei 6.107/94)', content: 'Posse: 30 dias da publicação (prorrogável por mais 30 dias a requerimento). Exercício: 15 dias contados da posse. Estabilidade: 3 anos de efetivo exercício e avaliação especial de desempenho (CF, art. 41).' },
+    ],
+  },
 ];
 
 export const INITIAL_VIDEOS: VideoLesson[] = [
@@ -589,4 +620,10 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-ibge-6', youtubeId: 'eJcucUJBIyc', subjectId: 'ibge_tecnicos', title: 'Ética no Serviço Público — IBGE (Revisão Final + Lei 8.112)', channel: 'Faz Questão', topicTag: 'Ética IBGE', durationHint: 'Revisão final' },
   { id: 'vid-ibge-7', youtubeId: '1DJEhMXyyT4', subjectId: 'geografia_geral', title: 'Reta Final IBGE Pós-Edital: Geografia do Brasil e Cartografia (Prof. Leandro Signori)', channel: 'Prof. Leandro Signori', topicTag: 'Geografia IBGE', durationHint: 'Aula completa' },
   { id: 'vid-ibge-8', youtubeId: 'T9nXJ5NhYt0', subjectId: 'geografia_geral', title: 'Como Gabaritar Geografia no Concurso IBGE (APM / SCQ)', channel: 'Projeto IBGE', topicTag: 'Cartografia & Biomas', durationHint: 'Estratégia' },
+
+  // Legislação de Trânsito / CTB (DETRAN-MA — 4 aulas)
+  { id: 'vid-tr-1', youtubeId: 'KWZbUlYVPvM', subjectId: 'legislacao_transito', title: 'CTB — Conceitos Fundamentais e Sistema Nacional de Trânsito (SNT)', channel: 'Aulas de Trânsito', topicTag: 'SNT & Conceitos', durationHint: 'Aula completa' },
+  { id: 'vid-tr-2', youtubeId: '60f4z_nLpv4', subjectId: 'legislacao_transito', title: 'Código de Trânsito Brasileiro (Lei 9.503/97) — Artigos 7º ao 13', channel: 'Concursos Trânsito', topicTag: 'Órgãos do SNT', durationHint: 'Lei comentada' },
+  { id: 'vid-tr-3', youtubeId: 'SSgxbEVhHkI', subjectId: 'legislacao_transito', title: 'Introdução ao CTB que Mais Cai em Prova — DETRAN', channel: 'Trânsito Fácil Online', topicTag: 'Revisão CTB', durationHint: 'Aula prática' },
+  { id: 'vid-tr-4', youtubeId: 'onkjfsz1kfw', subjectId: 'legislacao_transito', title: 'Normas Gerais de Circulação e Conduta (Arts. 26 ao 39 do CTB)', channel: 'Direito de Trânsito', topicTag: 'Circulação & Preferência', durationHint: 'Artigos comentados' },
 ];

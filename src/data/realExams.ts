@@ -208,7 +208,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
   {
     id: 'REAL-MA-01',
     subjectId: 'direito',
-    topicId: 'dir-ma-6107',
+    topicId: 'dir-6',
     difficulty: 'medio',
     source: 'prova_real',
     banca: 'FCC (TJ-MA / SEGEP-MA)',
@@ -231,7 +231,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
   {
     id: 'REAL-MA-02',
     subjectId: 'direito',
-    topicId: 'dir-ma-6107',
+    topicId: 'dir-6',
     difficulty: 'medio',
     source: 'prova_real',
     banca: 'Consulplan (TJ-MA 2024)',

@@ -423,19 +423,24 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {(() => {
-            const totalLimitSec = contestConfig.durationMin * 60;
+            const minPerQ = state.settings?.simuladoMinutesPerQuestion ?? 3;
+            const totalLimitSec =
+              simMode === 'completo_80'
+                ? contestConfig.durationMin * 60
+                : Math.round(activeQuestions.length * minPerQ * 60);
             const remainingSec = Math.max(0, totalLimitSec - elapsedSec);
-            const isLow = simMode === 'completo_80' && remainingSec <= 900;
+            const isLow = remainingSec <= Math.min(900, Math.round(totalLimitSec * 0.15));
             return (
               <span
                 className="pill tabular"
                 style={{ color: isLow ? 'var(--danger)' : undefined }}
-                title="Cronômetro oficial regressivo no modo completo"
+                title={
+                  simMode === 'completo_80'
+                    ? 'Cronômetro oficial regressivo do edital'
+                    : `Meta regressiva: ${minPerQ} min/questão (${activeQuestions.length}q)`
+                }
               >
-                <Clock size={14} />{' '}
-                {simMode === 'completo_80'
-                  ? `Restante: ${formatDuration(remainingSec)}`
-                  : formatDuration(elapsedSec)}
+                <Clock size={14} /> Restante: {formatDuration(remainingSec)}
               </span>
             );
           })()}

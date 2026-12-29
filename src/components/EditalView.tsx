@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck, CheckCircle2, ChevronDown, ExternalLink } from 'lucide-react';
+import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 
@@ -8,7 +8,8 @@ interface EditalViewProps {
   contestConfig: ContestConfig;
   onUpdateTopic: (topicId: string, patch: Partial<TopicProgress>) => void;
   onMarkTopicReviewedToday: (topicId: string) => void;
-  onGoToQuestions: (subjectId: SubjectId) => void;
+  onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
+  onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
 
 export const EditalView: React.FC<EditalViewProps> = ({
@@ -17,6 +18,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
   onUpdateTopic,
   onMarkTopicReviewedToday,
   onGoToQuestions,
+  onOpenStudyLibrary,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'started' | 'done' | 'review_due'>('all');
   const [openSubjectId, setOpenSubjectId] = useState<SubjectId | null>(contestConfig.subjects[0]?.id ?? 'portugues');
@@ -222,6 +224,22 @@ export const EditalView: React.FC<EditalViewProps> = ({
                             onClick={() => onMarkTopicReviewedToday(topic.id)}
                           >
                             <CalendarCheck size={14} /> Revisado ({tp.reviewCount ?? 0}x)
+                          </button>
+                          {onOpenStudyLibrary && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
+                            >
+                              <BookOpen size={14} /> Estudar Tópico
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => onGoToQuestions(subj.id, topic.id)}
+                          >
+                            <HelpCircle size={14} /> Questões do Tópico
                           </button>
                         </div>
 

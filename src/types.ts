@@ -323,6 +323,7 @@ export interface UserStudyState {
   topicProgress: Record<string, TopicProgress>;
   readArticles: string[];
   articleNotes: Record<string, string>;
+  questionNotes?: Record<string, string>;
   readBooks: string[];
   bookReadChapters: Record<string, number[]>;
   favoriteBooks: string[];

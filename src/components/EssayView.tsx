@@ -241,39 +241,50 @@ export const EssayView: React.FC<EssayViewProps> = ({
           )}
         </div>
 
-        {/* Grade Oficial FGV + Histórico */}
+        {/* Grade de Autoavaliação adaptada ao Concurso + Histórico */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Grade Oficial FGV (Item 11.6)</h2>
-              <span
-                className="tag tabular"
-                style={{
-                  fontSize: '0.9rem',
-                  color: stats.totalScore >= 30 ? 'var(--success)' : 'var(--danger)',
-                }}
-              >
-                {stats.totalScore.toFixed(1)} / 60 pts ({stats.totalScore >= 30 ? 'Aprovado' : 'Eliminado < 30'})
-              </span>
-            </div>
+            {(() => {
+              const targetMax = contestConfig.hasDiscursiva && contestConfig.discursivaMaxPoints > 0
+                ? contestConfig.discursivaMaxPoints
+                : 60;
+              const scaledScore = Math.round(((stats.totalScore / 60) * targetMax) * 10) / 10;
+              const minPass = Math.round(targetMax * 0.5 * 10) / 10;
+              return (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <h2 style={{ margin: 0, fontSize: '1.02rem' }}>
+                    Grade de Avaliação — {contestConfig.banca}
+                  </h2>
+                  <span
+                    className="tag tabular"
+                    style={{
+                      fontSize: '0.9rem',
+                      color: scaledScore >= minPass ? 'var(--success)' : 'var(--danger)',
+                    }}
+                  >
+                    {scaledScore.toFixed(1)} / {targetMax} pts ({scaledScore >= minPass ? 'Acima de 50%' : `Abaixo de ${minPass}`})
+                  </span>
+                </div>
+              );
+            })()}
 
             <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
-              <span>Parte 1A — Abordagem do Tema (0 a 21 pts): <strong>{abordagem}</strong></span>
+              <span>Parte 1A — Abordagem do Tema (0 a 21 pts base): <strong>{abordagem}</strong></span>
               <input type="range" min={0} max={21} step={0.5} value={abordagem} onChange={(e) => setAbordagem(Number(e.target.value))} />
             </label>
 
             <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
-              <span>Parte 1B — Progressão Textual / Coesão (0 a 21 pts): <strong>{progressao}</strong></span>
+              <span>Parte 1B — Progressão Textual / Coesão (0 a 21 pts base): <strong>{progressao}</strong></span>
               <input type="range" min={0} max={21} step={0.5} value={progressao} onChange={(e) => setProgressao(Number(e.target.value))} />
             </label>
 
             <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
-              <span>Parte 2A — Seleção Vocabular (6 pts, -0,6/erro): <strong>{vocabulario.toFixed(1)}</strong></span>
+              <span>Parte 2A — Seleção Vocabular (6 pts base, -0,6/erro): <strong>{vocabulario.toFixed(1)}</strong></span>
               <input type="range" min={0} max={6} step={0.6} value={vocabulario} onChange={(e) => setVocabulario(Number(e.target.value))} />
             </label>
 
             <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
-              <span>Parte 2B — Norma Culta (12 pts, -1,2/erro): <strong>{normaCulta.toFixed(1)}</strong></span>
+              <span>Parte 2B — Norma Culta (12 pts base, -1,2/erro): <strong>{normaCulta.toFixed(1)}</strong></span>
               <input type="range" min={0} max={12} step={1.2} value={normaCulta} onChange={(e) => setNormaCulta(Number(e.target.value))} />
             </label>
           </div>

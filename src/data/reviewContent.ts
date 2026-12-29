@@ -106,17 +106,34 @@ export const INITIAL_FLASHCARDS: Flashcard[] = [
   // DIREITO PENAL & PROCESSUAL CIVIL (TJ-MA / MP-MA)
   { id: 'fc-pcp-1', subjectId: 'penal_processual', tag: 'Crimes Adm.', front: 'Qual a diferença exata entre Concussão (art. 316 CP) e Corrupção Passiva (art. 317 CP)?', back: 'Concussão = EXIGIR vantagem indevida (imposição). Corrupção Passiva = SOLICITAR, RECEBER ou ACEITAR PROMESSA de vantagem indevida.' },
   { id: 'fc-pcp-2', subjectId: 'penal_processual', tag: 'CPC/2015', front: 'Como são contados os prazos processuais no CPC/2015 e qual o prazo dos Embargos de Declaração?', back: 'Contagem em DIAS ÚTEIS (art. 219). Recursos em geral = 15 dias úteis; Embargos de Declaração = 5 dias úteis (art. 1.023).' },
+  { id: 'fc-pcp-3', subjectId: 'penal_processual', tag: 'Tutelas CPC', front: 'Qual a diferença entre Tutela de Urgência e Tutela de Evidência?', back: 'Urgência exige probabilidade do direito + perigo de dano/risco ao processo. Evidência DISPENSA perigo de dano (direito patente, ex.: tese vinculante ou abuso de defesa).' },
+  { id: 'fc-pcp-4', subjectId: 'penal_processual', tag: 'CPP', front: 'O delegado de polícia pode arquivar o inquérito policial se não encontrar provas?', back: 'NÃO! Pelo art. 17 do CPP, o inquérito policial é indisponível: a autoridade policial não pode mandar arquivar autos de inquérito.' },
 
   // CONHECIMENTOS BANCÁRIOS / CONTROLE EXTERNO / TRÂNSITO
   { id: 'fc-cb-1', subjectId: 'conhecimentos_bancarios', tag: 'SFN', front: 'Diferencie CMN, BCB e CVM no Sistema Financeiro Nacional.', back: 'CMN = órgão normativo máximo (define diretrizes). BCB = supervisor e executor da política monetária/cambial. CVM = fiscaliza o mercado de valores mobiliários (ações, debêntures, fundos).' },
+  { id: 'fc-cb-2', subjectId: 'conhecimentos_bancarios', tag: 'Pol. Monetária', front: 'O que o BCB faz no Open Market, Compulsório e Redesconto para frear a inflação?', back: 'Política contracionista: VENDE títulos públicos no Open Market, ELEVA a alíquota do compulsório e ELEVA a taxa de redesconto.' },
+  { id: 'fc-cb-3', subjectId: 'conhecimentos_bancarios', tag: 'FGC', front: 'Qual é o limite ordinário de cobertura do FGC e quais produtos ele NÃO cobre?', back: 'R$ 250 mil por CPF/CNPJ e por conglomerado financeiro (teto de R$ 1 mi em 4 anos). NÃO cobre debêntures, ações, fundos, Tesouro Direto nem previdência.' },
+  { id: 'fc-cb-4', subjectId: 'conhecimentos_bancarios', tag: 'Lavagem', front: 'Quais são as 3 fases da lavagem de dinheiro (Lei 9.613/98)?', back: '1. Colocação (inserção/smurfing) → 2. Ocultação (camadas/offshores) → 3. Integração (retorno com aparência lícita). Comunicação ao COAF é sigilosa!' },
+
   { id: 'fc-ce-1', subjectId: 'controle_externo', tag: 'TCE-MA', front: 'Qual a diferença entre Parecer Prévio e Julgamento de Contas pelos Tribunais de Contas (art. 71 CF)?', back: 'Contas do Chefe do Executivo (Governador/Prefeito): TCE emite PARECER PRÉVIO (julgamento político cabe ao Legislativo). Demais administradores/ordenadores: TCE JULGA diretamente as contas.' },
-  { id: 'fc-tr-1', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Quais são os prazos de validade da CNH e o teto de pontuação em 12 meses (Lei 14.071/20)?', back: 'Validade: 10 anos (<50), 5 anos (50–69), 3 anos (≥70). Pontos p/ suspensão: 20 pts (≥2 gravíssimas), 30 pts (1 gravíssima) ou 40 pts (zero gravíssima).' },
+  { id: 'fc-ce-2', subjectId: 'controle_externo', tag: 'PCASP', front: 'Quais são as 3 naturezas de informação do PCASP e suas classes?', back: 'Patrimonial (Classes 1–4: Ativo, Passivo/PL, VPD, VPA), Orçamentária (Classes 5–6) e de Controle (Classes 7–8).' },
+  { id: 'fc-ce-3', subjectId: 'controle_externo', tag: 'CASP', front: 'Qual demonstração pública apura o Superávit Financeiro e qual apura VPA − VPD?', back: 'Superávit Financeiro (Ativo Fin. − Passivo Fin.) = Balanço Patrimonial. Resultado Patrimonial (VPA − VPD) = DVP.' },
+  { id: 'fc-ce-4', subjectId: 'controle_externo', tag: 'Auditoria', front: 'Quais são os 4 elementos do Achado de Auditoria (CCCE)?', back: 'Critério (como deve ser/norma), Condição (como está na realidade), Causa (por que ocorreu) e Efeito (consequência/dano).' },
+
+  { id: 'fc-tr-1', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Quais são os prazos de validade da CNH e o teto de pontuação em 12 meses (Lei 14.071/20)?', back: 'Validade: 10 anos (<50), 5 anos (50–69), 3 anos (≥70). Pontos p/ suspensão: 20 pts (≥2 gravíssimas), 30 pts (1 gravíssima) ou 40 pts (zero gravíssima ou EAR).' },
+  { id: 'fc-tr-2', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Qual a pontuação de cada infração no art. 259 do CTB?', back: 'Gravíssima = 7 pontos • Grave = 5 pontos • Média = 4 pontos • Leve = 3 pontos.' },
+  { id: 'fc-tr-3', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Diferencie Penalidades (art. 256) de Medidas Administrativas (art. 269).', back: 'Medidas Adm. quase sempre começam com R/T (Retenção, Remoção, Recolhimento, Transbordo). Penalidades: advertência, multa, suspensão, cassação e curso de reciclagem.' },
+  { id: 'fc-tr-4', subjectId: 'legislacao_transito', tag: 'CTB', front: 'Quem julga o recurso administrativo de multa em 1ª e 2ª instância estadual?', back: '1ª instância: JARI (Junta Administrativa de Recursos de Infrações). 2ª instância estadual: CETRAN. Prazo decadencial da Notificação de Autuação: 30 dias.' },
 
   // IBGE (CONHECIMENTOS TÉCNICOS & GEOGRAFIA)
   { id: 'fc-ibge-1', subjectId: 'ibge_tecnicos', tag: 'Território', front: 'O que é Setor Censitário e qual a diferença para Área de Ponderação?', back: 'Setor Censitário é a menor unidade territorial de coleta (área contínua percorrida por 1 agente). Área de Ponderação é o agrupamento de setores contíguos para divulgação de resultados da amostra.' },
   { id: 'fc-ibge-2', subjectId: 'ibge_tecnicos', tag: 'Sigilo', front: 'O que garante a Lei nº 5.534/1968 sobre os dados coletados pelo IBGE?', back: 'Prestação obrigatória pelo cidadão/empresa e sigilo absoluto: dados não servem como prova fiscal, administrativa ou judicial.' },
+  { id: 'fc-ibge-5', subjectId: 'ibge_tecnicos', tag: 'Domicílios', front: 'Diferencie Domicílio Particular Permanente, Improvisado e Coletivo no Censo.', back: 'Permanente = construído p/ moradia (ocupado/vago/uso ocasional). Improvisado = loja/tenda/carroça servindo de moradia. Coletivo = hotel, quartel, hospital, presídio.' },
+  { id: 'fc-ibge-6', subjectId: 'ibge_tecnicos', tag: 'Índices', front: 'Qual a diferença de faixa de renda entre IPCA e INPC?', back: 'IPCA (inflação oficial do Brasil): famílias de 1 a 40 salários mínimos. INPC: famílias de 1 a 5 salários mínimos.' },
   { id: 'fc-ibge-3', subjectId: 'geografia_geral', tag: 'Cartografia', front: 'Como calcular distância real com Escala Numérica (ex.: 1:50.000)?', back: 'E = d / D (distância no mapa / distância real). Na escala 1:50.000, 1 cm no mapa = 50.000 cm = 500 m = 0,5 km.' },
   { id: 'fc-ibge-4', subjectId: 'geografia_geral', tag: 'Regionalização', front: 'Na divisão oficial do IBGE, a qual região pertence o Maranhão e a qual pertence o Tocantins?', back: 'Maranhão = Região Nordeste; Tocantins = Região Norte (a divisão oficial do IBGE respeita divisas estaduais, diferente dos complexos geoeconômicos).' },
+  { id: 'fc-ibge-7', subjectId: 'geografia_geral', tag: 'Fusos', front: 'Quantos fusos horários oficiais o Brasil possui e qual o do Maranhão?', back: '4 fusos, todos a oeste de Greenwich: -2h (ilhas), -3h (Brasília e todo o Nordeste, incluindo MA), -4h (MT/MS/RO/RR/AM leste) e -5h (AC/AM oeste).' },
+  { id: 'fc-ibge-8', subjectId: 'geografia_geral', tag: 'Projeções', front: 'Diferencie Projeção de Mercator e Projeção de Peters.', back: 'Mercator (conforme): preserva ângulos/formas, mas distorce áreas nos polos. Peters (equivalente): preserva proporção real das áreas, mas alonga/distorce formas.' },
 ];
 
 export const CHEAT_SHEETS: CheatSheet[] = [
@@ -210,6 +227,138 @@ export const CHEAT_SHEETS: CheatSheet[] = [
       { label: 'Comissão de Ética do IBGE', value: 'Penalidade: Censura', tip: 'Aplica-se a efetivos e temporários (dentro ou fora do cargo)' },
       { label: 'Censo vs. PNAD Contínua', value: 'Censo = Universal | PNAD = Amostral', tip: 'Censo cobre 100% dos domicílios; PNAD usa amostra contínua' },
       { label: 'Escalas (1 cm no mapa)', value: '1:50.000 = 500 m | 1:100.000 = 1 km', tip: 'Basta cortar 5 zeros do denominador para achar em km!' },
+    ],
+  },
+  {
+    id: 'cs-portugues',
+    subjectId: 'portugues',
+    title: 'Tabela de Ouro — Português (Crase, Colocação Pronominal & Coesão)',
+    subtitle: 'Regras rápidas de bolso que decidem questões da FGV, FCC e Cebraspe',
+    rows: [
+      { label: 'Crase PROIBIDA', value: 'Verbo • Masculino • Pron. indefinido • Repetidas', tip: 'Ex.: a partir, a pé, a cada, cara a cara, de segunda a sexta' },
+      { label: 'Crase OBRIGATÓRIA', value: 'Loc. adv. fem. • Horas exatas • À moda de', tip: 'Ex.: às pressas, às 14h, à vista, bife à milanesa' },
+      { label: 'Próclise Obrigatória', value: 'Negação • Advérbio • Pron. rel./indef./interr.', tip: 'Ex.: Não se esqueça; Tudo me parecia claro' },
+      { label: 'Mas vs. Mais', value: 'Mas = porém (advers.) | Mais = intensidade/soma', tip: 'Substitua "mas" por "porém" para testar na hora' },
+    ],
+  },
+  {
+    id: 'cs-tecnologia',
+    subjectId: 'tecnologia',
+    title: 'Tabela de Ouro — SQL, Segurança da Informação, LGPD & IA',
+    subtitle: 'Sintaxe essencial, tríade CID, malware e conceitos de IA Generativa',
+    rows: [
+      { label: 'SQL DDL vs. DML vs. DCL', value: 'DDL: CREATE/DROP | DML: SELECT/INSERT | DCL: GRANT', tip: 'TCL controla transações ACID (COMMIT, ROLLBACK)' },
+      { label: 'Ordem Lógica SQL', value: 'FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER', tip: 'WHERE filtra linhas; HAVING filtra grupos agregados' },
+      { label: 'Normalização (1FN–3FN)', value: '1FN: atômico | 2FN: s/ dep. parcial | 3FN: s/ transitiva', tip: '2FN exige chave primária composta para fazer sentido' },
+      { label: 'Backup 3-2-1 & Ransomware', value: '3 cópias • 2 mídias • 1 offline/externa', tip: 'Ransomware sequestra dados com criptografia' },
+    ],
+  },
+  {
+    id: 'cs-cidadania',
+    subjectId: 'cidadania',
+    title: 'Tabela de Ouro — Ética (Dec. 1.171), 8.112 & Improbidade (8.429)',
+    subtitle: 'Penalidades, prazos de prescrição e exigência de dolo específico',
+    rows: [
+      { label: 'Comissão de Ética (Dec. 1.171)', value: 'ÚNICA pena: Censura', tip: 'Parecer assinado por todos os integrantes' },
+      { label: 'Improbidade (Lei 14.230/21)', value: 'Exige DOLO específico (fim da culpa!)', tip: 'Art. 11 (Princípios): rol TAXATIVO e sem suspensão política' },
+      { label: 'Prescrição Improbidade', value: '8 anos da ocorrência do fato', tip: 'Ou do término do exercício em infrações permanentes' },
+      { label: 'Prescrição Penalidade 8.112', value: 'Adv: 180d | Susp: 2 anos | Dem: 5 anos', tip: 'Conta da ciência do fato pela autoridade instauradora' },
+    ],
+  },
+  {
+    id: 'cs-gestao-publica',
+    subjectId: 'gestao_publica',
+    title: 'Tabela de Ouro — Gestão Pública, PDCA, SWOT & Governança',
+    subtitle: 'Mecanismos do Decreto 9.203/2017 e ferramentas estratégicas',
+    rows: [
+      { label: 'Governança (Dec. 9.203/17)', value: 'Liderança • Estratégia • Controle', tip: 'Avaliar, direcionar e monitorar para gerar valor público' },
+      { label: 'Matriz SWOT / FOFA', value: 'Interno: Força/Fraqueza | Externo: Oport./Ameaça', tip: 'Mudança de lei = fator externo (Oportunidade ou Ameaça)' },
+      { label: 'Ciclo PDCA', value: 'Plan → Do → Check → Act', tip: 'Check = comparar resultados com as metas planejadas' },
+      { label: 'Desconc. vs. Descentr.', value: 'Desconc.: órgãos (mesma PJ) | Descentr.: outra PJ', tip: 'Desconcentração cria hierarquia; Descentralização vinculação' },
+    ],
+  },
+  {
+    id: 'cs-gestao-pessoas',
+    subjectId: 'gestao_pessoas',
+    title: 'Tabela de Ouro — Gestão de Pessoas, CHA, Herzberg & Avaliação',
+    subtitle: 'Competências, motivação e vieses avaliativos cobrados em prova',
+    rows: [
+      { label: 'Modelo CHA', value: 'C = saber | H = saber fazer | A = querer fazer', tip: 'Atitude envolve valores, postura e predisposição' },
+      { label: 'Herzberg (Dois Fatores)', value: 'Higiênicos (salário/ambiente) ≠ Motivac. (realização)', tip: 'Higiênicos apenas evitam insatisfação!' },
+      { label: 'Efeito Halo / Horn', value: '1 traço contamina todas as notas', tip: 'Tendência central = dar sempre notas médias' },
+      { label: 'Modelos Adm. Pública', value: 'Patrimonialista → Burocrática → Gerencial (NGP)', tip: 'NGP foca em resultados e cidadão-usuário' },
+    ],
+  },
+  {
+    id: 'cs-seguranca',
+    subjectId: 'seguranca_institucional',
+    title: 'Tabela de Ouro — Segurança Institucional, LAI, PCN & Incêndio',
+    subtitle: 'Prazos de sigilo, métricas RTO/RPO e classes de extintores',
+    rows: [
+      { label: 'LAI — Prazo de Resposta', value: '20 dias (+ 10 dias justificados)', tip: 'Lei nº 12.527/2011, art. 11' },
+      { label: 'LAI — Prazos de Sigilo', value: 'Ultrassecreto: 25a | Secreto: 15a | Reserv.: 5a', tip: 'Ultrassecreto prorrogável 1 vez por até igual período' },
+      { label: 'RTO vs. RPO (PCN)', value: 'RTO = tempo máx. fora | RPO = perda máx. dados', tip: 'RPO define a frequência mínima dos backups' },
+      { label: 'Extintores Classes A/B/C', value: 'A: sólidos (água) | B: líquidos | C: elétrico (CO₂)', tip: 'NUNCA jogue água em equipamento energizado (Classe C)!' },
+    ],
+  },
+  {
+    id: 'cs-bancarios',
+    subjectId: 'conhecimentos_bancarios',
+    title: 'Tabela de Ouro — SFN, Selic, FGC, Garantias & Lavagem (COAF)',
+    subtitle: 'Resumo completo para Banco Central e Banco do Brasil',
+    rows: [
+      { label: 'Órgão Normativo Máximo', value: 'CMN (define meta de inflação)', tip: 'BCB/COPOM executa e persegue a meta ajustando a Selic' },
+      { label: 'Pol. Monet. Contracionista', value: '↑ Compulsório • ↑ Redesconto • VENDE títulos', tip: 'Retira moeda de circulação para conter a inflação' },
+      { label: 'FGC — Limite Ordinário', value: 'R$ 250 mil/CPF/conglomerado (teto R$ 1 mi / 4a)', tip: 'Cobre CDB/RDB/LCI/LCA/Poupança; NÃO cobre Debêntures/Tesouro' },
+      { label: 'Lavagem de Dinheiro (COI)', value: 'Colocação → Ocultação → Integração', tip: 'Comunicação ao COAF em sigilo (proibido avisar cliente)' },
+    ],
+  },
+  {
+    id: 'cs-penal-proc',
+    subjectId: 'penal_processual',
+    title: 'Tabela de Ouro — Penal Funcional, CPC Prazos & Inquérito (CPP)',
+    subtitle: 'Crimes do art. 312–327 CP, recursos cíveis e características do IP',
+    rows: [
+      { label: 'Peculato vs. Concussão', value: 'Peculato: apropriar/desviar | Concussão: EXIGIR', tip: 'Corrupção passiva: solicitar, receber ou aceitar promessa' },
+      { label: 'Súmula 599 do STJ', value: 'Insignificância NÃO cabe em crimes contra Adm.', tip: 'Tutela-se a moralidade administrativa' },
+      { label: 'Prazos CPC vs. CPP', value: 'CPC: dias ÚTEIS (15d; ED 5d) | CPP: CORRIDOS', tip: 'Fazenda Pública e MP têm prazo em dobro no CPC' },
+      { label: 'Inquérito Policial (D-I-S-E-I)', value: 'Dispensável, Inquisit., Sigiloso, Escrito, Indisp.', tip: 'Delegado NÃO pode arquivar o IP (art. 17 CPP)' },
+    ],
+  },
+  {
+    id: 'cs-controle',
+    subjectId: 'controle_externo',
+    title: 'Tabela de Ouro — Controle Externo, PCASP & Auditoria (TCE-MA)',
+    subtitle: 'Arts. 70–75 CF/88, balanços públicos e elementos do achado',
+    rows: [
+      { label: 'Contas do Presidente / Gov.', value: 'TC aprecia (parecer prévio) | Legislativo JULGA', tip: 'Demais administradores: TC julga diretamente (art. 71, II)' },
+      { label: 'PCASP — Naturezas', value: '1–4 Patrimonial | 5–6 Orçam. | 7–8 Controle', tip: 'DVP confronta VPA (classe 4) e VPD (classe 3)' },
+      { label: 'Achado de Auditoria (CCCE)', value: 'Critério • Condição • Causa • Efeito', tip: 'Critério = norma; Condição = realidade encontrada' },
+      { label: 'Superávit Financeiro', value: 'Ativo Financeiro − Passivo Financeiro (BP)', tip: 'Fonte de crédito suplementar/especial (Lei 4.320)' },
+    ],
+  },
+  {
+    id: 'cs-transito',
+    subjectId: 'legislacao_transito',
+    title: 'Tabela de Ouro — CTB (Lei 9.503/97 & Lei 14.071/2020)',
+    subtitle: 'Pontuação, validade da CNH, penalidades e medidas administrativas',
+    rows: [
+      { label: 'Pontos por Infração', value: 'Gravíss. 7 • Grave 5 • Média 4 • Leve 3', tip: 'Art. 259 do CTB' },
+      { label: 'Suspensão (12 meses)', value: '20 (2+ Gv) • 30 (1 Gv) • 40 (0 Gv ou EAR)', tip: 'Art. 261 CTB — EAR sempre tem limite de 40 pts' },
+      { label: 'Validade da CNH', value: '<50a: 10a | 50–69a: 5a | 70+a: 3a', tip: 'Toxicológico C/D/E a cada 2 anos e 6 meses (<70a)' },
+      { label: 'Medida Adm. vs. Penalidade', value: 'R/T = Medida (Retenção/Remoção/Transbordo)', tip: 'Multa, advertência, suspensão e cassação = Penalidades' },
+    ],
+  },
+  {
+    id: 'cs-geografia',
+    subjectId: 'geografia_geral',
+    title: 'Tabela de Ouro — Cartografia, Fusos, Regionalização & Biomas',
+    subtitle: 'Essencial para gabaritar Geografia no IBGE (APM e Recenseador)',
+    rows: [
+      { label: 'Escalas (Corte 5 zeros = km)', value: '1:50k = 0,5 km | 1:250k = 2,5 km | 1:1M = 10 km', tip: 'Denominador menor = escala MAIOR = mais detalhes' },
+      { label: 'Mercator vs. Peters', value: 'Mercator: forma (conforme) | Peters: área (equiv.)', tip: 'Latitude = Equador (N/S); Longitude = Greenwich (L/O)' },
+      { label: '4 Fusos do Brasil (Oeste)', value: '-2h ilhas • -3h Brasília/MA • -4h MT/AM • -5h AC', tip: 'Maranhão fica 100% no horário oficial de Brasília (-3h)' },
+      { label: 'Divisão IBGE (2017)', value: '5 Grandes • 133 Intermediárias • 510 Imediatas', tip: 'Maior bacia totalmente BR: Tocantins-Araguaia' },
     ],
   },
 ];

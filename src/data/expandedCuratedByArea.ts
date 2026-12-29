@@ -333,7 +333,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-AFO-01',
     subjectId: 'orcamentaria_financeira',
-    topicId: 'afo-1',
+    topicId: 'gof-1',
     topicTitle: 'Princípios Orçamentários — Exclusividade',
     difficulty: 'medio',
     source: 'curada',
@@ -353,7 +353,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-AFO-02',
     subjectId: 'orcamentaria_financeira',
-    topicId: 'afo-2',
+    topicId: 'gof-2',
     topicTitle: 'Restos a Pagar e Despesas de Exercícios Anteriores',
     difficulty: 'dificil',
     source: 'curada',
@@ -459,7 +459,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-HGM-01',
     subjectId: 'historia_geo_ma',
-    topicId: 'hgm-1',
+    topicId: 'ma-1',
     topicTitle: 'História do Maranhão — Revolta de Beckman',
     difficulty: 'medio',
     source: 'curada',
@@ -479,7 +479,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-HGM-02',
     subjectId: 'historia_geo_ma',
-    topicId: 'hgm-2',
+    topicId: 'ma-3',
     topicTitle: 'Geografia do Maranhão — Bacias e Biomas',
     difficulty: 'facil',
     source: 'curada',
@@ -543,7 +543,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-PP-01',
     subjectId: 'penal_processual',
-    topicId: 'pp-1',
+    topicId: 'pcp-1',
     topicTitle: 'Crimes Funcionais — Concussão vs. Corrupção Passiva',
     difficulty: 'medio',
     source: 'curada',
@@ -563,7 +563,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-PP-02',
     subjectId: 'penal_processual',
-    topicId: 'pp-2',
+    topicId: 'pcp-4',
     topicTitle: 'Inquérito Policial — Características',
     difficulty: 'facil',
     source: 'curada',
@@ -627,7 +627,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-CTB-01',
     subjectId: 'legislacao_transito',
-    topicId: 'ctb-1',
+    topicId: 'tr-2',
     topicTitle: 'CTB — Pontuação da CNH (Lei nº 14.071/2020)',
     difficulty: 'medio',
     source: 'curada',
@@ -647,7 +647,7 @@ export const EXPANDED_CURATED_QUESTIONS: Question[] = [
   {
     id: 'CUR-EXP-CTB-02',
     subjectId: 'legislacao_transito',
-    topicId: 'ctb-2',
+    topicId: 'tr-1',
     topicTitle: 'CTB — Velocidade Máxima sem Sinalização',
     difficulty: 'facil',
     source: 'curada',

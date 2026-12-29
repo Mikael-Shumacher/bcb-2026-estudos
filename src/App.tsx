@@ -49,8 +49,9 @@ import {
 } from './services/storage';
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { getTotalBankSize } from './data/questionEngine';
+import { STUDY_ARTICLES } from './data/studyLibrary';
 import { SUBJECT_MAP } from './data/syllabus';
-import { BUILTIN_BCB_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
+import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
 import { getContestConfig } from './data/contestEngine';
 import { DashboardView } from './components/DashboardView';
 const QuestionsView = lazy(() => import('./components/QuestionsView').then((m) => ({ default: m.QuestionsView })));
@@ -85,8 +86,15 @@ export const App: React.FC = () => {
   const [questionsTab, setQuestionsTab] = useState<QuestionsSubTab>('treino');
   const [reviewTab, setReviewTab] = useState<ReviewSubTab>('checklist');
 
-  const [questionSubjectFilter, setQuestionSubjectFilter] = useState<SubjectId | 'all'>('all');
-  const [librarySubjectFilter, setLibrarySubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
+  const [questionNavReq, setQuestionNavReq] = useState<{ subjectId: SubjectId | 'all'; topicId?: string; nonce: number }>({
+    subjectId: 'all',
+    nonce: 0,
+  });
+  const [libraryNavReq, setLibraryNavReq] = useState<{ subjectId: SubjectId | 'redacao' | 'all'; topicId?: string; nonce: number }>({
+    subjectId: 'all',
+    nonce: 0,
+  });
+  const questionSubjectFilter = questionNavReq.subjectId;
 
   const [state, setState] = useState<UserStudyState>(createInitialStudyState);
   const [loaded, setLoaded] = useState(false);
@@ -416,14 +424,42 @@ export const App: React.FC = () => {
 
   const handleToggleReadArticle = useCallback(
     (articleId: string) => {
+      const art = STUDY_ARTICLES.find((a) => a.id === articleId);
       mutateState(
-        (prev) => ({
-          ...prev,
-          readArticles: prev.readArticles.includes(articleId)
+        (prev) => {
+          const alreadyRead = prev.readArticles.includes(articleId);
+          const nextReadArticles = alreadyRead
             ? prev.readArticles.filter((id) => id !== articleId)
-            : [...prev.readArticles, articleId],
-        }),
-        { type: 'article', subjectId: 'geral', label: `Atualizou leitura da apostila ${articleId}` }
+            : [...prev.readArticles, articleId];
+          let nextTopicProgress = prev.topicProgress;
+          if (!alreadyRead && art?.topicId) {
+            const cur: TopicProgress = prev.topicProgress[art.topicId] ?? {
+              theoryDone: false,
+              videoDone: false,
+              reviewDone: false,
+              practiceDone: false,
+              notes: '',
+              reviewCount: 0,
+              updatedAt: 0,
+            };
+            const now = Date.now();
+            nextTopicProgress = {
+              ...prev.topicProgress,
+              [art.topicId]: {
+                ...cur,
+                theoryDone: true,
+                nextReviewAt: cur.nextReviewAt ?? now + DAY_MS,
+                updatedAt: now,
+              },
+            };
+          }
+          return {
+            ...prev,
+            readArticles: nextReadArticles,
+            topicProgress: nextTopicProgress,
+          };
+        },
+        { type: 'article', subjectId: art?.subjectId ?? 'geral', label: `Atualizou leitura da apostila ${articleId}` }
       );
     },
     [mutateState]
@@ -435,6 +471,18 @@ export const App: React.FC = () => {
         ...prev,
         articleNotes: { ...prev.articleNotes, [articleId]: note },
       }));
+    },
+    [mutateState]
+  );
+
+  const handleSaveQuestionNote = useCallback(
+    (questionId: string, note: string) => {
+      mutateState((prev) => {
+        const next = { ...(prev.questionNotes ?? {}) };
+        if (note.trim()) next[questionId] = note;
+        else delete next[questionId];
+        return { ...prev, questionNotes: next };
+      });
     },
     [mutateState]
   );
@@ -559,8 +607,8 @@ export const App: React.FC = () => {
 
   const handleSelectContest = useCallback(
     (contestId: string) => {
-      setQuestionSubjectFilter('all');
-      setLibrarySubjectFilter('all');
+      setQuestionNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
+      setLibraryNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
       mutateState((prev) => ({ ...prev, activeContestId: contestId }));
     },
     [mutateState]
@@ -571,7 +619,7 @@ export const App: React.FC = () => {
       mutateState(
         (prev) => ({
           ...prev,
-          contests: [...(prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST]), contest],
+          contests: [...(prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]), contest],
         }),
         { type: 'contest', subjectId: 'geral', label: `Criou perfil de concurso: ${contest.name}` }
       );
@@ -581,10 +629,10 @@ export const App: React.FC = () => {
 
   const handleDeleteContest = useCallback(
     (contestId: string) => {
-      setQuestionSubjectFilter('all');
-      setLibrarySubjectFilter('all');
+      setQuestionNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
+      setLibraryNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
       mutateState((prev) => {
-        const remaining = (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST]).filter(
+        const remaining = (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]).filter(
           (c) => c.id !== contestId || c.isBuiltin
         );
         return {
@@ -602,7 +650,7 @@ export const App: React.FC = () => {
     (contestId: string, topicId: string) => {
       mutateState((prev) => ({
         ...prev,
-        contests: (prev.contests ?? [BUILTIN_BCB_CONTEST]).map((c) =>
+        contests: (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]).map((c) =>
           c.id !== contestId
             ? c
             : {
@@ -621,7 +669,7 @@ export const App: React.FC = () => {
     (contestId: string, subject: string, title: string) => {
       mutateState((prev) => ({
         ...prev,
-        contests: (prev.contests ?? [BUILTIN_BCB_CONTEST]).map((c) =>
+        contests: (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]).map((c) =>
           c.id !== contestId
             ? c
             : {
@@ -919,16 +967,18 @@ export const App: React.FC = () => {
     mutateState((prev) => mergeStudyStates(prev, imported));
   };
 
-  const handleNavigate = (targetSection: MainSection, subjectFilter?: SubjectId) => {
-    if (subjectFilter) setQuestionSubjectFilter(subjectFilter);
+  const handleNavigate = (targetSection: MainSection, subjectFilter?: SubjectId, topicId?: string) => {
+    if (subjectFilter) {
+      setQuestionNavReq((r) => ({ subjectId: subjectFilter, topicId, nonce: r.nonce + 1 }));
+    }
     setSection(targetSection);
     if (targetSection === 'questoes') setQuestionsTab('treino');
     setDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenStudyLibrary = (subjectId: SubjectId | 'redacao') => {
-    setLibrarySubjectFilter(subjectId);
+  const handleOpenStudyLibrary = (subjectId: SubjectId | 'redacao', topicId?: string) => {
+    setLibraryNavReq((r) => ({ subjectId, topicId, nonce: r.nonce + 1 }));
     setSection('estudar');
     setStudyTab('livros');
     setDrawerOpen(false);
@@ -945,7 +995,7 @@ export const App: React.FC = () => {
     setTheme((t) => (t === 'system' ? 'dark' : t === 'dark' ? 'light' : 'system'));
   };
 
-  const contests = state.contests?.length ? state.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST];
+  const contests = state.contests?.length ? state.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST];
   const activeContest =
     contests.find((c) => c.id === state.activeContestId) ?? contests[0] ?? BUILTIN_IPREV_MA_CONTEST;
   const contestConfig = getContestConfig(activeContest);
@@ -1135,7 +1185,7 @@ export const App: React.FC = () => {
                   state={state}
                   activeContestId={activeContest.id}
                   contestConfig={contestConfig}
-                  initialSubject={librarySubjectFilter}
+                  navRequest={libraryNavReq}
                   onToggleReadArticle={handleToggleReadArticle}
                   onSaveArticleNote={handleSaveArticleNote}
                   onToggleReadBook={handleToggleReadBook}
@@ -1146,7 +1196,7 @@ export const App: React.FC = () => {
                   onToggleReadVadeArticle={handleToggleReadVadeArticle}
                   onToggleFavoriteVadeArticle={handleToggleFavoriteVadeArticle}
                   onLogStudyMinutes={(m, subj) => handleLogStudyMinutes(m, subj ?? 'geral')}
-                  onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
+                  onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
                 />
               )}
 
@@ -1193,9 +1243,10 @@ export const App: React.FC = () => {
                 <QuestionsView
                   state={state}
                   contestConfig={contestConfig}
-                  initialSubject={questionSubjectFilter}
+                  navRequest={questionNavReq}
                   onAnswer={handleAnswer}
                   onToggleFavorite={handleToggleFavorite}
+                  onSaveQuestionNote={handleSaveQuestionNote}
                   onAddCustomQuestions={handleAddCustomQuestions}
                   onOpenStudyLibrary={handleOpenStudyLibrary}
                 />
@@ -1225,7 +1276,8 @@ export const App: React.FC = () => {
                   contestConfig={contestConfig}
                   onUpdateTopic={handleUpdateTopic}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
-                  onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
+                  onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
+                  onOpenStudyLibrary={(subj, topicId) => handleOpenStudyLibrary(subj, topicId)}
                 />
               ) : (
                 <ReviewView
@@ -1234,7 +1286,8 @@ export const App: React.FC = () => {
                   onRateFlashcard={handleRateFlashcard}
                   onAddFlashcard={handleAddFlashcard}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
-                  onGoToQuestions={(subj) => handleNavigate('questoes', subj)}
+                  onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
+                  onOpenStudyLibrary={(subj, topicId) => handleOpenStudyLibrary(subj, topicId)}
                 />
               )}
             </div>
@@ -1281,7 +1334,7 @@ export const App: React.FC = () => {
         <div className="dialog-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="./icon.svg" alt="" style={{ width: 30, height: 30, borderRadius: 8 }} />
-            <h1 id="drawer-title">BCB 2026 Estudos</h1>
+            <h1 id="drawer-title">{activeContest.name.split('—')[0].trim()} Estudos</h1>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setDrawerOpen(false)} aria-label="Fechar menu">
             <X size={16} />
@@ -1299,7 +1352,7 @@ export const App: React.FC = () => {
             <BookOpen size={18} /> Videoaulas YouTube
           </button>
           <button type="button" className="nav-btn" onClick={() => { setStudyTab('redacao'); handleNavigate('estudar'); }}>
-            <BookOpen size={18} /> Oficina de Redação FGV
+            <BookOpen size={18} /> Oficina de Redação ({contestConfig.banca})
           </button>
           <button type="button" className="nav-btn" onClick={() => { setQuestionsTab('treino'); handleNavigate('questoes'); }}>
             <HelpCircle size={18} /> Questões ({bankTotal.toLocaleString('pt-BR')})

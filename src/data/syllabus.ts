@@ -358,7 +358,19 @@ export const EXTRA_SUBJECTS: SubjectInfo[] = [
   },
 ];
 
+export const MA_STATUTE_TOPIC = {
+  id: 'dir-6',
+  code: 'LEI 6.107/MA',
+  title: 'Estatuto dos Servidores Públicos Civis do Estado do Maranhão (Lei nº 6.107/1994)',
+  details: 'Provimento, posse, exercício, estágio probatório, vacância, remoção, redistribuição, direitos, vantagens, licenças, deveres, proibições, regime disciplinar e processo administrativo disciplinar no Estado do Maranhão.',
+};
+
 export const ALL_SUBJECTS: SubjectInfo[] = [...SUBJECTS, ...EXTRA_SUBJECTS];
+
+export const ALL_VALID_TOPIC_IDS: Set<string> = new Set([
+  ...ALL_SUBJECTS.flatMap((s) => s.topics.map((t) => t.id)),
+  MA_STATUTE_TOPIC.id,
+]);
 
 export const SUBJECT_MAP: Record<SubjectId, SubjectInfo> = ALL_SUBJECTS.reduce(
   (acc, item) => {

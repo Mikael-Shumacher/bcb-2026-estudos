@@ -1,5 +1,5 @@
 import { ContestConfig, ContestProfile, SubjectId, SubjectInfo } from '../types';
-import { ESSAY_PROMPTS, EXAM_METADATA, SUBJECTS, SUBJECT_MAP } from './syllabus';
+import { ESSAY_PROMPTS, EXAM_METADATA, MA_STATUTE_TOPIC, SUBJECTS, SUBJECT_MAP } from './syllabus';
 
 function customizeSubject(
   baseId: SubjectId,
@@ -16,6 +16,8 @@ function customizeSubject(
     maxPoints: Number((examQuestions * weight).toFixed(1)),
   };
 }
+
+const MA_DIREITO_TOPICS = [...SUBJECT_MAP.direito.topics, MA_STATUTE_TOPIC];
 
 export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
   'bcb-2026': {
@@ -91,6 +93,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
         module: 'especificos',
         examQuestions: 8,
         weight: 2.0,
+        topics: MA_DIREITO_TOPICS,
       }),
       customizeSubject('orcamentaria_financeira', {
         name: 'Administração Pública, Orçamentária e Financeira',
@@ -140,7 +143,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       customizeSubject('rlm', { module: 'gerais', examQuestions: 5, weight: 1.0 }),
       customizeSubject('historia_geo_ma', { module: 'gerais', examQuestions: 5, weight: 1.0 }),
       customizeSubject('tecnologia', { name: 'Noções de Informática', shortName: 'Informática', module: 'gerais', examQuestions: 5, weight: 1.0 }),
-      customizeSubject('direito', { module: 'especificos', examQuestions: 12, weight: 1.5 }),
+      customizeSubject('direito', { module: 'especificos', examQuestions: 12, weight: 1.5, topics: MA_DIREITO_TOPICS }),
       customizeSubject('penal_processual', { module: 'especificos', examQuestions: 15, weight: 1.5 }),
       customizeSubject('gestao_publica', { name: 'Administração Pública & PJe', shortName: 'Gestão/PJe', module: 'especificos', examQuestions: 8, weight: 1.5 }),
     ],
@@ -179,7 +182,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       customizeSubject('rlm', { module: 'gerais', examQuestions: 5, weight: 1.0 }),
       customizeSubject('cidadania', { module: 'gerais', examQuestions: 5, weight: 1.0 }),
       customizeSubject('tecnologia', { name: 'Informática & LGPD', shortName: 'Informática', module: 'gerais', examQuestions: 5, weight: 1.0 }),
-      customizeSubject('direito', { module: 'especificos', examQuestions: 13, weight: 1.5 }),
+      customizeSubject('direito', { module: 'especificos', examQuestions: 13, weight: 1.5, topics: MA_DIREITO_TOPICS }),
       customizeSubject('penal_processual', { module: 'especificos', examQuestions: 12, weight: 1.5 }),
       customizeSubject('gestao_publica', { module: 'especificos', examQuestions: 10, weight: 1.5 }),
     ],
@@ -217,7 +220,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       customizeSubject('portugues', { module: 'gerais', examQuestions: 10, weight: 1.0 }),
       customizeSubject('rlm', { module: 'gerais', examQuestions: 5, weight: 1.0 }),
       customizeSubject('tecnologia', { module: 'gerais', examQuestions: 5, weight: 1.0 }),
-      customizeSubject('direito', { module: 'especificos', examQuestions: 12, weight: 1.5 }),
+      customizeSubject('direito', { module: 'especificos', examQuestions: 12, weight: 1.5, topics: MA_DIREITO_TOPICS }),
       customizeSubject('controle_externo', { module: 'especificos', examQuestions: 16, weight: 1.5 }),
       customizeSubject('orcamentaria_financeira', { module: 'especificos', examQuestions: 12, weight: 1.5 }),
     ],
@@ -257,7 +260,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       customizeSubject('historia_geo_ma', { module: 'gerais', examQuestions: 4, weight: 1.0 }),
       customizeSubject('tecnologia', { name: 'Noções de Informática', shortName: 'Informática', module: 'gerais', examQuestions: 4, weight: 1.0 }),
       customizeSubject('legislacao_transito', { module: 'especificos', examQuestions: 18, weight: 2.0 }),
-      customizeSubject('direito', { name: 'Direito Const., Adm. & Lei 6.107/MA', shortName: 'Dir. + Lei 6.107', module: 'especificos', examQuestions: 12, weight: 2.0 }),
+      customizeSubject('direito', { name: 'Direito Const., Adm. & Lei 6.107/MA', shortName: 'Dir. + Lei 6.107', module: 'especificos', examQuestions: 12, weight: 2.0, topics: MA_DIREITO_TOPICS }),
     ],
     essayPrompts: [],
   },

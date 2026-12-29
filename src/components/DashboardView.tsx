@@ -158,6 +158,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     Math.round((analytics.todayMinutes / Math.max(1, state.dailyGoalMinutes)) * 100)
   );
 
+  const enable3D = state.settings?.enable3DEffects ?? true;
+
   const customDone = activeContest.customTopics.filter((t) => t.done).length;
   const customTotal = activeContest.customTopics.length;
 
@@ -200,7 +202,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             aria-selected={subTab === 'evolucao'}
             onClick={() => setSubTab('evolucao')}
           >
-            Evolução &amp; 3D
+            Evolução {enable3D ? '& 3D' : '& Notas'}
           </button>
           <button
             type="button"
@@ -219,11 +221,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="view-stack">
           {/* Próximo Passo Inteligente + Constelação 3D Dinâmica (Three.js) */}
           <section className="card hero-card">
-            <Suspense fallback={null}>
-              <ThreeHeroScene subjectMastery={subjectMasteryVec} />
-            </Suspense>
+            {enable3D && (
+              <Suspense fallback={null}>
+                <ThreeHeroScene subjectMastery={subjectMasteryVec} />
+              </Suspense>
+            )}
             <div className="hero-content">
-              <span className="tag hero-tag">Próximo Passo • Constelação 3D</span>
+              <span className="tag hero-tag">Próximo Passo {enable3D ? '• Constelação 3D' : '• Modo Econômico'}</span>
               <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
               <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem', maxWidth: 560 }}>
                 {analytics.nextRecommendedAction.subtitle}
@@ -242,7 +246,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   Começar Agora <ArrowRight size={16} />
                 </button>
                 <button type="button" className="btn hero-ghost" onClick={() => onNavigate('estudar')}>
-                  Apostilas &amp; Lab 3D
+                  Apostilas &amp; {enable3D ? 'Lab 3D' : 'Vade Mecum'}
                 </button>
               </div>
             </div>
@@ -701,15 +705,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             </div>
 
-            <Suspense
-              fallback={
-                <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
-                  Carregando Radar 3D...
+            {enable3D ? (
+              <Suspense
+                fallback={
+                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
+                    Carregando Radar 3D...
+                  </div>
+                }
+              >
+                <ThreeProgressGlobe items={radarItems} overallPct={analytics.overallProgressPct} />
+              </Suspense>
+            ) : (
+              <div style={{ display: 'grid', gap: 8, padding: 14, borderRadius: 12, background: 'var(--surface-2)' }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                  Modo econômico 2D ativo (gráficos WebGL 3D pausados nas Configurações): <strong>{analytics.overallProgressPct}% geral</strong>
                 </div>
-              }
-            >
-              <ThreeProgressGlobe items={radarItems} overallPct={analytics.overallProgressPct} />
-            </Suspense>
+                {radarItems.map((it) => (
+                  <div key={it.label} style={{ display: 'grid', gap: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                      <span>{it.label}</span>
+                      <strong className="tabular">{it.pct}%</strong>
+                    </div>
+                    <div className="progress-track" style={{ height: 6 }}>
+                      <div className="progress-fill" style={{ width: `${it.pct}%`, background: it.color }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {(() => {
               const geraisTotalQ = contestConfig.subjects

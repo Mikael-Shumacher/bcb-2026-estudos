@@ -284,6 +284,22 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 />
               </div>
             </div>
+            <div style={{ maxWidth: 260 }}>
+              <label className="field-label">Tempo alvo por questão em simulados (min)</label>
+              <input
+                type="number"
+                min={1}
+                max={6}
+                step={0.5}
+                className="input"
+                value={settings.simuladoMinutesPerQuestion}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    simuladoMinutesPerQuestion: Math.max(1, Math.min(6, Number(e.target.value) || 3)),
+                  })
+                }
+              />
+            </div>
           </div>
         </section>
 

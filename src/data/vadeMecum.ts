@@ -263,7 +263,7 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         text: 'São formas de provimento de cargo público: I - nomeação; II - promoção; III - readaptação; IV - reversão; V - aproveitamento; VI - reintegração; VII - recondução.',
         examTip: 'Transferência e ascensão foram declaradas inconstitucionais pelo STF.',
         quizFact: {
-          topicId: 'dir-ma-6107',
+          topicId: 'dir-6',
           topicTitle: 'Lei 6.107/94 (MA) — Formas de Provimento',
           questionStem: 'Nos termos da Lei Estadual nº 6.107/1994 (MA), o retorno do servidor estável ao cargo anteriormente ocupado em decorrência de inabilitação em estágio probatório relativo a outro cargo ou reintegração do anterior ocupante denomina-se:',
           correct: 'Recondução.',
@@ -279,7 +279,7 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         text: 'A posse ocorrerá no prazo de trinta dias contados da publicação do ato de provimento, prorrogável por igual período, a requerimento do interessado. Se a posse não se der no prazo, o ato de provimento será tornado sem efeito.',
         examTip: 'Diferente da Lei Federal 8.112/90, na Lei 6.107/94 (MA) a posse de 30 dias É PRORROGÁVEL por mais 30 dias!',
         quizFact: {
-          topicId: 'dir-ma-6107',
+          topicId: 'dir-6',
           topicTitle: 'Lei 6.107/94 (MA) — Prazo da Posse',
           questionStem: 'De acordo com o art. 17 da Lei Estadual nº 6.107/1994 (Maranhão), a posse deverá ocorrer no prazo de:',
           correct: '30 dias contados da publicação do ato de provimento, prorrogável por igual período a requerimento do interessado.',
@@ -300,7 +300,7 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         text: 'É de quinze dias o prazo para o servidor empossado em cargo público entrar em exercício, contados da data da posse. O servidor que não entrar em exercício no prazo será exonerado do cargo.',
         examTip: 'Não tomou posse = ato tornado sem efeito. Tomou posse e não entrou em exercício = EXONERAÇÃO.',
         quizFact: {
-          topicId: 'dir-ma-6107',
+          topicId: 'dir-6',
           topicTitle: 'Lei 6.107/94 (MA) — Exercício e Exoneração',
           questionStem: 'Candidato aprovado no IPREV-MA assinou o termo de posse, mas deixou transcorrer os 15 dias sem entrar em exercício. Pela Lei nº 6.107/1994, a consequência jurídica será:',
           correct: 'A exoneração de ofício do cargo público.',
@@ -321,7 +321,7 @@ export const VADE_MECUM_LAWS: VadeLaw[] = [
         text: 'São penalidades disciplinares: I - advertência; II - suspensão (não excederá 90 dias); III - demissão; IV - cassação de aposentadoria ou disponibilidade; V - destituição de cargo em comissão.',
         examTip: 'A sindicância pode resultar em arquivamento, advertência, suspensão de até 30 dias ou instauração de PAD.',
         quizFact: {
-          topicId: 'dir-ma-6107',
+          topicId: 'dir-6',
           topicTitle: 'Lei 6.107/94 (MA) — Penalidades Disciplinares',
           questionStem: 'No regime disciplinar da Lei Estadual nº 6.107/1994 (MA), a penalidade de suspensão não poderá exceder:',
           correct: '90 dias (podendo a sindicância aplicar diretamente suspensão de até 30 dias).',

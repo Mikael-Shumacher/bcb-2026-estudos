@@ -24,11 +24,12 @@ import { parseImportedQuestions } from '../services/githubSync';
 interface QuestionsViewProps {
   state: UserStudyState;
   contestConfig: ContestConfig;
-  initialSubject?: SubjectId | 'all';
+  navRequest?: { subjectId: SubjectId | 'all'; topicId?: string; nonce: number };
   onAnswer: (question: Question, selectedIndex: number, timeSpentSec: number) => void;
   onToggleFavorite: (questionId: string) => void;
+  onSaveQuestionNote?: (questionId: string, note: string) => void;
   onAddCustomQuestions: (questions: Question[]) => void;
-  onOpenStudyLibrary?: (subjectId: SubjectId) => void;
+  onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
@@ -36,14 +37,15 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   state,
   contestConfig,
-  initialSubject = 'all',
+  navRequest,
   onAnswer,
   onToggleFavorite,
+  onSaveQuestionNote,
   onAddCustomQuestions,
   onOpenStudyLibrary,
 }) => {
-  const [subjectId, setSubjectId] = useState<SubjectId | 'all'>(initialSubject);
-  const [topicId, setTopicId] = useState<string>('all');
+  const [subjectId, setSubjectId] = useState<SubjectId | 'all'>(navRequest?.subjectId ?? 'all');
+  const [topicId, setTopicId] = useState<string>(navRequest?.topicId ?? 'all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
   const [source, setSource] = useState<'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real'>('all');
   const [bancaFilter, setBancaFilter] = useState<string>('all');
@@ -55,17 +57,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [cursor, setCursor] = useState(0);
   const [draftSelection, setDraftSelection] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [manualShowExplanation, setManualShowExplanation] = useState(false);
   const [questionSec, setQuestionSec] = useState(0);
   const [sessionScore, setSessionScore] = useState<{ correct: number; wrong: number }>({ correct: 0, wrong: 0 });
   const [eliminatedOpts, setEliminatedOpts] = useState<Record<number, boolean>>({});
   const [showNoteBox, setShowNoteBox] = useState(false);
-  const [qNotes, setQNotes] = useState<Record<string, string>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('concursos_qnotes_v1') || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const qNotes = state.questionNotes ?? {};
 
   const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
   // Modal de importação / criação / gerador por lei / API Pública / PDF
@@ -98,10 +95,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [state.settings?.onlyRealAndLawQuestions]);
 
   useEffect(() => {
-    setSubjectId(initialSubject);
-    setTopicId('all');
+    if (!navRequest) return;
+    setSubjectId(navRequest.subjectId);
+    setTopicId(navRequest.topicId ?? 'all');
     setCursor(0);
-  }, [initialSubject]);
+    if (navRequest.topicId) setShowFilters(true);
+  }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId]);
 
   useEffect(() => {
     if (subjectId !== 'all' && !contestConfig.subjects.some((s) => s.id === subjectId)) {
@@ -191,6 +190,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setQuestionSec(0);
     setEliminatedOpts({});
     setShowNoteBox(false);
+    setManualShowExplanation(false);
   }, [currentQuestion?.id, activeOptionSeed]);
 
   // Cronômetro real por questão (para telemetria)
@@ -209,6 +209,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     (topicId !== 'all' ? 1 : 0) +
     (difficulty !== 'all' ? 1 : 0) +
     (source !== 'all' ? 1 : 0) +
+    (bancaFilter !== 'all' ? 1 : 0) +
+    (onlyRealAndLaw ? 1 : 0) +
     (status !== 'all' ? 1 : 0) +
     (search.trim() ? 1 : 0);
 
@@ -505,6 +507,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     setTopicId('all');
                     setDifficulty('all');
                     setSource('all');
+                    setBancaFilter('all');
+                    setOnlyRealAndLaw(false);
                     setStatus('all');
                     setSearch('');
                     setCursor(0);
@@ -548,7 +552,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 type="button"
                 className={`btn btn-sm ${showNoteBox || qNotes[currentQuestion.id] ? 'btn-primary' : ''}`}
                 onClick={() => setShowNoteBox((s) => !s)}
-                title="Anotação pessoal / macete desta questão"
+                title="Anotação pessoal / macete desta questão (sincronizada na nuvem e backup)"
               >
                 📝 {qNotes[currentQuestion.id] ? 'Nota' : 'Anotar'}
               </button>
@@ -572,20 +576,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           {showNoteBox && (
             <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, background: 'var(--bg-soft)', border: '1px solid var(--border)' }}>
-              <label className="field-label" style={{ marginBottom: 4 }}>Minha Anotação / Macete nesta Questão (salvo offline):</label>
+              <label className="field-label" style={{ marginBottom: 4 }}>Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
               <textarea
                 className="textarea"
                 rows={2}
                 placeholder="Ex.: Pegadinha da banca — lembrar do prazo de 5 dias úteis nos Embargos..."
                 value={qNotes[currentQuestion.id] ?? ''}
                 onChange={(e) => {
-                  const next = { ...qNotes, [currentQuestion.id]: e.target.value };
-                  setQNotes(next);
-                  try {
-                    localStorage.setItem('concursos_qnotes_v1', JSON.stringify(next));
-                  } catch {
-                    // ignore
-                  }
+                  onSaveQuestionNote?.(currentQuestion.id, e.target.value);
                 }}
               />
             </div>
@@ -675,7 +673,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             )}
           </div>
 
-          {revealed && (
+          {revealed && ((state.settings?.autoShowExplanation ?? true) || manualShowExplanation ? (
             <div className="explanation-box">
               <strong>Resolução Comentada:</strong> {currentQuestion.explanation}
               <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -688,14 +686,29 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   <button
                     type="button"
                     className="btn btn-sm btn-outline"
-                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId)}
+                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
                   >
-                    📖 Estudo Reverso: Ver Teoria / Lei
+                    📖 Estudo Reverso: Ver Teoria do Tópico
                   </button>
                 )}
               </div>
             </div>
-          )}
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm" onClick={() => setManualShowExplanation(true)}>
+                Ver Resolução Comentada e Base Legal
+              </button>
+              {onOpenStudyLibrary && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
+                >
+                  📖 Estudo Reverso
+                </button>
+              )}
+            </div>
+          ))}
 
           {/* Navegação rápida entre questões */}
           <div className="header-top-row" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>

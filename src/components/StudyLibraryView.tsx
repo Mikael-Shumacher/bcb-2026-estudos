@@ -38,7 +38,7 @@ interface StudyLibraryViewProps {
   state: UserStudyState;
   activeContestId: string;
   contestConfig: ContestConfig;
-  initialSubject?: SubjectId | 'redacao' | 'all';
+  navRequest?: { subjectId: SubjectId | 'redacao' | 'all'; topicId?: string; nonce: number };
   onToggleReadArticle: (articleId: string) => void;
   onSaveArticleNote: (articleId: string, note: string) => void;
   onToggleReadBook: (bookId: string) => void;
@@ -49,7 +49,7 @@ interface StudyLibraryViewProps {
   onToggleReadVadeArticle?: (articleId: string) => void;
   onToggleFavoriteVadeArticle?: (articleId: string) => void;
   onLogStudyMinutes?: (minutes: number, subjectId?: SubjectId | 'geral') => void;
-  onGoToQuestions: (subjectId: SubjectId) => void;
+  onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
 }
 
 type ReaderTheme = 'default' | 'sepia' | 'oled';
@@ -58,7 +58,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   state,
   activeContestId,
   contestConfig,
-  initialSubject = 'all',
+  navRequest,
   onToggleReadArticle,
   onSaveArticleNote,
   onToggleReadBook,
@@ -82,7 +82,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [localPdfs, setLocalPdfs] = useState<StoredPdfMeta[]>([]);
   const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
   const [activePdfName, setActivePdfName] = useState<string>('');
-  const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>(initialSubject);
+  const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>(navRequest?.subjectId ?? 'all');
   const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [onlyFavBooks, setOnlyFavBooks] = useState(false);
@@ -104,10 +104,42 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [bkUrl, setBkUrl] = useState('');
   const [bkContent, setBkContent] = useState('');
 
+  const stopSpeechGlobal = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+  };
+
+  useEffect(() => {
+    listLocalPdfs().then(setLocalPdfs).catch(() => {});
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (activePdfUrl && activePdfUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(activePdfUrl);
+      }
+    };
+  }, [activePdfUrl]);
+
+  useEffect(() => {
+    stopSpeechGlobal();
+  }, [tab, openArticle?.id, openBook?.id]);
+
   const visibleSubjects = showAllCatalog ? ALL_SUBJECTS : contestConfig.subjects;
   const visibleSubjectIds = useMemo(
     () => new Set<string>(visibleSubjects.map((s) => s.id)),
     [visibleSubjects]
+  );
+  const contestEffectiveTopicIds = useMemo(
+    () => new Set<string>(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id))),
+    [contestConfig.subjects]
   );
   const contestSubjMap = useMemo(
     () => Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s])),
@@ -118,14 +150,41 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     [visibleSubjects]
   );
 
+  const contestScopedArticles = useMemo(
+    () =>
+      STUDY_ARTICLES.filter((a) => {
+        if (a.subjectId === 'redacao') return contestConfig.hasDiscursiva;
+        if (!contestSubjMap[a.subjectId]) return false;
+        return !a.topicId || contestEffectiveTopicIds.has(a.topicId);
+      }),
+    [contestConfig.hasDiscursiva, contestSubjMap, contestEffectiveTopicIds]
+  );
+  const contestReadArticleCount = useMemo(
+    () => contestScopedArticles.filter((a) => state.readArticles.includes(a.id)).length,
+    [contestScopedArticles, state.readArticles]
+  );
+
   useEffect(() => {
-    setSubjectFilter(initialSubject);
-    if (initialSubject !== 'all') {
-      setExpandedGroup(initialSubject);
-      const match = STUDY_ARTICLES.find((a) => a.subjectId === initialSubject);
-      if (match) setOpenArticle(match);
+    if (!navRequest || navRequest.nonce === 0) return;
+    setTab('apostilas');
+    setSubjectFilter(navRequest.subjectId);
+    if (navRequest.subjectId !== 'all') {
+      setExpandedGroup(navRequest.subjectId);
+      const exactMatch = navRequest.topicId
+        ? STUDY_ARTICLES.find((a) => a.topicId === navRequest.topicId)
+        : undefined;
+      const fallbackMatch = STUDY_ARTICLES.find((a) => a.subjectId === navRequest.subjectId);
+      const target = exactMatch ?? fallbackMatch ?? null;
+      if (target) {
+        if (target.topicId && !contestEffectiveTopicIds.has(target.topicId)) {
+          setShowAllCatalog(true);
+        }
+        setOpenArticle(target);
+      }
+    } else {
+      setOpenArticle(null);
     }
-  }, [initialSubject]);
+  }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId, contestEffectiveTopicIds]);
 
   useEffect(() => {
     if (subjectFilter !== 'all' && subjectFilter !== 'redacao' && !visibleSubjectIds.has(subjectFilter)) {
@@ -145,8 +204,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const filteredArticles = useMemo(() => {
     const q = search.trim().toLowerCase();
     return STUDY_ARTICLES.filter((a) => {
-      if (!showAllCatalog && a.subjectId !== 'redacao' && !visibleSubjectIds.has(a.subjectId)) return false;
-      if (!showAllCatalog && a.subjectId === 'redacao' && !contestConfig.hasDiscursiva) return false;
+      if (!showAllCatalog) {
+        if (a.subjectId === 'redacao') {
+          if (!contestConfig.hasDiscursiva && subjectFilter !== 'redacao') return false;
+        } else {
+          if (!visibleSubjectIds.has(a.subjectId)) return false;
+          if (a.topicId && !contestEffectiveTopicIds.has(a.topicId)) return false;
+        }
+      }
       if (subjectFilter !== 'all' && a.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readArticles.includes(a.id)) return false;
       if (!q) return true;
@@ -155,12 +220,18 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         .toLowerCase()
         .includes(q);
     });
-  }, [subjectFilter, onlyUnread, search, state.readArticles, showAllCatalog, visibleSubjectIds, contestConfig.hasDiscursiva]);
+  }, [subjectFilter, onlyUnread, search, state.readArticles, showAllCatalog, visibleSubjectIds, contestEffectiveTopicIds, contestConfig.hasDiscursiva]);
 
   const groupedArticles = useMemo(() => {
     return disciplineOrder.map((subjId) => {
       const items = filteredArticles.filter((a) => a.subjectId === subjId);
-      const totalForSubj = STUDY_ARTICLES.filter((a) => a.subjectId === subjId);
+      const totalForSubj = STUDY_ARTICLES.filter((a) => {
+        if (a.subjectId !== subjId) return false;
+        if (!showAllCatalog && subjId !== 'redacao' && a.topicId && !contestEffectiveTopicIds.has(a.topicId)) {
+          return false;
+        }
+        return true;
+      });
       const readCount = totalForSubj.filter((a) => state.readArticles.includes(a.id)).length;
       const info = subjId === 'redacao' ? null : (contestSubjMap[subjId] ?? SUBJECT_MAP[subjId]);
       return {
@@ -178,7 +249,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         totalCount: totalForSubj.length,
       };
     }).filter((g) => g.items.length > 0);
-  }, [disciplineOrder, filteredArticles, state.readArticles, contestSubjMap]);
+  }, [disciplineOrder, filteredArticles, state.readArticles, contestSubjMap, showAllCatalog, contestEffectiveTopicIds]);
 
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -282,6 +353,36 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     const correctInChapter = answeredInChapter.filter(
       (act) => activityAnswers[act.id] === act.correctIndex
     );
+    const activeTopicMeta =
+      openArticle.subjectId !== 'redacao' && openArticle.topicId
+        ? (contestSubjMap[openArticle.subjectId]?.topics ?? SUBJECT_MAP[openArticle.subjectId].topics).find(
+            (t) => t.id === openArticle.topicId
+          )
+        : undefined;
+    const isChapterSpeaking = speakingId === `art-${openArticle.id}`;
+    const toggleChapterAudio = () => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (isChapterSpeaking) {
+        stopSpeechGlobal();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const fullText = [
+        openArticle.title,
+        openArticle.subtitle,
+        ...openArticle.sections.map((s) => `${s.heading}. ${s.body} ${(s.keyPoints ?? []).join('. ')}`),
+      ].join('. ');
+      const utter = new SpeechSynthesisUtterance(fullText);
+      utter.lang = 'pt-BR';
+      utter.rate = state.settings?.speechRate ?? 1.0;
+      utter.onend = () => setSpeakingId(null);
+      utter.onerror = () => setSpeakingId(null);
+      setSpeakingId(`art-${openArticle.id}`);
+      window.speechSynthesis.speak(utter);
+    };
+    const scrollToSec = (elId: string) => {
+      document.getElementById(elId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
 
     return (
       <div className="view-stack">
@@ -293,6 +394,15 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <ArrowLeft size={14} /> Voltar às Apostilas
           </button>
           <div className="btn-row">
+            <button
+              type="button"
+              className={`btn btn-sm ${isChapterSpeaking ? 'btn-danger' : ''}`}
+              onClick={toggleChapterAudio}
+              title="Ouvir este capítulo em áudio offline"
+            >
+              {isChapterSpeaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              {isChapterSpeaking ? 'Parar Áudio' : `Ouvir (${state.settings?.speechRate ?? 1}x)`}
+            </button>
             {renderReaderThemeControls()}
             <button
               type="button"
@@ -314,9 +424,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onGoToQuestions(openArticle.subjectId as SubjectId)}
+                onClick={() => onGoToQuestions(openArticle.subjectId as SubjectId, openArticle.topicId)}
               >
-                <HelpCircle size={14} /> Questões
+                <HelpCircle size={14} /> Questões do Tópico
               </button>
             )}
             <button
@@ -353,15 +463,67 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </p>
           </div>
 
+          {activeTopicMeta && (
+            <div className="callout-box" style={{ display: 'grid', gap: 6, fontSize: '0.85em' }}>
+              <strong style={{ color: 'var(--brand)' }}>
+                Cobertura Literal deste Item no Edital ([{activeTopicMeta.code}] {activeTopicMeta.title}):
+              </strong>
+              <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 3 }}>
+                {activeTopicMeta.details
+                  .split(/[;.]/)
+                  .map((p) => p.trim())
+                  .filter((p) => p.length > 3)
+                  .map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Sumário Rápido Clicável */}
+          <nav aria-label="Sumário rápido do capítulo" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 10, background: 'var(--surface-2)' }}>
+            <span style={{ fontSize: '0.78em', fontWeight: 700, color: 'var(--muted)', alignSelf: 'center', marginRight: 4 }}>
+              Sumário:
+            </span>
+            {openArticle.sections.map((sec, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className="tag"
+                style={{ cursor: 'pointer', border: '1px solid var(--border)' }}
+                onClick={() => scrollToSec(`reader-sec-${idx}`)}
+              >
+                {sec.heading.length > 28 ? `${sec.heading.slice(0, 28)}…` : sec.heading}
+              </button>
+            ))}
+            {openArticle.glossary && openArticle.glossary.length > 0 && (
+              <button type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => scrollToSec('reader-glossary')}>
+                Glossário ({openArticle.glossary.length})
+              </button>
+            )}
+            {openArticle.concreteExample && (
+              <button type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => scrollToSec('reader-example')}>
+                Exemplo Prático
+              </button>
+            )}
+            {activities.length > 0 && (
+              <button type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => scrollToSec('reader-activities')}>
+                Atividades ({activities.length})
+              </button>
+            )}
+          </nav>
+
           {openArticle.sections.map((sec, idx) => (
             <section
               key={idx}
+              id={`reader-sec-${idx}`}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 10,
                 paddingTop: 14,
                 borderTop: '1px solid var(--border)',
+                scrollMarginTop: 76,
               }}
             >
               <h2 style={{ margin: 0, fontSize: '1.12em', color: 'var(--brand)' }}>{sec.heading}</h2>
@@ -385,7 +547,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           ))}
 
           {openArticle.glossary && openArticle.glossary.length > 0 && (
-            <section style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 10 }}>
+            <section id="reader-glossary" style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 10, scrollMarginTop: 76 }}>
               <h2 style={{ margin: 0, fontSize: '1.1em', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Sparkles size={17} color="var(--brand)" /> Glossário Descomplicado ({openArticle.glossary.length}{' '}
                 termos-chave)
@@ -407,7 +569,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           )}
 
           {openArticle.concreteExample && (
-            <section className="concrete-example-box">
+            <section id="reader-example" className="concrete-example-box" style={{ scrollMarginTop: 76 }}>
               <div className="concrete-example-head">
                 <Lightbulb size={17} /> {openArticle.concreteExample.title}
               </div>
@@ -423,14 +585,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           {openArticle.fgvTrap && (
             <section className="fgv-trap-box">
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, marginBottom: 4 }}>
-                <AlertTriangle size={16} /> Pegadinha Clássica da Banca FGV
+                <AlertTriangle size={16} /> Pegadinha Clássica de Banca ({contestConfig.banca})
               </div>
               <p style={{ margin: 0, fontSize: '0.92em', lineHeight: 1.6 }}>{openArticle.fgvTrap}</p>
             </section>
           )}
 
           {activities.length > 0 && (
-            <section style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 12 }}>
+            <section id="reader-activities" style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 12, scrollMarginTop: 76 }}>
               <div className="header-top-row">
                 <div>
                   <h2 style={{ margin: 0, fontSize: '1.12em', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -524,9 +686,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={() => onGoToQuestions(openArticle.subjectId as SubjectId)}
+                    onClick={() => onGoToQuestions(openArticle.subjectId as SubjectId, openArticle.topicId)}
                   >
-                    Ir para o Banco de Questões desta Matéria <ArrowRight size={14} />
+                    Treinar Questões deste Tópico <ArrowRight size={14} />
                   </button>
                 </div>
               )}
@@ -701,7 +863,13 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <BookOpen size={20} color="var(--brand)" /> Biblioteca Completa (100% Offline &amp; 3D)
           </h1>
           <p className="page-sub">
-            <strong>{state.readArticles.length}/{STUDY_ARTICLES.length} apostilas</strong> detalhadas •{' '}
+            <strong>
+              {showAllCatalog
+                ? `${state.readArticles.length}/${STUDY_ARTICLES.length}`
+                : `${contestReadArticleCount}/${contestScopedArticles.length}`}{' '}
+              apostilas
+            </strong>{' '}
+            detalhadas ({showAllCatalog ? 'acervo total' : '100% do edital ativo'}) •{' '}
             <strong>{state.readBooks.length}/{allBooks.length} livros/leis</strong> •{' '}
             <strong>10 Laboratórios 3D Interativos</strong>.
           </p>
@@ -715,7 +883,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             aria-selected={tab === 'apostilas'}
             onClick={() => setTab('apostilas')}
           >
-            Apostilas ({STUDY_ARTICLES.length})
+            Apostilas ({showAllCatalog ? STUDY_ARTICLES.length : contestScopedArticles.length})
           </button>
           <button
             type="button"
@@ -1440,9 +1608,19 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <div className="card" style={{ display: 'grid', gap: 8 }}>
               <div className="header-top-row">
                 <strong>Visualizando: {activePdfName}</strong>
-                <button type="button" className="btn btn-sm" onClick={() => setActivePdfUrl(null)}>
-                  Fechar Leitor
-                </button>
+                <div className="btn-row">
+                  <a
+                    href={activePdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-primary btn-sm"
+                  >
+                    <ExternalLink size={13} /> Abrir em Nova Aba
+                  </a>
+                  <button type="button" className="btn btn-sm" onClick={() => setActivePdfUrl(null)}>
+                    Fechar Leitor
+                  </button>
+                </div>
               </div>
               <iframe
                 src={activePdfUrl}

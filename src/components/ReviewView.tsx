@@ -20,7 +20,8 @@ interface ReviewViewProps {
   onRateFlashcard: (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy') => void;
   onAddFlashcard: (card: Flashcard) => void;
   onMarkTopicReviewedToday: (topicId: string) => void;
-  onGoToQuestions: (subjectId: SubjectId) => void;
+  onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
+  onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,10 +33,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   onAddFlashcard,
   onMarkTopicReviewedToday,
   onGoToQuestions,
+  onOpenStudyLibrary,
 }) => {
   const [subTab, setSubTab] = useState<'flashcards' | 'agenda' | 'decorebas'>('flashcards');
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
   const [onlyDue, setOnlyDue] = useState(false);
+  const [showAllCheatSheets, setShowAllCheatSheets] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
 
@@ -226,7 +229,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             onClick={() => setSubTab('decorebas')}
           >
             <TableProperties size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-            Decorebas ({CHEAT_SHEETS.length})
+            Decorebas ({showAllCheatSheets ? CHEAT_SHEETS.length : CHEAT_SHEETS.filter((cs) => activeSubjectIds.has(cs.subjectId)).length})
           </button>
         </div>
       </div>
@@ -350,7 +353,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 onClick={() => setFlipped((f) => !f)}
               >
                 <span className="tag" style={{ alignSelf: 'center' }}>
-                  {flipped ? 'RESPOSTA / REGRA FGV' : 'PERGUNTA — TOQUE PARA VIRAR'}
+                  {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
                 </span>
                 <div className="flashcard-text">
                   {flipped ? activeCard.back : activeCard.front}
@@ -432,10 +435,19 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {onOpenStudyLibrary && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => onOpenStudyLibrary(item.subjectId, item.topicId)}
+                        >
+                          Ver Teoria
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn btn-sm"
-                        onClick={() => onGoToQuestions(item.subjectId)}
+                        onClick={() => onGoToQuestions(item.subjectId, item.topicId)}
                       >
                         Fazer Questões
                       </button>
@@ -489,39 +501,59 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
       )}
 
       {/* ABA 3: TABELAS DE DECOREBA & FÓRMULAS */}
-      {subTab === 'decorebas' && (
-        <div className="grid-2">
-          {CHEAT_SHEETS.map((sheet) => (
-            <article key={sheet.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span className="tag" style={{ alignSelf: 'flex-start', color: SUBJECT_MAP[sheet.subjectId].color }}>
-                {SUBJECT_MAP[sheet.subjectId].name}
+      {subTab === 'decorebas' && (() => {
+        const visibleSheets = showAllCheatSheets
+          ? CHEAT_SHEETS
+          : CHEAT_SHEETS.filter((cs) => activeSubjectIds.has(cs.subjectId));
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '12px 16px' }}>
+              <span style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
+                Mostrando <strong>{visibleSheets.length}</strong> tabela(s) de ouro{' '}
+                {showAllCheatSheets ? '(todas as 18 matérias)' : `do concurso ativo (${contestConfig.name.split('—')[0].trim()})`}
               </span>
-              <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{sheet.title}</h2>
-              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{sheet.subtitle}</div>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {sheet.rows.map((r, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      background: 'var(--surface-2)',
-                      display: 'grid',
-                      gap: 3,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
-                      <strong style={{ fontSize: '0.86rem' }}>{r.label}</strong>
-                      <span style={{ color: 'var(--brand)', fontWeight: 800, fontSize: '0.88rem' }}>{r.value}</span>
-                    </div>
-                    {r.tip && <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{r.tip}</div>}
+              <button
+                type="button"
+                className={`btn btn-sm ${showAllCheatSheets ? 'btn-primary' : ''}`}
+                onClick={() => setShowAllCheatSheets((v) => !v)}
+              >
+                {showAllCheatSheets ? `Só ${contestConfig.name.split('—')[0].trim()}` : `Ver todas as 18 matérias (${CHEAT_SHEETS.length})`}
+              </button>
+            </div>
+            <div className="grid-2">
+              {visibleSheets.map((sheet) => (
+                <article key={sheet.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <span className="tag" style={{ alignSelf: 'flex-start', color: SUBJECT_MAP[sheet.subjectId].color }}>
+                    {SUBJECT_MAP[sheet.subjectId].name}
+                  </span>
+                  <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{sheet.title}</h2>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{sheet.subtitle}</div>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {sheet.rows.map((r, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: 'var(--surface-2)',
+                          display: 'grid',
+                          gap: 3,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+                          <strong style={{ fontSize: '0.86rem' }}>{r.label}</strong>
+                          <span style={{ color: 'var(--brand)', fontWeight: 800, fontSize: '0.88rem' }}>{r.value}</span>
+                        </div>
+                        {r.tip && <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{r.tip}</div>}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+                </article>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

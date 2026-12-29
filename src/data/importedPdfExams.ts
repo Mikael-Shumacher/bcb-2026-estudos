@@ -552,7 +552,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-22",
     "subjectId": "penal_processual",
-    "topicId": "pp-1",
+    "topicId": "pcp-1",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -578,7 +578,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-23",
     "subjectId": "penal_processual",
-    "topicId": "pp-1",
+    "topicId": "pcp-1",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -864,7 +864,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-34",
     "subjectId": "penal_processual",
-    "topicId": "pp-1",
+    "topicId": "pcp-1",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1358,7 +1358,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-53",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1384,7 +1384,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-54",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1410,7 +1410,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-55",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1436,7 +1436,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-56",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1462,7 +1462,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-57",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1488,7 +1488,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-58",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1514,7 +1514,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-59",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -1540,7 +1540,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-TJMG2005-60",
     "subjectId": "penal_processual",
-    "topicId": "pp-2",
+    "topicId": "pcp-3",
     "difficulty": "dificil",
     "source": "prova_real",
     "banca": "EJEF (TJ-MG)",
@@ -2106,7 +2106,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-21",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2133,7 +2133,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-22",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2160,7 +2160,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-23",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2187,7 +2187,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-24",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2214,7 +2214,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-25",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2241,7 +2241,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-26",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2268,7 +2268,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-27",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2295,7 +2295,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-28",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2322,7 +2322,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-29",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2349,7 +2349,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-30",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2376,7 +2376,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-31",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2403,7 +2403,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-32",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2430,7 +2430,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-33",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2457,7 +2457,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-34",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2484,7 +2484,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-35",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2511,7 +2511,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-36",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2538,7 +2538,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-37",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2565,7 +2565,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-38",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2592,7 +2592,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-39",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
@@ -2619,7 +2619,7 @@ export const IMPORTED_PDF_QUESTIONS: Question[] = [
   {
     "id": "REAL-CONS2011-HIST-40",
     "subjectId": "historia_geo_ma",
-    "topicId": "hgm-1",
+    "topicId": "ma-2",
     "difficulty": "medio",
     "source": "prova_real",
     "banca": "Consulplan (2011)",
