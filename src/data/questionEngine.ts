@@ -1,6 +1,7 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
+import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
 import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { balanceQuestionOptions } from './questionBalancer';
@@ -23,6 +24,7 @@ const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions
 const ALL_CURATED_QUESTIONS = [
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
+  ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
 ].map(balanceQuestionOptions);
 
 /**
@@ -2157,7 +2159,7 @@ export function queryQuestionPage(
     for (const qid of idPool) {
       const q = getQuestionById(qid, customQuestions);
       if (q && matches(q)) {
-        const key = q.statement.slice(0, 110);
+        const key = q.statement.replace(/^\([^)]+\)\s*/, '').slice(0, 220);
         if (!seenStems.has(key)) {
           seenStems.add(key);
           allFound.push(q);
@@ -2177,7 +2179,7 @@ export function queryQuestionPage(
   const collected: Question[] = [];
   const seenStems = new Set<string>();
   const pushUnique = (q: Question) => {
-    const stemKey = q.statement.slice(0, 110);
+    const stemKey = q.statement.replace(/^\([^)]+\)\s*/, '').slice(0, 220);
     if (!seenStems.has(stemKey)) {
       seenStems.add(stemKey);
       collected.push(q);
