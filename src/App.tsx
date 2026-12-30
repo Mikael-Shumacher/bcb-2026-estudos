@@ -19,6 +19,7 @@ import {
   Sun,
   Timer,
   X,
+  Edit3,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -77,8 +78,10 @@ const SyncDialog = lazy(() => import('./components/SyncDialog').then((m) => ({ d
 const ContestDialog = lazy(() => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog })));
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const QuestionCharacterizationReview = lazy(() => import('./components/QuestionCharacterizationReview').then((m) => ({ default: m.QuestionCharacterizationReview })));
 import { ToastContainer } from './components/Toast';
 import { useAppToast } from './components/ToastContext';
+import { ALL_SUBJECTS } from './data/syllabus';
 
 export interface GlobalPomodoroController {
   subjectId: SubjectId | 'redacao' | 'geral';
@@ -176,6 +179,7 @@ export const App: React.FC = () => {
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [characterizationOpen, setCharacterizationOpen] = useState(false);
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(loadThemePref);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
@@ -561,6 +565,22 @@ export const App: React.FC = () => {
         return {
           ...prev,
           customQuestions: [...questions, ...kept],
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleSaveCharacterization = useCallback(
+    (questionId: string, subjectId: SubjectId, topicId: string) => {
+      mutateState((prev) => {
+        const topic = prev.customQuestions.find((q) => q.id === questionId);
+        if (!topic) return prev;
+        return {
+          ...prev,
+          customQuestions: prev.customQuestions.map((q) =>
+            q.id === questionId ? { ...q, subjectId, topicId } : q
+          ),
         };
       });
     },
@@ -1848,6 +1868,13 @@ export const App: React.FC = () => {
             <Brain size={18} /> Flashcards &amp; Agenda
           </button>
 
+          <button type="button" className="nav-btn" onClick={() => {
+            setDrawerOpen(false);
+            setCharacterizationOpen(true);
+          }}>
+            <Edit3 size={18} /> Classificar Questões
+          </button>
+
           <hr style={{ border: 0, borderTop: '1px solid var(--border)', width: '100%', margin: '8px 0' }} />
 
           <button
@@ -1963,6 +1990,33 @@ export const App: React.FC = () => {
           onOpenSync={() => setSyncDialogOpen(true)}
           onOpenSettings={() => setSettingsDialogOpen(true)}
         />
+
+        {/* Question Characterization Review */}
+        <dialog
+          open={characterizationOpen}
+          onClose={() => setCharacterizationOpen(false)}
+          onCancel={(e) => {
+            e.preventDefault();
+            setCharacterizationOpen(false);
+          }}
+          className="nav-drawer"
+          style={{ maxWidth: 'min(700px, 92vw)' }}
+        >
+          <div className="dialog-head">
+            <h1>Classificar Questões Não Caracterizadas</h1>
+            <button type="button" className="btn btn-sm" onClick={() => setCharacterizationOpen(false)} aria-label="Fechar">
+              <X size={16} />
+            </button>
+          </div>
+          <div className="dialog-body" style={{ padding: 0, gap: 0 }}>
+            <QuestionCharacterizationReview
+              questions={state.customQuestions}
+              validTopicIds={new Set(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id)))}
+              allSubjects={ALL_SUBJECTS}
+              onSaveCharacterization={handleSaveCharacterization}
+            />
+          </div>
+        </dialog>
       </Suspense>
 
       {/* Sistema Global de Notificações (Toast) */}
