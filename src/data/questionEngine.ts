@@ -5,6 +5,7 @@ import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
 import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
+import { IBGE_BULK_QUESTIONS } from './ibgeBulkQuestions';
 import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
@@ -41,6 +42,7 @@ const ALL_CURATED_QUESTIONS = [
   ...FOCUSED_PRACTICE_QUESTIONS,
   ...IBGE_VERTICALIZED_QUESTIONS,
   ...IBGE_CHALLENGE_QUESTIONS,
+  ...IBGE_BULK_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
