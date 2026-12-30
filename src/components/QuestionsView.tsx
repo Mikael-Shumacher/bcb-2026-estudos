@@ -191,14 +191,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
-  // Quando o concurso ativo tiver questões diretamente direcionadas, ativa o filtro
-  // "Só direcionadas" automaticamente. O usuário ainda pode desligar via toggle.
-  useEffect(() => {
-    if (!onlyTargetedForContest && queryRes.targetedCount > 0) {
-      setOnlyTargetedForContest(true);
-    }
-  }, [queryRes.targetedCount, onlyTargetedForContest]);
-
   const rawQuestion = queryRes.items[0] ?? null;
 
   // Congela a semente de embaralhamento da questão atual ao entrar nela,
@@ -256,6 +248,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     (source !== 'all' ? 1 : 0) +
     (bancaFilter !== 'all' ? 1 : 0) +
     (onlyRealAndLaw ? 1 : 0) +
+    (onlyTargetedForContest ? 1 : 0) +
     (onlyWithImages ? 1 : 0) +
     (status !== 'all' ? 1 : 0) +
     (search.trim() ? 1 : 0);
@@ -381,43 +374,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   return (
     <div className="view-stack">
-      {/* Barra de Direcionamento Específico por Concurso */}
-      <div className="targeting-bar">
-        <div className="targeting-bar-info">
-          <ContestEmblem themeKey={contestTheme.themeKey} size={34} label={contestConfig.name} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.25 }}>
-              Questões direcionadas para {getShortContestLabel(contestConfig.name)}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-              Banca {contestConfig.banca} • <strong>{queryRes.targetedCount}</strong> questões exclusivas/reais deste edital priorizadas no topo
-            </div>
-          </div>
-        </div>
-        <div className="targeting-toggle" role="group" aria-label="Modo de direcionamento do concurso">
-          <button
-            type="button"
-            className={!onlyTargetedForContest ? 'is-active' : ''}
-            onClick={() => {
-              setOnlyTargetedForContest(false);
-              setCursor(0);
-            }}
-          >
-            Todas Compatíveis
-          </button>
-          <button
-            type="button"
-            className={onlyTargetedForContest ? 'is-active' : ''}
-            onClick={() => {
-              setOnlyTargetedForContest(true);
-              setCursor(0);
-            }}
-          >
-            🎯 Só Direcionadas ({queryRes.targetedCount})
-          </button>
-        </div>
-      </div>
-
+      <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="question-toolbar">
@@ -590,6 +547,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
+                  checked={onlyTargetedForContest}
+                  onChange={(e) => {
+                    setOnlyTargetedForContest(e.target.checked);
+                    setCursor(0);
+                  }}
+                />
+                Só deste concurso ({queryRes.targetedCount})
+              </label>
+
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
                   checked={onlyWithImages}
                   onChange={(e) => {
                     setOnlyWithImages(e.target.checked);
@@ -611,6 +580,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     setSource('all');
                     setBancaFilter('all');
                     setOnlyRealAndLaw(false);
+                    setOnlyTargetedForContest(false);
                     setOnlyWithImages(false);
                     setStatus('all');
                     setSearch('');

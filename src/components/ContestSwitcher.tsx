@@ -1,5 +1,5 @@
-import React from 'react';
-import { Award, ChevronRight, X, ArrowLeftRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Award, ChevronDown, Check } from 'lucide-react';
 import type { ContestProfile } from '../types';
 import { ContestEmblem } from './ContestEmblem';
 import { getContestTheme } from '../data/contestThemes';
@@ -12,10 +12,7 @@ interface ContestSwitcherProps {
   compact?: boolean;
 }
 
-/**
- * Seletor de concurso compacto e organizado.
- * Mostra o concurso ativo destacado + lista rápida dos demais para trocar com um clique.
- */
+/** Seletor recolhido no topo da navegação; a lista só aparece quando o usuário abre. */
 export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
   contests,
   activeContestId,
@@ -23,172 +20,105 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
   onManageContests,
   compact = false,
 }) => {
-  const active = contests.find((c) => c.id === activeContestId) ?? contests[0];
-  const others = contests.filter((c) => c.id !== activeContestId);
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [menuPoint, setMenuPoint] = useState({ left: 0, top: 0 });
+  const active = contests.find((contest) => contest.id === activeContestId) ?? contests[0];
 
-  if (compact) {
-    return (
-      <div className="contest-switcher-compact" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-          <ContestEmblem themeKey={getContestTheme(active).themeKey} size={26} label={active.name} />
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                color: 'var(--text)',
-              }}
-            >
-              {active.name}
-            </div>
-            <div
-              style={{
-                fontSize: '0.7rem',
-                color: 'var(--muted)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {getContestTheme(active).themeName} • {active.banca}
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={onManageContests}
-          title="Trocar ou adicionar concursos"
-          style={{
-            background: 'color-mix(in srgb, var(--brand) 12%, transparent)',
-            color: 'var(--brand)',
-            border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)',
-          }}
-        >
-          <ArrowLeftRight size={13} /> Trocar Concurso
-        </button>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  if (!active) return null;
+  const theme = getContestTheme(active);
 
   return (
-    <div className="contest-switcher-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <ContestEmblem themeKey={getContestTheme(active).themeKey} size={34} label={active.name} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                color: 'var(--text)',
-              }}
-            >
-              {active.name}
-            </div>
-            <div
-              style={{
-                fontSize: '0.72rem',
-                color: 'var(--muted)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {active.orgao} • {active.cargo} • Banca {active.banca}
-            </div>
-          </div>
-        </div>
-        <span className="tag" style={{ background: 'color-mix(in srgb, var(--success) 15%, transparent)', color: 'var(--success)' }}>
-          Ativo
+    <div ref={rootRef} className={`contest-switcher ${compact ? 'is-compact' : ''} ${open ? 'is-open' : ''}`}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="contest-switcher-trigger"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          const bounds = triggerRef.current?.getBoundingClientRect();
+          if (bounds && !compact) {
+            setMenuPoint({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 348)), top: bounds.bottom + 6 });
+          }
+          setOpen(true);
+        }}
+      >
+        <ContestEmblem themeKey={theme.themeKey} size={compact ? 30 : 34} label={active.name} />
+        <span className="contest-switcher-current">
+          <strong>{active.name}</strong>
+          <small>{active.orgao} · {active.cargo} · {active.banca}</small>
         </span>
-      </div>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
 
-      {others.length > 0 && (
-        <>
-          <div
-            style={{
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: 'var(--muted)',
-              marginBottom: 4,
-            }}
-          >
-            Trocar rapidamente para
-          </div>
-          <div className="contest-switcher-list" style={{ display: 'grid', gap: 6 }}>
-            {others.map((c) => {
-              const theme = getContestTheme(c);
+      {open && (
+        <div
+          className="contest-switcher-menu"
+          role="menu"
+          aria-label="Trocar concurso"
+          style={!compact ? { left: menuPoint.left, top: menuPoint.top } : undefined}
+        >
+          <div className="contest-switcher-menu-title">Meus concursos</div>
+          <div className="contest-switcher-options">
+            {contests.map((contest) => {
+              const contestTheme = getContestTheme(contest);
+              const selected = contest.id === activeContestId;
               return (
                 <button
-                  key={c.id}
+                  key={contest.id}
                   type="button"
-                  className="contest-switcher-item"
-                  onClick={() => onSelectContest(c.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    border: '1px solid var(--border)',
-                    background: 'var(--surface)',
-                    cursor: 'pointer',
-                    transition: 'all 0.14s ease',
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  className={`contest-switcher-option ${selected ? 'is-active' : ''}`}
+                  onClick={() => {
+                    if (!selected) onSelectContest(contest.id);
+                    setOpen(false);
                   }}
                 >
-                  <ContestEmblem themeKey={theme.themeKey} size={24} label={c.name} />
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div
-                      style={{
-                        fontSize: '0.85rem',
-                        fontWeight: 600,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        color: 'var(--text)',
-                      }}
-                    >
-                      {c.name}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '0.7rem',
-                        color: 'var(--muted)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {c.orgao} • {c.banca}
-                    </div>
-                  </div>
-                  <ChevronRight size={12} style={{ color: 'var(--muted)' }} />
+                  <ContestEmblem themeKey={contestTheme.themeKey} size={25} label={contest.name} />
+                  <span className="contest-switcher-current">
+                    <strong>{contest.name}</strong>
+                    <small>{contest.orgao} · {contest.banca}</small>
+                  </span>
+                  {selected && <Check size={16} aria-label="Selecionado" />}
                 </button>
               );
             })}
           </div>
-        </>
+          <button
+            type="button"
+            className="contest-switcher-manage"
+            onClick={() => {
+              setOpen(false);
+              onManageContests();
+            }}
+          >
+            <Award size={15} /> Gerenciar concursos
+          </button>
+        </div>
       )}
-
-      <div style={{ marginTop: 4 }}>
-        <button
-          type="button"
-          className="btn btn-outline btn-sm"
-          onClick={onManageContests}
-          style={{ width: '100%', fontSize: '0.8rem' }}
-        >
-          <Award size={13} /> Gerenciar concursos
-        </button>
-      </div>
     </div>
   );
 };

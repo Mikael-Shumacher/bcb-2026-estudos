@@ -59,7 +59,6 @@ import {
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { repairExistingEnemImages } from './services/publicExamApi';
-import { getTotalBankSize } from './data/questionEngine';
 import { STUDY_ARTICLES } from './data/studyLibrary';
 import { SUBJECT_MAP } from './data/syllabus';
 import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
@@ -561,11 +560,21 @@ export const App: React.FC = () => {
   const handleAddCustomQuestions = useCallback(
     (questions: Question[]) => {
       mutateState((prev) => {
-        const incomingById = new Map(questions.map((q) => [q.id, q]));
+        const incoming = questions.map((q) => ({
+          ...q,
+          examInfo: {
+            banca: q.examInfo?.banca ?? q.banca,
+            orgao: q.examInfo?.orgao ?? '',
+            ano: q.examInfo?.ano ?? new Date().getFullYear(),
+            cargo: q.examInfo?.cargo ?? 'Banco do concurso selecionado',
+            contestId: prev.activeContestId,
+          },
+        }));
+        const incomingById = new Map(incoming.map((q) => [q.id, q]));
         const kept = prev.customQuestions.filter((q) => !incomingById.has(q.id));
         return {
           ...prev,
-          customQuestions: [...questions, ...kept],
+          customQuestions: [...incoming, ...kept],
         };
       });
     },
@@ -1427,7 +1436,6 @@ export const App: React.FC = () => {
     contests.find((c) => c.id === state.activeContestId) ?? contests[0] ?? BUILTIN_IPREV_MA_CONTEST;
   const contestConfig = getContestConfig(activeContest);
   const contestTheme = getContestTheme(activeContest);
-  const bankTotal = getTotalBankSize(state.customQuestions, contestConfig.subjects, activeContest.id);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -1448,25 +1456,14 @@ export const App: React.FC = () => {
       {/* Desktop & Tablet Sidebar */}
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="brand-box">
-          <ContestEmblem themeKey={contestTheme.themeKey} size={40} className="brand-logo" label={activeContest.name} />
-          <div className="brand-copy">
-            <div className="brand-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <span className="contest-dot" aria-hidden="true" />
-              {activeContest.name}
-            </div>
-            <div className="brand-sub">{contestTheme.badgeLabel}</div>
-          </div>
+          <ContestSwitcher
+            contests={contests}
+            activeContestId={activeContest.id}
+            onSelectContest={handleSelectContest}
+            onManageContests={() => setContestDialogOpen(true)}
+          />
         </div>
 
-      {/* Seletor rápido de concurso (desktop) */}
-      <div className="sidebar-contest-switcher" style={{ padding: '0 12px', marginTop: 8 }}>
-        <ContestSwitcher
-          contests={contests}
-          activeContestId={activeContest.id}
-          onSelectContest={handleSelectContest}
-          onManageContests={() => setContestDialogOpen(true)}
-        />
-      </div>
 
       <nav className="nav-list">
           {MAIN_PILLARS.map((item) => (
@@ -1480,9 +1477,6 @@ export const App: React.FC = () => {
             >
               {item.icon}
               <span className="nav-label">{item.label}</span>
-              {item.id === 'questoes' && (
-                <span className="nav-badge tabular">{Math.floor(bankTotal / 1000)}k+</span>
-              )}
             </button>
           ))}
         </nav>
@@ -1735,7 +1729,7 @@ export const App: React.FC = () => {
               <div className="card compact-subnav">
                 <div className="tablist-row" role="tablist" aria-label="Modo de questões">
                   <button type="button" role="tab" className="tab-item" aria-selected={questionsTab === 'treino'} onClick={() => setQuestionsTab('treino')}>
-                    Treino ({Math.floor(bankTotal / 1000)}k+)
+                    Treino
                   </button>
                   <button type="button" role="tab" className="tab-item" aria-selected={questionsTab === 'simulados'} onClick={() => setQuestionsTab('simulados')}>
                     Simulados Oficiais
@@ -1876,7 +1870,7 @@ export const App: React.FC = () => {
             <BookOpen size={18} /> Oficina de Redação ({contestConfig.banca})
           </button>
           <button type="button" className="nav-btn" onClick={() => { setQuestionsTab('treino'); handleNavigate('questoes'); }}>
-            <HelpCircle size={18} /> Questões ({bankTotal.toLocaleString('pt-BR')})
+            <HelpCircle size={18} /> Questões &amp; Simulados
           </button>
           <button type="button" className="nav-btn" onClick={() => { setQuestionsTab('simulados'); handleNavigate('questoes'); }}>
             <HelpCircle size={18} /> Simulados Oficiais

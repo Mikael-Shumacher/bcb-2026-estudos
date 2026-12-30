@@ -37,13 +37,25 @@ const ALL_CURATED_QUESTIONS = [
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
 ].map(balanceQuestionOptions);
 
-const MA_SHARED_CONTESTS = new Set([
-  'iprev-ma-2026',
-  'detran-ma-assistente',
-  'tj-ma-tecnico',
-  'mp-ma-tecnico',
-  'tce-ma-tecnico',
-]);
+function inferLegacyContestOwner(q: Question): string | undefined {
+  const metadata = `${q.banca} ${q.examInfo?.orgao ?? ''} ${q.examInfo?.cargo ?? ''}`.toLowerCase();
+  const markers: Array<[string, RegExp]> = [
+    ['enem-2026', /\b(enem|inep)\b/i],
+    ['ibge-apm-2026', /\bibge\b/i],
+    ['bcb-2026', /\b(bcb|banco central)\b/i],
+    ['ita-2027', /\bita\b|dcta/i],
+    ['oab-exame-ordem', /\boab\b|cfoab/i],
+    ['iprev-ma-2026', /iprev|sead-ma/i],
+    ['detran-ma-assistente', /detran-ma/i],
+    ['tj-ma-tecnico', /tj-ma/i],
+    ['mp-ma-tecnico', /mp-ma/i],
+    ['tce-ma-tecnico', /tce-ma/i],
+    ['inss-tecnico', /\binss\b/i],
+    ['bb-escriturario', /banco do brasil/i],
+  ];
+  const matches = markers.filter(([, marker]) => marker.test(metadata)).map(([id]) => id);
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 function isBcbExclusiveLegacy(q: Question): boolean {
   if (q.examInfo?.contestId) return false;
@@ -59,24 +71,11 @@ function isBcbExclusiveLegacy(q: Question): boolean {
  */
 export function isQuestionCompatibleWithContest(q: Question, contestId?: string): boolean {
   if (!contestId) return true;
-  if (q.source === 'propria' || q.source === 'importada') return true;
+  if ((q.source === 'propria' || q.source === 'importada') && !q.examInfo?.contestId) return true;
 
-  const owner = q.examInfo?.contestId;
+  const owner = q.examInfo?.contestId ?? inferLegacyContestOwner(q);
   if (owner) {
     if (owner === contestId) return true;
-    // Compartilha apenas disciplinas realmente comuns entre editais afins
-    if (MA_SHARED_CONTESTS.has(owner) && MA_SHARED_CONTESTS.has(contestId)) {
-      if (q.subjectId === 'historia_geo_ma' || (q.subjectId === 'direito' && q.topicId === 'dir-6')) {
-        return true;
-      }
-    }
-    if (
-      q.subjectId === 'previdenciario' &&
-      ((owner === 'iprev-ma-2026' && contestId === 'inss-tecnico') ||
-        (owner === 'inss-tecnico' && contestId === 'iprev-ma-2026'))
-    ) {
-      return true;
-    }
     return false;
   }
 
