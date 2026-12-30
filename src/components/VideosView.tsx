@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ContestConfig, SubjectId, UserStudyState, VideoLesson } from '../types';
 import { INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
+import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
 import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
 import { extractYouTubeId } from '../services/githubSync';
 
@@ -49,14 +50,16 @@ export const VideosView: React.FC<VideosViewProps> = ({
   );
 
   const allVideos = useMemo(() => {
-    const merged = [...state.customVideos, ...INITIAL_VIDEOS];
+    const contestVideos = FOCUSED_VIDEO_LESSONS.filter((video) => video.contestId === activeContestId);
+    const customForContest = state.customVideos.filter((video) => !video.contestId || video.contestId === activeContestId);
+    const merged = [...customForContest, ...contestVideos, ...INITIAL_VIDEOS];
     if (showAllVideos) return merged;
     return merged.filter(
       (v) =>
         activeSubjectIds.has(v.subjectId) ||
         (contestConfig.hasDiscursiva && v.subjectId === 'redacao')
     );
-  }, [state.customVideos, showAllVideos, activeSubjectIds, contestConfig.hasDiscursiva]);
+  }, [state.customVideos, activeContestId, showAllVideos, activeSubjectIds, contestConfig.hasDiscursiva]);
 
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
