@@ -1,6 +1,7 @@
 import { ContestConfig, ContestProfile, SubjectId, SubjectInfo } from '../types';
 import { ESSAY_PROMPTS, EXAM_METADATA, MA_STATUTE_TOPIC, SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { buildIbgeRecenseadorSubjects } from './ibgeRecenseadorProgram';
+import { buildIprevSubjects } from './iprevVerticalizedProgram';
 
 function customizeSubject(
   baseId: SubjectId,
@@ -74,72 +75,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     minEspecificosPct: 0,
     portalUrl: 'https://www.concursosfcc.com.br/',
     color: '#0f766e',
-    subjects: [
-      customizeSubject('portugues', { module: 'gerais', examQuestions: 0, weight: 1.0 }),
-      customizeSubject('rlm', {
-        name: 'Matemática, Raciocínio Lógico & Estatística',
-        shortName: 'Mat./RLM/Est.',
-        module: 'gerais',
-        examQuestions: 0,
-        weight: 1.0,
-      }),
-      customizeSubject('historia_geo_ma', { module: 'gerais', examQuestions: 0, weight: 1.0 }),
-      customizeSubject('tecnologia', {
-        name: 'Informática, IA Generativa (Copilot/Gemini) & LGPD',
-        shortName: 'Informática/IA',
-        module: 'gerais',
-        examQuestions: 0,
-        weight: 1.0,
-      }),
-      customizeSubject('previdenciario', {
-        name: 'Noções de Direito Previdenciário',
-        shortName: 'Previdenciário',
-        module: 'especificos',
-        examQuestions: 0,
-        weight: 2.0,
-        topics: [
-          { id: 'iprev-prev-1', code: '1', title: 'Previdência social e regimes previdenciários', details: 'Conceitos básicos de previdência social; Regime Geral de Previdência Social (RGPS); Regime Próprio de Previdência Social (RPPS); previdência complementar.' },
-          { id: 'iprev-prev-2', code: '2', title: 'Financiamento e equilíbrio previdenciário', details: 'Princípios gerais do financiamento e do equilíbrio financeiro e atuarial.' },
-          { id: 'iprev-prev-3', code: '3', title: 'Previdência dos servidores do Maranhão', details: 'Sistema previdenciário dos servidores públicos do Estado do Maranhão e sistema de proteção social dos militares estaduais.' },
-        ],
-      }),
-      customizeSubject('direito', {
-        name: 'Noções de Direito Constitucional e Administrativo',
-        shortName: 'Const./Adm.',
-        module: 'especificos',
-        examQuestions: 0,
-        weight: 2.0,
-        topics: [
-          { id: 'iprev-dir-1', code: '1', title: 'Constituição e direitos fundamentais', details: 'Constituição Federal de 1988; princípios fundamentais; direitos e garantias fundamentais; direitos e deveres individuais e coletivos; direitos sociais; nacionalidade e direitos políticos.' },
-          { id: 'iprev-dir-2', code: '2', title: 'Estado, Poderes e Administração Pública', details: 'Organização do Estado; Administração Pública e servidores públicos; noções dos Poderes Legislativo, Executivo e Judiciário; princípios administrativos; órgãos e entidades; poderes e atos administrativos.' },
-          { id: 'iprev-dir-3', code: '3', title: 'Servidores e processo administrativo', details: 'Direitos, deveres e responsabilidades dos servidores; processo e controle da Administração Pública; responsabilidade civil do Estado; improbidade administrativa (Lei nº 8.429/1992); Regime Jurídico dos Funcionários Públicos Civis do Maranhão.' },
-          { id: 'iprev-dir-4', code: '4', title: 'Licitações e contratos', details: 'Licitações e contratos administrativos conforme a Lei nº 14.133/2021.' },
-        ],
-      }),
-      customizeSubject('orcamentaria_financeira', {
-        name: 'Administração Pública, Orçamento, Finanças e Contabilidade',
-        shortName: 'Adm./AFO/Cont.',
-        module: 'especificos',
-        examQuestions: 0,
-        weight: 2.0,
-        topics: [
-          { id: 'iprev-afo-1', code: '1', title: 'Planejamento e orçamento público', details: 'PPA, LDO e LOA; receitas e despesas públicas; fases da execução orçamentária e financeira; créditos adicionais; restos a pagar; suprimento de fundos.' },
-          { id: 'iprev-afo-2', code: '2', title: 'Responsabilidade fiscal e legislação orçamentária', details: 'Lei de Responsabilidade Fiscal (Lei Complementar nº 101/2000); Lei nº 4.320/1964 e alterações; licitações, contratos e fiscalização de despesas.' },
-          { id: 'iprev-afo-3', code: '3', title: 'Administração financeira e contabilidade', details: 'Planejamento e controle financeiro; orçamento e fluxo de caixa; receitas, despesas, custos e resultados; patrimônio, contabilidade e análise de demonstrativos financeiros.' },
-        ],
-      }),
-      customizeSubject('gestao_pessoas', {
-        name: 'Gestão de Pessoas',
-        shortName: 'Gestão Pessoas',
-        module: 'especificos',
-        examQuestions: 0,
-        weight: 2.0,
-        topics: [
-          { id: 'iprev-gp-1', code: '1', title: 'Práticas de gestão de pessoas', details: 'Recrutamento e seleção; treinamento e capacitação; avaliação de desempenho; motivação e trabalho em equipe; comunicação interpessoal e desenvolvimento profissional.' },
-          { id: 'iprev-gp-2', code: '2', title: 'Relações e condições de trabalho', details: 'Qualidade de vida no trabalho; ética; cargos, salários e benefícios; jornada, férias, licenças e frequência; saúde e segurança do trabalho; prevenção ao assédio moral e sexual.' },
-        ],
-      }),
-    ],
+    subjects: buildIprevSubjects(),
     editalPreamble: [
       'Edital Unificado SEAD-MA nº 01/2026 (FCC) — código 38: Técnico Previdenciário do IPREV-MA, nível médio, 30h, 13 vagas + cadastro de reserva, vencimento inicial de R$ 2.507,00 + GEAP.',
       'Prova prevista para 11/04/2027, pela manhã, com 3h: 20 questões de Conhecimentos Gerais (peso 1) e 30 de Conhecimentos Específicos (peso 2). O edital divulga apenas os totais por bloco, sem quantidade por disciplina. Nota final mínima: 6,00. Sem discursiva para nível médio.',

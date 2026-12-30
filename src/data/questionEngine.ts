@@ -7,6 +7,7 @@ import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
 import { IBGE_BULK_QUESTIONS } from './ibgeBulkQuestions';
 import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
+import { IPREV_VERTICALIZED_QUESTIONS } from './iprevVerticalizedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -43,6 +44,7 @@ const ALL_CURATED_QUESTIONS = [
   ...IBGE_VERTICALIZED_QUESTIONS,
   ...IBGE_CHALLENGE_QUESTIONS,
   ...IBGE_BULK_QUESTIONS,
+  ...IPREV_VERTICALIZED_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
