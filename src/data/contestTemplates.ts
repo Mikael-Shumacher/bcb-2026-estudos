@@ -23,7 +23,7 @@ export const BUILTIN_IPREV_MA_CONTEST: ContestProfile = {
   banca: BUILTIN_CONTEST_CONFIGS['iprev-ma-2026'].banca,
   examDate: BUILTIN_CONTEST_CONFIGS['iprev-ma-2026'].examDate,
   color: BUILTIN_CONTEST_CONFIGS['iprev-ma-2026'].color,
-  notes: 'Concurso Unificado do Maranhão (Edital 02/2026) • 50 questões FCC (80 pts) • Foco Técnico Previdenciário.',
+  notes: 'Edital nº 01/2026 SEAD-MA (FCC) • Cód. 38 Técnico Previdenciário • 13 vagas + CR • R$ 2.507 + GEAP (30h) • 50q (G×1 + E×2)/3 ≥ 6,00 • Prova 11/04/2027.',
   isBuiltin: true,
   customTopics: [],
   createdAt: 1766880001000,
@@ -37,7 +37,7 @@ export const BUILTIN_IBGE_CONTEST: ContestProfile = {
   banca: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].banca,
   examDate: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].examDate,
   color: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].color,
-  notes: 'IBGE Nível Médio (60 questões FGV/IBFC): Português, Matemática/RLM, Ética IBGE, Conhecimentos Técnicos e Geografia/Cartografia.',
+  notes: 'IBGE Recenseador (Edital 10/2021 FGV: 50q/3h — 10 Port, 10 Mat, 5 Ética, 25 Técnicos; mín. 15 pts e ≥1/matéria) e APM (60q FGV/IBFC).',
   isBuiltin: true,
   customTopics: [],
   createdAt: 1766880002000,
@@ -111,11 +111,11 @@ export const FUTURE_CONTEST_TEMPLATES: ContestTemplate[] = [
     banca: 'FCC',
     estado: 'Maranhão (MA)',
     escolaridade: 'Nível Médio',
-    statusLabel: 'Edital MA Publicado (Suspenso p/ Retificação)',
+    statusLabel: 'Edital 01/2026 MA • 13 vagas + CR (FCC)',
     color: '#0f766e',
     examDate: '2027-04-11',
     description:
-      'Concurso Unificado do Maranhão: 50 questões FCC (Português, RLM, Hist/Geo do MA, Informática, Previdenciário/RPPS/FEPA, Dir. Const/Adm + Lei 6.107/MA, AFO e Gestão de Pessoas).',
+      'Edital nº 01/2026 SEAD-MA (FCC): R$ 2.507 + GEAP (30h), prova 11/04/2027, 50 questões (Port, Mat/RLM/Estatística, Hist/Geo MA, Info/IA Generativa/LGPD, Previdenciário/RPPS/FEPA, Dir. Const/Adm + Lei 6.107/MA, AFO e Gestão de Pessoas/Assédio).',
     topics: [
       { subject: 'Direito Previdenciário', title: 'Seguridade Social, RPPS (Art. 40 CF), FEPA e IPREV-MA' },
       { subject: 'Legislação Estadual MA', title: 'Estatuto dos Servidores do MA (Lei nº 6.107/1994)' },
@@ -190,9 +190,9 @@ export const FUTURE_CONTEST_TEMPLATES: ContestTemplate[] = [
     banca: 'FCC',
     estado: 'Maranhão (MA)',
     escolaridade: 'Nível Médio',
-    statusLabel: 'Edital Unificado MA 02/2026',
+    statusLabel: 'Edital Unificado MA 01/2026 • 55 vagas (FCC)',
     color: '#0369a1',
-    examDate: '2027-04-04',
+    examDate: '2027-04-11',
     description:
       'Cargo de Nível Médio do mesmo Concurso Unificado do Maranhão: Português, RLM, Hist/Geo MA, Informática, Direito Const./Adm. + Lei 6.107/MA e CTB (Trânsito).',
     topics: [

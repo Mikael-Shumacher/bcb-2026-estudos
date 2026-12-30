@@ -2209,3 +2209,801 @@ dialog.nav-drawer:modal[open] {
     color: var(--brand);
   }
 }
+
+
+/* ==========================================================================
+   Contest-Specific Complete Visual Design Systems ([data-contest])
+   Cada concurso transforma paleta light/dark, atmosfera de fundo, tipografia,
+   geometria de bordas, sidebar, hero card e identidade dos componentes!
+   ========================================================================== */
+
+:root {
+  --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sidebar-bg: var(--surface);
+  --sidebar-text: var(--text);
+  --sidebar-muted: var(--muted);
+  --sidebar-border: var(--border);
+  --sidebar-hover: var(--surface-2);
+  --sidebar-active-bg: color-mix(in srgb, var(--brand) 12%, transparent);
+  --sidebar-active-text: var(--brand);
+  --sidebar-btn-bg: var(--surface-2);
+  --sidebar-btn-border: var(--border);
+  --sidebar-btn-text: var(--text);
+  --page-bg-pattern: none;
+  --hero-gradient: linear-gradient(135deg, #0a2d4c 0%, #071b2f 58%, #0d324d 100%);
+  --hero-border: rgb(255 255 255 / 0.16);
+  --hero-shadow: 0 20px 44px -22px rgb(6 22 42 / 0.58);
+  --hero-cta-bg: linear-gradient(135deg, #f7d16c, #eab308);
+  --hero-cta-text: #071b2f;
+  --card-radius: 16px;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--bg);
+  background-image: var(--page-bg-pattern);
+  background-attachment: fixed;
+  transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+.page-h1,
+.hero-title,
+.section-h2,
+.brand-title,
+.topbar-title {
+  font-family: var(--font-display);
+}
+
+.card {
+  border-radius: var(--card-radius);
+  transition: background-color 0.22s ease, border-color 0.22s ease, border-radius 0.22s ease;
+}
+
+.hero-card {
+  background: var(--hero-gradient);
+  border: 1px solid var(--hero-border);
+  box-shadow: var(--hero-shadow);
+  border-radius: calc(var(--card-radius) + 2px);
+}
+
+.hero-card .hero-cta {
+  background: var(--hero-cta-bg);
+  color: var(--hero-cta-text);
+  border-color: transparent;
+}
+
+.sidebar {
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  border-right-color: var(--sidebar-border);
+}
+
+.sidebar .brand-box {
+  border-bottom-color: var(--sidebar-border);
+}
+
+.sidebar .brand-title {
+  color: var(--sidebar-text);
+}
+
+.sidebar .brand-sub {
+  color: var(--sidebar-muted);
+}
+
+.sidebar .nav-btn {
+  color: var(--sidebar-muted);
+}
+
+.sidebar .nav-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text);
+}
+
+.sidebar .nav-btn[aria-current="page"] {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
+  border-color: color-mix(in srgb, var(--sidebar-active-text) 28%, transparent);
+}
+
+.sidebar .sidebar-footer {
+  border-top-color: var(--sidebar-border);
+}
+
+.sidebar .sidebar-footer .btn {
+  background: var(--sidebar-btn-bg);
+  border-color: var(--sidebar-btn-border);
+  color: var(--sidebar-btn-text);
+}
+
+.sidebar .sidebar-footer .btn:hover {
+  background: var(--sidebar-hover);
+}
+
+/* Quick Contest Visual Switcher Strip & Targeting Bar */
+.contest-switcher-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+  scrollbar-width: thin;
+}
+
+.contest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.contest-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--chip-color, var(--brand));
+  box-shadow: var(--shadow-sm);
+}
+
+.contest-chip.is-active {
+  background: color-mix(in srgb, var(--chip-color, var(--brand)) 13%, var(--surface));
+  border-color: var(--chip-color, var(--brand));
+  color: var(--text);
+  box-shadow: 0 4px 14px -8px var(--chip-color, var(--brand));
+}
+
+.contest-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+}
+
+.targeting-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border));
+}
+
+.targeting-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.targeting-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.targeting-toggle button {
+  border: 0;
+  background: transparent;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.targeting-toggle button.is-active {
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+.tag-targeted {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  font-weight: 700;
+}
+
+/* 1. BCB 2026 — Institucional Soberano (Navy & Ouro Bullion) */
+:root[data-contest="bcb"] {
+  --bg: #f1f5fa;
+  --surface: #ffffff;
+  --surface-2: #e7eef6;
+  --border: #ccd9e8;
+  --text: #0b1f33;
+  --muted: #4b627b;
+  --brand: #0b3b60;
+  --brand-contrast: #ffffff;
+  --accent: #c89214;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --card-radius: 12px;
+  --page-bg-pattern: radial-gradient(circle at 12% 0%, rgb(11 59 96 / 0.06), transparent 40%),
+    radial-gradient(circle at 92% 10%, rgb(200 146 20 / 0.06), transparent 36%);
+  --sidebar-bg: linear-gradient(180deg, #07223a 0%, #0b2d4d 100%);
+  --sidebar-text: #f1f6fc;
+  --sidebar-muted: #9eb9d6;
+  --sidebar-border: rgb(247 209 108 / 0.18);
+  --sidebar-hover: rgb(255 255 255 / 0.08);
+  --sidebar-active-bg: linear-gradient(90deg, rgb(247 209 108 / 0.22), rgb(247 209 108 / 0.06));
+  --sidebar-active-text: #f7d16c;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(255 255 255 / 0.16);
+  --sidebar-btn-text: #f1f6fc;
+  --hero-gradient: radial-gradient(ellipse 68% 85% at 86% 18%, rgb(247 209 108 / 0.24), transparent 62%),
+    linear-gradient(135deg, #092c4a 0%, #061829 60%, #0e385c 100%);
+  --hero-border: rgb(247 209 108 / 0.28);
+  --hero-cta-bg: linear-gradient(135deg, #f7d16c, #d4a017);
+  --hero-cta-text: #061829;
+}
+
+:root[data-contest="bcb"][data-theme="dark"] {
+  --bg: #050f1c;
+  --surface: #0b192b;
+  --surface-2: #12263f;
+  --border: #1d3554;
+  --text: #eef4fb;
+  --muted: #90abc9;
+  --brand: #38bdf8;
+  --brand-contrast: #041526;
+  --accent: #f7d16c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="bcb"]:not([data-theme="light"]) {
+    --bg: #050f1c;
+    --surface: #0b192b;
+    --surface-2: #12263f;
+    --border: #1d3554;
+    --text: #eef4fb;
+    --muted: #90abc9;
+    --brand: #38bdf8;
+    --brand-contrast: #041526;
+    --accent: #f7d16c;
+  }
+}
+
+/* 2. IPREV-MA — Cívico Esmeralda Maranhense (Azulejo + Ouro Terracota) */
+:root[data-contest="iprev"] {
+  --bg: #eef7f4;
+  --surface: #fcfffd;
+  --surface-2: #dff0ea;
+  --border: #b8dcd0;
+  --text: #082924;
+  --muted: #3d6b62;
+  --brand: #0f766e;
+  --brand-contrast: #ffffff;
+  --accent: #d97706;
+  --warning: #b45309;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --card-radius: 18px;
+  --page-bg-pattern:
+    radial-gradient(circle at 20px 20px, rgb(15 118 110 / 0.045) 2px, transparent 2.5px),
+    linear-gradient(135deg, rgb(217 119 6 / 0.04) 0%, transparent 45%);
+  --sidebar-bg: linear-gradient(180deg, #063d37 0%, #09524a 100%);
+  --sidebar-text: #ecfdf5;
+  --sidebar-muted: #99d5c8;
+  --sidebar-border: rgb(251 191 36 / 0.22);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: linear-gradient(90deg, rgb(251 191 36 / 0.24), rgb(94 234 212 / 0.1));
+  --sidebar-active-text: #fde68a;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.09);
+  --sidebar-btn-border: rgb(153 246 228 / 0.24);
+  --sidebar-btn-text: #ecfdf5;
+  --hero-gradient: radial-gradient(ellipse 65% 82% at 88% 18%, rgb(251 191 36 / 0.26), transparent 62%),
+    radial-gradient(ellipse 50% 60% at 10% 90%, rgb(45 212 191 / 0.22), transparent 64%),
+    linear-gradient(135deg, #0f766e 0%, #064e3b 58%, #0a5c52 100%);
+  --hero-border: rgb(94 234 212 / 0.28);
+  --hero-shadow: 0 22px 46px -22px rgb(6 78 59 / 0.56);
+  --hero-cta-bg: linear-gradient(135deg, #fde68a, #f59e0b);
+  --hero-cta-text: #063d37;
+}
+
+:root[data-contest="iprev"] body {
+  background-size: 40px 40px, 100% 100%;
+}
+
+:root[data-contest="iprev"][data-theme="dark"] {
+  --bg: #051614;
+  --surface: #0a2521;
+  --surface-2: #11352f;
+  --border: #1d4d44;
+  --text: #e6faf5;
+  --muted: #84b8ad;
+  --brand: #2dd4bf;
+  --brand-contrast: #04201c;
+  --accent: #fbbf24;
+  --warning: #fcd34d;
+  --page-bg-pattern: radial-gradient(circle at 20px 20px, rgb(45 212 191 / 0.05) 1.5px, transparent 2px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="iprev"]:not([data-theme="light"]) {
+    --bg: #051614;
+    --surface: #0a2521;
+    --surface-2: #11352f;
+    --border: #1d4d44;
+    --text: #e6faf5;
+    --muted: #84b8ad;
+    --brand: #2dd4bf;
+    --brand-contrast: #04201c;
+    --accent: #fbbf24;
+    --warning: #fcd34d;
+    --page-bg-pattern: radial-gradient(circle at 20px 20px, rgb(45 212 191 / 0.05) 1.5px, transparent 2px);
+  }
+}
+
+/* 3. IBGE — Cartográfico & Estatístico (Ciano Topográfico + Coral) */
+:root[data-contest="ibge"] {
+  --bg: #edf5fa;
+  --surface: #ffffff;
+  --surface-2: #dfecf5;
+  --border: #bdd4e5;
+  --text: #0a2236;
+  --muted: #45657d;
+  --brand: #0369a1;
+  --brand-contrast: #ffffff;
+  --accent: #ea580c;
+  --warning: #c2410c;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --card-radius: 10px;
+  --page-bg-pattern:
+    radial-gradient(rgb(3 105 161 / 0.09) 1.1px, transparent 1.1px);
+  --sidebar-bg: linear-gradient(180deg, #073352 0%, #0a466e 100%);
+  --sidebar-text: #f0f9ff;
+  --sidebar-muted: #93c5e6;
+  --sidebar-border: rgb(56 189 248 / 0.22);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: linear-gradient(90deg, rgb(249 115 22 / 0.26), rgb(56 189 248 / 0.12));
+  --sidebar-active-text: #fdba74;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(125 211 252 / 0.24);
+  --sidebar-btn-text: #f0f9ff;
+  --hero-gradient:
+    radial-gradient(circle at 86% 24%, rgb(249 115 22 / 0.28), transparent 52%),
+    repeating-linear-gradient(0deg, rgb(125 211 252 / 0.06) 0 1px, transparent 1px 28px),
+    linear-gradient(135deg, #0369a1 0%, #082f49 62%, #075985 100%);
+  --hero-border: rgb(56 189 248 / 0.3);
+  --hero-cta-bg: linear-gradient(135deg, #fb923c, #ea580c);
+  --hero-cta-text: #ffffff;
+}
+
+:root[data-contest="ibge"] body {
+  background-size: 20px 20px;
+}
+
+:root[data-contest="ibge"] .tabular,
+:root[data-contest="ibge"] .countdown-pill {
+  font-family: var(--font-mono);
+}
+
+:root[data-contest="ibge"][data-theme="dark"] {
+  --bg: #05131e;
+  --surface: #0b2030;
+  --surface-2: #122f46;
+  --border: #1e425e;
+  --text: #e6f4fc;
+  --muted: #8ab4cf;
+  --brand: #38bdf8;
+  --brand-contrast: #041826;
+  --accent: #fb923c;
+  --warning: #fdba74;
+  --page-bg-pattern: radial-gradient(rgb(56 189 248 / 0.09) 1px, transparent 1px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="ibge"]:not([data-theme="light"]) {
+    --bg: #05131e;
+    --surface: #0b2030;
+    --surface-2: #122f46;
+    --border: #1e425e;
+    --text: #e6f4fc;
+    --muted: #8ab4cf;
+    --brand: #38bdf8;
+    --brand-contrast: #041826;
+    --accent: #fb923c;
+    --warning: #fdba74;
+    --page-bg-pattern: radial-gradient(rgb(56 189 248 / 0.09) 1px, transparent 1px);
+  }
+}
+
+/* 4. ENEM — Acadêmico Aurora Vibrante (Azul Elétrico + Violeta + Coral Solar) */
+:root[data-contest="enem"] {
+  --bg: #f3f5ff;
+  --surface: #ffffff;
+  --surface-2: #eaeeff;
+  --border: #cfd7fa;
+  --text: #171c3a;
+  --muted: #525b86;
+  --brand: #4338ca;
+  --brand-contrast: #ffffff;
+  --accent: #f59e0b;
+  --warning: #b45309;
+  --radius: 20px;
+  --radius-sm: 14px;
+  --card-radius: 20px;
+  --page-bg-pattern:
+    radial-gradient(ellipse 55% 40% at 15% 0%, rgb(37 99 235 / 0.08), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 92% 5%, rgb(124 58 237 / 0.08), transparent 60%);
+  --sidebar-bg: linear-gradient(180deg, #ffffff 0%, #f5f6ff 100%);
+  --sidebar-text: #171c3a;
+  --sidebar-muted: #525b86;
+  --sidebar-border: #d8defb;
+  --sidebar-hover: #eaeeff;
+  --sidebar-active-bg: linear-gradient(90deg, #2563eb, #7c3aed);
+  --sidebar-active-text: #ffffff;
+  --sidebar-btn-bg: #eef2ff;
+  --sidebar-btn-border: #c7d2fe;
+  --sidebar-btn-text: #312e81;
+  --hero-gradient:
+    radial-gradient(circle at 82% 20%, rgb(251 191 36 / 0.34), transparent 52%),
+    linear-gradient(130deg, #2563eb 0%, #4f46e5 48%, #7c3aed 100%);
+  --hero-border: rgb(255 255 255 / 0.25);
+  --hero-shadow: 0 22px 46px -20px rgb(79 70 229 / 0.56);
+  --hero-cta-bg: linear-gradient(135deg, #fde047, #f59e0b);
+  --hero-cta-text: #1e1b4b;
+}
+
+:root[data-contest="enem"][data-theme="dark"] {
+  --bg: #090c1f;
+  --surface: #121735;
+  --surface-2: #1b224a;
+  --border: #2c3568;
+  --text: #eef0ff;
+  --muted: #9aa5d8;
+  --brand: #818cf8;
+  --brand-contrast: #0d102a;
+  --accent: #fbbf24;
+  --warning: #fcd34d;
+  --sidebar-bg: linear-gradient(180deg, #0d112b 0%, #14193c 100%);
+  --sidebar-text: #eef0ff;
+  --sidebar-muted: #9aa5d8;
+  --sidebar-border: #283161;
+  --sidebar-hover: #1e2654;
+  --sidebar-btn-bg: #1b224a;
+  --sidebar-btn-border: #323c75;
+  --sidebar-btn-text: #eef0ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="enem"]:not([data-theme="light"]) {
+    --bg: #090c1f;
+    --surface: #121735;
+    --surface-2: #1b224a;
+    --border: #2c3568;
+    --text: #eef0ff;
+    --muted: #9aa5d8;
+    --brand: #818cf8;
+    --brand-contrast: #0d102a;
+    --accent: #fbbf24;
+    --warning: #fcd34d;
+    --sidebar-bg: linear-gradient(180deg, #0d112b 0%, #14193c 100%);
+    --sidebar-text: #eef0ff;
+    --sidebar-muted: #9aa5d8;
+    --sidebar-border: #283161;
+    --sidebar-hover: #1e2654;
+    --sidebar-btn-bg: #1b224a;
+    --sidebar-btn-border: #323c75;
+    --sidebar-btn-text: #eef0ff;
+  }
+}
+
+/* 5. ITA — Aeroespacial Blueprint HUD (Índigo Técnico + Ciano Laser + Monospace) */
+:root[data-contest="ita"] {
+  --bg: #ebf0f8;
+  --surface: #f9fbff;
+  --surface-2: #dde6f4;
+  --border: #b6c8e3;
+  --text: #0a1730;
+  --muted: #3f577d;
+  --brand: #1e3a8a;
+  --brand-contrast: #ffffff;
+  --accent: #06b6d4;
+  --warning: #0284c7;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --card-radius: 6px;
+  --page-bg-pattern:
+    linear-gradient(to right, rgb(30 58 138 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(30 58 138 / 0.055) 1px, transparent 1px);
+  --sidebar-bg: #061024;
+  --sidebar-text: #e0f2fe;
+  --sidebar-muted: #7aa2cc;
+  --sidebar-border: rgb(6 182 212 / 0.25);
+  --sidebar-hover: rgb(6 182 212 / 0.12);
+  --sidebar-active-bg: rgb(6 182 212 / 0.2);
+  --sidebar-active-text: #22d3ee;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.05);
+  --sidebar-btn-border: rgb(56 189 248 / 0.28);
+  --sidebar-btn-text: #bae6fd;
+  --hero-gradient:
+    linear-gradient(to right, rgb(6 182 212 / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(6 182 212 / 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 85% 20%, rgb(6 182 212 / 0.26), transparent 55%),
+    linear-gradient(135deg, #061229 0%, #0b2047 60%, #102a5c 100%);
+  --hero-border: rgb(34 211 238 / 0.42);
+  --hero-shadow: 0 20px 44px -20px rgb(6 18 41 / 0.7);
+  --hero-cta-bg: linear-gradient(135deg, #22d3ee, #06b6d4);
+  --hero-cta-text: #041526;
+}
+
+:root[data-contest="ita"] body {
+  background-size: 24px 24px, 24px 24px;
+}
+
+:root[data-contest="ita"] .hero-card {
+  background-size: 22px 22px, 22px 22px, 100% 100%, 100% 100%;
+}
+
+:root[data-contest="ita"] .kpi-value,
+:root[data-contest="ita"] .countdown-pill,
+:root[data-contest="ita"] .hero-tag,
+:root[data-contest="ita"] .nav-badge,
+:root[data-contest="ita"] .tabular {
+  font-family: var(--font-mono);
+  letter-spacing: 0.01em;
+}
+
+:root[data-contest="ita"][data-theme="dark"] {
+  --bg: #040a16;
+  --surface: #0a1428;
+  --surface-2: #10203d;
+  --border: #1d3560;
+  --text: #e2f1ff;
+  --muted: #82a4cf;
+  --brand: #38bdf8;
+  --brand-contrast: #031326;
+  --accent: #22d3ee;
+  --warning: #fbbf24;
+  --page-bg-pattern:
+    linear-gradient(to right, rgb(56 189 248 / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(56 189 248 / 0.055) 1px, transparent 1px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="ita"]:not([data-theme="light"]) {
+    --bg: #040a16;
+    --surface: #0a1428;
+    --surface-2: #10203d;
+    --border: #1d3560;
+    --text: #e2f1ff;
+    --muted: #82a4cf;
+    --brand: #38bdf8;
+    --brand-contrast: #031326;
+    --accent: #22d3ee;
+    --warning: #fbbf24;
+    --page-bg-pattern:
+      linear-gradient(to right, rgb(56 189 248 / 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(56 189 248 / 0.055) 1px, transparent 1px);
+  }
+}
+
+/* 6. OAB — Jurídico Clássico Editorial (Pergaminho + Borgonha + Serif + Latão) */
+:root[data-contest="oab"] {
+  --font-display: 'Merriweather', Georgia, 'Times New Roman', serif;
+  --bg: #f8f3eb;
+  --surface: #fffdf9;
+  --surface-2: #efe7da;
+  --border: #dacbb4;
+  --text: #271319;
+  --muted: #6e4e54;
+  --brand: #881337;
+  --brand-contrast: #fff8ed;
+  --accent: #b45309;
+  --warning: #92400e;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --card-radius: 8px;
+  --page-bg-pattern: radial-gradient(ellipse 60% 45% at 88% 0%, rgb(136 19 55 / 0.05), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 8% 100%, rgb(180 83 9 / 0.05), transparent 55%);
+  --sidebar-bg: linear-gradient(180deg, #3b0a19 0%, #520e23 100%);
+  --sidebar-text: #fdf4e7;
+  --sidebar-muted: #e3b5c0;
+  --sidebar-border: rgb(245 158 11 / 0.25);
+  --sidebar-hover: rgb(255 255 255 / 0.08);
+  --sidebar-active-bg: linear-gradient(90deg, rgb(245 158 11 / 0.26), rgb(245 158 11 / 0.06));
+  --sidebar-active-text: #fde68a;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(253 230 138 / 0.26);
+  --sidebar-btn-text: #fdf4e7;
+  --hero-gradient: radial-gradient(ellipse 68% 85% at 86% 20%, rgb(245 158 11 / 0.22), transparent 62%),
+    linear-gradient(135deg, #6f102c 0%, #3b0817 58%, #581024 100%);
+  --hero-border: rgb(245 158 11 / 0.36);
+  --hero-shadow: 0 20px 44px -22px rgb(76 5 25 / 0.65);
+  --hero-cta-bg: linear-gradient(135deg, #fde68a, #d97706);
+  --hero-cta-text: #3b0817;
+}
+
+:root[data-contest="oab"][data-theme="dark"] {
+  --bg: #14090d;
+  --surface: #211017;
+  --surface-2: #2f1720;
+  --border: #4a2432;
+  --text: #fbf1e6;
+  --muted: #caa3ac;
+  --brand: #fb7185;
+  --brand-contrast: #2a0710;
+  --accent: #f59e0b;
+  --warning: #fcd34d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="oab"]:not([data-theme="light"]) {
+    --bg: #14090d;
+    --surface: #211017;
+    --surface-2: #2f1720;
+    --border: #4a2432;
+    --text: #fbf1e6;
+    --muted: #caa3ac;
+    --brand: #fb7185;
+    --brand-contrast: #2a0710;
+    --accent: #f59e0b;
+    --warning: #fcd34d;
+  }
+}
+
+/* 7. Tribunais (TJ-MA / MP-MA) — Judicial Solene (Violeta & Ouro) */
+:root[data-contest="tribunal"] {
+  --font-display: 'Merriweather', Georgia, serif;
+  --bg: #f4f1fa;
+  --surface: #ffffff;
+  --surface-2: #ebe5f7;
+  --border: #d2c5ed;
+  --text: #1c1233;
+  --muted: #5d4d80;
+  --brand: #6d28d9;
+  --accent: #d97706;
+  --card-radius: 12px;
+  --sidebar-bg: linear-gradient(180deg, #2b1354 0%, #3d1c75 100%);
+  --sidebar-text: #f5f3ff;
+  --sidebar-muted: #c4b5fd;
+  --sidebar-border: rgb(251 191 36 / 0.22);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: rgb(251 191 36 / 0.22);
+  --sidebar-active-text: #fde68a;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(196 181 253 / 0.24);
+  --sidebar-btn-text: #f5f3ff;
+  --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(251 191 36 / 0.24), transparent 62%),
+    linear-gradient(135deg, #5b21b6 0%, #2e1065 62%, #4c1d95 100%);
+}
+
+:root[data-contest="tribunal"][data-theme="dark"] {
+  --bg: #0f091d;
+  --surface: #1a1130;
+  --surface-2: #261945;
+  --border: #3a2666;
+  --text: #f5f3ff;
+  --muted: #b0a0d8;
+  --brand: #a78bfa;
+  --brand-contrast: #1a0d38;
+  --accent: #fbbf24;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="tribunal"]:not([data-theme="light"]) {
+    --bg: #0f091d;
+    --surface: #1a1130;
+    --surface-2: #261945;
+    --border: #3a2666;
+    --text: #f5f3ff;
+    --muted: #b0a0d8;
+    --brand: #a78bfa;
+    --brand-contrast: #1a0d38;
+    --accent: #fbbf24;
+  }
+}
+
+/* 8. Controle Externo (TCE-MA) — Cobalto Fiscal & Esmeralda */
+:root[data-contest="controle"] {
+  --bg: #eff4fb;
+  --brand: #1d4ed8;
+  --accent: #0d9488;
+  --card-radius: 10px;
+  --sidebar-bg: linear-gradient(180deg, #102a63 0%, #173c8a 100%);
+  --sidebar-text: #eff6ff;
+  --sidebar-muted: #93c5fd;
+  --sidebar-border: rgb(45 212 191 / 0.22);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: rgb(45 212 191 / 0.2);
+  --sidebar-active-text: #5eead4;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(147 197 253 / 0.25);
+  --sidebar-btn-text: #eff6ff;
+  --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(45 212 191 / 0.24), transparent 62%),
+    linear-gradient(135deg, #1d4ed8 0%, #0f2559 62%, #1e40af 100%);
+}
+
+:root[data-contest="controle"][data-theme="dark"] {
+  --bg: #071226;
+  --surface: #0f1e3d;
+  --surface-2: #172b54;
+  --border: #254078;
+  --brand: #60a5fa;
+  --accent: #2dd4bf;
+}
+
+/* 9. Trânsito (DETRAN-MA) — Azul Rodoviário & Âmbar Sinalização */
+:root[data-contest="transito"] {
+  --bg: #f0f6fb;
+  --brand: #0284c7;
+  --accent: #f59e0b;
+  --card-radius: 14px;
+  --sidebar-bg: linear-gradient(180deg, #073854 0%, #0c4a6e 100%);
+  --sidebar-text: #f0f9ff;
+  --sidebar-muted: #bae6fd;
+  --sidebar-border: rgb(251 191 36 / 0.24);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: rgb(245 158 11 / 0.24);
+  --sidebar-active-text: #fde68a;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(186 230 253 / 0.24);
+  --sidebar-btn-text: #f0f9ff;
+  --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(251 191 36 / 0.3), transparent 60%),
+    linear-gradient(135deg, #0284c7 0%, #082f49 62%, #0369a1 100%);
+}
+
+/* 10. Bancário (Banco do Brasil) — Azul & Ouro BB */
+:root[data-contest="bancario"] {
+  --bg: #f4f6fb;
+  --brand: #1e3a8a;
+  --accent: #eab308;
+  --warning: #a16207;
+  --card-radius: 14px;
+  --sidebar-bg: linear-gradient(180deg, #172554 0%, #1e3a8a 100%);
+  --sidebar-text: #fefce8;
+  --sidebar-muted: #bfdbfe;
+  --sidebar-border: rgb(250 204 21 / 0.28);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: rgb(250 204 21 / 0.22);
+  --sidebar-active-text: #fde047;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(253 224 71 / 0.26);
+  --sidebar-btn-text: #fefce8;
+  --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(250 204 21 / 0.34), transparent 58%),
+    linear-gradient(135deg, #1e40af 0%, #0f1c45 62%, #1d4ed8 100%);
+}
+
+/* 11. Previdência Federal (INSS) — Verde Institucional & Turquesa */
+:root[data-contest="previdencia"] {
+  --bg: #eef7f3;
+  --brand: #047857;
+  --accent: #0d9488;
+  --card-radius: 16px;
+  --sidebar-bg: linear-gradient(180deg, #064e3b 0%, #047857 100%);
+  --sidebar-text: #ecfdf5;
+  --sidebar-muted: #a7f3d0;
+  --sidebar-border: rgb(45 212 191 / 0.24);
+  --sidebar-hover: rgb(255 255 255 / 0.09);
+  --sidebar-active-bg: rgb(253 224 71 / 0.2);
+  --sidebar-active-text: #fef08a;
+  --sidebar-btn-bg: rgb(255 255 255 / 0.08);
+  --sidebar-btn-border: rgb(167 243 208 / 0.26);
+  --sidebar-btn-text: #ecfdf5;
+  --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(45 212 191 / 0.26), transparent 62%),
+    linear-gradient(135deg, #047857 0%, #022c22 62%, #065f46 100%);
+}

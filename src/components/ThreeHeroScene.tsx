@@ -1,22 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import type { ContestThreeSceneConfig } from '../data/contestThemes';
 
 interface ThreeHeroSceneProps {
-  /** 10 valores entre 0 e 1 representando o domínio real em cada disciplina do edital */
+  /** Valores entre 0 e 1 representando o domínio real em cada disciplina do edital */
   subjectMastery?: number[];
+  /** Configuração visual 3D adaptada ao concurso ativo */
+  themeScene?: ContestThreeSceneConfig;
 }
 
 /**
- * Constelação 3D institucional em Three.js para o Painel Principal:
- * - Cofre geométrico cristalino + gaiola dourada + 2 anéis orbitais luminosos
- * - 10 esferas orbitando com brilho/escala conectados ao domínio real de cada disciplina
+ * Constelação 3D adaptativa em Three.js para o Painel Principal:
+ * - Geometria central, cores, anéis e iluminação mudam conforme o concurso ativo
+ * - Esferas orbitando com brilho/escala conectados ao domínio real de cada disciplina
  * - Filamentos dinâmicos conectando o núcleo às disciplinas + starfield com parallax suave
  */
-export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery = [] }) => {
+export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery = [], themeScene }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const masteryRef = useRef<number[]>(subjectMastery);
   masteryRef.current = subjectMastery;
   const [webglFailed, setWebglFailed] = useState(false);
+
+  const coreColor = themeScene?.coreColor ?? 0x1e6091;
+  const emissiveColor = themeScene?.emissiveColor ?? 0x0b3b60;
+  const accentColor = themeScene?.accentColor ?? 0xf7d16c;
+  const rimColor = themeScene?.rimColor ?? 0x38bdf8;
+  const shape = themeScene?.shape ?? 'icosahedron';
 
   useEffect(() => {
     const container = containerRef.current;
@@ -50,12 +59,12 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
     camera.position.set(0, 0.4, 7.6);
 
     // Lighting
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
-    const keyLight = new THREE.DirectionalLight(0xf7d16c, 1.6);
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.92));
+    const keyLight = new THREE.DirectionalLight(accentColor, 1.65);
     keyLight.position.set(5, 6, 6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(0x38bdf8, 1.9, 22);
+    const rimLight = new THREE.PointLight(rimColor, 1.95, 22);
     rimLight.position.set(-5, -2, 4);
     scene.add(rimLight);
 
@@ -72,9 +81,9 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
     const innerGeo = track(new THREE.OctahedronGeometry(0.68, 0));
     const innerMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0xf7d16c,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.7,
+        color: accentColor,
+        emissive: accentColor,
+        emissiveIntensity: 0.62,
         metalness: 0.65,
         roughness: 0.2,
       })
@@ -82,31 +91,48 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
     const innerCore = new THREE.Mesh(innerGeo, innerMat);
     master.add(innerCore);
 
-    // Translucent crystal vault
-    const coreGeo = track(new THREE.IcosahedronGeometry(1.38, 1));
+    // Translucent crystal vault shaped per contest identity
+    let coreGeo: THREE.BufferGeometry;
+    let wireGeo: THREE.BufferGeometry;
+    if (shape === 'octahedron') {
+      coreGeo = track(new THREE.OctahedronGeometry(1.48, 0));
+      wireGeo = track(new THREE.OctahedronGeometry(1.74, 0));
+    } else if (shape === 'dodecahedron') {
+      coreGeo = track(new THREE.DodecahedronGeometry(1.36, 0));
+      wireGeo = track(new THREE.DodecahedronGeometry(1.62, 0));
+    } else if (shape === 'torusKnot') {
+      coreGeo = track(new THREE.TorusKnotGeometry(0.95, 0.28, 72, 12));
+      wireGeo = track(new THREE.IcosahedronGeometry(1.76, 1));
+    } else if (shape === 'sphereGrid') {
+      coreGeo = track(new THREE.SphereGeometry(1.28, 18, 14));
+      wireGeo = track(new THREE.SphereGeometry(1.56, 16, 12));
+    } else {
+      coreGeo = track(new THREE.IcosahedronGeometry(1.38, 1));
+      wireGeo = track(new THREE.IcosahedronGeometry(1.6, 1));
+    }
+
     const coreMat = track(
       new THREE.MeshPhysicalMaterial({
-        color: 0x1e6091,
-        emissive: 0x0b3b60,
-        emissiveIntensity: 0.45,
+        color: coreColor,
+        emissive: emissiveColor,
+        emissiveIntensity: 0.48,
         metalness: 0.35,
         roughness: 0.22,
         transparent: true,
-        opacity: 0.48,
-        flatShading: true,
+        opacity: 0.5,
+        flatShading: shape !== 'sphereGrid' && shape !== 'torusKnot',
       })
     );
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     master.add(coreMesh);
 
-    // Golden wireframe shell
-    const wireGeo = track(new THREE.IcosahedronGeometry(1.6, 1));
+    // Accent wireframe shell
     const wireMat = track(
       new THREE.MeshBasicMaterial({
-        color: 0xf7d16c,
+        color: accentColor,
         wireframe: true,
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.42,
       })
     );
     const wireMesh = new THREE.Mesh(wireGeo, wireMat);
@@ -116,9 +142,9 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
     const ring1Geo = track(new THREE.TorusGeometry(2.38, 0.022, 12, 96));
     const ring1Mat = track(
       new THREE.MeshBasicMaterial({
-        color: 0xf7d16c,
+        color: accentColor,
         transparent: true,
-        opacity: 0.52,
+        opacity: 0.56,
       })
     );
     const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
@@ -129,9 +155,9 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
     const ring2Geo = track(new THREE.TorusGeometry(2.98, 0.018, 12, 96));
     const ring2Mat = track(
       new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: rimColor,
         transparent: true,
-        opacity: 0.4,
+        opacity: 0.42,
       })
     );
     const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
@@ -185,9 +211,9 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
     filamentGeo.setAttribute('position', new THREE.BufferAttribute(filamentPositions, 3));
     const filamentMat = track(
       new THREE.LineBasicMaterial({
-        color: 0x7dd3fc,
+        color: rimColor,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.24,
       })
     );
     const filaments = new THREE.LineSegments(filamentGeo, filamentMat);
@@ -315,7 +341,7 @@ export const ThreeHeroScene: React.FC<ThreeHeroSceneProps> = ({ subjectMastery =
         container.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [coreColor, emissiveColor, accentColor, rimColor, shape]);
 
   if (webglFailed) return null;
 

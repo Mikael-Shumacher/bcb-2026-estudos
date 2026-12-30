@@ -16,7 +16,14 @@ import {
 } from 'lucide-react';
 import { ContestConfig, Difficulty, ErrorReason, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { getSubjectQuestionCounts, queryQuestionPage, reshuffleQuestionOptions } from '../data/questionEngine';
+import {
+  getSubjectQuestionCounts,
+  isQuestionDirectlyTargeted,
+  queryQuestionPage,
+  reshuffleQuestionOptions,
+} from '../data/questionEngine';
+import { getContestTheme, getShortContestLabel } from '../data/contestThemes';
+import { ContestEmblem } from './ContestEmblem';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
@@ -78,6 +85,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
   const [onlyWithImages, setOnlyWithImages] = useState<boolean>(false);
+  const [onlyTargetedForContest, setOnlyTargetedForContest] = useState<boolean>(false);
+  const contestTheme = useMemo(
+    () => getContestTheme({ id: contestConfig.id, name: contestConfig.name, orgao: contestConfig.orgao, banca: contestConfig.banca }),
+    [contestConfig.id, contestConfig.name, contestConfig.orgao, contestConfig.banca]
+  );
   // Modal de importação / criação / gerador por lei / API Pública / PDF
   const importDialogRef = useRef<HTMLDialogElement>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -135,16 +147,21 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     else if (!importOpen && dlg.open) dlg.close();
   }, [importOpen]);
 
+  useEffect(() => {
+    setCursor(0);
+    setOnlyTargetedForContest(false);
+  }, [contestConfig.id]);
+
   const subjectCounts = useMemo(
-    () => getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects),
-    [state.customQuestions, contestConfig.subjects]
+    () => getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects, contestConfig.id),
+    [state.customQuestions, contestConfig.subjects, contestConfig.id]
   );
 
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Math.random() * 1e9) + 1);
   const [wrongRetrySeeds, setWrongRetrySeeds] = useState<Record<string, number>>({});
   const lastWrongInSessionRef = useRef<string | null>(null);
 
-  // Carrega exatamente a questão atual (pageSize = 1) instantaneamente com ordem aleatória!
+  // Carrega exatamente a questão atual (pageSize = 1) priorizando questões direcionadas ao concurso ativo!
   const queryRes = useMemo(
     () =>
       queryQuestionPage(
@@ -155,6 +172,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           source,
           status,
           banca: bancaFilter,
+          contestId: contestConfig.id,
+          contestName: contestConfig.name,
+          contestBanca: contestConfig.banca,
+          onlyTargetedForContest,
           onlyRealAndLaw,
           onlyWithImages,
           shuffleSeed,
@@ -167,7 +188,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.customQuestions,
         contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, bancaFilter, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   const rawQuestion = queryRes.items[0] ?? null;
@@ -352,6 +373,43 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   return (
     <div className="view-stack">
+      {/* Barra de Direcionamento Específico por Concurso */}
+      <div className="targeting-bar">
+        <div className="targeting-bar-info">
+          <ContestEmblem themeKey={contestTheme.themeKey} size={34} label={contestConfig.name} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem', lineHeight: 1.25 }}>
+              Questões direcionadas para {getShortContestLabel(contestConfig.name)}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+              Banca {contestConfig.banca} • <strong>{queryRes.targetedCount}</strong> questões exclusivas/reais deste edital priorizadas no topo
+            </div>
+          </div>
+        </div>
+        <div className="targeting-toggle" role="group" aria-label="Modo de direcionamento do concurso">
+          <button
+            type="button"
+            className={!onlyTargetedForContest ? 'is-active' : ''}
+            onClick={() => {
+              setOnlyTargetedForContest(false);
+              setCursor(0);
+            }}
+          >
+            Todas Compatíveis
+          </button>
+          <button
+            type="button"
+            className={onlyTargetedForContest ? 'is-active' : ''}
+            onClick={() => {
+              setOnlyTargetedForContest(true);
+              setCursor(0);
+            }}
+          >
+            🎯 Só Direcionadas ({queryRes.targetedCount})
+          </button>
+        </div>
+      </div>
+
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="question-toolbar">
@@ -581,6 +639,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 {cursor + 1} / {queryRes.totalMatched.toLocaleString('pt-BR')}
               </span>
               <span className="tag">{currentQuestion.difficulty.toUpperCase()}</span>
+              {isQuestionDirectlyTargeted(currentQuestion, contestConfig.id) && (
+                <span className="tag tag-targeted">
+                  🎯 Direcionada • {getShortContestLabel(contestConfig.name)}
+                </span>
+              )}
             </div>
 
             <div className="btn-row">

@@ -15,7 +15,14 @@ import {
 } from 'lucide-react';
 import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { buildSimuladoQuestions, getQuestionById, reshuffleQuestionOptions } from '../data/questionEngine';
+import {
+  buildSimuladoQuestions,
+  getQuestionById,
+  isQuestionCompatibleWithContest,
+  isQuestionDirectlyTargeted,
+  reshuffleQuestionOptions,
+} from '../data/questionEngine';
+import { CONTEST_TARGETED_QUESTIONS } from '../data/contestTargetedQuestions';
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 
@@ -121,7 +128,14 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     () => new Set<string>(contestConfig.subjects.map((s) => s.id)),
     [contestConfig.subjects]
   );
-  const contestRealQuestions = REAL_EXAM_QUESTIONS.filter((q) => activeSubjectIds.has(q.subjectId));
+  const contestRealQuestions = useMemo(() => {
+    const combined = [...CONTEST_TARGETED_QUESTIONS, ...REAL_EXAM_QUESTIONS].filter(
+      (q) => activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id)
+    );
+    const direct = combined.filter((q) => isQuestionDirectlyTargeted(q, contestConfig.id));
+    const others = combined.filter((q) => !isQuestionDirectlyTargeted(q, contestConfig.id));
+    return [...direct, ...others];
+  }, [activeSubjectIds, contestConfig.id]);
 
   const wrongQuestionPool = Object.entries(state.answers)
     .filter(([, rec]) => !rec.isCorrect)
@@ -174,7 +188,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       mode,
       state.customQuestions,
       mode === 'materia' ? focusSubject : undefined,
-      contestConfig.subjects
+      contestConfig.subjects,
+      { id: contestConfig.id, name: contestConfig.name, banca: contestConfig.banca }
     );
     const title =
       mode === 'completo_80'

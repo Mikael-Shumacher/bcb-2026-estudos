@@ -26,6 +26,7 @@ export default defineConfig({
             './src/data/importedPdfExams',
             './src/data/realExams',
             './src/data/curatedQuestions',
+            './src/data/contestTargetedQuestions',
             './src/data/extraQuestions',
           ],
           'data-enem-ita-oab': [

@@ -28,6 +28,8 @@ import {
   UserStudyState,
 } from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
+import { getContestTheme, getShortContestLabel } from '../data/contestThemes';
+import { ContestEmblem } from './ContestEmblem';
 import {
   buildGoogleCalendarUrl,
   diffDaysISO,
@@ -189,21 +191,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   const enable3D = state.settings?.enable3DEffects ?? true;
+  const contestTheme = useMemo(() => getContestTheme(activeContest), [activeContest]);
 
   const customDone = activeContest.customTopics.filter((t) => t.done).length;
   const customTotal = activeContest.customTopics.length;
 
   return (
     <div className="view-stack">
-      {/* Cabeçalho compacto Multi-Concurso + Navegação em 3 abas limpas */}
+      {/* Cabeçalho compacto Multi-Concurso + Troca Rápida de Identidade Visual */}
       <div className="card compact-header">
         <div className="header-top-row">
-          <div>
-            <h1 className="page-h1">{activeContest.name}</h1>
-            <p className="page-sub">
-              {activeContest.orgao} • Banca {activeContest.banca} • Prova em{' '}
-              {activeContest.examDate.split('-').reverse().join('/')}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+            <ContestEmblem themeKey={contestTheme.themeKey} size={48} label={activeContest.name} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h1 className="page-h1">{activeContest.name}</h1>
+                <span className="contest-theme-pill">{contestTheme.themeName}</span>
+              </div>
+              <p className="page-sub">
+                {activeContest.orgao} • Banca {activeContest.banca} • Prova em{' '}
+                {activeContest.examDate.split('-').reverse().join('/')}
+              </p>
+            </div>
           </div>
           <div className="btn-row">
             <span className="pill countdown-pill tabular">
@@ -214,6 +223,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
         </div>
+
+        {onSelectContest && state.contests.length > 1 && (
+          <div className="contest-switcher-strip" role="group" aria-label="Trocar concurso e tema visual">
+            {state.contests.map((c) => {
+              const t = getContestTheme(c);
+              const isCurrent = c.id === activeContest.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`contest-chip ${isCurrent ? 'is-active' : ''}`}
+                  style={{ '--chip-color': c.color } as React.CSSProperties}
+                  onClick={() => onSelectContest(c.id)}
+                  aria-pressed={isCurrent}
+                  title={`Ativar ${c.name} — tema ${t.themeName}`}
+                >
+                  <ContestEmblem themeKey={t.themeKey} size={24} />
+                  <span>{getShortContestLabel(c.name)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="tablist-row" role="tablist" aria-label="Visões do painel">
           <button
@@ -253,11 +285,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <section className="card hero-card">
             {enable3D && (
               <Suspense fallback={null}>
-                <ThreeHeroScene subjectMastery={subjectMasteryVec} />
+                <ThreeHeroScene subjectMastery={subjectMasteryVec} themeScene={contestTheme.threeScene} />
               </Suspense>
             )}
             <div className="hero-content">
-              <span className="tag hero-tag">Próximo Passo {enable3D ? '• Constelação 3D' : '• Modo Econômico'}</span>
+              <span className="tag hero-tag">{contestTheme.heroEyebrow}</span>
               <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
               <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem', maxWidth: 560 }}>
                 {analytics.nextRecommendedAction.subtitle}

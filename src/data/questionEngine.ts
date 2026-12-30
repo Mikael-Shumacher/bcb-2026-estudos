@@ -1,5 +1,6 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
+import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -30,10 +31,124 @@ function shuffleCuratedDeterministic(q: Question, idx: number): Question {
 
 const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
 const ALL_CURATED_QUESTIONS = [
+  ...CONTEST_TARGETED_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
 ].map(balanceQuestionOptions);
+
+const MA_SHARED_CONTESTS = new Set([
+  'iprev-ma-2026',
+  'detran-ma-assistente',
+  'tj-ma-tecnico',
+  'mp-ma-tecnico',
+  'tce-ma-tecnico',
+]);
+
+function isBcbExclusiveLegacy(q: Question): boolean {
+  if (q.examInfo?.contestId) return false;
+  if (!q.banca.includes('BCB 2026')) return false;
+  return /\b(DEINF|DEMAP|DEORF|DESIG|DEPES|DECON|DEPLA|OAM|OGU|LC nº? 179)\b/i.test(
+    `${q.statement} ${q.topicTitle}`
+  );
+}
+
+/**
+ * Garante que questões explicitamente vinculadas a um concurso incompatível
+ * (ex.: ITA, OAB, ENEM, IBGE, BCB) não vazem para outro concurso.
+ */
+export function isQuestionCompatibleWithContest(q: Question, contestId?: string): boolean {
+  if (!contestId) return true;
+  if (q.source === 'propria' || q.source === 'importada') return true;
+
+  const owner = q.examInfo?.contestId;
+  if (owner) {
+    if (owner === contestId) return true;
+    // Compartilha apenas disciplinas realmente comuns entre editais afins
+    if (MA_SHARED_CONTESTS.has(owner) && MA_SHARED_CONTESTS.has(contestId)) {
+      if (q.subjectId === 'historia_geo_ma' || (q.subjectId === 'direito' && q.topicId === 'dir-6')) {
+        return true;
+      }
+    }
+    if (
+      q.subjectId === 'previdenciario' &&
+      ((owner === 'iprev-ma-2026' && contestId === 'inss-tecnico') ||
+        (owner === 'inss-tecnico' && contestId === 'iprev-ma-2026'))
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  if (contestId !== 'bcb-2026' && isBcbExclusiveLegacy(q)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Identifica se a questão foi diretamente elaborada/extraída para o concurso ativo.
+ */
+export function isQuestionDirectlyTargeted(q: Question, contestId?: string): boolean {
+  if (!contestId) return false;
+  if (q.examInfo?.contestId === contestId) return true;
+  const bancaLow = q.banca.toLowerCase();
+  if (contestId === 'bcb-2026' && q.source !== 'gerada' && bancaLow.includes('bcb 2026')) return true;
+  if (contestId === 'enem-2026' && (bancaLow.includes('enem') || bancaLow.includes('inep'))) return true;
+  if (contestId === 'ita-2027' && bancaLow.includes('ita')) return true;
+  if (contestId === 'oab-exame-ordem' && bancaLow.includes('oab')) return true;
+  if (contestId === 'ibge-apm-2026' && bancaLow.includes('ibge')) return true;
+  if (contestId === 'iprev-ma-2026' && (bancaLow.includes('iprev') || bancaLow.includes('sead-ma'))) return true;
+  if (contestId === 'detran-ma-assistente' && bancaLow.includes('detran-ma')) return true;
+  if (contestId === 'tj-ma-tecnico' && bancaLow.includes('tj-ma')) return true;
+  if (contestId === 'mp-ma-tecnico' && bancaLow.includes('mp-ma')) return true;
+  if (contestId === 'tce-ma-tecnico' && bancaLow.includes('tce-ma')) return true;
+  if (contestId === 'inss-tecnico' && bancaLow.includes('inss')) return true;
+  if (contestId === 'bb-escriturario' && bancaLow.includes('banco do brasil')) return true;
+  return false;
+}
+
+function matchesContestBanca(q: Question, contestBanca?: string): boolean {
+  if (!contestBanca) return false;
+  const tokens = contestBanca
+    .toLowerCase()
+    .split(/[/(,•]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 3 && !['fundação', 'carlos', 'chagas', 'conhecimento', 'exame', 'unificado', 'mec'].includes(s));
+  const qBanca = q.banca.toLowerCase();
+  return tokens.some((tok) => qBanca.includes(tok));
+}
+
+function contextualizeGeneratedQuestion(
+  q: Question,
+  contestId?: string,
+  contestName?: string,
+  contestBanca?: string
+): Question {
+  if (q.source !== 'gerada' || !contestId || contestId === 'bcb-2026') return q;
+  const shortName = (contestName ?? contestId).split('—')[0].split('(')[0].trim();
+  const shortBanca = (contestBanca ?? 'Banca').split('/')[0].split('(')[0].trim();
+
+  const updatedBanca = q.banca.includes('BCB 2026')
+    ? `Motor ${shortBanca} • ${shortName}`
+    : q.banca;
+
+  const updatedStatement = q.statement
+    .replace(/\bDEINF\s*\([^)]*\)/g, 'unidade de TI do órgão')
+    .replace(/\bDEMAP\s*\([^)]*\)/g, 'unidade de infraestrutura do órgão')
+    .replace(/\bDEORF\s*\([^)]*\)/g, 'unidade administrativa do órgão')
+    .replace(/\bDESIG\s*\([^)]*\)/g, 'unidade de segurança institucional')
+    .replace(/\bDEPES\s*\([^)]*\)/g, 'unidade de gestão de pessoas')
+    .replace(/\bDECON\s*\([^)]*\)/g, 'unidade de contabilidade do órgão')
+    .replace(/\bDEPLA\s*\([^)]*\)/g, 'unidade de planejamento do órgão')
+    .replace(/\bdo Banco Central\b/gi, `de ${shortName}`)
+    .replace(/\bda BCB\b/g, `de ${shortName}`)
+    .replace(/\bno BCB\b/g, `em ${shortName}`)
+    .replace(/\bBCB\b/g, shortName);
+
+  if (updatedBanca === q.banca && updatedStatement === q.statement) return q;
+  return { ...q, banca: updatedBanca, statement: updatedStatement };
+}
 
 /**
  * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + BCB + ENEM + ITA + OAB)
@@ -2023,14 +2138,16 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
 
 export function getTotalBankSize(
   customQuestions: Question[] = [],
-  contestSubjects?: SubjectInfo[]
+  contestSubjects?: SubjectInfo[],
+  contestId?: string
 ): number {
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSet = new Set(activeSubjects.map((s) => s.id));
-  const curatedCount = ALL_CURATED_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
-  const realCount = REAL_EXAM_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
-  const vadeCount = VADE_LAW_QUESTIONS.filter((q) => activeSet.has(q.subjectId)).length;
-  const customCount = customQuestions.filter((q) => activeSet.has(q.subjectId)).length;
+  const ok = (q: Question) => activeSet.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestId);
+  const curatedCount = ALL_CURATED_QUESTIONS.filter(ok).length;
+  const realCount = REAL_EXAM_QUESTIONS.filter(ok).length;
+  const vadeCount = VADE_LAW_QUESTIONS.filter(ok).length;
+  const customCount = customQuestions.filter(ok).length;
   return curatedCount + realCount + vadeCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
 }
 
@@ -2041,6 +2158,10 @@ export interface QuestionFilter {
   source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real';
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
   banca?: string;
+  contestId?: string;
+  contestName?: string;
+  contestBanca?: string;
+  onlyTargetedForContest?: boolean;
   onlyRealAndLaw?: boolean;
   onlyWithImages?: boolean;
   shuffleSeed?: number;
@@ -2081,18 +2202,25 @@ export function queryQuestionPage(
   favorites: string[],
   customQuestions: Question[],
   contestSubjects?: SubjectInfo[]
-): { items: Question[]; totalMatched: number; totalInBank: number } {
+): { items: Question[]; totalMatched: number; totalInBank: number; targetedCount: number } {
   const favSet = new Set(favorites);
   const searchLower = filter.search.trim().toLowerCase();
   const bancaLower = (filter.banca ?? 'all').trim().toLowerCase();
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
   const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
+  const ctx = (q: Question) =>
+    contextualizeGeneratedQuestion(q, filter.contestId, filter.contestName, filter.contestBanca);
 
   const matches = (q: Question): boolean => {
     if (filter.subjectId === 'all' && contestSubjects && contestSubjects.length > 0 && !activeSubjectSet.has(q.subjectId)) {
       return false;
     }
     if (filter.subjectId !== 'all' && q.subjectId !== filter.subjectId) return false;
+    if (!isQuestionCompatibleWithContest(q, filter.contestId)) return false;
+    if (filter.onlyTargetedForContest && filter.contestId) {
+      const isUser = q.source === 'propria' || q.source === 'importada';
+      if (!isUser && !isQuestionDirectlyTargeted(q, filter.contestId)) return false;
+    }
     if (filter.topicId !== 'all' && q.topicId !== filter.topicId) return false;
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
     if (filter.source !== 'all' && q.source !== filter.source) return false;
@@ -2116,9 +2244,21 @@ export function queryQuestionPage(
     return true;
   };
 
+  // Quantidade total de questões diretamente direcionadas ao concurso ativo (na disciplina atual ou em todas)
+  const inScopeSubject = (q: Question) =>
+    filter.subjectId === 'all' ? activeSubjectSet.has(q.subjectId) : q.subjectId === filter.subjectId;
+  const targetedCount = filter.contestId
+    ? [...REAL_EXAM_QUESTIONS, ...ALL_CURATED_QUESTIONS].filter(
+        (q) => inScopeSubject(q) && isQuestionDirectlyTargeted(q, filter.contestId)
+      ).length
+    : 0;
+
+  const totalInBank = getTotalBankSize(customQuestions, activeSubjects, filter.contestId);
+
   // Fast path: when browsing without narrow status/search/topic/difficulty/banca/image filters
   const isUnfilteredGenerated =
     !filter.onlyRealAndLaw &&
+    !filter.onlyTargetedForContest &&
     !filter.onlyWithImages &&
     filter.topicId === 'all' &&
     filter.difficulty === 'all' &&
@@ -2139,9 +2279,36 @@ export function queryQuestionPage(
   const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
     ? customQuestions.filter(matches)
     : [];
+
   const rawStatic = [...customMatches, ...realMatches, ...vadeMatches, ...curatedMatches];
   const seed = filter.shuffleSeed ?? 0;
-  const staticItems = seed && !searchLower ? shuffleWithSeed(rawStatic, seed) : rawStatic;
+
+  // Priorização inteligente: 1º direcionadas ao concurso, 2º mesma banca, 3º demais compatíveis
+  const orderByContestRelevance = (list: Question[]): Question[] => {
+    if (!filter.contestId) return seed && !searchLower ? shuffleWithSeed(list, seed) : list;
+    const direct: Question[] = [];
+    const sameBanca: Question[] = [];
+    const others: Question[] = [];
+    for (const q of list) {
+      if (isQuestionDirectlyTargeted(q, filter.contestId) || q.source === 'propria' || q.source === 'importada') {
+        direct.push(q);
+      } else if (matchesContestBanca(q, filter.contestBanca)) {
+        sameBanca.push(q);
+      } else {
+        others.push(q);
+      }
+    }
+    if (seed && !searchLower) {
+      return [
+        ...shuffleWithSeed(direct, seed),
+        ...shuffleWithSeed(sameBanca, seed + 17),
+        ...shuffleWithSeed(others, seed + 31),
+      ];
+    }
+    return [...direct, ...sameBanca, ...others];
+  };
+
+  const staticItems = orderByContestRelevance(rawStatic);
 
   const subjectsToScan: SubjectId[] =
     filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
@@ -2170,13 +2337,13 @@ export function queryQuestionPage(
         if (filter.subjectId === 'all') {
           const sIdx = genOffset % subjectsToScan.length;
           const localIdx = Math.floor(genOffset / subjectsToScan.length);
-          items.push(generateQuestionAt(subjectsToScan[sIdx], localIdx));
+          items.push(ctx(generateQuestionAt(subjectsToScan[sIdx], localIdx)));
         } else {
-          items.push(generateQuestionAt(subjectsToScan[0], genOffset));
+          items.push(ctx(generateQuestionAt(subjectsToScan[0], genOffset)));
         }
       }
     }
-    return { items, totalMatched, totalInBank: getTotalBankSize(customQuestions, activeSubjects) };
+    return { items, totalMatched, totalInBank, targetedCount };
   }
 
   // Status = favorites / wrong / correct: we only need to check IDs in answeredMap or favorites!
@@ -2195,16 +2362,17 @@ export function queryQuestionPage(
         const key = q.statement.replace(/^\([^)]+\)\s*/, '').slice(0, 220);
         if (!seenStems.has(key)) {
           seenStems.add(key);
-          allFound.push(q);
+          allFound.push(ctx(q));
         }
       }
     }
-    const orderedFound = seed && !searchLower ? shuffleWithSeed(allFound, seed) : allFound;
+    const orderedFound = orderByContestRelevance(allFound);
     const start = filter.page * filter.pageSize;
     return {
       items: orderedFound.slice(start, start + filter.pageSize),
       totalMatched: orderedFound.length,
-      totalInBank: getTotalBankSize(customQuestions, activeSubjects),
+      totalInBank,
+      targetedCount,
     };
   }
 
@@ -2220,22 +2388,23 @@ export function queryQuestionPage(
   };
   staticItems.forEach(pushUnique);
 
-  if (!filter.onlyRealAndLaw && (filter.source === 'all' || filter.source === 'gerada')) {
+  if (!filter.onlyRealAndLaw && !filter.onlyTargetedForContest && (filter.source === 'all' || filter.source === 'gerada')) {
     const maxScanPerSubj = searchLower || bancaLower !== 'all' ? 200 : 120;
     for (let localIdx = 0; localIdx < maxScanPerSubj; localIdx++) {
       for (const sId of subjectsToScan) {
-        const q = generateQuestionAt(sId, localIdx);
+        const q = ctx(generateQuestionAt(sId, localIdx));
         if (matches(q)) pushUnique(q);
       }
     }
   }
 
-  const orderedCollected = seed && !searchLower ? shuffleWithSeed(collected, seed) : collected;
+  const orderedCollected = orderByContestRelevance(collected);
   const start = filter.page * filter.pageSize;
   return {
     items: orderedCollected.slice(start, start + filter.pageSize),
     totalMatched: orderedCollected.length,
-    totalInBank: getTotalBankSize(customQuestions, activeSubjects),
+    totalInBank,
+    targetedCount,
   };
 }
 
@@ -2243,7 +2412,8 @@ export function buildSimuladoQuestions(
   mode: 'completo_80' | 'meio_40' | 'rapido_20' | 'materia',
   customQuestions: Question[],
   focusSubject?: SubjectId,
-  contestSubjects?: SubjectInfo[]
+  contestSubjects?: SubjectInfo[],
+  contestMeta?: { id: string; name: string; banca: string }
 ): Question[] {
   const seed = Date.now() % 100000;
   const rng = mulberry32(seed);
@@ -2251,6 +2421,8 @@ export function buildSimuladoQuestions(
   const usedIds = new Set<string>();
   const usedStems = new Set<string>();
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
+  const ctx = (q: Question) =>
+    contextualizeGeneratedQuestion(q, contestMeta?.id, contestMeta?.name, contestMeta?.banca);
 
   const tryAdd = (q: Question): boolean => {
     const stemKey = q.statement.slice(0, 110);
@@ -2261,18 +2433,28 @@ export function buildSimuladoQuestions(
     return true;
   };
 
+  const prioritizeForContest = (list: Question[]): Question[] => {
+    const compat = list.filter((q) => isQuestionCompatibleWithContest(q, contestMeta?.id));
+    if (!contestMeta?.id) return compat;
+    const direct = compat.filter((q) => isQuestionDirectlyTargeted(q, contestMeta.id));
+    const rest = compat.filter((q) => !isQuestionDirectlyTargeted(q, contestMeta.id));
+    return [...direct, ...rest];
+  };
+
   if (mode === 'materia' && focusSubject) {
-    const real = REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === focusSubject);
-    const vade = VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject);
-    const curated = ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject);
     const custom = customQuestions.filter((q) => q.subjectId === focusSubject);
-    [...custom.slice(0, 3), ...real, ...vade, ...curated.slice(0, 5)].forEach((q) => {
+    const pool = prioritizeForContest([
+      ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === focusSubject),
+      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject),
+      ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject),
+    ]);
+    [...custom.slice(0, 3), ...pool.slice(0, 12)].forEach((q) => {
       if (result.length < 20) tryAdd(q);
     });
     let attempts = 0;
     while (result.length < 20 && attempts < 500) {
       attempts++;
-      const q = generateQuestionAt(focusSubject, intRange(rng, 0, GENERATED_PER_SUBJECT - 1));
+      const q = ctx(generateQuestionAt(focusSubject, intRange(rng, 0, GENERATED_PER_SUBJECT - 1)));
       tryAdd(q);
     }
     return result;
@@ -2281,22 +2463,24 @@ export function buildSimuladoQuestions(
   const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
   for (const subj of activeSubjects) {
     const count = Math.max(1, Math.round(subj.examQuestions / divisor));
-    const pool = [
+    const pool = prioritizeForContest([
+      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
       ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
       ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id),
-      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
-    ];
+    ]);
     let added = 0;
 
+    // Prioritize targeted contest questions (up to 60% of the subject slot, max 6)
+    const directCap = Math.min(Math.max(4, Math.ceil(count * 0.6)), 6, count);
     for (const cq of pool) {
-      if (added >= Math.min(4, count)) break;
+      if (added >= directCap) break;
       if (tryAdd(cq)) added++;
     }
 
     let attempts = 0;
     while (added < count && attempts < 400) {
       attempts++;
-      const q = generateQuestionAt(subj.id, intRange(rng, 0, GENERATED_PER_SUBJECT - 1));
+      const q = ctx(generateQuestionAt(subj.id, intRange(rng, 0, GENERATED_PER_SUBJECT - 1)));
       if (tryAdd(q)) added++;
     }
   }
@@ -2305,14 +2489,16 @@ export function buildSimuladoQuestions(
 
 export function getSubjectQuestionCounts(
   customQuestions: Question[],
-  contestSubjects?: SubjectInfo[]
+  contestSubjects?: SubjectInfo[],
+  contestId?: string
 ): Record<SubjectId, number> {
   const counts = {} as Record<SubjectId, number>;
   const targetSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   for (const s of targetSubjects) {
     counts[s.id] =
       GENERATED_PER_SUBJECT +
-      ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === s.id).length +
+      ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === s.id && isQuestionCompatibleWithContest(q, contestId)).length +
+      REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === s.id && isQuestionCompatibleWithContest(q, contestId)).length +
       customQuestions.filter((q) => q.subjectId === s.id).length;
   }
   return counts;

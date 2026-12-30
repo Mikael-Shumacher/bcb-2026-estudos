@@ -63,6 +63,8 @@ import { STUDY_ARTICLES } from './data/studyLibrary';
 import { SUBJECT_MAP } from './data/syllabus';
 import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
 import { getContestConfig } from './data/contestEngine';
+import { getContestTheme } from './data/contestThemes';
+import { ContestEmblem } from './components/ContestEmblem';
 import { DashboardView } from './components/DashboardView';
 const QuestionsView = lazy(() => import('./components/QuestionsView').then((m) => ({ default: m.QuestionsView })));
 const SimuladosView = lazy(() => import('./components/SimuladosView').then((m) => ({ default: m.SimuladosView })));
@@ -1400,23 +1402,35 @@ export const App: React.FC = () => {
   const activeContest =
     contests.find((c) => c.id === state.activeContestId) ?? contests[0] ?? BUILTIN_IPREV_MA_CONTEST;
   const contestConfig = getContestConfig(activeContest);
-  const bankTotal = getTotalBankSize(state.customQuestions, contestConfig.subjects);
+  const contestTheme = getContestTheme(activeContest);
+  const bankTotal = getTotalBankSize(state.customQuestions, contestConfig.subjects, activeContest.id);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-contest', contestTheme.themeKey);
+    document.title = `${activeContest.name} • Estudos Pro`;
+    const lightMeta = document.querySelector('meta[name="theme-color"][media*="light"]');
+    const darkMeta = document.querySelector('meta[name="theme-color"][media*="dark"]');
+    if (lightMeta) lightMeta.setAttribute('content', contestTheme.lightThemeColor);
+    if (darkMeta) darkMeta.setAttribute('content', contestTheme.darkThemeColor);
+  }, [contestTheme.themeKey, contestTheme.lightThemeColor, contestTheme.darkThemeColor, activeContest.name]);
 
   return (
     <div
       className="app-shell"
+      data-contest={contestTheme.themeKey}
       style={{ '--contest-color': activeContest.color } as React.CSSProperties}
     >
       {/* Desktop & Tablet Sidebar */}
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="brand-box">
-          <img src="./icon.svg" alt={activeContest.name} className="brand-logo" />
+          <ContestEmblem themeKey={contestTheme.themeKey} size={40} className="brand-logo" label={activeContest.name} />
           <div className="brand-copy">
             <div className="brand-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               <span className="contest-dot" aria-hidden="true" />
               {activeContest.name}
             </div>
-            <div className="brand-sub">Banca {activeContest.banca} • Multi-Concursos</div>
+            <div className="brand-sub">{contestTheme.badgeLabel}</div>
           </div>
         </div>
 
@@ -1492,7 +1506,7 @@ export const App: React.FC = () => {
       <div className="main-area">
         <header className="topbar">
           <div className="topbar-left">
-            <img src="./icon.svg" alt="" className="mobile-brand-icon" />
+            <ContestEmblem themeKey={contestTheme.themeKey} size={30} className="mobile-brand-icon" label={activeContest.name} />
             <strong className="topbar-title">
               {MAIN_PILLARS.find((n) => n.id === section)?.shortLabel}
             </strong>
@@ -1797,7 +1811,7 @@ export const App: React.FC = () => {
       >
         <div className="dialog-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img src="./icon.svg" alt="" style={{ width: 30, height: 30, borderRadius: 8 }} />
+            <ContestEmblem themeKey={contestTheme.themeKey} size={32} label={activeContest.name} />
             <h1 id="drawer-title">{activeContest.name.split('—')[0].trim()} Estudos</h1>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => setDrawerOpen(false)} aria-label="Fechar menu">

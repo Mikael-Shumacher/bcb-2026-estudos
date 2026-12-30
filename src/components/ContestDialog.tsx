@@ -13,6 +13,8 @@ import {
 import { ContestProfile } from '../types';
 import { ContestTemplate, FUTURE_CONTEST_TEMPLATES } from '../data/contestTemplates';
 import { BUILTIN_CONTEST_CONFIGS, inferSubjectFromLabel } from '../data/contestEngine';
+import { getContestTheme } from '../data/contestThemes';
+import { ContestEmblem } from './ContestEmblem';
 import { SUBJECT_MAP } from '../data/syllabus';
 
 interface ContestDialogProps {
@@ -210,22 +212,21 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                   }}
                 >
                   <div className="header-top-row">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          width: 11,
-                          height: 11,
-                          borderRadius: 999,
-                          background: c.color,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <strong>{c.name}</strong>
-                      {isActive && (
-                        <span className="tag" style={{ color: 'var(--success)' }}>
-                          Ativo ✓
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <ContestEmblem themeKey={getContestTheme(c).themeKey} size={32} label={c.name} />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <strong>{c.name}</strong>
+                          {isActive && (
+                            <span className="tag" style={{ color: 'var(--success)' }}>
+                              Ativo ✓
+                            </span>
+                          )}
+                        </div>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>
+                          Visual: <strong>{getContestTheme(c).themeName}</strong>
                         </span>
-                      )}
+                      </div>
                     </div>
                     <div className="btn-row">
                       {!isActive && (
@@ -316,13 +317,18 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
             {FUTURE_CONTEST_TEMPLATES.map((tpl) => {
               const targetId = tpl.idOverride ?? `contest-${tpl.templateId}`;
               const alreadyAdded = contests.some((c) => c.id === targetId);
+              const tplTheme = getContestTheme({ id: targetId, name: tpl.name, orgao: tpl.orgao, banca: tpl.banca });
               return (
                 <div key={tpl.templateId} className="subject-row-card">
                   <div className="header-top-row">
-                    <strong style={{ fontSize: '0.92rem' }}>{tpl.name}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                      <ContestEmblem themeKey={tplTheme.themeKey} size={30} label={tpl.name} />
+                      <strong style={{ fontSize: '0.92rem' }}>{tpl.name}</strong>
+                    </div>
                     <span className="tag">{tpl.banca}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="contest-theme-pill">{tplTheme.themeName}</span>
                     <span className="tag" style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)' }}>
                       {tpl.estado}
                     </span>
