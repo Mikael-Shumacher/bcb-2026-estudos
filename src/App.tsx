@@ -1403,13 +1403,17 @@ export const App: React.FC = () => {
   const bankTotal = getTotalBankSize(state.customQuestions, contestConfig.subjects);
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      style={{ '--contest-color': activeContest.color } as React.CSSProperties}
+    >
       {/* Desktop & Tablet Sidebar */}
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="brand-box">
           <img src="./icon.svg" alt={activeContest.name} className="brand-logo" />
           <div className="brand-copy">
             <div className="brand-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span className="contest-dot" aria-hidden="true" />
               {activeContest.name}
             </div>
             <div className="brand-sub">Banca {activeContest.banca} • Multi-Concursos</div>
@@ -1529,13 +1533,14 @@ export const App: React.FC = () => {
 
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm search-trigger-btn"
               onClick={() => setPaletteOpen(true)}
               title="Busca rápida e comandos (Ctrl+K)"
               aria-label="Buscar (Ctrl+K)"
             >
               <Search size={14} />
               <span className="hide-xs">Buscar</span>
+              <kbd className="kbd-hint hide-xs">Ctrl K</kbd>
             </button>
 
             <button

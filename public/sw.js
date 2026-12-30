@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bcb-2026-pwa-v21';
+const CACHE_NAME = 'bcb-2026-pwa-v22';
 const CORE_ASSETS = [
   './',
   './index.html',

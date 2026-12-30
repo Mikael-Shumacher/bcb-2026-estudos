@@ -1769,3 +1769,443 @@ dialog.cmd-palette-dialog:modal {
     gap: 4px;
   }
 }
+
+/* ==========================================================================
+   DESIGN SYSTEM v2 — Editorial EdTech Polish & Dynamic Contest Theming
+   ========================================================================== */
+
+:root {
+  --contest-color: var(--brand);
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --bg: #f3f6fb;
+  --bg-soft: #eef3f9;
+  --surface: #ffffff;
+  --surface-2: #edf2f8;
+  --border: #d8e2ee;
+  --glass-bg: rgb(255 255 255 / 0.82);
+  --shadow-sm: 0 1px 2px rgb(13 31 51 / 0.04), 0 4px 12px -6px rgb(13 31 51 / 0.08);
+  --shadow-md: 0 2px 6px rgb(13 31 51 / 0.05), 0 12px 28px -14px rgb(13 31 51 / 0.14);
+  --shadow-lg: 0 24px 64px -18px rgb(5 15 28 / 0.28);
+  --shadow: var(--shadow-sm);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07101c;
+    --bg-soft: #0c192a;
+    --surface: #0d1b2d;
+    --surface-2: #14263f;
+    --border: #203755;
+    --glass-bg: rgb(11 23 39 / 0.82);
+    --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 20px -12px rgb(0 0 0 / 0.55);
+    --shadow-md: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 34px -16px rgb(0 0 0 / 0.65);
+    --shadow-lg: 0 26px 70px -18px rgb(0 0 0 / 0.72);
+    --shadow: var(--shadow-sm);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #07101c;
+  --bg-soft: #0c192a;
+  --surface: #0d1b2d;
+  --surface-2: #14263f;
+  --border: #203755;
+  --glass-bg: rgb(11 23 39 / 0.82);
+  --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 20px -12px rgb(0 0 0 / 0.55);
+  --shadow-md: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 34px -16px rgb(0 0 0 / 0.65);
+  --shadow-lg: 0 26px 70px -18px rgb(0 0 0 / 0.72);
+  --shadow: var(--shadow-sm);
+}
+
+/* Subtle atmospheric canvas backdrop (zero reading noise) */
+body {
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -12%, color-mix(in srgb, var(--contest-color) 10%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 95% 0%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%);
+  background-attachment: fixed;
+}
+
+/* Clean custom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 32%, transparent) transparent;
+}
+
+/* Display typography */
+.page-h1,
+.hero-title,
+.section-h2,
+.stat-value,
+.brand-title,
+.dialog-head h1,
+.pomo-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.024em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Keycaps & inline code */
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.kbd-hint {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+.search-trigger-btn {
+  padding-inline: 10px;
+}
+
+/* Missing button variants used across components */
+.btn-outline {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--brand) 42%, var(--border));
+  color: var(--brand);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+  border-color: var(--brand);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.btn {
+  transition: transform 0.1s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.btn-primary {
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--brand) 80%, transparent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--brand) 90%, transparent);
+}
+
+/* Sidebar refinement + contest identity */
+.sidebar {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.brand-box {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--contest-color) 9%, var(--surface)) 0%,
+    var(--surface-2) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--contest-color) 22%, var(--border));
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand-logo {
+  box-shadow: 0 6px 16px -8px rgb(5 25 48 / 0.45);
+}
+
+.contest-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--contest-color);
+  margin-right: 6px;
+  vertical-align: 1px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--contest-color) 22%, transparent);
+}
+
+.nav-btn {
+  position: relative;
+  border-radius: 11px;
+}
+
+.nav-btn[aria-current="page"] {
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  color: var(--brand);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--brand) 12%, transparent) inset;
+}
+
+.nav-btn[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 9px;
+  bottom: 9px;
+  width: 3.5px;
+  border-radius: 999px;
+  background: var(--contest-color);
+}
+
+/* Frosted glass topbar */
+.topbar {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+}
+
+/* Segmented Pill Tabs */
+.tablist-row {
+  background: var(--surface-2);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  gap: 4px;
+}
+
+.tab-item {
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 7px 14px;
+  color: var(--muted);
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tab-item:hover:not([aria-selected="true"]) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.tab-item[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: 0 1px 3px rgb(10 25 45 / 0.1), 0 4px 10px -6px rgb(10 25 45 / 0.12);
+}
+
+.tab-item[aria-selected="true"]::after {
+  content: none;
+}
+
+/* Cards & interactive hover depth */
+.card {
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.compact-header {
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.compact-subnav {
+  padding: 8px;
+}
+
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.kpi-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--contest-color), color-mix(in srgb, var(--brand) 60%, var(--accent)));
+  opacity: 0.72;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+
+.subject-row-card {
+  background: var(--surface);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.subject-row-card:hover {
+  border-color: color-mix(in srgb, var(--brand) 34%, var(--border));
+  box-shadow: var(--shadow-sm);
+}
+
+/* Hero Card with contest-reactive mesh gradient */
+.hero-card {
+  background:
+    radial-gradient(ellipse 65% 85% at 88% 18%, color-mix(in srgb, var(--contest-color) 46%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 60% at 15% 95%, color-mix(in srgb, #f7d16c 18%, transparent), transparent 68%),
+    linear-gradient(135deg, #0a2d4c 0%, #071b2f 58%, #0d324d 100%);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 20px 44px -22px rgb(6 22 42 / 0.58);
+}
+
+.hero-card .hero-cta {
+  box-shadow: 0 8px 22px -10px rgb(247 209 108 / 0.7);
+}
+
+.hero-card .hero-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px -10px rgb(247 209 108 / 0.85);
+}
+
+.hero-card .hero-ghost:hover {
+  transform: translateY(-1px);
+}
+
+/* Progress bars with subtle sheen */
+.progress-track {
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.progress-fill {
+  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.14), transparent);
+}
+
+/* Question options & letter badges */
+.option-btn {
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.option-btn:hover:not(:disabled) {
+  transform: translateX(2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.option-letter {
+  transition: background 0.15s ease, color 0.15s ease;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.option-btn.selected .option-letter {
+  background: var(--brand);
+  color: var(--brand-contrast);
+  border-color: var(--brand);
+}
+
+.option-btn.correct .option-letter {
+  background: var(--success);
+  color: #ffffff;
+  border-color: var(--success);
+}
+
+.option-btn.wrong .option-letter {
+  background: var(--danger);
+  color: #ffffff;
+  border-color: var(--danger);
+}
+
+/* Elevated Flashcards */
+.flashcard-box {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  box-shadow: var(--shadow-md);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.flashcard-box:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+}
+
+.flashcard-box.is-flipped {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--brand) 9%, var(--surface)) 0%,
+    var(--surface) 100%
+  );
+  box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--brand) 42%, transparent);
+}
+
+/* Interactive chart bars & heatmap cells */
+.chart-bar:hover {
+  filter: brightness(1.12);
+  transform: scaleY(1.03);
+  transform-origin: bottom;
+}
+
+.heatmap-cell {
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.22);
+  filter: brightness(1.1);
+}
+
+/* Dialog entrance animation */
+@keyframes dialogEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+dialog:modal[open] {
+  box-shadow: var(--shadow-lg);
+  animation: dialogEnter 0.16s ease-out;
+}
+
+dialog.nav-drawer:modal[open] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog:modal[open],
+  .pomo-topbar-pill.is-running .pomo-dot {
+    animation: none;
+  }
+  .btn,
+  .card,
+  .kpi-card,
+  .option-btn,
+  .flashcard-box,
+  .heatmap-cell,
+  .chart-bar {
+    transition: none;
+  }
+}
+
+/* Native-feeling Mobile Bottom Nav active pill */
+@media (max-width: 768px) {
+  .mobile-nav {
+    box-shadow: 0 -10px 28px -16px rgb(5 15 28 / 0.28);
+  }
+
+  .mobile-nav-btn {
+    position: relative;
+    border-radius: 12px;
+    margin: 0 2px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .mobile-nav-btn[aria-current="page"] {
+    background: color-mix(in srgb, var(--brand) 12%, transparent);
+    color: var(--brand);
+  }
+}
