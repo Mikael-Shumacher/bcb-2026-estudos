@@ -52,8 +52,10 @@ export const VideosView: React.FC<VideosViewProps> = ({
   const allVideos = useMemo(() => {
     const contestVideos = FOCUSED_VIDEO_LESSONS.filter((video) => video.contestId === activeContestId);
     const customForContest = state.customVideos.filter((video) => !video.contestId || video.contestId === activeContestId);
-    const merged = [...customForContest, ...contestVideos, ...INITIAL_VIDEOS];
-    if (showAllVideos) return merged;
+    const scoped = [...customForContest, ...contestVideos];
+    const hasContestTrack = contestVideos.length > 0 || customForContest.some((video) => video.contestId === activeContestId);
+    const merged = showAllVideos || !hasContestTrack ? [...scoped, ...INITIAL_VIDEOS] : scoped;
+    if (showAllVideos || hasContestTrack) return merged;
     return merged.filter(
       (v) =>
         activeSubjectIds.has(v.subjectId) ||
@@ -167,16 +169,19 @@ export const VideosView: React.FC<VideosViewProps> = ({
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="header-top-row">
           <div>
-            <h1 className="page-h1" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Video size={20} color="var(--brand)" /> Videoteca Completa ({allVideos.length} Aulas) &amp; Modo Sem Fone
+            <h1 className="page-h1 video-page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Video size={20} color="var(--brand)" /> Videoaulas de {contestConfig.name.split('—')[0].split('â€”')[0].trim()}
             </h1>
             <p className="page-sub">
-              <strong>{state.watchedVideos.length}/{allVideos.length} assistidas ({watchedPct}%)</strong> •{' '}
-              <strong>{state.favoriteVideos.length} favoritas</strong> • Adicione playlists de futuros concursos!
+              <strong>{allVideos.length} aulas</strong> · {allVideos.filter((video) => state.watchedVideos.includes(video.id)).length} vistas ·{' '}
+              {allVideos.filter((video) => state.favoriteVideos.includes(video.id)).length} favoritas
+            </p>
+            <p className="video-scope-note">
+              {showAllVideos ? 'Acervo geral incluído; aulas de outros concursos permanecem separadas.' : 'Trilha prioriza aulas cadastradas para este concurso.'}
             </p>
           </div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddForm((s) => !s)}>
-            <Plus size={15} /> {showAddForm ? 'Fechar' : 'Adicionar Aulas (1 ou Lote)'}
+          <button type="button" className="btn btn-primary btn-sm video-add-button" onClick={() => setShowAddForm((s) => !s)}>
+            <Plus size={15} /> {showAddForm ? 'Fechar' : 'Adicionar aula'}
           </button>
         </div>
 
@@ -229,7 +234,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
 
       {/* Player + Modo Sem Som + Playlist Filtrável */}
       <div className="video-layout">
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <div className="card video-player-card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
           <div className="header-top-row">
             <div className="tablist-row" role="tablist" aria-label="Modo de estudo da aula" style={{ borderBottom: 0 }}>
               <button
@@ -437,7 +442,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
         </div>
 
         {/* Playlist Filtrável por Trilha */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+        <div className="card video-playlist-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
           <div className="header-top-row">
             <strong style={{ fontSize: '0.9rem' }}>Trilha de Aulas ({filtered.length})</strong>
             <span className="tag tabular">
@@ -466,9 +471,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
               type="button"
               className={`btn btn-sm ${showAllVideos ? 'btn-primary' : ''}`}
               onClick={() => setShowAllVideos((v) => !v)}
-              title="Mostrar também videoaulas de outros concursos"
+              title="Incluir aulas gerais relacionadas às disciplinas deste concurso"
             >
-              {showAllVideos ? 'Mostrando: Todos Editais' : `Só ${contestConfig.name.split('—')[0].trim()}`}
+              {showAllVideos ? 'Acervo geral: ligado' : 'Incluir aulas gerais'}
             </button>
             <div style={{ position: 'relative' }}>
               <Search
@@ -511,7 +516,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
             </label>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 540, overflowY: 'auto', paddingRight: 4 }}>
+          <div className="video-playlist-items" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 540, overflowY: 'auto', paddingRight: 4 }}>
             {filtered.map((vid) => {
               const watched = state.watchedVideos.includes(vid.id);
               const fav = state.favoriteVideos.includes(vid.id);

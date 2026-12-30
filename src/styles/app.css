@@ -3599,3 +3599,137 @@ dialog:modal {
     flex-wrap: wrap;
   }
 }
+
+/* Video lessons: cleaner hierarchy and layouts that fit narrow screens. */
+.video-scope-note {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.video-player-card,
+.video-playlist-card {
+  min-width: 0;
+}
+
+.video-playlist-card {
+  position: sticky;
+  top: 14px;
+}
+
+.video-playlist-items > button {
+  width: 100%;
+  color: var(--text);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.video-playlist-items > button:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand) !important;
+}
+
+@media (max-width: 1080px) {
+  .video-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .video-playlist-card {
+    position: static;
+  }
+
+  .video-playlist-items {
+    max-height: 360px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .page-wrap {
+    padding: 12px;
+  }
+
+  .view-stack {
+    gap: 10px;
+  }
+
+  .video-page-title {
+    align-items: flex-start !important;
+    font-size: 1.15rem;
+  }
+
+  .video-page-title svg {
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+
+  .video-layout {
+    gap: 10px;
+  }
+
+  .video-layout > .card {
+    padding: 12px;
+    gap: 10px !important;
+  }
+
+  .video-layout .header-top-row {
+    align-items: stretch;
+  }
+
+  .video-layout .tablist-row {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .video-layout .tab-item {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .video-layout .filter-bar > * {
+    flex-basis: 100%;
+  }
+
+  .video-layout .filter-bar > button {
+    width: 100%;
+  }
+
+  .video-layout .btn-row {
+    width: 100%;
+  }
+
+  .video-layout .btn-row > .btn,
+  .video-layout .btn-row > a {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .video-frame-wrap {
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-wrap {
+    padding: 9px;
+  }
+
+  .video-page-title {
+    font-size: 1.03rem;
+  }
+
+  .video-add-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .video-playlist-items {
+    max-height: 300px !important;
+    padding-right: 0 !important;
+  }
+
+  .video-layout .btn-row > .btn,
+  .video-layout .btn-row > a {
+    min-width: calc(50% - 5px);
+  }
+}
