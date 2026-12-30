@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verificar": "esbuild scripts/verificar-questoes.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/verificar.cjs && node node_modules/.cache/verificar.cjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

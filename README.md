@@ -6,8 +6,8 @@ Plataforma **multiplataforma, 100% gratuita, offline-first (PWA)** e com **sincr
 
 - **Multiplataforma e Instalável (PWA):** Funciona no celular (Android/iOS), tablet e computador (Windows/macOS/Linux). Pode ser instalado na tela inicial e utilizado **100% offline** graças ao Service Worker + IndexedDB.
 - **Sincronização na Nuvem 100% Gratuita (GitHub Gist Privado):** Conecte sua conta GitHub com um token de escopo `gist` para sincronizar automaticamente todo o seu progresso entre dispositivos (questões resolvidas, caderno de erros, simulados, evolução diária, tópicos do edital, vídeos assistidos, anotações e redações) com mesclagem inteligente sem custos de servidor ou banco externo.
-- **+12.050 Questões Comentadas (Estilo FGV — 100% Offline):**
-  - 50 questões editoriais curadas de alta complexidade + 12.000 questões determinísticas comentadas (1.200 por disciplina nas 10 matérias do Anexo I), cada uma com ID estável, gabarito passo a passo e referência normativa.
+- **Questões Comentadas (Estilo FGV — 100% Offline):**
+  - Questões curadas e variantes geradas pelo motor paramétrico, contadas sem duplicatas exatas. Rode `npm run verificar` para validar o acervo, os filtros e os simulados.
   - Filtros por disciplina, tópico do edital, dificuldade, origem, status (Não resolvidas, Caderno de Erros, Acertadas, Favoritas) e busca.
   - Criação de questões próprias e importação em lote via **JSON ou CSV**.
 - **Simulados Oficiais BCB 2026:** Modo Prova Completa (80 questões, 5h30, pesos 1,0 para Conhecimentos Gerais e 1,2 para Conhecimentos Específicos, verificação automática do corte eliminatório de 15/30 e 25/50), Meio Simulado (40q), Sprint (20q) e Simulado Focado por Disciplina.
@@ -21,6 +21,7 @@ Plataforma **multiplataforma, 100% gratuita, offline-first (PWA)** e com **sincr
 ```bash
 npm install
 npm run dev
+npm run verificar
 ```
 
 ## Build de Produção

@@ -495,7 +495,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <option value="all">Origem: Todo o acervo</option>
                 <option value="prova_real">★ Provas Reais (FGV/FCC/Cebraspe/ENEM/ITA/OAB)</option>
                 <option value="curada">Curadas &amp; Vade Mecum</option>
-                <option value="gerada">Motor Paramétrico (32.400)</option>
+                <option value="gerada">Motor Paramétrico</option>
                 <option value="propria">Minhas Questões</option>
                 <option value="importada">Importadas</option>
               </select>

@@ -73,6 +73,8 @@ export interface ContestConfig {
   examDate: string;
   durationMin: number;
   totalQuestions: number;
+  generalQuestions?: number;
+  specificQuestions?: number;
   maxScore: number;
   hasDiscursiva: boolean;
   discursivaMaxPoints: number;

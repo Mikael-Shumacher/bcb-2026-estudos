@@ -13,7 +13,7 @@ import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
 import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { balanceQuestionOptions } from './questionBalancer';
-import { ALL_SUBJECTS, SUBJECTS, SUBJECT_MAP } from './syllabus';
+import { ALL_SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
 
 function permuteQuestionOptions(q: Question, seed: number): Question {
@@ -85,6 +85,9 @@ function isBcbExclusiveLegacy(q: Question): boolean {
 export function isQuestionCompatibleWithContest(q: Question, contestId?: string): boolean {
   if (!contestId) return true;
   if ((q.source === 'propria' || q.source === 'importada') && !q.examInfo?.contestId) return true;
+  // Questões paramétricas são adaptadas ao concurso na exibição; só um vínculo
+  // explícito deve impedi-las de aparecer em outro perfil.
+  if (q.source === 'gerada' && !q.examInfo?.contestId) return true;
 
   const owner = q.examInfo?.contestId ?? inferLegacyContestOwner(q);
   if (owner) {
@@ -104,8 +107,11 @@ export function isQuestionCompatibleWithContest(q: Question, contestId?: string)
 export function isQuestionDirectlyTargeted(q: Question, contestId?: string): boolean {
   if (!contestId) return false;
   if (q.examInfo?.contestId === contestId) return true;
+  // Questões paramétricas são material geral de treino, não prova nem item
+  // oficialmente direcionado, mesmo depois da contextualização da banca.
+  if (q.source === 'gerada') return false;
   const bancaLow = q.banca.toLowerCase();
-  if (contestId === 'bcb-2026' && q.source !== 'gerada' && bancaLow.includes('bcb 2026')) return true;
+  if (contestId === 'bcb-2026' && bancaLow.includes('bcb 2026')) return true;
   if (contestId === 'enem-2026' && (bancaLow.includes('enem') || bancaLow.includes('inep'))) return true;
   if (contestId === 'ita-2027' && bancaLow.includes('ita')) return true;
   if (contestId === 'oab-exame-ordem' && bancaLow.includes('oab')) return true;
@@ -164,7 +170,7 @@ function contextualizeGeneratedQuestion(
 
 /**
  * Motor Determinístico Offline de Questões — Multi-Concurso (Maranhão + IBGE + BCB + ENEM + ITA + OAB)
- * 1.200 questões determinísticas por disciplina × 27 disciplinas = 32.400 questões geradas
+ * 1.200 índices por disciplina; só as questões sem repetição são exibidas e contadas
  * + questões editoriais curadas + questões de Provas Reais (FGV, FCC, Cebraspe, Cesgranrio, IBFC, ENEM, ITA, OAB) + próprias.
  */
 export const GENERATED_PER_SUBJECT = 1200;
@@ -632,7 +638,7 @@ const PT_CONNECTORS: { conn: string; type: string; syn: string; wrong: string[] 
   { conn: 'portanto', type: 'conclusão', syn: 'logo', wrong: ['contudo', 'embora', 'enquanto', 'salvo se'] },
   { conn: 'a fim de que', type: 'finalidade', syn: 'para que', wrong: ['posto que', 'visto que', 'entretanto', 'destarte'] },
   { conn: 'consoante', type: 'conformidade', syn: 'conforme', wrong: ['malgrado', 'porquanto', 'contudo', 'logo'] },
-  { conn: 'malgrado', type: 'concessão', syn: 'apesar de', wrong: ['por conseguinte', 'porquanto', 'caso', 'segundo'] },
+  { conn: 'malgrado', type: 'concessão', syn: 'ainda que', wrong: ['por conseguinte', 'porquanto', 'caso', 'segundo'] },
   { conn: 'destarte', type: 'conclusão', syn: 'por conseguinte', wrong: ['conquanto', 'todavia', 'à medida que', 'já que'] },
   { conn: 'à medida que', type: 'proporção', syn: 'à proporção que', wrong: ['ainda que', 'portanto', 'todavia', 'visto que'] },
   { conn: 'caso', type: 'condição', syn: 'desde que', wrong: ['embora', 'porquanto', 'entretanto', 'logo'] },
@@ -656,7 +662,7 @@ const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] 
       'O projeto visa a modernização sem acento grave obrigatório.',
       'Os candidatos aspiram o cargo público federal com dedicação.',
       'O departamento implicou em atrasos na liquidação da despesa.',
-      'O diretor simpatizou-se com a proposta da equipe técnica.',
+      'O diretor simpatizou a proposta da equipe técnica.',
     ],
   },
   {
@@ -743,13 +749,20 @@ function genPortugues(index: number, rng: () => number): Question {
   if (kind === 0) {
     const item = pick(rng, PT_CONNECTORS);
     const clauses = [
-      ['os controles internos foram aprimorados', 'a unidade manteve a meta de eficiência'],
-      ['a demanda por atendimento cresceu', 'o prazo médio de resposta foi reduzido'],
-      ['o orçamento foi contingenciado', 'os serviços essenciais permaneceram ativos'],
-      ['os dados foram anonimizados', 'o relatório cumpriu integralmente a LGPD'],
-      ['os servidores passaram por capacitação', 'o índice de inconformidades caiu'],
+      ['os controles internos foram aprimorados', 'a unidade manteve a meta de eficiência', 'os controles internos fossem aprimorados', 'a unidade manteria a meta de eficiência'],
+      ['a demanda por atendimento cresceu', 'o prazo médio de resposta foi reduzido', 'a demanda por atendimento crescesse', 'o prazo médio de resposta seria reduzido'],
+      ['o orçamento foi contingenciado', 'os serviços essenciais permaneceram ativos', 'o orçamento fosse contingenciado', 'os serviços essenciais permaneceriam ativos'],
+      ['os dados foram anonimizados', 'o relatório cumpriu integralmente a LGPD', 'os dados fossem anonimizados', 'o relatório cumpriria integralmente a LGPD'],
+      ['os servidores passaram por capacitação', 'o índice de inconformidades caiu', 'os servidores passassem por capacitação', 'o índice de inconformidades cairia'],
     ];
-    const [c1, c2] = pick(rng, clauses);
+    const [ind1, ind2, sub1, cond2] = pick(rng, clauses);
+    const needsSubj = ['embora', 'a fim de que', 'malgrado', 'caso'].includes(item.conn);
+    const needsConditional = ['a fim de que', 'caso'].includes(item.conn);
+    const c1 = needsSubj ? sub1 : ind1;
+    const c2 = needsConditional ? cond2 : ind2;
+    const commaAfterConnector = ['todavia', 'portanto', 'destarte'].includes(item.conn);
+    const clauseSeparator = commaAfterConnector ? '; ' : ', ';
+    const period = `${item.conn[0].toUpperCase() + item.conn.slice(1)}${commaAfterConnector ? ',' : ''} ${c1}${clauseSeparator}${c2}`;
     const askType = index % 2 === 0;
     const correct = askType
       ? `Expressa relação semântica de ${item.type} e pode ser substituído por "${item.syn}".`
@@ -775,8 +788,8 @@ function genPortugues(index: number, rng: () => number): Question {
       source: 'gerada',
       banca: 'Motor FGV • BCB 2026',
       statement: askType
-        ? `No trecho "${item.conn[0].toUpperCase() + item.conn.slice(1)} ${c1}, ${c2}" (relatório da ${unit}), o conector destacado:`
-        : `No período "${item.conn[0].toUpperCase() + item.conn.slice(1)} ${c1}, ${c2}", o conector "${item.conn}" pode ser substituído, sem prejuízo do sentido original, por:`,
+        ? `No trecho "${period}" (relatório da ${unit}), o conector destacado:`
+        : `No período "${period}", o conector "${item.conn}" pode ser substituído, sem prejuízo do sentido original, por:`,
       options,
       correctIndex,
       explanation: `O conector "${item.conn}" estabelece relação de ${item.type}, tendo como equivalente semântico direto "${item.syn}".`,
@@ -1114,7 +1127,7 @@ function genCidadania(index: number, rng: () => number): Question {
       topicId: 'cid-2',
       topicTitle: 'Código de Ética Profissional (Decreto nº 1.171/1994)',
       diff: 'medio',
-      q: `Segundo o Decreto nº 1.171/1994, a publicidade de qualquer ato administrativo constitui requisito de eficácia e moralidade, ensejando sua omissão comprometimento ético contra o bem comum, RESSALVADOS os casos de:`,
+      q: `Segundo o Decreto nº 1.171/1994, são exceções à regra da publicidade os casos de:`,
       a: 'Segurança nacional, investigações policiais ou interesse superior do Estado e da Administração Pública, declarados previamente em processo sigiloso.',
       w: [
         'Conveniência pessoal da chefia imediata para evitar críticas externas.',
@@ -2127,6 +2140,83 @@ export function generateQuestionAt(subjectId: SubjectId, localIndex: number): Qu
   return q;
 }
 
+function questionStemKey(q: Question): string {
+  return q.statement
+    .replace(/^\([^)]+\)\s*/, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function questionVariantKey(q: Question): string {
+  return JSON.stringify([
+    q.subjectId,
+    q.topicId,
+    q.topicTitle,
+    q.difficulty,
+    q.source,
+    q.banca,
+    q.lawRef ?? '',
+    q.explanation,
+    questionStemKey(q),
+    q.options[q.correctIndex] ?? '',
+    Boolean(q.images?.length),
+    Boolean(q.optionImages?.some(Boolean)),
+  ]);
+}
+
+function questionCanonicalKey(q: Question): string {
+  return JSON.stringify([q.subjectId, questionStemKey(q), q.options[q.correctIndex] ?? '']);
+}
+
+const uniqueIndexCache = new Map<SubjectId, number[]>();
+
+/** Índices do motor que produzem variantes realmente distintas. */
+export function getUniqueGeneratedIndices(subjectId: SubjectId): number[] {
+  let indices = uniqueIndexCache.get(subjectId);
+  if (!indices) {
+    const seen = new Set<string>();
+    indices = [];
+    for (let i = 0; i < GENERATED_PER_SUBJECT; i++) {
+      const q = generateQuestionAt(subjectId, i);
+      const key = questionVariantKey(q);
+      if (!seen.has(key)) {
+        seen.add(key);
+        indices.push(i);
+      }
+    }
+    uniqueIndexCache.set(subjectId, indices);
+  }
+  return indices;
+}
+
+/** Banco visível, sem variantes duplicadas e respeito aos filtros do concurso. */
+function getBankQuestions(
+  customQuestions: Question[] = [],
+  contestSubjects?: SubjectInfo[],
+  contestId?: string
+): Question[] {
+  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
+  const activeSet = new Set(activeSubjects.map((s) => s.id));
+  const seen = new Set<string>();
+  const questions: Question[] = [];
+  const add = (q: Question) => {
+    if (q.simuladoOnly || !activeSet.has(q.subjectId) || !isQuestionCompatibleWithContest(q, contestId)) return;
+    const key = questionCanonicalKey(q);
+    if (seen.has(key)) return;
+    seen.add(key);
+    questions.push(q);
+  };
+
+  [...customQuestions, ...REAL_EXAM_QUESTIONS, ...VADE_LAW_QUESTIONS, ...ALL_CURATED_QUESTIONS].forEach(add);
+  for (const subject of activeSubjects) {
+    for (const index of getUniqueGeneratedIndices(subject.id)) {
+      add(generateQuestionAt(subject.id, index));
+    }
+  }
+  return questions;
+}
+
 export function getQuestionById(id: string, customQuestions: Question[] = []): Question | null {
   const custom = customQuestions.find((q) => q.id === id);
   if (custom) return custom;
@@ -2155,14 +2245,7 @@ export function getTotalBankSize(
   contestSubjects?: SubjectInfo[],
   contestId?: string
 ): number {
-  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
-  const activeSet = new Set(activeSubjects.map((s) => s.id));
-  const ok = (q: Question) => activeSet.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestId);
-  const curatedCount = ALL_CURATED_QUESTIONS.filter(ok).length;
-  const realCount = REAL_EXAM_QUESTIONS.filter(ok).length;
-  const vadeCount = VADE_LAW_QUESTIONS.filter(ok).length;
-  const customCount = customQuestions.filter(ok).length;
-  return curatedCount + realCount + vadeCount + activeSubjects.length * GENERATED_PER_SUBJECT + customCount;
+  return getBankQuestions(customQuestions, contestSubjects, contestId).length;
 }
 
 export interface QuestionFilter {
@@ -2182,17 +2265,6 @@ export interface QuestionFilter {
   search: string;
   page: number;
   pageSize: number;
-}
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
 }
 
 function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
@@ -2220,14 +2292,15 @@ export function queryQuestionPage(
   const favSet = new Set(favorites);
   const searchLower = filter.search.trim().toLowerCase();
   const bancaLower = (filter.banca ?? 'all').trim().toLowerCase();
-  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
+  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
   const ctx = (q: Question) =>
     contextualizeGeneratedQuestion(q, filter.contestId, filter.contestName, filter.contestBanca);
 
   const matches = (q: Question): boolean => {
     if (q.simuladoOnly) return false;
-    if (filter.subjectId === 'all' && contestSubjects && contestSubjects.length > 0 && !activeSubjectSet.has(q.subjectId)) {
+    if (filter.onlyRealAndLaw && !REAL_EXAM_QUESTIONS.includes(q) && !VADE_LAW_QUESTIONS.includes(q)) return false;
+    if (filter.subjectId === 'all' && !activeSubjectSet.has(q.subjectId)) {
       return false;
     }
     if (filter.subjectId !== 'all' && q.subjectId !== filter.subjectId) return false;
@@ -2259,28 +2332,16 @@ export function queryQuestionPage(
     return true;
   };
 
-  // Quantidade total de questões diretamente direcionadas ao concurso ativo (na disciplina atual ou em todas)
+  const bankQuestions = getBankQuestions(customQuestions, activeSubjects, filter.contestId);
+  const totalInBank = bankQuestions.length;
+
+  // Quantidade total de questões diretamente direcionadas ao concurso ativo
+  // (na disciplina atual ou em todas), já com compatibilidade e deduplicação.
   const inScopeSubject = (q: Question) =>
     filter.subjectId === 'all' ? activeSubjectSet.has(q.subjectId) : q.subjectId === filter.subjectId;
   const targetedCount = filter.contestId
-    ? [...REAL_EXAM_QUESTIONS, ...ALL_CURATED_QUESTIONS].filter(
-        (q) => inScopeSubject(q) && isQuestionDirectlyTargeted(q, filter.contestId)
-      ).length
+    ? bankQuestions.filter((q) => inScopeSubject(q) && isQuestionDirectlyTargeted(q, filter.contestId)).length
     : 0;
-
-  const totalInBank = getTotalBankSize(customQuestions, activeSubjects, filter.contestId);
-
-  // Fast path: when browsing without narrow status/search/topic/difficulty/banca/image filters
-  const isUnfilteredGenerated =
-    !filter.onlyRealAndLaw &&
-    !filter.onlyTargetedForContest &&
-    !filter.onlyWithImages &&
-    filter.topicId === 'all' &&
-    filter.difficulty === 'all' &&
-    filter.status === 'all' &&
-    bancaLower === 'all' &&
-    !searchLower &&
-    (filter.source === 'all' || filter.source === 'gerada');
 
   const realMatches = (filter.source === 'all' || filter.source === 'prova_real')
     ? REAL_EXAM_QUESTIONS.filter(matches)
@@ -2328,39 +2389,6 @@ export function queryQuestionPage(
   const subjectsToScan: SubjectId[] =
     filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
 
-  if (isUnfilteredGenerated) {
-    const genTotal = subjectsToScan.length * GENERATED_PER_SUBJECT;
-    const totalMatched = staticItems.length + genTotal;
-    const start = filter.page * filter.pageSize;
-    const end = Math.min(totalMatched, start + filter.pageSize);
-    const items: Question[] = [];
-
-    let stride = 1;
-    let offsetBase = 0;
-    if (seed && genTotal > 1) {
-      stride = ((seed % Math.max(3, Math.floor(genTotal * 0.618))) | 1) || 1;
-      while (gcd(stride, genTotal) !== 1) stride += 2;
-      offsetBase = seed % genTotal;
-    }
-
-    for (let g = start; g < end; g++) {
-      if (g < staticItems.length) {
-        items.push(staticItems[g]);
-      } else {
-        const rawOffset = g - staticItems.length;
-        const genOffset = seed && genTotal > 1 ? (rawOffset * stride + offsetBase) % genTotal : rawOffset;
-        if (filter.subjectId === 'all') {
-          const sIdx = genOffset % subjectsToScan.length;
-          const localIdx = Math.floor(genOffset / subjectsToScan.length);
-          items.push(ctx(generateQuestionAt(subjectsToScan[sIdx], localIdx)));
-        } else {
-          items.push(ctx(generateQuestionAt(subjectsToScan[0], genOffset)));
-        }
-      }
-    }
-    return { items, totalMatched, totalInBank, targetedCount };
-  }
-
   // Status = favorites / wrong / correct: we only need to check IDs in answeredMap or favorites!
   if (filter.status === 'wrong' || filter.status === 'correct' || filter.status === 'favorites') {
     const idPool =
@@ -2373,11 +2401,13 @@ export function queryQuestionPage(
     const seenStems = new Set<string>();
     for (const qid of idPool) {
       const q = getQuestionById(qid, customQuestions);
-      if (q && matches(q)) {
-        const key = q.statement.replace(/^\([^)]+\)\s*/, '').slice(0, 220);
+      if (!q) continue;
+      const contextualized = ctx(q);
+      if (matches(contextualized)) {
+        const key = questionCanonicalKey(contextualized);
         if (!seenStems.has(key)) {
           seenStems.add(key);
-          allFound.push(ctx(q));
+          allFound.push(contextualized);
         }
       }
     }
@@ -2391,22 +2421,21 @@ export function queryQuestionPage(
     };
   }
 
-  // Filtered scan with statement deduplication so no duplicate stems ever appear!
+  // Filtra antes de deduplicar para preservar variantes de dificuldade, tópico, banca e imagem.
   const collected: Question[] = [];
   const seenStems = new Set<string>();
   const pushUnique = (q: Question) => {
-    const stemKey = q.statement.replace(/^\([^)]+\)\s*/, '').slice(0, 220);
-    if (!seenStems.has(stemKey)) {
-      seenStems.add(stemKey);
+    const canonicalKey = questionCanonicalKey(q);
+    if (!seenStems.has(canonicalKey)) {
+      seenStems.add(canonicalKey);
       collected.push(q);
     }
   };
   staticItems.forEach(pushUnique);
 
   if (!filter.onlyRealAndLaw && !filter.onlyTargetedForContest && (filter.source === 'all' || filter.source === 'gerada')) {
-    const maxScanPerSubj = searchLower || bancaLower !== 'all' ? 200 : 120;
-    for (let localIdx = 0; localIdx < maxScanPerSubj; localIdx++) {
-      for (const sId of subjectsToScan) {
+    for (const sId of subjectsToScan) {
+      for (const localIdx of getUniqueGeneratedIndices(sId)) {
         const q = ctx(generateQuestionAt(sId, localIdx));
         if (matches(q)) pushUnique(q);
       }
@@ -2423,38 +2452,119 @@ export function queryQuestionPage(
   };
 }
 
+type SimuladoContestMeta = {
+  id: string;
+  name: string;
+  banca: string;
+  totalQuestions?: number;
+  generalQuestions?: number;
+  specificQuestions?: number;
+};
+
+function allocateEvenly(count: number, total: number): number[] {
+  const result = Array<number>(count).fill(0);
+  if (count === 0 || total <= 0) return result;
+  const base = Math.floor(total / count);
+  const remainder = total % count;
+  for (let i = 0; i < count; i++) result[i] = base + (i < remainder ? 1 : 0);
+  return result;
+}
+
+function allocateProportional(weights: number[], total: number): number[] {
+  if (weights.length === 0 || total <= 0) return [];
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
+  if (sum <= 0) return allocateEvenly(weights.length, total);
+  const exact = weights.map((weight) => (weight * total) / sum);
+  const result = exact.map((slot) => Math.floor(slot));
+  let remaining = total - result.reduce((acc, count) => acc + count, 0);
+  const order = exact
+    .map((slot, index) => ({ index, remainder: slot - Math.floor(slot) }))
+    .sort((a, b) => b.remainder - a.remainder || weights[b.index] - weights[a.index]);
+  for (let i = 0; remaining > 0; i = (i + 1) % order.length) {
+    result[order[i].index] += 1;
+    remaining--;
+  }
+  return result;
+}
+
+function allocateSimuladoSlots(
+  subjects: SubjectInfo[],
+  targetTotal: number,
+  meta?: SimuladoContestMeta
+): number[] {
+  const subjectTotal = subjects.reduce((sum, subject) => sum + subject.examQuestions, 0);
+  if (subjectTotal > 0 && subjects.every((subject) => subject.examQuestions > 0)) {
+    return allocateProportional(subjects.map((subject) => subject.examQuestions), targetTotal);
+  }
+
+  const generalIndexes = subjects.map((subject, index) => ({ subject, index }))
+    .filter(({ subject }) => subject.module === 'gerais').map(({ index }) => index);
+  const specificIndexes = subjects.map((subject, index) => ({ subject, index }))
+    .filter(({ subject }) => subject.module === 'especificos').map(({ index }) => index);
+  if (generalIndexes.length === 0 && specificIndexes.length === 0) return allocateEvenly(subjects.length, targetTotal);
+
+  const generalOfficial = meta?.generalQuestions;
+  const specificOfficial = meta?.specificQuestions;
+  if (generalOfficial === undefined && specificOfficial === undefined) {
+    return allocateEvenly(subjects.length, targetTotal);
+  }
+
+  let generalTarget = 0;
+  if (generalIndexes.length > 0) {
+    if (generalOfficial !== undefined && specificOfficial !== undefined) {
+      const moduleTotal = generalOfficial + specificOfficial;
+      generalTarget = moduleTotal > 0 ? Math.round((targetTotal * generalOfficial) / moduleTotal) : 0;
+    } else {
+      generalTarget = Math.min(targetTotal, Math.max(0, generalOfficial ?? 0));
+    }
+  }
+  const specificTarget = Math.max(0, targetTotal - generalTarget);
+  const generalSlots = allocateEvenly(generalIndexes.length, generalTarget);
+  const specificSlots = allocateEvenly(specificIndexes.length, specificTarget);
+  const slots = Array<number>(subjects.length).fill(0);
+  generalIndexes.forEach((subjectIndex, i) => { slots[subjectIndex] = generalSlots[i]; });
+  specificIndexes.forEach((subjectIndex, i) => { slots[subjectIndex] = specificSlots[i]; });
+  const allocated = slots.reduce((sum, count) => sum + count, 0);
+  return allocated === targetTotal ? slots : allocateEvenly(subjects.length, targetTotal);
+}
+
 export function buildSimuladoQuestions(
   mode: 'completo_80' | 'meio_40' | 'rapido_20' | 'materia',
   customQuestions: Question[],
   focusSubject?: SubjectId,
   contestSubjects?: SubjectInfo[],
-  contestMeta?: { id: string; name: string; banca: string }
+  contestMeta?: SimuladoContestMeta
 ): Question[] {
   const seed = Date.now() % 100000;
   const rng = mulberry32(seed);
   const result: Question[] = [];
   const usedIds = new Set<string>();
   const usedStems = new Set<string>();
-  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : SUBJECTS;
+  const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const ctx = (q: Question) =>
     contextualizeGeneratedQuestion(q, contestMeta?.id, contestMeta?.name, contestMeta?.banca);
+  const randomSeed = () => Math.floor(rng() * 0xffffffff);
 
   const tryAdd = (q: Question): boolean => {
-    const stemKey = q.statement.slice(0, 110);
-    if (usedIds.has(q.id) || usedStems.has(stemKey)) return false;
+    if (q.simuladoOnly || !isQuestionCompatibleWithContest(q, contestMeta?.id)) return false;
+    const canonicalKey = questionCanonicalKey(q);
+    if (usedIds.has(q.id) || usedStems.has(canonicalKey)) return false;
     usedIds.add(q.id);
-    usedStems.add(stemKey);
+    usedStems.add(canonicalKey);
     result.push(q);
     return true;
   };
 
   const prioritizeForContest = (list: Question[]): Question[] => {
-    const compat = list.filter((q) => isQuestionCompatibleWithContest(q, contestMeta?.id));
+    const compat = list.filter((q) => !q.simuladoOnly && isQuestionCompatibleWithContest(q, contestMeta?.id));
     if (!contestMeta?.id) return compat;
     const direct = compat.filter((q) => isQuestionDirectlyTargeted(q, contestMeta.id));
     const rest = compat.filter((q) => !isQuestionDirectlyTargeted(q, contestMeta.id));
     return [...direct, ...rest];
   };
+
+  const generatedInOrder = (subjectId: SubjectId) =>
+    shuffleWithSeed(getUniqueGeneratedIndices(subjectId), randomSeed());
 
   if (mode === 'materia' && focusSubject) {
     const custom = customQuestions.filter((q) => q.subjectId === focusSubject);
@@ -2463,59 +2573,78 @@ export function buildSimuladoQuestions(
       ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject),
       ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject),
     ]);
-    const hardPool = shuffleWithSeed(pool.filter((q) => q.difficulty === 'dificil'), Math.floor(rng() * 0xffffffff));
-    [...custom.slice(0, 3), ...hardPool.slice(0, 4), ...pool].forEach((q) => {
-      if (result.length < 20) tryAdd(q);
-    });
-    let attempts = 0;
-    while (result.length < 20 && attempts < 500) {
-      attempts++;
-      const q = ctx(generateQuestionAt(focusSubject, intRange(rng, 0, GENERATED_PER_SUBJECT - 1)));
-      tryAdd(q);
+    const hardPool = shuffleWithSeed(pool.filter((q) => q.difficulty === 'dificil'), randomSeed());
+    for (const q of [...custom, ...hardPool, ...pool]) {
+      if (result.length >= 20) break;
+      tryAdd(ctx(q));
+    }
+    for (const index of generatedInOrder(focusSubject)) {
+      if (result.length >= 20) break;
+      tryAdd(ctx(generateQuestionAt(focusSubject, index)));
     }
     return result;
   }
 
   const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
-  const targetTotal = Math.round(activeSubjects.reduce((sum, subj) => sum + subj.examQuestions, 0) / divisor);
-  const exactSlots = activeSubjects.map((subj) => subj.examQuestions / divisor);
-  const slotCounts = exactSlots.map((slot) => Math.floor(slot));
-  let remainingSlots = targetTotal - slotCounts.reduce((sum, count) => sum + count, 0);
-  const remainderOrder = exactSlots
-    .map((slot, index) => ({ index, remainder: slot - Math.floor(slot) }))
-    .sort((a, b) => b.remainder - a.remainder || activeSubjects[b.index].examQuestions - activeSubjects[a.index].examQuestions);
-  for (let i = 0; i < remainderOrder.length && remainingSlots > 0; i++, remainingSlots--) {
-    slotCounts[remainderOrder[i].index] += 1;
-  }
+  const subjectTotal = activeSubjects.reduce((sum, subject) => sum + subject.examQuestions, 0);
+  const contestTotal = contestMeta?.totalQuestions && contestMeta.totalQuestions > 0 ? contestMeta.totalQuestions : subjectTotal;
+  const baseTotal = contestTotal > 0 ? contestTotal : subjectTotal > 0 ? subjectTotal : activeSubjects.length * 20;
+  const targetTotal = Math.max(0, Math.round(baseTotal / divisor));
+  const slotCounts = allocateSimuladoSlots(activeSubjects, targetTotal, contestMeta);
+
   for (const [subjectIndex, subj] of activeSubjects.entries()) {
-    const count = Math.max(1, slotCounts[subjectIndex]);
+    const count = slotCounts[subjectIndex] ?? 0;
+    if (count <= 0) continue;
+    const custom = customQuestions.filter((q) => q.subjectId === subj.id);
     const pool = prioritizeForContest([
+      ...custom,
       ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
       ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
       ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id),
     ]);
     let added = 0;
 
-    // Prioritize targeted contest questions (up to 60% of the subject slot, max 6)
+    // Prioriza questões direcionadas, sem impedir o preenchimento com o restante do acervo.
     const directCap = Math.min(Math.max(4, Math.ceil(count * 0.6)), 6, count);
     const hardDirect = shuffleWithSeed(
       pool.filter((q) => q.difficulty === 'dificil' && isQuestionDirectlyTargeted(q, contestMeta?.id)),
-      Math.floor(rng() * 0xffffffff)
+      randomSeed()
     );
     const challengeTarget = Math.min(hardDirect.length, directCap, Math.max(1, Math.ceil(count * 0.2)));
     for (const cq of hardDirect.slice(0, challengeTarget)) {
-      if (tryAdd(cq)) added++;
+      if (added >= directCap) break;
+      if (tryAdd(ctx(cq))) added++;
     }
     for (const cq of pool) {
       if (added >= directCap) break;
-      if (tryAdd(cq)) added++;
+      if (tryAdd(ctx(cq))) added++;
     }
+    for (const index of generatedInOrder(subj.id)) {
+      if (added >= count) break;
+      if (tryAdd(ctx(generateQuestionAt(subj.id, index)))) added++;
+    }
+    for (const cq of pool) {
+      if (added >= count) break;
+      if (tryAdd(ctx(cq))) added++;
+    }
+  }
 
-    let attempts = 0;
-    while (added < count && attempts < 400) {
-      attempts++;
-      const q = ctx(generateQuestionAt(subj.id, intRange(rng, 0, GENERATED_PER_SUBJECT - 1)));
-      if (tryAdd(q)) added++;
+  // Último recurso: aproveita itens válidos de outras disciplinas se a distribuição
+  // individual não tiver acervo suficiente para fechar o total anunciado.
+  if (result.length < targetTotal) {
+    const fallback: Question[] = [];
+    for (const subj of activeSubjects) {
+      fallback.push(
+        ...customQuestions.filter((q) => q.subjectId === subj.id),
+        ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
+        ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
+        ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id)
+      );
+      for (const index of getUniqueGeneratedIndices(subj.id)) fallback.push(generateQuestionAt(subj.id, index));
+    }
+    for (const q of fallback) {
+      if (result.length >= targetTotal) break;
+      tryAdd(ctx(q));
     }
   }
   return result;
@@ -2528,12 +2657,9 @@ export function getSubjectQuestionCounts(
 ): Record<SubjectId, number> {
   const counts = {} as Record<SubjectId, number>;
   const targetSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
-  for (const s of targetSubjects) {
-    counts[s.id] =
-      GENERATED_PER_SUBJECT +
-      ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === s.id && isQuestionCompatibleWithContest(q, contestId)).length +
-      REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === s.id && isQuestionCompatibleWithContest(q, contestId)).length +
-      customQuestions.filter((q) => q.subjectId === s.id).length;
+  for (const subject of targetSubjects) counts[subject.id] = 0;
+  for (const question of getBankQuestions(customQuestions, targetSubjects, contestId)) {
+    if (counts[question.subjectId] !== undefined) counts[question.subjectId] += 1;
   }
   return counts;
 }
@@ -2543,14 +2669,8 @@ export function getContestTargetedQuestionCount(
   contestSubjects: SubjectInfo[],
   contestId: string
 ): number {
-  const subjectIds = new Set(contestSubjects.map((subject) => subject.id));
-  const unique = new Map<string, Question>();
-  for (const question of [...ALL_CURATED_QUESTIONS, ...REAL_EXAM_QUESTIONS, ...customQuestions]) {
-    if (subjectIds.has(question.subjectId) && isQuestionDirectlyTargeted(question, contestId)) {
-      unique.set(question.id, question);
-    }
-  }
-  return unique.size;
+  return getBankQuestions(customQuestions, contestSubjects, contestId)
+    .filter((question) => isQuestionDirectlyTargeted(question, contestId)).length;
 }
 
 export function getSubjectLabel(subjectId: SubjectId): string {

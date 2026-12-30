@@ -68,6 +68,8 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     examDate: '2027-04-11',
     durationMin: 180,
     totalQuestions: 50,
+    generalQuestions: 20,
+    specificQuestions: 30,
     maxScore: 10,
     hasDiscursiva: false,
     discursivaMaxPoints: 0,

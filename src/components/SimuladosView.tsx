@@ -22,7 +22,6 @@ import {
   isQuestionDirectlyTargeted,
   reshuffleQuestionOptions,
 } from '../data/questionEngine';
-import { CONTEST_TARGETED_QUESTIONS } from '../data/contestTargetedQuestions';
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
 import { IBGE_EXCLUSIVE_SIMULADOS } from '../data/ibgeExclusiveSimulados';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
@@ -41,6 +40,7 @@ interface SavedSimuladoDraft {
   questionIds: string[];
   selections: Record<string, number>;
   markedForReview: Record<string, boolean>;
+  optionSeeds?: Record<string, number>;
   elapsedSec: number;
   currentIdx: number;
   savedAt: number;
@@ -83,6 +83,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selections, setSelections] = useState<Record<string, number>>({});
   const [markedForReview, setMarkedForReview] = useState<Record<string, boolean>>({});
+  const [activeOptionSeeds, setActiveOptionSeeds] = useState<Record<string, number>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SavedSimuladoDraft | null>(() => loadDraft());
@@ -106,20 +107,22 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   useEffect(() => {
     if (!activeQuestions || finishedResult) return;
     if (elapsedSec > 0 && elapsedSec % 5 !== 0) return;
+    const activeIds = new Set(activeQuestions.map((q) => q.id));
     const draft: SavedSimuladoDraft = {
       contestId: contestConfig.id,
       simMode,
       simTitle,
       questionIds: activeQuestions.map((q) => q.id),
-      selections,
-      markedForReview,
+      selections: Object.fromEntries(Object.entries(selections).filter(([id]) => activeIds.has(id))),
+      markedForReview: Object.fromEntries(Object.entries(markedForReview).filter(([id]) => activeIds.has(id))),
+      optionSeeds: activeOptionSeeds,
       elapsedSec,
       currentIdx,
       savedAt: Date.now(),
     };
     saveDraft(draft);
     setPendingDraft(draft);
-  }, [activeQuestions, finishedResult, contestConfig.id, simMode, simTitle, selections, markedForReview, elapsedSec, currentIdx]);
+  }, [activeQuestions, finishedResult, contestConfig.id, simMode, simTitle, selections, markedForReview, activeOptionSeeds, elapsedSec, currentIdx]);
 
   const contestSubjMap = useMemo(
     () => Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s])),
@@ -130,11 +133,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     [contestConfig.subjects]
   );
   const contestRealQuestions = useMemo(() => {
-    const combined = [...CONTEST_TARGETED_QUESTIONS, ...REAL_EXAM_QUESTIONS].filter(
-      (q) => activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id)
+    const compatible = REAL_EXAM_QUESTIONS.filter(
+      (q) => q.source === 'prova_real' && activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id)
     );
-    const direct = combined.filter((q) => isQuestionDirectlyTargeted(q, contestConfig.id));
-    const others = combined.filter((q) => !isQuestionDirectlyTargeted(q, contestConfig.id));
+    const direct = compatible.filter((q) => isQuestionDirectlyTargeted(q, contestConfig.id));
+    const others = compatible.filter((q) => !isQuestionDirectlyTargeted(q, contestConfig.id));
     return [...direct, ...others];
   }, [activeSubjectIds, contestConfig.id]);
 
@@ -155,10 +158,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     return Math.round(count * minPerQ * 60);
   };
 
-  const resetActiveRun = (questions: Question[], mode: SimuladoRecord['mode'], title: string) => {
+  const resetActiveRun = (questions: Question[], mode: SimuladoRecord['mode'], title: string, optionSeeds: Record<string, number> = {}) => {
     setSimMode(mode);
     setSimTitle(title);
     setActiveQuestions(questions);
+    setActiveOptionSeeds(optionSeeds);
     setCurrentIdx(0);
     setSelections({});
     setMarkedForReview({});
@@ -176,12 +180,13 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       .sort(() => Math.random() - 0.5)
       .slice(0, 30)
       .map((q, idx) => reshuffleQuestionOptions(q, seed + idx * 97));
-    resetActiveRun(shuffled, 'rapido_20', `Simulado Só de Erros (${shuffled.length} Questões)`);
+    const optionSeeds = Object.fromEntries(shuffled.map((q, idx) => [q.id, seed + idx * 97]));
+    resetActiveRun(shuffled, 'rapido_20', `Simulado Só de Erros (${shuffled.length} Questões)`, optionSeeds);
   };
 
   const startRealExamSimulado = () => {
-    const pool = contestRealQuestions.length > 0 ? contestRealQuestions : REAL_EXAM_QUESTIONS;
-    resetActiveRun(pool, 'rapido_20', `Caderno de Provas Reais — ${contestConfig.name} (${pool.length} Questões)`);
+    if (contestRealQuestions.length === 0) return;
+    resetActiveRun(contestRealQuestions, 'rapido_20', `Caderno de Provas Reais — ${contestConfig.name} (${contestRealQuestions.length} Questões)`);
   };
 
   const startSimulado = (mode: SimuladoRecord['mode']) => {
@@ -190,7 +195,14 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       state.customQuestions,
       mode === 'materia' ? focusSubject : undefined,
       contestConfig.subjects,
-      { id: contestConfig.id, name: contestConfig.name, banca: contestConfig.banca }
+      {
+        id: contestConfig.id,
+        name: contestConfig.name,
+        banca: contestConfig.banca,
+        totalQuestions: contestConfig.totalQuestions,
+        generalQuestions: contestConfig.generalQuestions,
+        specificQuestions: contestConfig.specificQuestions,
+      }
     );
     const title =
       mode === 'completo_80'
@@ -208,24 +220,44 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     if (!exam) return;
     const seed = Date.now() % 100000;
     const questions = exam.questions.map((question, index) => reshuffleQuestionOptions(question, seed + index * 131));
-    resetActiveRun(questions, 'completo_80', `${exam.title} (60 questões)`);
+    const optionSeeds = Object.fromEntries(questions.map((question, index) => [question.id, seed + index * 131]));
+    resetActiveRun(questions, 'completo_80', `${exam.title} (60 questões)`, optionSeeds);
   };
 
   const resumeDraft = () => {
     if (!pendingDraft) return;
+    if (pendingDraft.contestId !== contestConfig.id) {
+      saveDraft(null);
+      setPendingDraft(null);
+      return;
+    }
     const rebuilt = pendingDraft.questionIds
-      .map((id) => getQuestionById(id, state.customQuestions))
+      .map((id) => {
+        const original = getQuestionById(id, state.customQuestions);
+        if (!original) return null;
+        const optionSeed = pendingDraft.optionSeeds?.[id];
+        return optionSeed === undefined ? original : reshuffleQuestionOptions(original, optionSeed);
+      })
       .filter((q): q is Question => Boolean(q));
     if (rebuilt.length === 0) {
       saveDraft(null);
       setPendingDraft(null);
       return;
     }
+    const rebuiltIds = new Set(rebuilt.map((q) => q.id));
+    const hasLegacyShuffledDraft = !pendingDraft.optionSeeds
+      && (pendingDraft.simTitle.includes('Só de Erros') || pendingDraft.simTitle.includes('Caderno Inédito'));
+    const restoredSelections = hasLegacyShuffledDraft ? {} : pendingDraft.selections ?? {};
     setSimMode(pendingDraft.simMode);
     setSimTitle(pendingDraft.simTitle);
     setActiveQuestions(rebuilt);
-    setSelections(pendingDraft.selections ?? {});
-    setMarkedForReview(pendingDraft.markedForReview ?? {});
+    setActiveOptionSeeds(Object.fromEntries(
+      Object.entries(pendingDraft.optionSeeds ?? {}).filter(([id]) => rebuiltIds.has(id))
+    ));
+    setSelections(Object.fromEntries(Object.entries(restoredSelections).filter(([id]) => rebuiltIds.has(id))));
+    setMarkedForReview(Object.fromEntries(
+      Object.entries(pendingDraft.markedForReview ?? {}).filter(([id]) => rebuiltIds.has(id))
+    ));
     setElapsedSec(pendingDraft.elapsedSec ?? 0);
     setCurrentIdx(Math.min(Math.max(0, pendingDraft.currentIdx ?? 0), rebuilt.length - 1));
     setFinishedResult(null);
@@ -402,10 +434,15 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
   // Tela inicial de seleção de simulado
   if (!activeQuestions) {
-    const geraisCount = contestConfig.subjects.filter((s) => s.module === 'gerais').reduce((a, s) => a + s.examQuestions, 0);
-    const espCount = contestConfig.subjects.filter((s) => s.module === 'especificos').reduce((a, s) => a + s.examQuestions, 0);
+    const geraisCount = contestConfig.generalQuestions ?? contestConfig.subjects
+      .filter((s) => s.module === 'gerais').reduce((a, s) => a + s.examQuestions, 0);
+    const espCount = contestConfig.specificQuestions ?? contestConfig.subjects
+      .filter((s) => s.module === 'especificos').reduce((a, s) => a + s.examQuestions, 0);
     const halfCount = Math.round(contestConfig.totalQuestions / 2);
-    const distSummary = contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ');
+    const hasIndividualDistribution = contestConfig.subjects.every((s) => s.examQuestions > 0);
+    const distSummary = hasIndividualDistribution
+      ? contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ')
+      : 'Distribuição por disciplina não informada no edital; o simulado distribui internamente dentro dos blocos Gerais e Específicos.';
     const ibgeChallengeCount = contestConfig.id === 'ibge-apm-2026'
       ? contestConfig.subjects.reduce((total, subject) => total + Math.ceil(subject.examQuestions * 0.2), 0)
       : 0;
@@ -454,7 +491,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </h1>
           <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>
             Distribuição oficial: <strong>{geraisCount} Gerais (mín. {contestConfig.minGeraisPct}%)</strong> +{' '}
-            <strong>{espCount} Específicos (mín. {contestConfig.minEspecificosPct}%)</strong> = <strong>{contestConfig.maxScore} pontos</strong> • Duração:{' '}
+            <strong>{espCount} Específicos (mín. {contestConfig.minEspecificosPct}%)</strong> = <strong>{contestConfig.totalQuestions} questões</strong> • Duração:{' '}
             <strong>{Math.floor(contestConfig.durationMin / 60)}h{String(contestConfig.durationMin % 60).padStart(2, '0')}</strong>.
           </p>
         </div>
@@ -493,13 +530,13 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent)' }}>★ Questões Oficiais Anteriores</span>
             <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
-              Caderno de Provas Reais ({contestRealQuestions.length || REAL_EXAM_QUESTIONS.length} Questões Reais)
+              Caderno de Provas Reais ({contestRealQuestions.length} Questões Reais)
             </h2>
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
               Questões reais cobradas em provas anteriores da <strong>FGV, FCC, Cebraspe, Cesgranrio e IBFC</strong> com gabarito comentado.
             </p>
-            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={startRealExamSimulado}>
-              <Play size={16} /> Resolver Provas Reais
+            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={startRealExamSimulado} disabled={contestRealQuestions.length === 0}>
+              <Play size={16} /> {contestRealQuestions.length === 0 ? 'Sem Provas Reais Compatíveis' : 'Resolver Provas Reais'}
             </button>
           </div>
 
