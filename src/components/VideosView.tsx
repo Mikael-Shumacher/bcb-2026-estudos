@@ -18,7 +18,28 @@ import { ContestConfig, SubjectId, UserStudyState, VideoLesson } from '../types'
 import { INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
 import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
+import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { extractYouTubeId } from '../services/githubSync';
+
+type VideoSubjectId = SubjectId | 'redacao';
+
+function groupVideosBySubject(videos: VideoLesson[], subjectOrder: VideoSubjectId[]) {
+  const groups = new Map<VideoSubjectId, VideoLesson[]>();
+  for (const video of videos) {
+    groups.set(video.subjectId, [...(groups.get(video.subjectId) ?? []), video]);
+  }
+  return Array.from(groups.entries())
+    .sort(([a], [b]) => {
+      const aIndex = subjectOrder.indexOf(a);
+      const bIndex = subjectOrder.indexOf(b);
+      return (aIndex < 0 ? subjectOrder.length : aIndex) - (bIndex < 0 ? subjectOrder.length : bIndex);
+    })
+    .map(([subjectId, items]) => ({ subjectId, videos: items }));
+}
+
+function uniqueVideos(videos: VideoLesson[]): VideoLesson[] {
+  return Array.from(new Map(videos.map((video) => [video.id, video])).values());
+}
 
 interface VideosViewProps {
   state: UserStudyState;
@@ -44,24 +65,42 @@ export const VideosView: React.FC<VideosViewProps> = ({
   onOpenStudyLibrary,
 }) => {
   const [showAllVideos, setShowAllVideos] = useState(false);
-  const activeSubjectIds = useMemo(
-    () => new Set<string>(contestConfig.subjects.map((s) => s.id)),
-    [contestConfig.subjects]
+  const [contestFilter, setContestFilter] = useState('active');
+  const contestOptions = useMemo(() => {
+    const builtin = Object.values(BUILTIN_CONTEST_CONFIGS);
+    return builtin.some((contest) => contest.id === contestConfig.id) ? builtin : [contestConfig, ...builtin];
+  }, [contestConfig]);
+  const selectedContest = contestFilter === 'active'
+    ? contestConfig
+    : contestFilter === 'all'
+      ? null
+      : contestOptions.find((contest) => contest.id === contestFilter) ?? contestConfig;
+  const selectedContestId = selectedContest?.id ?? activeContestId;
+  const selectedSubjectIds = useMemo(
+    () => new Set<string>((selectedContest?.subjects ?? []).map((subject) => subject.id)),
+    [selectedContest]
   );
 
   const allVideos = useMemo(() => {
-    const contestVideos = FOCUSED_VIDEO_LESSONS.filter((video) => video.contestId === activeContestId);
-    const customForContest = state.customVideos.filter((video) => !video.contestId || video.contestId === activeContestId);
-    const scoped = [...customForContest, ...contestVideos];
-    const hasContestTrack = contestVideos.length > 0 || customForContest.some((video) => video.contestId === activeContestId);
-    const merged = showAllVideos || !hasContestTrack ? [...scoped, ...INITIAL_VIDEOS] : scoped;
-    if (showAllVideos || hasContestTrack) return merged;
-    return merged.filter(
-      (v) =>
-        activeSubjectIds.has(v.subjectId) ||
-        (contestConfig.hasDiscursiva && v.subjectId === 'redacao')
+    const contestVideos = FOCUSED_VIDEO_LESSONS.filter(
+      (video) => contestFilter === 'all' || video.contestId === selectedContestId
     );
-  }, [state.customVideos, activeContestId, showAllVideos, activeSubjectIds, contestConfig.hasDiscursiva]);
+    const customForContest = state.customVideos.filter(
+      (video) => contestFilter === 'all' || !video.contestId || video.contestId === selectedContestId
+    );
+    const scoped = [...customForContest, ...contestVideos];
+    const hasContestTrack = contestVideos.length > 0 || customForContest.some((video) => video.contestId === selectedContestId);
+    const merged = showAllVideos || contestFilter === 'all' || !hasContestTrack
+      ? [...scoped, ...INITIAL_VIDEOS]
+      : scoped;
+    if (contestFilter === 'all') return uniqueVideos(merged);
+    return uniqueVideos(merged.filter(
+      (video) =>
+        video.contestId === selectedContestId ||
+        selectedSubjectIds.has(video.subjectId) ||
+        (selectedContest?.hasDiscursiva && video.subjectId === 'redacao')
+    ));
+  }, [state.customVideos, contestFilter, selectedContestId, showAllVideos, selectedSubjectIds, selectedContest?.hasDiscursiva]);
 
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
@@ -78,16 +117,21 @@ export const VideosView: React.FC<VideosViewProps> = ({
   const [formErr, setFormErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (subjectFilter !== 'all' && subjectFilter !== 'redacao' && !activeSubjectIds.has(subjectFilter)) {
+    setContestFilter('active');
+    setSubjectFilter('all');
+  }, [activeContestId]);
+
+  useEffect(() => {
+    if (contestFilter !== 'all' && subjectFilter !== 'all' && subjectFilter !== 'redacao' && !selectedSubjectIds.has(subjectFilter)) {
       setSubjectFilter('all');
     }
-    if (newSubj !== 'redacao' && !activeSubjectIds.has(newSubj)) {
-      setNewSubj(contestConfig.subjects[0]?.id ?? 'portugues');
+    if (contestFilter !== 'all' && newSubj !== 'redacao' && !selectedSubjectIds.has(newSubj)) {
+      setNewSubj(selectedContest?.subjects[0]?.id ?? 'portugues');
     }
-    if (allVideos.length > 0 && !allVideos.some((v) => v.id === activeVideo.id)) {
+    if (allVideos.length > 0 && !allVideos.some((video) => video.id === activeVideo.id)) {
       setActiveVideo(allVideos[0]);
     }
-  }, [contestConfig, activeSubjectIds, subjectFilter, newSubj, allVideos, activeVideo.id]);
+  }, [contestFilter, selectedContest, selectedSubjectIds, subjectFilter, newSubj, allVideos, activeVideo.id]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -99,6 +143,40 @@ export const VideosView: React.FC<VideosViewProps> = ({
       return `${v.title} ${v.channel} ${v.topicTag}`.toLowerCase().includes(q);
     });
   }, [allVideos, subjectFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
+
+  useEffect(() => {
+    if (filtered.length > 0 && !filtered.some((video) => video.id === activeVideo.id)) {
+      setActiveVideo(filtered[0]);
+    }
+  }, [filtered, activeVideo.id]);
+
+  const videoGroups = useMemo(() => {
+    const contestMap = new Map<string, VideoLesson[]>();
+    for (const video of filtered) {
+      const key = contestFilter === 'all' ? video.contestId ?? 'general' : 'selected';
+      contestMap.set(key, [...(contestMap.get(key) ?? []), video]);
+    }
+    const subjectOrder: VideoSubjectId[] = contestFilter === 'all'
+      ? [...ALL_SUBJECTS.map((subject) => subject.id), 'redacao']
+      : [...(selectedContest?.subjects ?? contestConfig.subjects).map((subject) => subject.id), 'redacao'];
+    return Array.from(contestMap.entries())
+      .map(([contestId, videos]) => ({
+        id: contestId,
+        label: contestFilter === 'all'
+          ? contestId === 'general'
+            ? 'Aulas gerais / multi-concurso'
+            : contestOptions.find((contest) => contest.id === contestId)?.name ?? contestId
+          : '',
+        videos,
+        subjects: groupVideosBySubject(
+          videos,
+          contestFilter === 'all' && contestId !== 'general'
+            ? [...(contestOptions.find((contest) => contest.id === contestId)?.subjects ?? []).map((subject) => subject.id), 'redacao']
+            : subjectOrder
+        ),
+      }))
+      .sort((a, b) => a.id === 'general' ? 1 : b.id === 'general' ? -1 : 0);
+  }, [filtered, contestFilter, selectedContest, contestConfig.subjects, contestOptions]);
 
   const companionArticles = useMemo(
     () => activeVideo.topicId
@@ -132,7 +210,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
           id: `vid-usr-${Date.now()}-${idx}`,
           youtubeId: ytId,
           subjectId: newSubj,
-          contestId: activeContestId,
+          contestId: selectedContestId,
           title:
             inlineTitle ||
             (lines.length === 1 && newTitle.trim()
@@ -172,14 +250,18 @@ export const VideosView: React.FC<VideosViewProps> = ({
         <div className="header-top-row">
           <div>
             <h1 className="page-h1 video-page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Video size={20} color="var(--brand)" /> Videoaulas de {contestConfig.name.split('—')[0].split('â€”')[0].trim()}
+              <Video size={20} color="var(--brand)" /> Videoaulas por concurso e disciplina
             </h1>
             <p className="page-sub">
               <strong>{allVideos.length} aulas</strong> · {allVideos.filter((video) => state.watchedVideos.includes(video.id)).length} vistas ·{' '}
               {allVideos.filter((video) => state.favoriteVideos.includes(video.id)).length} favoritas
             </p>
             <p className="video-scope-note">
-              {showAllVideos ? 'Acervo geral incluído; aulas de outros concursos permanecem separadas.' : 'Trilha prioriza aulas cadastradas para este concurso.'}
+              {contestFilter === 'all'
+                ? 'Acervo completo organizado por concurso e disciplina; aulas sem vínculo aparecem como gerais.'
+                : showAllVideos
+                  ? `Aulas gerais das disciplinas de ${selectedContest?.name.split('—')[0].trim() ?? contestConfig.name} incluídas.`
+                  : `Trilha de ${selectedContest?.name.split('—')[0].trim() ?? contestConfig.name}.`}
             </p>
           </div>
           <button type="button" className="btn btn-primary btn-sm video-add-button" onClick={() => setShowAddForm((s) => !s)}>
@@ -209,7 +291,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               value={newSubj}
               onChange={(e) => setNewSubj(e.target.value as SubjectId | 'redacao')}
             >
-              {(showAllVideos ? ALL_SUBJECTS : contestConfig.subjects).map((s) => (
+              {(contestFilter === 'all' ? ALL_SUBJECTS : selectedContest?.subjects ?? contestConfig.subjects).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
@@ -455,12 +537,34 @@ export const VideosView: React.FC<VideosViewProps> = ({
           <div className="filter-bar">
             <select
               className="select"
+              value={contestFilter}
+              onChange={(e) => {
+                setContestFilter(e.target.value);
+                setSubjectFilter('all');
+              }}
+              aria-label="Filtrar videoaulas por concurso"
+            >
+              <option value="active">Concurso ativo: {contestConfig.name}</option>
+              <option value="all">Todos os concursos e aulas gerais</option>
+              {contestOptions
+                .filter((contest) => contest.id !== contestConfig.id)
+                .map((contest) => {
+                  const dedicated = FOCUSED_VIDEO_LESSONS.filter((video) => video.contestId === contest.id).length;
+                  return (
+                    <option key={contest.id} value={contest.id}>
+                      {contest.name.split('—')[0].trim()}{dedicated > 0 ? ` (${dedicated} dedicadas)` : ''}
+                    </option>
+                  );
+                })}
+            </select>
+            <select
+              className="select"
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value as typeof subjectFilter)}
               aria-label="Filtrar videoaulas por disciplina"
             >
               <option value="all">Todas do Concurso ({allVideos.length})</option>
-              {(showAllVideos ? ALL_SUBJECTS : contestConfig.subjects).map((s) => (
+              {(contestFilter === 'all' ? ALL_SUBJECTS : selectedContest?.subjects ?? contestConfig.subjects).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({allVideos.filter((v) => v.subjectId === s.id).length})
                 </option>
@@ -469,14 +573,16 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 Prova Discursiva / Redação ({allVideos.filter((v) => v.subjectId === 'redacao').length})
               </option>
             </select>
-            <button
-              type="button"
-              className={`btn btn-sm ${showAllVideos ? 'btn-primary' : ''}`}
-              onClick={() => setShowAllVideos((v) => !v)}
-              title="Incluir aulas gerais relacionadas às disciplinas deste concurso"
-            >
-              {showAllVideos ? 'Acervo geral: ligado' : 'Incluir aulas gerais'}
-            </button>
+            {contestFilter !== 'all' && (
+              <button
+                type="button"
+                className={`btn btn-sm ${showAllVideos ? 'btn-primary' : ''}`}
+                onClick={() => setShowAllVideos((v) => !v)}
+                title="Incluir aulas gerais relacionadas às disciplinas deste concurso"
+              >
+                {showAllVideos ? 'Acervo geral: ligado' : 'Incluir aulas gerais'}
+              </button>
+            )}
             <div style={{ position: 'relative' }}>
               <Search
                 size={15}
@@ -519,7 +625,21 @@ export const VideosView: React.FC<VideosViewProps> = ({
           </div>
 
           <div className="video-playlist-items" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 540, overflowY: 'auto', paddingRight: 4 }}>
-            {filtered.map((vid) => {
+            {videoGroups.map((group) => (
+              <React.Fragment key={group.id}>
+                {contestFilter === 'all' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '10px 4px 4px', borderBottom: '1px solid var(--border)' }}>
+                    <strong style={{ fontSize: '0.86rem', color: 'var(--brand)' }}>{group.label}</strong>
+                    <span className="tag tabular">{group.videos.length} aulas</span>
+                  </div>
+                )}
+                {group.subjects.map(({ subjectId, videos }) => (
+                  <React.Fragment key={subjectId}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 4px 2px' }}>
+                      <strong style={{ fontSize: '0.8rem' }}>{getSubjName(subjectId)}</strong>
+                      <span className="tag tabular">{videos.filter((video) => state.watchedVideos.includes(video.id)).length}/{videos.length} vistas</span>
+                    </div>
+                    {videos.map((vid) => {
               const watched = state.watchedVideos.includes(vid.id);
               const fav = state.favoriteVideos.includes(vid.id);
               const isCurrent = vid.id === activeVideo.id;
@@ -571,7 +691,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   </div>
                 </button>
               );
-            })}
+                    })}
+                  </React.Fragment>
+                ))}
+              </React.Fragment>
+            ))}
             {filtered.length === 0 && (
               <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: '0.86rem' }}>
                 Nenhuma aula encontrada com esse filtro.
