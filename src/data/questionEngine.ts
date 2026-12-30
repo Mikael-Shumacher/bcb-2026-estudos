@@ -3,6 +3,7 @@ import { CURATED_QUESTIONS } from './curatedQuestions';
 import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
 import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
+import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -36,6 +37,7 @@ const ALL_CURATED_QUESTIONS = [
   ...CONTEST_TARGETED_QUESTIONS,
   ...ADDITIONAL_TARGETED_QUESTIONS,
   ...FOCUSED_PRACTICE_QUESTIONS,
+  ...IBGE_VERTICALIZED_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
