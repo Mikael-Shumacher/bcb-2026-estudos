@@ -18,6 +18,9 @@
   --success: #047857;
   --danger: #b91c1c;
   --warning: #b45309;
+  /* Foreground tokens for filled success/danger surfaces (theme-aware) */
+  --on-success: #ffffff;
+  --on-danger: #ffffff;
   --radius: 14px;
   --radius-sm: 10px;
   --shadow: 0 6px 20px -12px rgb(6 25 48 / 0.16);
@@ -38,6 +41,8 @@
     --success: #34d399;
     --danger: #f87171;
     --warning: #fbbf24;
+    --on-success: #022c22;
+    --on-danger: #450a0a;
   }
 }
 
@@ -59,6 +64,8 @@
   --success: #34d399;
   --danger: #f87171;
   --warning: #fbbf24;
+  --on-success: #022c22;
+  --on-danger: #450a0a;
 }
 
 *,
@@ -167,6 +174,10 @@ dialog::backdrop {
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100dvh;
   width: 100%;
+  /* Raw contest color is injected inline on this element (--contest-color);
+     derive a theme-aware ink by mixing toward --text so raw contest hues
+     stay readable on both light and dark surfaces. */
+  --contest-ink: color-mix(in srgb, var(--contest-color) 62%, var(--text));
 }
 
 .sidebar {
@@ -648,7 +659,7 @@ dialog::backdrop {
 
 .btn-success {
   background: var(--success);
-  color: #ffffff;
+  color: var(--on-success);
   border-color: var(--success);
 }
 
@@ -726,6 +737,15 @@ dialog::backdrop {
   gap: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+/* Filter search fields: suppress the browser-native search icon so it does not
+   duplicate the custom icon rendered inside these inputs (consistent everywhere). */
+input[type='search']::-webkit-search-decoration,
+input[type='search']::-webkit-search-results-button,
+input[type='search']::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* Accessible Single-Row Scrollable Tabs */
@@ -1223,6 +1243,13 @@ dialog::backdrop {
   width: 78px;
   height: 78px;
   flex-shrink: 0;
+}
+
+/* Static orb fallback when 3D effects are disabled or WebGL is unavailable */
+.pomo-orb-static {
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--brand) 45%, var(--surface)) 0%, var(--brand) 78%);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
 /* Temas Confortáveis de Leitura (Sépia & Noturno OLED) */
@@ -1731,7 +1758,7 @@ dialog.cmd-palette-dialog:modal {
 .reason-chip.active {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
 }
 
 /* ========== SIMULADO PROGRESS & TIMER STATES ========== */
@@ -2107,13 +2134,13 @@ code {
 
 .option-btn.correct .option-letter {
   background: var(--success);
-  color: #ffffff;
+  color: var(--on-success);
   border-color: var(--success);
 }
 
 .option-btn.wrong .option-letter {
   background: var(--danger);
-  color: #ffffff;
+  color: var(--on-danger);
   border-color: var(--danger);
 }
 
@@ -3638,8 +3665,11 @@ dialog:modal {
     position: static;
   }
 
+  /* Single strategy below the two-column layout: the playlist flows with the
+     page instead of trapping scroll inside a fixed max-height box. */
   .video-playlist-items {
-    max-height: 360px !important;
+    max-height: none !important;
+    overflow-y: visible !important;
   }
 }
 
@@ -3723,11 +3753,6 @@ dialog:modal {
     justify-content: center;
   }
 
-  .video-playlist-items {
-    max-height: 300px !important;
-    padding-right: 0 !important;
-  }
-
   .video-layout .btn-row > .btn,
   .video-layout .btn-row > a {
     min-width: calc(50% - 5px);
@@ -3787,10 +3812,19 @@ dialog:modal {
 
   .topbar {
     padding-inline: 10px;
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
 
   .topbar-actions {
     gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Collapse action text labels on mobile; icons keep >=44px targets */
+  .topbar-actions .hide-xs {
+    display: none;
   }
 
   .topbar-actions .btn,
@@ -3804,9 +3838,16 @@ dialog:modal {
     justify-content: center;
   }
 
-  .video-playlist-items {
-    max-height: none !important;
-    overflow-y: visible !important;
+  /* Pomodoro pause/reset pill buttons: >=44px touch targets */
+  .pomo-pill-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Pomodoro card pause/reset buttons (DashboardView) */
+  .pomo-action-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

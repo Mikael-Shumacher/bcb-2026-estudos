@@ -74,16 +74,16 @@ const LAB_SCENES: LabSceneMeta[] = [
   {
     id: 'seguridade_rpps',
     shortLabel: 'Seguridade / RPPS',
-    title: 'Tripé da Seguridade Social & Fluxo RPPS (IPREV-MA / FEPA)',
+    title: 'Tripé da Seguridade Social & Fluxo RPPS',
     subjectLabel: 'Direito Previdenciário • IPREV-MA & INSS',
     description:
-      'Visualize os 3 pilares da Seguridade (Saúde, Assistência e Previdência) convergindo no núcleo contributivo e na gestão do IPREV-MA / FEPA.',
+      'Visualize os 3 pilares da Seguridade (Saúde, Assistência e Previdência) convergindo no núcleo contributivo e na gestão Previdenciária.',
     fgvTip:
       'Saúde e Assistência independem de contribuição; Previdência Social tem caráter contributivo e filiação obrigatória (CF art. 201 e art. 40).',
     legend: [
       { color: '#10b981', title: 'Esfera Saúde — Universal', detail: 'Direito de todos, independe de contribuição.' },
       { color: '#f59e0b', title: 'Esfera Assistência — Seletiva', detail: 'A quem dela necessitar, independe de contribuição (BPC/LOAS).' },
-      { color: '#38bdf8', title: 'Núcleo Previdência & RPPS (FEPA)', detail: 'Caráter contributivo e solidário; equilíbrio financeiro e atuarial.' },
+      { color: '#38bdf8', title: 'NúcleoPrevidência & RPPS', detail: 'Caráter contributivo e solidário; equilíbrio financeiro e atuarial.' },
     ],
     icon: <ShieldCheck size={16} />,
   },

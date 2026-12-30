@@ -222,6 +222,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   const enable3D = state.settings?.enable3DEffects ?? true;
+  // Raw contest/subject hex colors can be unreadable on dark surfaces; mixing
+  // toward the theme text color keeps the hue while adapting to light/dark themes.
+  const themeInk = (rawColor: string) => `color-mix(in srgb, ${rawColor} 62%, var(--text))`;
   const contestTheme = useMemo(() => getContestTheme(activeContest), [activeContest]);
 
   const customDone = activeContest.customTopics.filter((t) => t.done).length;
@@ -373,7 +376,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         key={c.id}
                         className="subject-row-card"
                         style={{
-                          borderLeft: `4px solid ${c.color}`,
+                          borderLeft: `4px solid ${themeInk(c.color)}`,
                           background: isCurrent ? 'color-mix(in srgb, var(--brand) 7%, transparent)' : undefined,
                           display: 'flex',
                           flexDirection: 'column',
@@ -382,7 +385,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       >
                         <div className="header-top-row">
                           <strong style={{ fontSize: '0.88rem' }}>{c.name}</strong>
-                          <span className="tag" style={{ color: c.color }}>
+                          <span className="tag" style={{ color: themeInk(c.color) }}>
                             {isPast ? 'Histórico' : `${daysLeft}d`}
                           </span>
                         </div>
@@ -442,7 +445,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="progress-fill"
                   style={{
                     width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : analytics.editalCoveragePct}%`,
-                    background: activeContest.color,
+                    background: 'var(--contest-ink, var(--brand))',
                   }}
                 />
               </div>
@@ -559,7 +562,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 {currentBlock && (
-                  <div className="card" style={{ display: 'grid', gap: 8, borderLeft: `4px solid ${currentBlock.color}` }}>
+                  <div className="card" style={{ display: 'grid', gap: 8, borderLeft: `4px solid ${themeInk(currentBlock.color)}` }}>
                     <div className="header-top-row">
                       <strong style={{ fontSize: '0.94rem' }}>
                         Ciclo Automático: {currentBlock.name} ({currentBlock.minutes} min)
@@ -665,7 +668,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="header-top-row">
                 <h2 className="section-h2">
-                  <Clock size={16} /> Pomodoro Global {pomoMode === 'break' ? '(Pausa)' : '3D'}
+                  <Clock size={16} /> Pomodoro Global {pomoMode === 'break' ? '(Pausa)' : enable3D ? '3D' : '2D'}
                 </h2>
                 <div className="btn-row">
                   {[25, 50].map((m) => (
@@ -730,9 +733,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </select>
 
               <div className="pomo-hero-row">
-                <Suspense fallback={null}>
-                  <ThreeFocusOrb active={running} />
-                </Suspense>
+                {enable3D ? (
+                  <Suspense fallback={<div className="three-focus-orb pomo-orb-static" aria-hidden="true" />}>
+                    <ThreeFocusOrb active={running} />
+                  </Suspense>
+                ) : (
+                  <div className="three-focus-orb pomo-orb-static" aria-hidden="true" />
+                )}
                 <div>
                   <div className="pomo-display tabular" style={{ textAlign: 'left', padding: 0 }}>
                     {mm}:{ss}
@@ -750,7 +757,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="btn-row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary pomo-action-btn"
                   onClick={() => (pomodoro ? pomodoro.onToggle() : setLocalRunning((r) => !r))}
                 >
                   {running ? <Pause size={15} /> : <Play size={15} />}
@@ -758,7 +765,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn pomo-action-btn"
                   onClick={() => {
                     if (pomodoro) {
                       pomodoro.onReset();
@@ -837,7 +844,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <strong className="tabular">{it.pct}%</strong>
                     </div>
                     <div className="progress-track" style={{ height: 6 }}>
-                      <div className="progress-fill" style={{ width: `${it.pct}%`, background: it.color }} />
+                      <div className="progress-fill" style={{ width: `${it.pct}%`, background: themeInk(it.color) }} />
                     </div>
                   </div>
                 ))}

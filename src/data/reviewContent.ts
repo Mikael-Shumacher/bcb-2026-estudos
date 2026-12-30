@@ -93,7 +93,7 @@ export const INITIAL_FLASHCARDS: Flashcard[] = [
 
   // DIREITO PREVIDENCIÁRIO & RPPS (IPREV-MA / INSS)
   { id: 'fc-prev-1', subjectId: 'previdenciario', tag: 'Seguridade', front: 'Quais são os 3 pilares da Seguridade Social na CF/88 e quais exigem contribuição?', back: 'Saúde (universal, independe de contribuição), Assistência Social (a quem dela necessitar, independe de contribuição) e Previdência Social (caráter contributivo e filiação obrigatória).' },
-  { id: 'fc-prev-2', subjectId: 'previdenciario', tag: 'RPPS / IPREV-MA', front: 'Qual a natureza jurídica do IPREV-MA e qual fundo ele administra?', back: 'Autarquia estadual com autonomia administrativa e financeira, gestora única do RPPS do Maranhão e do Fundo Estadual de Pensão e Aposentadoria (FEPA).' },
+  { id: 'fc-prev-2', subjectId: 'previdenciario', tag: 'RPPS / IPREV-MA', front: 'Qual é a base constitucional do RPPS dos servidores civis?', back: 'Art. 40 da CF/88: regime Próprio, caráter contributivo e solidário, com regras e equilíbrio financeiro e atuarial.' },
   { id: 'fc-prev-3', subjectId: 'previdenciario', tag: 'Pensão / Carência', front: 'Qual a carência da Pensão por Morte e do Auxílio-Doença comum no RGPS?', back: 'Pensão por Morte: independe de carência (0 contribuições). Auxílio por Incapacidade Temporária comum: 12 contribuições mensais (dispensada em acidente/doença grave lista).' },
   { id: 'fc-prev-4', subjectId: 'previdenciario', tag: 'Anterioridade', front: 'Qual o prazo da anterioridade nonagesimal para contribuições sociais da Seguridade (art. 195, § 6º CF)?', back: '90 dias contados da data da publicação da lei que as houver instituído ou modificado (não se aplica a anterioridade anual!).' },
 
@@ -215,7 +215,7 @@ export const CHEAT_SHEETS: CheatSheet[] = [
     title: 'Tabela de Ouro — IPREV-MA, RPPS & Lei Estadual nº 6.107/94',
     subtitle: 'Prazos e regras essenciais do Concurso Unificado do Maranhão',
     rows: [
-      { label: 'Gestão RPPS/MA', value: 'IPREV-MA (Autarquia) + FEPA (Fundo)', tip: 'Autarquia gestora única do Regime Próprio estadual' },
+      { label: 'Gestão RPPS/MA', value: 'RPPS do Maranhão — regras constitucionais e législation aplicável', tip: 'Diferencie RPPS civil e sistema de proteção dos militares' },
       { label: 'Posse & Exercício (Lei 6.107/94)', value: 'Posse: 30d (+30d) | Exercício: 15d', tip: 'Diferente da 8.112 federal, na 6.107/94 a posse é prorrogável por mais 30 dias!' },
       { label: 'Anterioridade Nonagesimal', value: '90 dias da publicação da lei', tip: 'Art. 195, § 6º CF/88 — contribuições sociais não seguem anterioridade anual' },
       { label: 'Carência — Auxílio-Doença vs. Pensão', value: 'Auxílio: 12 meses | Pensão: 0 meses', tip: 'Pensão por morte e salário-família independem de carência' },

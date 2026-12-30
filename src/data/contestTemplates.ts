@@ -115,9 +115,9 @@ export const FUTURE_CONTEST_TEMPLATES: ContestTemplate[] = [
     color: '#0f766e',
     examDate: '2027-04-11',
     description:
-      'Edital nº 01/2026 SEAD-MA (FCC): R$ 2.507 + GEAP (30h), prova 11/04/2027, 50 questões (Port, Mat/RLM/Estatística, Hist/Geo MA, Info/IA Generativa/LGPD, Previdenciário/RPPS/FEPA, Dir. Const/Adm + Lei 6.107/MA, AFO e Gestão de Pessoas/Assédio).',
+      'Edital nº 01/2026 SEAD-MA (FCC): R$ 2.507 + GEAP (30h), prova 11/04/2027, 50 questões (Port, Mat/RLM/Estatística, Hist/Geo MA, Info/IA Generativa/LGPD, Previdenciário/RPPS, Dir. Const/Adm + Lei 6.107/MA, AFO e Gestão de Pessoas/Assédio).',
     topics: [
-      { subject: 'Direito Previdenciário', title: 'Seguridade Social, RPPS (Art. 40 CF), FEPA e IPREV-MA' },
+      { subject: 'Direito Previdenciário', title: 'Seguridade Social, RPPS (Art. 40 CF) e IPREV-MA' },
       { subject: 'Legislação Estadual MA', title: 'Estatuto dos Servidores do MA (Lei nº 6.107/1994)' },
       { subject: 'Conhecimentos Regionais', title: 'História e Geografia do Maranhão' },
       { subject: 'Adm/AFO & Gestão de Pessoas', title: 'Administração Pública, Orçamento e Gestão de Pessoas' },

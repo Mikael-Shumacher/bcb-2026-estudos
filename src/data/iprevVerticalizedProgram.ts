@@ -1,7 +1,8 @@
 import { StudyActivity, StudyArticle, SubjectId, SubjectInfo, SyllabusTopic } from '../types';
 import { SUBJECT_MAP } from './syllabus';
+import { IPREV_GENERAL_TOPICS } from './iprevGeneralProgram';
 
-type IprevSubjectId = 'direito' | 'previdenciario' | 'orcamentaria_financeira' | 'gestao_pessoas';
+type IprevSubjectId = SubjectId;
 
 type IprevTopic = SyllabusTopic & {
   subjectId: IprevSubjectId;
@@ -175,14 +176,14 @@ export const IPREV_VERTICALIZED_TOPICS: IprevTopic[] = [
     subjectId: 'previdenciario',
     introduction: 'Estude o sistema previdenciário estadual do Maranhão e a diferença entre o RPPS civil e a proteção social dos militares estaduais.',
     details: 'Sistema previdenciário dos servidores públicos do Estado do Maranhão e sistema de proteção social dos militares estaduais.',
-    explanation: 'No Maranhão, o IPREV-MA é a unidade gestora do Regime Próprio de Previdência Social dos servidores públicos civis titulares de cargo efetivo do Estado, com o Fundo Estadual de Pensão e Aposentadoria (FEPA) como fundo vinculado ao custeio dos benefícios de aposentadoria e pensão dos segurados e seus dependentes. As atribuições do cargo de Técnico Previdenciário (código 38) consistem em suporte e apoio técnico especializado às atividades previdenciárias de competência da unidade gestora do RPPS. Os militares estaduais, por sua vez, possuem sistema de proteção social próprio, com regras específicas de contribuição e benefícios, disciplinadas pela legislação estadual e federal pertinente, sem se confundirem com o RPPS dos servidores civis. Dependentes habilitados podem receber pensão por morte conforme os requisitos legais de cada regime, e a gestão previdenciária exige controle de cadastro, de contribuições e de concessão de benefícios.',
+    explanation: 'No Maranhão, o IPREV-MA é a unidade gestora do Regime Próprio de Previdência Social dos servidores públicos civis titulares de cargo efetivo do Estado, sem transferir regras do RPPS civil para o sistema de proteção social dos militares estaduais. As atribuições do cargo de Técnico Previdenciário (código 38) consistem em suporte e apoio técnico especializado às atividades previdenciárias de competência da unidade gestora do RPPS. Os militares estaduais, por sua vez, possuem sistema de proteção social próprio, com regras específicas de contribuição e benefícios, disciplinadas pela legislação estadual e federal pertinente, sem se confundirem com o RPPS dos servidores civis. Dependentes habilitados podem receber pensão por morte conforme os requisitos legais de cada regime, e a gestão previdenciária exige controle de cadastro, de contribuições e de concessão de benefícios.',
     method: 'Verifique se o vinculado é servidor civil efetivo ou militar estadual e qual legislação disciplina sua proteção. Relacione o caso à unidade gestora competente e ao fundo de custeio correspondente.',
-    example: 'Um pedido de aposentadoria de servidor civil efetivo do Estado é instruído no âmbito do RPPS gerido pelo IPREV-MA e custeado pelo FEPA; já a proteção de militar estadual segue o sistema próprio dos militares.',
+    example: 'Um pedido de aposentadoria de servidor civil efetivo do Estado é instruído no âmbito do RPPS gerido pelo IPREV-MA e regido pelas regras do RPPS estadual; já a proteção de militar estadual segue o sistema próprio dos militares.',
     resolution: '1) Identifique a categoria do vinculado. 2) Associe-a ao regime e à unidade gestora. 3) Confira se o benefício e os dependentes observam as regras desse regime, sem transpor regras de outro.',
     trap: 'Não aplique integralmente os benefícios civis ao militar estadual e não considere o IPREV-MA gestor automático de qualquer vínculo do Estado.',
-    review: 'Escreva um esquema do RPPS-MA (segurados, IPREV-MA, FEPA, dependentes) e um bloco separado para o sistema dos militares estaduais. Revise as atribuições do cargo 38 no Anexo I do edital.',
+    review: 'Escreva um esquema do RPPS-MA (segurados, unidade gestora e dependentes) e um bloco separado para o sistema dos militares estaduais. Revise as atribuições do cargo 38 no Anexo I do edital.',
     terms: [
-      ['FEPA', 'Fundo Estadual de Pensão e Aposentadoria, associado ao custeio do RPPS dos servidores civis efetivos.', 'Custeio de aposentadorias e pensões estaduais.'],
+      ['RPPS-MA', 'Regime Próprio de Previdência Social dos servidores civis efetivos do Estado.', 'Servidor titular de cargo efetivo.'],
       ['Sistema de proteção social dos militares', 'Regime próprio de proteção dos militares estaduais, com regras específicas.', 'Militar do estado do Maranhão.'],
       ['Dependente', 'Pessoa habilitada pela legislação do regime a perceber pensão.', 'Cônjuge, companheiro ou filho habilitado.'],
     ],
@@ -358,10 +359,29 @@ export const IPREV_VERTICALIZED_TOPICS: IprevTopic[] = [
       ['Assédio moral', 'Conduta abusiva e reiterada que constrange, humilha ou degrada o trabalhador.', 'Exposição pública e repetida a constrangimentos.'],
     ],
   },
+  {
+    id: 'iprev-gp-ethics',
+    code: 'E6.4',
+    title: 'Ética e relações no ambiente de trabalho',
+    subjectId: 'gestao_pessoas',
+    introduction: 'Reconheça conduta ética, respeito, confidencialidade e canais adequados de orientação.',
+    details: 'Ética e relações no ambiente de trabalho; respeito à dignidade; confidencialidade; prevenção de conflitos e assédio; canais de orientação e apuração.',
+    explanation: 'A conduta ética orienta decisões pelo interesse público, pela transparência e pelo respeito. Relações profissionais devem evitar favorecimentos e proteger informações sob sigilo. Conflitos e relatos de abuso devem usar os canais institucionais, com escuta, imparcialidade e proteção. Hierarquia não autoriza favorecimento ou assédio.',
+    method: 'Identifique o valor ético em jogo, os envolvidos e o canal adequado. Separe discordância técnica de conduta abusiva ou favorecimento.',
+    example: 'Um servidor recebe pressão para liberar um benefício sem documentos. Deve aplicar os requisitos, registrar o fato e procurar orientação institucional.',
+    resolution: '1) Reconheça a pressão indevida. 2) Aplique os critérios técnicos. 3) Documente e use o canal oficial.',
+    trap: 'Hierarquia não legitima favorecimento, assédio ou vazamento de dados.',
+    review: 'Analise um conflito de interesse e identifique valores, deveres e canal de solução.',
+    terms: [
+      ['Ética', 'Conduta orientada por valores e interesse público.', 'Decisão sem favorecimento.'],
+      ['Confidencialidade', 'Dever de proteger informações sob sigilo.', 'Dados de beneficiário.'],
+      ['Canal de apuração', 'Espaço institucional para recebimento e análise de relatos.', 'Orientação ou denúncia formal.'],
+    ],
+  },
 ];
 
 export function buildIprevSpecificSubjects(): SubjectInfo[] {
-  const groups: Array<{ subjectId: IprevSubjectId; name: string; shortName: string; topics: IprevTopic[] }> = [
+  const groups: Array<{ subjectId: IprevSubjectId; name: string; shortName: string; topics: IprevTopic[]; summary?: string }> = [
     {
       subjectId: 'direito',
       name: 'Noções de Direito Constitucional e Administrativo',
@@ -376,8 +396,9 @@ export function buildIprevSpecificSubjects(): SubjectInfo[] {
     },
     {
       subjectId: 'orcamentaria_financeira',
-      name: 'Administração Pública, Orçamentária e Financeira',
-      shortName: 'Adm./AFO/Cont.',
+      name: 'Administração Pública, Orçamentária e Financeira; Administração Financeira e Contabilidade',
+      shortName: 'Adm./AFO/Fin./Cont.',
+      summary: 'Blocos E4 e E5 do Anexo V: Administração Pública, Orçamentária e Financeira; Administração Financeira e Contabilidade.',
       topics: IPREV_VERTICALIZED_TOPICS.filter((t) => t.subjectId === 'orcamentaria_financeira'),
     },
     {
@@ -388,10 +409,11 @@ export function buildIprevSpecificSubjects(): SubjectInfo[] {
     },
   ];
 
-  return groups.map(({ subjectId, name, shortName, topics }) => ({
+  return groups.map(({ subjectId, name, shortName, topics, summary }) => ({
     ...SUBJECT_MAP[subjectId],
     name,
     shortName,
+    summary: summary ?? SUBJECT_MAP[subjectId].summary,
     module: 'especificos',
     examQuestions: 0,
     weight: 2.0,
@@ -402,23 +424,63 @@ export function buildIprevSpecificSubjects(): SubjectInfo[] {
 
 export function buildIprevSubjects(): SubjectInfo[] {
   const gerais: SubjectInfo[] = [
-    { ...SUBJECT_MAP.portugues, module: 'gerais', examQuestions: 0, weight: 1.0, maxPoints: 0 },
-    { ...SUBJECT_MAP.rlm, name: 'Matemática, Raciocínio Lógico & Estatística', shortName: 'Mat./RLM/Est.', module: 'gerais', examQuestions: 0, weight: 1.0, maxPoints: 0 },
-    { ...SUBJECT_MAP.historia_geo_ma, module: 'gerais', examQuestions: 0, weight: 1.0, maxPoints: 0 },
-    { ...SUBJECT_MAP.tecnologia, name: 'Informática, IA Generativa (Copilot/Gemini) & LGPD', shortName: 'Informática/IA', module: 'gerais', examQuestions: 0, weight: 1.0, maxPoints: 0 },
+    {
+      ...SUBJECT_MAP.portugues,
+      name: 'Língua Portuguesa',
+      shortName: 'Português',
+      summary: 'Grupo G1 do Anexo V: leitura, linguagem, morfossintaxe, semântica e redação oficial.',
+      module: 'gerais',
+      examQuestions: 0,
+      weight: 1.0,
+      maxPoints: 0,
+      topics: IPREV_GENERAL_TOPICS.filter((topic) => topic.subjectId === 'portugues'),
+    },
+    {
+      ...SUBJECT_MAP.rlm,
+      name: 'Matemática e Raciocínio Lógico',
+      shortName: 'Mat./RLM',
+      summary: 'Grupo G2 do Anexo V: números, proporções, estatísticas básicas e raciocínio lógico.',
+      module: 'gerais',
+      examQuestions: 0,
+      weight: 1.0,
+      maxPoints: 0,
+      topics: IPREV_GENERAL_TOPICS.filter((topic) => topic.subjectId === 'rlm'),
+    },
+    {
+      ...SUBJECT_MAP.historia_geo_ma,
+      name: 'Geografia e História do Maranhão',
+      shortName: 'Geografia/História MA',
+      summary: 'Grupo G3 do Anexo V: território, população, economia, história e cultura maranhense.',
+      module: 'gerais',
+      examQuestions: 0,
+      weight: 1.0,
+      maxPoints: 0,
+      topics: IPREV_GENERAL_TOPICS.filter((topic) => topic.subjectId === 'historia_geo_ma'),
+    },
+    {
+      ...SUBJECT_MAP.tecnologia,
+      name: 'Noções de Informática',
+      shortName: 'Informática',
+      summary: 'Grupo G4 do Anexo V: hardware, sistemas, Office, comunicação, internet, nuvem e IA generativa.',
+      module: 'gerais',
+      examQuestions: 0,
+      weight: 1.0,
+      maxPoints: 0,
+      topics: IPREV_GENERAL_TOPICS.filter((topic) => topic.subjectId === 'tecnologia'),
+    },
   ];
   return [...gerais, ...buildIprevSpecificSubjects()];
 }
 
-const SUBJECT_LABELS: Record<IprevSubjectId, string> = {
+const SUBJECT_LABELS: Partial<Record<SubjectId, string>> = {
   direito: 'Direito Constitucional e Administrativo',
   previdenciario: 'Direito Previdenciário',
-  orcamentaria_financeira: 'Administração Pública, Orçamentária e Financeira',
+  orcamentaria_financeira: 'Administração Pública, Orçamentária, Financeira e Contabilidade',
   gestao_pessoas: 'Gestão de Pessoas',
 };
 
-export const IPREV_VERTICALIZED_GUIDES: StudyArticle[] = IPREV_VERTICALIZED_TOPICS.map((topic, index) => {
-  const subjectLabel = SUBJECT_LABELS[topic.subjectId];
+export const IPREV_VERTICALIZED_GUIDES: StudyArticle[] = [...IPREV_VERTICALIZED_TOPICS, ...IPREV_GENERAL_TOPICS].map((topic, index) => {
+  const subjectLabel = SUBJECT_LABELS[topic.subjectId] ?? SUBJECT_MAP[topic.subjectId]?.name ?? topic.subjectId;
   const activities: StudyActivity[] = [
     {
       id: `act-${topic.id}-1`,
@@ -463,7 +525,9 @@ export const IPREV_VERTICALIZED_GUIDES: StudyArticle[] = IPREV_VERTICALIZED_TOPI
         body: topic.details,
         keyPoints: [
           topic.introduction,
-          `Bloco ${topic.code} dos Conhecimentos Específicos do cargo 38 — Técnico Previdenciário do IPREV-MA (FCC).`,
+          topic.code.startsWith('E')
+            ? `Bloco ${topic.code} dos Conhecimentos Específicos do cargo 38 — Técnico Previdenciário do IPREV-MA (FCC).`
+            : `Grupo ${topic.code} dos Conhecimentos Gerais do cargo 38 — Técnico Previdenciário do IPREV-MA (FCC).`,
         ],
       },
       {

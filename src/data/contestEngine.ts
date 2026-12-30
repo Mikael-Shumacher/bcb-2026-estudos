@@ -62,7 +62,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     cargo: 'Técnico Previdenciário (Cód. 38 • Nível Médio • 30h)',
     banca: 'FCC (Fundação Carlos Chagas)',
     estado: 'Maranhão (MA)',
-    escolaridade: 'Nível Médio',
+    escolaridade: 'Certificado de conclusão do ensino médio ou equivalente',
     remuneracao: 'R$ 2.507,00 + GEAP (Lei 12.419/2024) • 30h',
     statusLabel: 'Edital Unificado MA 01/2026 • Cargo 38 • FCC',
     examDate: '2027-04-11',
@@ -79,7 +79,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     color: '#0f766e',
     subjects: buildIprevSubjects(),
     editalPreamble: [
-      'Edital Unificado SEAD-MA nº 01/2026 (FCC) — código 38: Técnico Previdenciário do IPREV-MA, nível médio, 30h, 13 vagas + cadastro de reserva, vencimento inicial de R$ 2.507,00 + GEAP.',
+      'Edital Unificado SEAD-MA nº 01/2026 (FCC) — código 38: Técnico Previdenciário do IPREV-MA, nível médio, 30h, 13 vagas (08 ampla concorrência, 02 para candidatos com deficiência e 03 para candidatos negros) + cadastro de reserva conforme o edital, vencimento inicial de R$ 2.507,00 + GEAP.',
       'Prova prevista para 11/04/2027, pela manhã, com 3h: 20 questões de Conhecimentos Gerais (peso 1) e 30 de Conhecimentos Específicos (peso 2). O edital divulga apenas os totais por bloco, sem quantidade por disciplina. Nota final mínima: 6,00. Sem discursiva para nível médio.',
       'Inscrições de 05/01/2027 a 04/02/2027 (DARE até 05/02/2027). Cidades de prova: Balsas, Barra do Corda, Caxias, Colinas, Imperatriz, Pinheiro e São Luís.',
     ],

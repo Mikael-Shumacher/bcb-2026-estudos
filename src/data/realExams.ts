@@ -271,7 +271,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Art. 17 da Lei Estadual nº 6.107/1994 (MA): a posse ocorrerá no prazo de 30 dias contados da publicação do ato de provimento, prorrogável por mais 30 dias a requerimento do interessado (diferente da Lei Federal 8.112/90, em que os 30 dias da posse são improrrogáveis!).',
     lawRef: 'Lei Estadual nº 6.107/1994 (MA), art. 17',
-    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão (SEGEP-MA / TJ-MA)', ano: 2019, cargo: 'Técnico / Oficial', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão (SEGEP-MA / TJ-MA)', ano: 2019, cargo: 'Técnico / Oficial', contestId: 'tj-ma-tecnico' },
   },
   {
     id: 'REAL-MA-02',
@@ -311,7 +311,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Em 1684, liderados por Manuel Beckman ("Bequimão"), colonos e senhores de engenho revoltaram-se contra os abusos da Companhia de Comércio do Estado do Maranhão (preços altos, escassez de produtos e não entrega de escravizados africanos prometidos) e contra a oposição dos jesuítas ao trabalho compulsório indígena.',
     lawRef: 'História do Maranhão — Período Colonial',
-    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão', ano: 2016, cargo: 'Concurso Estadual MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão', ano: 2016, cargo: 'Concurso Estadual MA', contestId: 'historico-ma-estadual' },
   },
   {
     id: 'REAL-MA-04',
@@ -334,7 +334,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'As bacias dos rios Itapecuru (que abastece grande parte de São Luís via Sistema Italuís) e Mearim são genuinamente maranhenses. Já Parnaíba (divisa MA/PI), Tocantins (divisa MA/TO) e Gurupi (divisa MA/PA) são rios interestaduais.',
     lawRef: 'Geografia do Maranhão — Hidrografia',
-    examInfo: { banca: 'FCC', orgao: 'SEMA-MA', ano: 2016, cargo: 'Analista / Técnico MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'SEMA-MA', ano: 2016, cargo: 'Analista / Técnico MA', contestId: 'historico-ma-estadual' },
   },
 
   // ================= INSS / PREVIDENCIÁRIO (CEBRASPE) =================
@@ -537,7 +537,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Questão oficial FCC (Maranhão): as fontes do Direito Administrativo são a lei, a jurisprudência, a doutrina e os costumes. Razoabilidade, moralidade e proporcionalidade são PRINCÍPIOS administrativos, e não fontes.',
     lawRef: 'Direito Administrativo — Fontes vs. Princípios',
-    examInfo: { banca: 'FCC', orgao: 'SEFAZ-MA / SEGEP-MA', ano: 2016, cargo: 'Concurso Estadual MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'SEFAZ-MA / SEGEP-MA', ano: 2016, cargo: 'Concurso Estadual MA', contestId: 'historico-ma-estadual' },
   },
   {
     id: 'REAL-MA-06',
@@ -560,7 +560,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Em 28 de julho de 1823 (feriado estadual no Maranhão!), a Junta Governativa de São Luís assinou a adesão à Independência diante do bloqueio naval comandado por Lorde Thomas Cochrane.',
     lawRef: 'História do Maranhão — Adesão à Independência (1823)',
-    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão', ano: 2018, cargo: 'Concurso Estadual MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão', ano: 2018, cargo: 'Concurso Estadual MA', contestId: 'historico-ma-estadual' },
   },
   {
     id: 'REAL-MA-07',
@@ -583,7 +583,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'A Balaiada foi liderada por Raimundo Gomes, Manuel dos Anjos Ferreira (fabricante de balaios) e Cosme Bento das Chagas (líder de quilombo com cerca de 3 mil homens), sendo pacificada por Luís Alves de Lima e Silva (futuro Duque de Caxias).',
     lawRef: 'História do Maranhão — Período Regencial',
-    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão', ano: 2019, cargo: 'Concurso Estadual MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Estado do Maranhão', ano: 2019, cargo: 'Concurso Estadual MA', contestId: 'historico-ma-estadual' },
   },
   {
     id: 'REAL-PT-01',
@@ -606,7 +606,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'O verbo "haver" no sentido de existir é impessoal (3ª pessoa do singular) e transmite sua impessoalidade ao auxiliar ("Deve haver soluções"). Em A: "Houve"; em B: "Faz"; em C: "Alugam-se salas"; em E: "Existem muitas soluções".',
     lawRef: 'Gramática Normativa — Concordância Verbal (FCC)',
-    examInfo: { banca: 'FCC', orgao: 'TJ-MA / Tribunais', ano: 2022, cargo: 'Técnico Judiciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'TJ-MA / Tribunais', ano: 2022, cargo: 'Técnico Judiciário', contestId: 'tj-ma-tecnico' },
   },
   {
     id: 'REAL-PT-02',
@@ -675,12 +675,12 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Enganar o usuário por e-mail/mensagem falsa simulando órgão oficial para induzi-lo a clicar ou fornecer credenciais é Phishing. Sequestrar arquivos mediante criptografia exigindo resgate é Ransomware.',
     lawRef: 'Cartilha de Segurança CERT.br — Malware e Golpes',
-    examInfo: { banca: 'FCC', orgao: 'Tribunais / MA', ano: 2023, cargo: 'Técnico', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Tribunais / MA', ano: 2023, cargo: 'Técnico', contestId: 'historico-ma-tribunais' },
   },
   {
     id: 'REAL-PREV-03',
     subjectId: 'previdenciario',
-    topicId: 'prev-2',
+    topicId: 'iprev-prev-regimes',
     difficulty: 'medio',
     source: 'prova_real',
     banca: 'FCC (IPREV / RPPS)',
@@ -784,7 +784,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Efeito Halo (positivo) ou Horn (negativo) ocorre quando a impressão geral de uma única característica contamina toda a avaliação. A Escolha Forçada é um método criado justamente para mitigar esse viés.',
     lawRef: 'Gestão de Pessoas — Avaliação de Desempenho',
-    examInfo: { banca: 'FCC', orgao: 'Estaduais / Tribunais', ano: 2022, cargo: 'Técnico / Analista', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Estaduais / Tribunais', ano: 2022, cargo: 'Técnico / Analista', contestId: 'historico-ma-tribunais' },
   },
   {
     id: 'REAL-GP-01',
@@ -807,7 +807,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'A Administração Gerencial desloca a ênfase do controle rígido dos meios/procedimentos (burocracia) para a avaliação de resultados, eficiência e atendimento ao cidadão.',
     lawRef: 'PDRAE (1995) — Evolução da Administração Pública',
-    examInfo: { banca: 'FCC', orgao: 'Administração Pública', ano: 2022, cargo: 'Técnico / Analista', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'Administração Pública', ano: 2022, cargo: 'Técnico / Analista', contestId: 'historico-administracao-publica' },
   },
   ...IMPORTED_PDF_QUESTIONS,
   ...ENEM_ITA_OAB_QUESTIONS,

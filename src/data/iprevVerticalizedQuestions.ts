@@ -255,15 +255,15 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
   ],
   'iprev-prev-ma': [
     {
-      prompt: 'O Fundo Estadual de Pensão e Aposentadoria (FEPA), vinculado ao IPREV-MA, destina-se ao custeio:',
-      answer: 'dos benefícios previdenciários dos servidores civis efetivos do Estado do Maranhão e seus dependentes.',
+      prompt: 'No RPPS dos servidores civis efetivos do Estado, os benefícios devem ser analisados conforme:',
+      answer: 'as regras do regime Próprio aplicável ao vínculo do servidor.',
       wrong: [
         'exclusivamente da folha de pagamento dos cargos em comissão.',
         'das despesas de saúde dos militares estaduais.',
         'do fundo de maneio de todas as secretarias estaduais.',
         'de bolsas de estudo para dependentes de servidores.',
       ],
-      explanation: 'O FEPA é o fundo vinculado ao RPPS dos servidores civis titulares de cargo efetivo do Estado, destinado ao custeio de aposentadorias e pensões de seus segurados e dependentes.',
+      explanation: 'O RPPS civil e o sistema de proteção social dos militares têm regras próprias. Analise o beneficiário conforme o regime do vínculo, sem transferir regras automaticamente.',
     },
     {
       prompt: 'As atribuições do cargo de Técnico Previdenciário (código 38), conforme o Anexo I do Edital Unificado MA 01/2026, consistem em:',
@@ -280,7 +280,7 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       prompt: 'No que se refere aos militares estaduais do Maranhão, é correto afirmar que:',
       answer: 'possuem sistema de proteção social próprio, com regras específicas, distinto do RPPS dos servidores civis efetivos.',
       wrong: [
-        'são segurados obrigatórios do FEPA nas mesmas condições dos técnicos civis.',
+        'são segurados pelo mesmo regime dos técnicos civis efetivos, sem exceções.',
         'não contribuem para nenhum sistema de proteção social.',
         'têm seus benefícios fixados integralmente pela Lei 6.107/1994.',
         'são atendidos pelo RGPS com dispensa de contribuição.',
@@ -545,6 +545,43 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       difficulty: 'facil',
     },
   ],
+  'iprev-gp-ethics': [
+    {
+      prompt: 'Um servidor recebe pressão para liberar um benefício sem os documentos exigidos. Qual é a conduta correta?',
+      answer: 'Aplicar os requisitos técnicos, registrar o fato e procurar orientação pelos canais institucionais.',
+      wrong: [
+        'Liberar o benefício para encerrar a pressão rapidamente.',
+        'Compartilhar a situação com colegas sem registro.',
+        'Ignorar os documentos porque a pressão é hierarquia.',
+        'Encaminhar dados do beneficiário para redes sociais.',
+      ],
+      explanation: 'A pressão hiérarchica não elimina os requisitos legais nem autoriza favorecimento. A conduta ética usa critérios técnicos, documentação e canais oficiais.',
+    },
+    {
+      prompt: 'Sobre confidencialidade de informações de benefitários, é correto afirmar que:',
+      answer: 'As informações devem ser protegidas e acessadas somente por quem tem autorização e necessidade de uso.',
+      wrong: [
+        'Podem ser divulgadas se o beneficiário não se opuser.',
+        'Podem ser compartilhadas em grupos pessoais de mensagem.',
+        'Não precisam de proteção quando estão em planilha.',
+        'Podem ser usadas para qualquer finalidade futura.',
+      ],
+      explanation: 'Confidencialidade exige controle de acesso, finalidade determinada e proteção das informações, inclusive em ambientes digitais.',
+      difficulty: 'facil',
+    },
+    {
+      prompt: 'Quando há relato de assédio ou conduta abusiva no trabalho, a organização deve:',
+      answer: 'Receber o relato, preservar a imparcialidade e aplicar os procedimentos de apuração e proteção.',
+      wrong: [
+        'Exigir que a pessoa sofra em silêncio para manter a hierarquia.',
+        'Divulgar o caso para toda a equipe.',
+        'Ignorar relatos sem provas imediatas.',
+        'Tratar qualquer discordância técnica como assédio.',
+      ],
+      explanation: 'O canal institucional deve acolher o relato com escuta, imparcialidade e proteção, distinguindo condutas abusivas de discordância profissional legítima.',
+      difficulty: 'dificil',
+    },
+  ],
 };
 
 const questions: Question[] = [];
@@ -569,7 +606,7 @@ for (const [topicIndex, topic] of IPREV_VERTICALIZED_TOPICS.entries()) {
       examInfo: {
         banca: 'FCC',
         orgao: 'IPREV-MA',
-        ano: 2026,
+        ano: 2027,
         cargo: 'Técnico Previdenciário (cód. 38)',
         contestId: 'iprev-ma-2026',
       },

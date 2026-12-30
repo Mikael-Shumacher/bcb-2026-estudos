@@ -52,13 +52,28 @@ const practiceSeeds: PracticeSeed[] = [
   { contestId: 'iprev-ma-2026', subjectId: 'previdenciario', statement: 'A contribuição previdenciária e a gestão dos recursos de um RPPS devem observar, entre outros aspectos:', options: ['as regras legais do regime e a preservação do equilíbrio previdenciário.', 'a livre distribuição de recursos sem registro.', 'a ausência de transparência em qualquer circunstância.', 'a vedação de controle interno e externo.', 'a substituição das normas constitucionais por decisão informal.'], correctIndex: 0, explanation: 'Custeio, gestão e aplicação de recursos estão submetidos a normas e controles destinados a proteger a sustentabilidade do regime.' },
 ];
 
+const iprevTopicForSeed = (seed: PracticeSeed): string => {
+  if (seed.contestId !== 'iprev-ma-2026') return 'geral';
+  const text = seed.statement.toLowerCase();
+  if (text.includes('militares') || text.includes('marhão')) return 'iprev-prev-ma';
+  if (text.includes('equilíbrio') || text.includes('atuarial') || text.includes('contribuição')) return 'iprev-prev-financing';
+  if (text.includes('seguridade') || text.includes('rpps')) return 'iprev-prev-regimes';
+  if (text.includes('impessoalidade')) return 'iprev-dir-administrative';
+  if (text.includes('14.133') || text.includes('licitação')) return 'iprev-dir-bidding';
+  if (text.includes('ld o') || text.includes('ldo')) return 'iprev-afo-planning';
+  if (text.includes('dinâmica demográfica')) return 'iprev-ma-population';
+  if (text.includes('lgpd')) return 'iprev-tech-security';
+  if (seed.subjectId === 'rlm') return 'iprev-rlm-base-01';
+  return 'geral';
+};
+
 export const FOCUSED_PRACTICE_QUESTIONS: Question[] = practiceSeeds.map((seed, index) => {
   const contest = BUILTIN_CONTEST_CONFIGS[seed.contestId];
   const subject = contest?.subjects.find((item) => item.id === seed.subjectId);
   return {
     id: `FOCO-${seed.contestId}-${String(index + 1).padStart(2, '0')}`,
     subjectId: seed.subjectId as Question['subjectId'],
-    topicId: 'geral',
+    topicId: iprevTopicForSeed(seed),
     topicTitle: subject ? `Treino do edital • ${subject.name}` : 'Treino do edital',
     difficulty: 'medio',
     source: 'gerada',
@@ -67,7 +82,7 @@ export const FOCUSED_PRACTICE_QUESTIONS: Question[] = practiceSeeds.map((seed, i
     options: seed.options,
     correctIndex: seed.correctIndex,
     explanation: seed.explanation,
-    examInfo: { banca: contest?.banca ?? '', orgao: contest?.orgao ?? '', ano: 2026, cargo: contest?.cargo ?? '', contestId: seed.contestId },
+    examInfo: { banca: contest?.banca ?? '', orgao: contest?.orgao ?? '', ano: seed.contestId === 'iprev-ma-2026' ? 2027 : 2026, cargo: contest?.cargo ?? '', contestId: seed.contestId },
   };
 });
 
@@ -78,13 +93,13 @@ export const FOCUSED_VIDEO_LESSONS: VideoLesson[] = [
   { id: 'vid-bcb-2026-01', youtubeId: 'Yg_iWrmtvkE', subjectId: 'tecnologia', contestId: 'bcb-2026', title: 'Informática no nível da prova do Banco Central', channel: 'Qconcursos', topicTag: 'Informática • BCB', durationHint: 'Aula direcionada' },
   { id: 'vid-bcb-2026-02', youtubeId: 'mGx_QbYZAUY', subjectId: 'tecnologia', contestId: 'bcb-2026', title: 'Segurança da informação para Técnico do Banco Central', channel: 'Estratégia Concursos', topicTag: 'Segurança da informação', durationHint: 'Aula temática' },
   { id: 'vid-iprev-fcc-01', youtubeId: 'RBjg2U20iqA', subjectId: 'previdenciario', contestId: 'iprev-ma-2026', title: 'Questões de Direito Previdenciário — foco FCC', channel: 'Direção Concursos', topicTag: 'Previdenciário • questões FCC', durationHint: 'Questões comentadas' },
-  { id: 'vid-iprev-topic-01', youtubeId: 'M11qlQfNvrM', subjectId: 'previdenciario', contestId: 'iprev-ma-2026', topicId: 'iprev-prev-regimes', title: 'Seguridade Social na CF/88 — Saúde, Previdência e Assistência', channel: 'Direito Previdenciário', topicTag: 'E3.1 • RGPS e RPPS', durationHint: 'Aula vinculada ao tópico' },
-  { id: 'vid-iprev-topic-02', youtubeId: 'Yu1nJ85Te4I', subjectId: 'previdenciario', contestId: 'iprev-ma-2026', topicId: 'iprev-prev-ma', title: 'RPPS vs. RGPS e regras após a EC 103/2019', channel: 'RPPS na Prática', topicTag: 'E3.3 • RPPS-MA e militares', durationHint: 'Aula vinculada ao tópico' },
+  { id: 'vid-iprev-topic-01', youtubeId: 'M11qlQfNvrM', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-constitution', title: 'Seguridade Social na CF/88 — Saúde, Previdência e Assistência', channel: 'Direito Previdenciário', topicTag: 'E1.1 • Seguridade social — aula complementar', durationHint: 'Aula complementar; estude também a apostila' },
+  { id: 'vid-iprev-topic-02', youtubeId: 'Yu1nJ85Te4I', subjectId: 'previdenciario', contestId: 'iprev-ma-2026', topicId: 'iprev-prev-regimes', title: 'RPPS vs. RGPS e regras após a EC 103/2019', channel: 'RPPS na Prática', topicTag: 'E3.1 • RGPS/RPPS e EC 103/2019', durationHint: 'Aula vinculada ao tópico' },
   { id: 'vid-iprev-topic-03', youtubeId: 'V83PE8ckGl0', subjectId: 'previdenciario', contestId: 'iprev-ma-2026', topicId: 'iprev-prev-financing', title: 'Questões Comentadas de Previdenciário (FCC/Cebraspe)', channel: 'Questões Previdenciário', topicTag: 'E3.2 • Custeio e equilíbrio', durationHint: 'Questões comentadas' },
   { id: 'vid-iprev-topic-04', youtubeId: '1ZMIAVX-abI', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-constitution', title: 'Direito Constitucional — Fundamentos e Direitos Fundamentais', channel: 'Constitucional Sem Complicação', topicTag: 'E1.1 • CF/88', durationHint: 'Aula vinculada ao tópico' },
   { id: 'vid-iprev-topic-05', youtubeId: 'Eh3Vz649T08', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-administrative', title: 'Direito Administrativo Esquematizado — Princípios e Atos', channel: 'Prof. Thallius Moraes', topicTag: 'E2.1 • Princípios e atos', durationHint: 'Aula vinculada ao tópico' },
-  { id: 'vid-iprev-topic-06', youtubeId: 'm_ow9DvIb9k', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-process', title: 'Atos Administrativos: requisitos, atributos, anulação e revogação', channel: 'Direito Administrativo', topicTag: 'E2.2 • Processo e responsabilidade', durationHint: 'Aula completa' },
-  { id: 'vid-iprev-topic-07', youtubeId: 'pc8eZwQyv9U', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-improbity', title: 'Lei de Improbidade Administrativa (Lei 8.429/92 atualizada)', channel: 'Direito Administrativo', topicTag: 'E2.3 • Improbidade e Lei 6.107', durationHint: 'Aula completa' },
-  { id: 'vid-iprev-topic-08', youtubeId: '2TUR6tDnVcQ', subjectId: 'orcamentaria_financeira', contestId: 'iprev-ma-2026', topicId: 'iprev-afo-controls', title: 'Lei de Responsabilidade Fiscal (LC 101/2000) do Zero', channel: 'AFO & LRF', topicTag: 'E4.3 • LRF e Lei 4.320', durationHint: 'Aula completa' },
-  { id: 'vid-iprev-topic-09', youtubeId: 'feCLVDsVQYw', subjectId: 'gestao_pessoas', contestId: 'iprev-ma-2026', topicId: 'iprev-gp-selection', title: 'Gestão de Pessoas — Treinamento, Desenvolvimento e Educação', channel: 'Gestão de Pessoas', topicTag: 'E6.1 • Seleção e desenvolvimento', durationHint: 'Aula completa' },
+  { id: 'vid-iprev-topic-06', youtubeId: 'm_ow9DvIb9k', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-administrative', title: 'Atos Administrativos: requisitos, atributos, anulação e revogação', channel: 'Direito Administrativo', topicTag: 'E2.1 • Princípios e atos administrativos', durationHint: 'Aula vinculada ao tópico' },
+  { id: 'vid-iprev-topic-07', youtubeId: 'pc8eZwQyv9U', subjectId: 'direito', contestId: 'iprev-ma-2026', topicId: 'iprev-dir-improbity', title: 'Improbidade administrativa — Lei 8.429 (aula complementar)', channel: 'Direito Administrativo', topicTag: 'E2.3 • Lei 8.429; Lei 6.107 no material escrito', durationHint: 'Aula complementar; estude também a apostila' },
+  { id: 'vid-iprev-topic-08', youtubeId: '2TUR6tDnVcQ', subjectId: 'orcamentaria_financeira', contestId: 'iprev-ma-2026', topicId: 'iprev-afo-controls', title: 'Lei de Responsabilidade Fiscal — aula complementar', channel: 'AFO & LRF', topicTag: 'E4.3 • LRF; Leis 14.133 e 4.320 no material escrito', durationHint: 'Aula complementar; estude também a apostila' },
+  { id: 'vid-iprev-topic-09', youtubeId: 'feCLVDsVQYw', subjectId: 'gestao_pessoas', contestId: 'iprev-ma-2026', topicId: 'iprev-gp-selection', title: 'Treinamento e desenvolvimento — aula complementar', channel: 'Gestão de Pessoas', topicTag: 'E6.1 • TD&E; seleção e avaliação no material escrito', durationHint: 'Aula complementar; estude também a apostila' },
 ];

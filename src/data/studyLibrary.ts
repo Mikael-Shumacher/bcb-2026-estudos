@@ -42,6 +42,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-8112',
     subjectId: 'direito',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Lei nº 8.112/1990 — Regime Jurídico dos Servidores Públicos Civis da União',
     author: 'Planalto — Presidência da República (Domínio Público)',
     type: 'legislacao',
@@ -108,6 +109,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-lc179',
     subjectId: 'orcamentaria_financeira',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Lei Complementar nº 179/2021 — Autonomia do Banco Central do Brasil',
     author: 'Planalto — Presidência da República (Domínio Público)',
     type: 'legislacao',
@@ -158,6 +160,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-redacao-manual',
     subjectId: 'redacao',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Manual de Redação da Presidência da República (3ª Edição)',
     author: 'Presidência da República (Gratuito — Domínio Público)',
     type: 'manual_oficial',
@@ -187,6 +190,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-9784',
     subjectId: 'direito',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Lei nº 9.784/1999 — Processo Administrativo no Âmbito da Administração Federal',
     author: 'Planalto — Presidência da República (Domínio Público)',
     type: 'legislacao',
@@ -242,6 +246,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-sql-pg',
     subjectId: 'tecnologia',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Guia Prático de Banco de Dados Relacional, Normalização e SQL Padrão',
     author: 'PostgreSQL Global Development Group / Documentação Aberta',
     type: 'livro_referencia',
@@ -256,6 +261,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-ia-enap',
     subjectId: 'tecnologia',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Guia de Inteligência Artificial e IA Generativa no Setor Público',
     author: 'ENAP / TCU / Governo Digital (Domínio Público)',
     type: 'manual_oficial',
@@ -284,6 +290,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-financas-bcb',
     subjectId: 'rlm',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Caderno de Educação Financeira & Metodologia da Calculadora do Cidadão (BCB)',
     author: 'Banco Central do Brasil (Domínio Público)',
     type: 'manual_oficial',
@@ -298,6 +305,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-gramatica-abl',
     subjectId: 'portugues',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Vocabulário Ortográfico (VOLP) & Guia Rápido de Gramática FGV',
     author: 'Academia Brasileira de Letras / Síntese Normativa (Gratuito)',
     type: 'livro_referencia',
@@ -312,10 +320,10 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-lei-6107-ma',
     subjectId: 'direito',
-    title: 'Lei Estadual nº 6.107/1994 — Estatuto dos Servidores Públicos do Maranhão',
+    title: 'Lei Estadual nº 6.107/1994 — portal oficial da Assembleia',
     author: 'Assembleia Legislativa do Estado do Maranhão (Domínio Público)',
     type: 'legislacao',
-    description: 'Estatuto completo exigido no Concurso Unificado do Maranhão (IPREV-MA, DETRAN-MA, SEDUC-MA): provimento, posse, exercício, estágio probatório, licenças, vantagens e PAD estadual.',
+    description: 'Material de consulta ao portal da Assembleia Legislativa. Consulte o texto oficial atualizado da Lei 6.107/1994; o link abre a homepage do portal.',
     url: 'https://www.al.ma.leg.br/',
     offlineExcerpt: 'Art. 16. Posse é a aceitação expressa das atribuições, deveres e responsabilidades inerentes ao cargo público, com o compromisso de bem servir, formalizada com a assinatura do termo pela autoridade competente e pelo empossado.',
     offlineChapters: [
@@ -326,6 +334,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-previdenciario-rpps',
     subjectId: 'previdenciario',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'Seguridade Social & RPPS (CF/88 Arts. 40, 194–204 + LC 73/2004 MA / FEPA)',
     author: 'Planalto / IPREV-MA — Compêndio Normativo Gratuito',
     type: 'legislacao',
@@ -340,6 +349,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-atlas-maranhao',
     subjectId: 'historia_geo_ma',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'História e Geografia do Maranhão — Síntese para Concursos (FCC)',
     author: 'IMESC / IPHAN — Compêndio Didático Gratuito',
     type: 'apostila',
@@ -437,6 +447,7 @@ export const BOOK_RESOURCES: BookResource[] = [
   {
     id: 'book-iprev-fepa-ma',
     subjectId: 'previdenciario',
+    excludeContestIds: ['iprev-ma-2026'],
     title: 'LC Estadual-MA nº 73/2004 (FEPA / IPREV-MA) & Lei Estadual nº 6.107/1994',
     author: 'Assembleia Legislativa do Estado do Maranhão (Domínio Público)',
     type: 'legislacao',
@@ -537,29 +548,29 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
 
   // RLM & Matemática Financeira (12 aulas)
   { id: 'vid-rlm-1', youtubeId: 'U_ieL-a8pfo', subjectId: 'rlm', title: 'Gabaritando Raciocínio Lógico com Questões da Banca FGV', channel: 'Faz Questão Concursos', topicTag: 'Lógica FGV', durationHint: 'Aula completa' },
-  { id: 'vid-rlm-2', youtubeId: 'qt1NCSeqVmo', subjectId: 'rlm', title: 'Matemática Financeira FGV — Juros, Taxas e Equivalência', channel: 'Simplifica Concursos', topicTag: 'Mat. Financeira', durationHint: 'Aula objetiva' },
+  { id: 'vid-rlm-2', youtubeId: 'qt1NCSeqVmo', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: 'Matemática Financeira FGV — Juros, Taxas e Equivalência', channel: 'Simplifica Concursos', topicTag: 'Mat. Financeira', durationHint: 'Aula objetiva' },
   { id: 'vid-rlm-3', youtubeId: 'ZdzI0In62tc', subjectId: 'rlm', title: 'Raciocínio Lógico para FGV: Diagramas Lógicos', channel: 'Prof. Michel Vargas', topicTag: 'Diagramas Lógicos', durationHint: 'Aula completa' },
   { id: 'vid-rlm-4', youtubeId: 'qt9c5rWE73c', subjectId: 'rlm', title: 'Relações Lógicas, Sequências e Orientação Espacial e Temporal', channel: 'Simplifica Concursos', topicTag: 'Sequências', durationHint: 'Aula objetiva' },
   { id: 'vid-rlm-5', youtubeId: 'MLKCq1rJaIY', subjectId: 'rlm', title: 'Aulão de Raciocínio Lógico Matemático — Banca FGV', channel: 'Bizutemática', topicTag: 'Revisão FGV', durationHint: 'Aulão' },
-  { id: 'vid-rlm-6', youtubeId: 's9Nrck5WluY', subjectId: 'rlm', title: 'Tabela Price e Sistemas de Amortização: Questões Resolvidas', channel: 'Matemática Financeira', topicTag: 'SAC & Price', durationHint: 'Questões resolvidas' },
-  { id: 'vid-rlm-7', youtubeId: 'vsa14O7Hlu4', subjectId: 'rlm', title: 'Probabilidade — 12 Questões Resolvidas da Banca FGV', channel: 'Matemática FGV', topicTag: 'Probabilidade FGV', durationHint: '12 questões' },
-  { id: 'vid-rlm-8', youtubeId: 'zho7JDMyByA', subjectId: 'rlm', title: 'Melhores Questões de Análise Combinatória e Probabilidade', channel: 'Revisão RLM', topicTag: 'Combinatória', durationHint: 'Super revisão' },
-  { id: 'vid-rlm-9', youtubeId: '0h5aYWPTkwM', subjectId: 'rlm', title: 'Análise Combinatória: 5 Questões que Mais Caem (FGV/FCC)', channel: 'RLM Concursos', topicTag: 'Combinatória', durationHint: 'Aula direta' },
+  { id: 'vid-rlm-6', youtubeId: 's9Nrck5WluY', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: 'Tabela Price e Sistemas de Amortização: Questões Resolvidas', channel: 'Matemática Financeira', topicTag: 'SAC & Price', durationHint: 'Questões resolvidas' },
+  { id: 'vid-rlm-7', youtubeId: 'vsa14O7Hlu4', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: 'Probabilidade — 12 Questões Resolvidas da Banca FGV', channel: 'Matemática FGV', topicTag: 'Probabilidade FGV', durationHint: '12 questões' },
+  { id: 'vid-rlm-8', youtubeId: 'zho7JDMyByA', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: 'Melhores Questões de Análise Combinatória e Probabilidade', channel: 'Revisão RLM', topicTag: 'Combinatória', durationHint: 'Super revisão' },
+  { id: 'vid-rlm-9', youtubeId: '0h5aYWPTkwM', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: 'Análise Combinatória: 5 Questões que Mais Caem (FGV/FCC)', channel: 'RLM Concursos', topicTag: 'Combinatória', durationHint: 'Aula direta' },
   { id: 'vid-rlm-10', youtubeId: 'Io33H7MD-N0', subjectId: 'rlm', title: 'Aprenda Probabilidade de Maneira Fácil (Concursos)', channel: 'Matemática Fácil', topicTag: 'Probabilidade', durationHint: 'Aula completa' },
-  { id: 'vid-rlm-11', youtubeId: 'M6LwZwR9js0', subjectId: 'rlm', title: '10 Questões de Análise Combinatória e Probabilidade — Prof. Douglas', channel: 'Prof. Douglas de Souza', topicTag: 'Combinatória & Prob.', durationHint: '10 questões' },
-  { id: 'vid-rlm-12', youtubeId: 'V_-AFGGG2EU', subjectId: 'rlm', title: 'FGV — Proporcionalidade e Probabilidade Resolvidas', channel: 'Exatas FGV', topicTag: 'Proporção & Prob.', durationHint: 'Resolução FGV' },
+  { id: 'vid-rlm-11', youtubeId: 'M6LwZwR9js0', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: '10 Questões de Análise Combinatória e Probabilidade — Prof. Douglas', channel: 'Prof. Douglas de Souza', topicTag: 'Combinatória & Prob.', durationHint: '10 questões' },
+  { id: 'vid-rlm-12', youtubeId: 'V_-AFGGG2EU', excludeContestIds: ['iprev-ma-2026'], subjectId: 'rlm', title: 'FGV — Proporcionalidade e Probabilidade Resolvidas', channel: 'Exatas FGV', topicTag: 'Proporção & Prob.', durationHint: 'Resolução FGV' },
 
   // Letramento em Tecnologia / Informática (16 aulas)
-  { id: 'vid-tec-1', youtubeId: 'LaJ3M65pb_o', subjectId: 'tecnologia', title: 'Banco de Dados para Concursos — Conceitos e Arquitetura', channel: 'Concursos TI', topicTag: 'Banco de Dados', durationHint: 'Aula completa' },
-  { id: 'vid-tec-2', youtubeId: 'NkDcU4jQrTU', subjectId: 'tecnologia', title: 'Aula sobre SQL (Banco de Dados) para Concursos', channel: 'TI para Concursos', topicTag: 'Linguagem SQL', durationHint: 'DDL/DML + Questões' },
-  { id: 'vid-tec-3', youtubeId: 'aa20TRygT7U', subjectId: 'tecnologia', title: 'Curso de Banco de Dados para Concursos Públicos — Prof. Emannuelle Gouveia', channel: 'Estratégia Concursos', topicTag: 'Modelagem & SGBD', durationHint: 'Curso completo' },
+  { id: 'vid-tec-1', youtubeId: 'LaJ3M65pb_o', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Banco de Dados para Concursos — Conceitos e Arquitetura', channel: 'Concursos TI', topicTag: 'Banco de Dados', durationHint: 'Aula completa' },
+  { id: 'vid-tec-2', youtubeId: 'NkDcU4jQrTU', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Aula sobre SQL (Banco de Dados) para Concursos', channel: 'TI para Concursos', topicTag: 'Linguagem SQL', durationHint: 'DDL/DML + Questões' },
+  { id: 'vid-tec-3', youtubeId: 'aa20TRygT7U', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Curso de Banco de Dados para Concursos Públicos — Prof. Emannuelle Gouveia', channel: 'Estratégia Concursos', topicTag: 'Modelagem & SGBD', durationHint: 'Curso completo' },
   { id: 'vid-tec-4', youtubeId: 'pCOTqQ7iT-4', subjectId: 'tecnologia', title: 'Segurança da Informação: Pilares, Gestão de Riscos e O Que Mais Cai', channel: 'Concursos TI', topicTag: 'Segurança da Info', durationHint: 'Aula completa' },
   { id: 'vid-tec-5', youtubeId: 'waYFn3LUeHE', subjectId: 'tecnologia', title: 'Inteligência Artificial e Aprendizado de Máquina — Prof. Emannuelle Gouveia', channel: 'Estratégia Concursos', topicTag: 'IA & Machine Learning', durationHint: 'Reta final' },
   { id: 'vid-tec-6', youtubeId: 'HrPiaVrBXdY', subjectId: 'tecnologia', title: 'TI para Concursos | Introdução à Inteligência Artificial', channel: 'TI para Concursos', topicTag: 'Fundamentos IA', durationHint: 'Aula completa' },
-  { id: 'vid-tec-7', youtubeId: '-LZTk67WWQ8', subjectId: 'tecnologia', title: 'Banco de Dados Relacional: Normalização (1FN, 2FN e 3FN)', channel: 'Banco de Dados TI', topicTag: 'Normalização 1FN-3FN', durationHint: 'Aula prática' },
-  { id: 'vid-tec-8', youtubeId: 'ADbEEeTd0qA', subjectId: 'tecnologia', title: 'Normalização de Dados — 1FN, 2FN e 3FN (Exemplos Concretos)', channel: 'Modelagem de Dados', topicTag: 'Normalização', durationHint: 'Aula completa' },
-  { id: 'vid-tec-9', youtubeId: 'c_WGssorPYc', subjectId: 'tecnologia', title: 'Normalização de Banco de Dados — 1FN, 2FN e 3FN (Prof. Daniel Maia)', channel: 'Prof. Daniel Maia', topicTag: 'Formas Normais', durationHint: 'Aula completa' },
-  { id: 'vid-tec-10', youtubeId: 'Kd1yqYjylCg', subjectId: 'tecnologia', title: 'Curso Completo de Modelagem de Bancos de Dados com Projeto', channel: 'Modelagem & DER', topicTag: 'DER & Chaves PK/FK', durationHint: 'Curso completo' },
+  { id: 'vid-tec-7', youtubeId: '-LZTk67WWQ8', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Banco de Dados Relacional: Normalização (1FN, 2FN e 3FN)', channel: 'Banco de Dados TI', topicTag: 'Normalização 1FN-3FN', durationHint: 'Aula prática' },
+  { id: 'vid-tec-8', youtubeId: 'ADbEEeTd0qA', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Normalização de Dados — 1FN, 2FN e 3FN (Exemplos Concretos)', channel: 'Modelagem de Dados', topicTag: 'Normalização', durationHint: 'Aula completa' },
+  { id: 'vid-tec-9', youtubeId: 'c_WGssorPYc', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Normalização de Banco de Dados — 1FN, 2FN e 3FN (Prof. Daniel Maia)', channel: 'Prof. Daniel Maia', topicTag: 'Formas Normais', durationHint: 'Aula completa' },
+  { id: 'vid-tec-10', youtubeId: 'Kd1yqYjylCg', excludeContestIds: ['iprev-ma-2026'], subjectId: 'tecnologia', title: 'Curso Completo de Modelagem de Bancos de Dados com Projeto', channel: 'Modelagem & DER', topicTag: 'DER & Chaves PK/FK', durationHint: 'Curso completo' },
   { id: 'vid-tec-11', youtubeId: 'hnx-wS3i1TY', subjectId: 'tecnologia', title: 'Lei Geral de Proteção de Dados (LGPD — Lei 13.709/2018)', channel: 'LGPD Concursos', topicTag: 'LGPD', durationHint: 'Aula completa' },
   { id: 'vid-tec-12', youtubeId: 'hjnd-8AZtMI', subjectId: 'tecnologia', title: 'LGPD para Concursos (Lei 13.709/18) — Prof. Herbert Almeida', channel: 'Prof. Herbert Almeida', topicTag: 'LGPD Parte 1', durationHint: 'Aula completa' },
   { id: 'vid-tec-13', youtubeId: 'ci8lLCtoiHk', subjectId: 'tecnologia', title: 'LGPD para Concursos — Parte 2 (Agentes, Bases e Sanções)', channel: 'Prof. Herbert Almeida', topicTag: 'LGPD Parte 2', durationHint: 'Aula completa' },
@@ -577,12 +588,12 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-cid-7', youtubeId: 'LvRdegIoTzQ', subjectId: 'cidadania', title: 'Questões Comentadas sobre a Nova Lei de Improbidade Administrativa', channel: 'Questões Concursos', topicTag: 'Questões LIA', durationHint: 'Questões' },
   { id: 'vid-cid-8', youtubeId: 'SIxRBhnGt_M', subjectId: 'cidadania', title: 'Lei 14.230/21: Prescrição (8 anos) e Sanções na Improbidade', channel: 'Focus Concursos', topicTag: 'Prescrição & Sanções', durationHint: 'Aula completa' },
   { id: 'vid-cid-9', youtubeId: 'L00sfZ35-eA', subjectId: 'cidadania', title: 'Dolo Específico na Improbidade conforme a Lei nº 14.230/2021', channel: 'Direito Administrativo', topicTag: 'Dolo Específico', durationHint: 'Conceito-chave' },
-  { id: 'vid-cid-10', youtubeId: 'zEXn7mJK1OI', subjectId: 'cidadania', title: 'Lei 8.112/90 — Regime Disciplinar e Penalidades (Arts. 127 a 142)', channel: 'Legislação Federal', topicTag: 'Penalidades 8.112', durationHint: 'Aula completa' },
+  { id: 'vid-cid-10', youtubeId: 'zEXn7mJK1OI', excludeContestIds: ['iprev-ma-2026'], subjectId: 'cidadania', title: 'Lei 8.112/90 — Regime Disciplinar e Penalidades (Arts. 127 a 142)', channel: 'Legislação Federal', topicTag: 'Penalidades 8.112', durationHint: 'Aula completa' },
 
   // Direito Constitucional e Administrativo / Legislação (16 aulas)
   { id: 'vid-dir-1', youtubeId: '1ZMIAVX-abI', subjectId: 'direito', title: 'Curso Completo de Direito Constitucional — Direto ao Ponto', channel: 'Constitucional Sem Complicação', topicTag: 'CF/88 Completa', durationHint: 'Curso completo' },
   { id: 'vid-dir-2', youtubeId: 'YNn2K6VMS68', subjectId: 'direito', title: 'Direito Constitucional — Princípios Fundamentais (Arts. 1º a 4º)', channel: 'Direito Constitucional', topicTag: 'Princípios CF/88', durationHint: 'Aula completa' },
-  { id: 'vid-dir-3', youtubeId: 'iUAN_M8Htc0', subjectId: 'direito', title: 'Aula Completa: Lei 8.112/90 Atualizada (Regime Jurídico Único)', channel: 'Legislação Federal', topicTag: 'Lei 8.112/90', durationHint: 'Aula completa' },
+  { id: 'vid-dir-3', youtubeId: 'iUAN_M8Htc0', excludeContestIds: ['iprev-ma-2026'], subjectId: 'direito', title: 'Aula Completa: Lei 8.112/90 Atualizada (Regime Jurídico Único)', channel: 'Legislação Federal', topicTag: 'Lei 8.112/90', durationHint: 'Aula completa' },
   { id: 'vid-dir-4', youtubeId: 'Eh3Vz649T08', subjectId: 'direito', title: 'Esquematizando Direito Administrativo — Prof. Thallius Moraes', channel: 'Prof. Thallius Moraes', topicTag: 'Dir. Administrativo', durationHint: 'Aula esquematizada' },
   { id: 'vid-dir-5', youtubeId: 'TprXbKOQBoo', subjectId: 'direito', title: 'Agentes Públicos — Direito Administrativo para Concursos', channel: 'Direito Administrativo', topicTag: 'Agentes Públicos', durationHint: 'Aula completa' },
   { id: 'vid-dir-6', youtubeId: 'm_ow9DvIb9k', subjectId: 'direito', title: 'Atos Administrativos: Requisitos (COFIFOMO), Atributos (PATI), Anulação e Revogação', channel: 'Direito Administrativo', topicTag: 'Atos Administrativos', durationHint: 'Aula completa' },
@@ -595,7 +606,7 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-dir-13', youtubeId: 'rVE06eyU4UA', subjectId: 'direito', title: 'Poderes Administrativos: Vinculado, Discricionário e Hierárquico', channel: 'Direito Adm Concursos', topicTag: 'Poderes Parte 1', durationHint: 'Aula completa' },
   { id: 'vid-dir-14', youtubeId: 'p3TskaE-9-s', subjectId: 'direito', title: 'Poderes Administrativos: Disciplinar, Regulamentar e de Polícia', channel: 'Direito Adm Concursos', topicTag: 'Poderes Parte 2', durationHint: 'Aula completa' },
   { id: 'vid-dir-15', youtubeId: '8NnOabE2tS0', subjectId: 'direito', title: 'Direito Administrativo Banca FGV — Questões de Poderes e Atos', channel: 'Simplifica Concursos', topicTag: 'Questões FGV', durationHint: 'Foco FGV' },
-  { id: 'vid-dir-16', youtubeId: 'adDuezDTd9U', subjectId: 'direito', title: 'Regime Disciplinar na Lei 8.112/90 — Advertência, Suspensão e Demissão', channel: 'Direito Administrativo', topicTag: 'Lei 8.112 Disciplinar', durationHint: 'Aula completa' },
+  { id: 'vid-dir-16', youtubeId: 'adDuezDTd9U', excludeContestIds: ['iprev-ma-2026'], subjectId: 'direito', title: 'Regime Disciplinar na Lei 8.112/90 — Advertência, Suspensão e Demissão', channel: 'Direito Administrativo', topicTag: 'Lei 8.112 Disciplinar', durationHint: 'Aula completa' },
 
   // Gestão Pública (10 aulas)
   { id: 'vid-gp-1', youtubeId: 'YnWn3rsAmYI', subjectId: 'gestao_publica', title: 'Gestão Pública — Teoria Completa para Gabaritar', channel: 'Administração Pública', topicTag: 'Teoria Completa', durationHint: 'Aula completa' },
@@ -650,12 +661,12 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-seg-6', youtubeId: 'lKBmbe4yS1U', subjectId: 'seguranca_institucional', title: 'Integridade, Gestão de Riscos e Prevenção a Fraudes (Decreto 9.203/17)', channel: 'Legislação Federal', topicTag: 'Integridade & Fraudes', durationHint: 'Aula completa' },
 
   // Prova Discursiva / Redação FGV (6 aulas)
-  { id: 'vid-red-1', youtubeId: 'cRSqJhj19xs', subjectId: 'redacao', title: 'Como Argumentar com a Banca FGV na Redação', channel: 'Redação FGV', topicTag: 'Argumentação FGV', durationHint: 'Aula estratégica' },
-  { id: 'vid-red-2', youtubeId: 'WuRGmM1RMFM', subjectId: 'redacao', title: 'Modelo Nota Máxima de Redação | Banca FGV', channel: 'Redação para Concursos', topicTag: 'Estrutura Nota 10', durationHint: 'Análise de modelo' },
-  { id: 'vid-red-3', youtubeId: 'b-FdNpgGlKQ', subjectId: 'redacao', title: 'Redação e Discursivas para Concursos — Prof. Adriana Figueiredo', channel: 'Prof. Adriana Figueiredo', topicTag: 'Minicurso Discursiva', durationHint: 'Minicurso' },
-  { id: 'vid-red-4', youtubeId: 'QXrW1BYAgyQ', subjectId: 'redacao', title: 'Questão Discursiva FGV: Exemplo, Estrutura e Solução Comentada', channel: 'Prof. Alex Maia — Redação', topicTag: 'Modelo FGV', durationHint: 'Exemplo resolvido' },
-  { id: 'vid-red-5', youtubeId: 'HenrjTzb8Tc', subjectId: 'redacao', title: 'O Verbo do Comando na Discursiva FGV — Como Não Zerar a Abordagem', channel: 'Estuda com a Pat', topicTag: 'Comando FGV', durationHint: 'Dica decisiva' },
-  { id: 'vid-red-6', youtubeId: 'rJdq7v8wU2M', subjectId: 'redacao', title: 'Estratégia de Distribuição de Linhas e Critérios da Banca FGV', channel: 'Discursivas FGV', topicTag: '20 a 30 Linhas', durationHint: 'Guia rápido' },
+  { id: 'vid-red-1', youtubeId: 'cRSqJhj19xs', excludeContestIds: ['iprev-ma-2026'], subjectId: 'redacao', title: 'Como Argumentar com a Banca FGV na Redação', channel: 'Redação FGV', topicTag: 'Argumentação FGV', durationHint: 'Aula estratégica' },
+  { id: 'vid-red-2', youtubeId: 'WuRGmM1RMFM', excludeContestIds: ['iprev-ma-2026'], subjectId: 'redacao', title: 'Modelo Nota Máxima de Redação | Banca FGV', channel: 'Redação para Concursos', topicTag: 'Estrutura Nota 10', durationHint: 'Análise de modelo' },
+  { id: 'vid-red-3', youtubeId: 'b-FdNpgGlKQ', excludeContestIds: ['iprev-ma-2026'], subjectId: 'redacao', title: 'Redação e Discursivas para Concursos — Prof. Adriana Figueiredo', channel: 'Prof. Adriana Figueiredo', topicTag: 'Minicurso Discursiva', durationHint: 'Minicurso' },
+  { id: 'vid-red-4', youtubeId: 'QXrW1BYAgyQ', excludeContestIds: ['iprev-ma-2026'], subjectId: 'redacao', title: 'Questão Discursiva FGV: Exemplo, Estrutura e Solução Comentada', channel: 'Prof. Alex Maia — Redação', topicTag: 'Modelo FGV', durationHint: 'Exemplo resolvido' },
+  { id: 'vid-red-5', youtubeId: 'HenrjTzb8Tc', excludeContestIds: ['iprev-ma-2026'], subjectId: 'redacao', title: 'O Verbo do Comando na Discursiva FGV — Como Não Zerar a Abordagem', channel: 'Estuda com a Pat', topicTag: 'Comando FGV', durationHint: 'Dica decisiva' },
+  { id: 'vid-red-6', youtubeId: 'rJdq7v8wU2M', excludeContestIds: ['iprev-ma-2026'], subjectId: 'redacao', title: 'Estratégia de Distribuição de Linhas e Critérios da Banca FGV', channel: 'Discursivas FGV', topicTag: '20 a 30 Linhas', durationHint: 'Guia rápido' },
 
   // Direito Previdenciário & RPPS (IPREV-MA / INSS — 5 aulas)
   { id: 'vid-prev-1', youtubeId: 'M11qlQfNvrM', subjectId: 'previdenciario', title: 'Seguridade Social na CF/88: Saúde, Assistência e Previdência (Conceitos e Princípios)', channel: 'Direito Previdenciário', topicTag: 'Seguridade CF/88', durationHint: 'Aula completa' },

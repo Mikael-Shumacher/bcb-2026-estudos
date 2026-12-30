@@ -310,6 +310,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allBooks.filter((b) => {
+      if (!showAllCatalog && b.contestId && b.contestId !== activeContestId) return false;
+      if (!showAllCatalog && b.excludeContestIds?.includes(activeContestId)) return false;
       if (!showAllCatalog && b.subjectId !== 'redacao' && !visibleSubjectIds.has(b.subjectId)) return false;
       if (subjectFilter !== 'all' && b.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readBooks.includes(b.id)) return false;
@@ -317,7 +319,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       if (!q) return true;
       return `${b.title} ${b.author} ${b.description} ${b.offlineExcerpt}`.toLowerCase().includes(q);
     });
-  }, [allBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks, showAllCatalog, visibleSubjectIds]);
+  }, [allBooks, activeContestId, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks, showAllCatalog, visibleSubjectIds]);
 
   const getSubjectName = (id: SubjectId | 'redacao') =>
     id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].name;

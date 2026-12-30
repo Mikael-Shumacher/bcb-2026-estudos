@@ -132,6 +132,7 @@ export interface BookResource {
   id: string;
   subjectId: SubjectId | 'redacao';
   contestId?: string;
+  excludeContestIds?: string[];
   title: string;
   author: string;
   type: 'legislacao' | 'manual_oficial' | 'livro_referencia' | 'apostila';
@@ -150,6 +151,7 @@ export interface VideoLesson {
   youtubeId: string;
   subjectId: SubjectId | 'redacao';
   contestId?: string;
+  excludeContestIds?: string[];
   topicId?: string;
   title: string;
   channel: string;

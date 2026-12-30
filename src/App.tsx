@@ -1691,6 +1691,7 @@ export const App: React.FC = () => {
               {studyTab === 'videos' && (
                 <VideosView
                   state={state}
+                  contests={contests}
                   activeContestId={activeContest.id}
                   contestConfig={contestConfig}
                   isOnline={isOnline}

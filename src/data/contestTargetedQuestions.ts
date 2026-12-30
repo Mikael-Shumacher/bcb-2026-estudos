@@ -16,8 +16,8 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
   {
     id: 'TRG-IPREV-01',
     subjectId: 'previdenciario',
-    topicId: 'prev-2',
-    topicTitle: 'RPPS (Art. 40 CF/88 + EC 103/2019) e Legislação do IPREV-MA / FEPA',
+    topicId: 'iprev-prev-regimes',
+    topicTitle: 'RPPS (Art. 40 CF/88 + EC 103/2019) e Legislação do IPREV-MA',
     difficulty: 'medio',
     source: 'curada',
     banca: 'FCC • IPREV-MA (Edital 01/2026)',
@@ -34,12 +34,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Nos termos do art. 40, caput, da CF/88 (redação da EC nº 103/2019), o RPPS dos servidores titulares de cargos efetivos terá caráter contributivo e solidário, mediante contribuição do ente federativo, dos servidores ativos, aposentados e pensionistas, observados critérios que preservem o equilíbrio financeiro e atuarial.',
     lawRef: 'CF/88, art. 40, caput',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-02',
     subjectId: 'previdenciario',
-    topicId: 'prev-2',
+    topicId: 'iprev-prev-ma',
     topicTitle: 'Sistema de Proteção Social dos Militares Estaduais vs. RPPS',
     difficulty: 'dificil',
     source: 'curada',
@@ -57,12 +57,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Após a EC nº 103/2019 e a Lei nº 13.954/2019, os militares dos Estados (PM e CBM) possuem Sistema de Proteção Social próprio (art. 42 c/c art. 22, XXI da CF/88), distinto do RPPS dos servidores civis (art. 40 da CF/88).',
     lawRef: 'CF/88, arts. 22, XXI, 40 e 42',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-03',
     subjectId: 'previdenciario',
-    topicId: 'prev-2',
+    topicId: 'iprev-prev-regimes',
     topicTitle: 'Previdência Complementar dos Servidores Públicos (Art. 40, §§ 14–16)',
     difficulty: 'medio',
     source: 'curada',
@@ -80,12 +80,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Conforme o art. 40, §§ 14 e 16 da CF/88, instituído o RPC (obrigatório após a EC 103/2019), o ente fixa o limite máximo do RGPS para aposentadorias e pensões do RPPS dos novos ingressantes, e a adesão ao plano complementar depende de prévia e expressa opção do servidor (facultativa).',
     lawRef: 'CF/88, art. 40, §§ 14 a 16',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-04',
     subjectId: 'direito',
-    topicId: 'dir-6',
+    topicId: 'iprev-dir-improbity',
     topicTitle: 'Estatuto dos Servidores Públicos Civis do MA (Lei nº 6.107/1994)',
     difficulty: 'facil',
     source: 'curada',
@@ -103,12 +103,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Segundo a Lei nº 6.107/1994 (MA), a posse ocorre no prazo de 30 dias contados da publicação do ato de provimento, prorrogável por mais 30 dias a requerimento do interessado. Não havendo posse no prazo, o ato de provimento é tornado sem efeito.',
     lawRef: 'Lei Estadual nº 6.107/1994 (MA)',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-05',
     subjectId: 'direito',
-    topicId: 'dir-6',
+    topicId: 'iprev-dir-improbity',
     topicTitle: 'Lei nº 6.107/1994 (MA): Vacância e Formas de Provimento',
     difficulty: 'medio',
     source: 'curada',
@@ -120,12 +120,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Reversão é o retorno à atividade do servidor aposentado (especialmente por invalidez quando cessam os motivos que a determinaram). Reintegração = retorno do demitido invalidado; Recondução = retorno do estável ao cargo anterior; Aproveitamento = retorno do disponível; Readaptação = limitação física/mental.',
     lawRef: 'Lei Estadual nº 6.107/1994 (MA)',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-06',
     subjectId: 'direito',
-    topicId: 'dir-3',
+    topicId: 'iprev-dir-bidding',
     topicTitle: 'Licitações e Contratos (Lei nº 14.133/2021)',
     difficulty: 'medio',
     source: 'curada',
@@ -143,12 +143,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O art. 28 da Lei nº 14.133/2021 extinguiu a tomada de preços e o convite, mantendo cinco modalidades: pregão, concorrência, concurso, leilão e o novo diálogo competitivo.',
     lawRef: 'Lei nº 14.133/2021, art. 28',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-07',
     subjectId: 'direito',
-    topicId: 'dir-5',
+    topicId: 'iprev-dir-improbity',
     topicTitle: 'Improbidade Administrativa (Lei nº 8.429/1992 alterada pela 14.230/21)',
     difficulty: 'medio',
     source: 'curada',
@@ -166,12 +166,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'A Lei nº 14.230/2021 eliminou a modalidade culposa da improbidade administrativa. Nos termos do art. 1º, §§ 1º e 2º da Lei nº 8.429/1992, exige-se dolo específico (vontade livre e consciente de alcançar o resultado ilícito).',
     lawRef: 'Lei nº 8.429/1992, art. 1º, §§ 1º e 2º',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-08',
     subjectId: 'historia_geo_ma',
-    topicId: 'ma-2',
+    topicId: 'iprev-ma-base-ma-2',
     topicTitle: 'Guerra da Balaiada (1838–1841)',
     difficulty: 'facil',
     source: 'curada',
@@ -189,12 +189,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'A Balaiada (1838–1841) foi a grande insurreição regencial no Maranhão, reprimida por Luís Alves de Lima e Silva (futuro Duque de Caxias). A Revolta de Beckman ocorreu em 1684 (período colonial).',
     lawRef: 'História do Maranhão',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-09',
     subjectId: 'historia_geo_ma',
-    topicId: 'ma-1',
+    topicId: 'iprev-ma-base-ma-1',
     topicTitle: 'França Equinocial e Patrimônio Cultural do Maranhão',
     difficulty: 'facil',
     source: 'curada',
@@ -212,12 +212,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'A França Equinocial (1612–1615) originou São Luís (batizada em homenagem ao rei Luís XIII da França). A França Antártica ocorreu anteriormente no Rio de Janeiro (1555–1567).',
     lawRef: 'História do Maranhão',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-10',
     subjectId: 'historia_geo_ma',
-    topicId: 'ma-3',
+    topicId: 'iprev-ma-base-ma-3',
     topicTitle: 'Geografia do Maranhão: Domínios de Transição e Bacias',
     difficulty: 'medio',
     source: 'curada',
@@ -235,12 +235,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O Maranhão localiza-se na transição entre a Amazônia (a oeste), o Cerrado (centro-sul) e a Caatinga (leste/sudeste), abrigando a extensa faixa de transição da Mata dos Cocais.',
     lawRef: 'Geografia do Maranhão',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-11',
     subjectId: 'tecnologia',
-    topicId: 'tec-5',
+    topicId: 'iprev-tech-ai',
     topicTitle: 'Inteligência Artificial Generativa (Copilot e Gemini) no Setor Público',
     difficulty: 'medio',
     source: 'curada',
@@ -258,12 +258,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O uso responsável de IA generativa na Administração Pública exige proteção de dados (LGPD / anonimização), checagem contra alucinações (fontes oficiais) e supervisão humana obrigatória na tomada de decisão.',
     lawRef: 'Edital 01/2026 MA • IA Generativa & LGPD',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-12',
     subjectId: 'tecnologia',
-    topicId: 'tec-4',
+    topicId: 'iprev-tech-security',
     topicTitle: 'LGPD (Lei nº 13.709/2018) na Administração Pública',
     difficulty: 'medio',
     source: 'curada',
@@ -281,12 +281,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Art. 5º, II da LGPD: dado pessoal sensível abrange origem racial ou étnica, convicção religiosa, opinião política, filiação a sindicato, dado referente à saúde ou à vida sexual, dado genético ou biométrico.',
     lawRef: 'Lei nº 13.709/2018 (LGPD), art. 5º, II',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-13',
     subjectId: 'tecnologia',
-    topicId: 'tec-3',
+    topicId: 'iprev-tech-security',
     topicTitle: 'Transformação Digital, Phishing e MFA',
     difficulty: 'facil',
     source: 'curada',
@@ -304,12 +304,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Autenticação multifator (MFA) exige ao menos duas categorias distintas de verificação: conhecimento (senha), posse (token/app) e inerência (biometria).',
     lawRef: 'Edital 01/2026 MA • Informática',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-14',
     subjectId: 'orcamentaria_financeira',
-    topicId: 'gof-2',
+    topicId: 'iprev-afo-execution',
     topicTitle: 'Estágios da Despesa Pública (Lei nº 4.320/1964)',
     difficulty: 'facil',
     source: 'curada',
@@ -321,12 +321,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Art. 63 da Lei nº 4.320/1964: liquidação é a verificação do direito adquirido pelo credor com base nos documentos comprobatórios (nota fiscal, atesto de recebimento). Empenho cria obrigação de pagamento; pagamento extingue a obrigação.',
     lawRef: 'Lei nº 4.320/1964, art. 63',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-15',
     subjectId: 'gestao_pessoas',
-    topicId: 'gpe-2',
+    topicId: 'iprev-gp-work',
     topicTitle: 'QVT e Prevenção do Assédio Moral e Sexual',
     difficulty: 'facil',
     source: 'curada',
@@ -344,12 +344,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O combate efetivo ao assédio moral e sexual na Administração Pública baseia-se em prevenção, canais confidenciais de escuta e denúncia, acolhimento da vítima, proibição de retaliação e apuração imparcial.',
     lawRef: 'Edital 01/2026 MA • Gestão de Pessoas',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-16',
     subjectId: 'rlm',
-    topicId: 'rlm-3',
+    topicId: 'iprev-rlm-weighted-average',
     topicTitle: 'Estatística: Média Ponderada (Regra Oficial do Edital IPREV-MA)',
     difficulty: 'facil',
     source: 'curada',
@@ -367,12 +367,12 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Média ponderada = (5,4 × 1 + 7,8 × 2) / (1 + 2) = (5,4 + 15,6) / 3 = 21,0 / 3 = 7,00. Como 7,00 ≥ 6,00, o candidato está habilitado.',
     lawRef: 'Edital nº 01/2026 SEAD-MA, Cap. 9',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
   {
     id: 'TRG-IPREV-17',
     subjectId: 'portugues',
-    topicId: 'pt-4',
+    topicId: 'iprev-pt-official-writing',
     topicTitle: 'Redação Oficial e Crase (Estilo FCC)',
     difficulty: 'medio',
     source: 'curada',
@@ -390,7 +390,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Em (C), "atende às exigências" (VTI + artigo "às") e "submetido à apreciação" (preposição + artigo "a") estão perfeitos. Não ocorre crase antes de "Vossa Excelência", "servidoras" (sem plural no "a"), "partir" (verbo) e "ele" (pronome pessoal).',
     lawRef: 'Manual de Redação da Presidência / FCC',
-    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2026, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
+    examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Conhecimentos Gerais MA', contestId: 'iprev-ma-2026' },
   },
 
   // =========================================================================
