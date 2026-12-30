@@ -1,5 +1,6 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
+import { PORTUGUES_QUESTIONS } from './portuguesQuestions';
 import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
 import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
@@ -46,6 +47,7 @@ const ALL_CURATED_QUESTIONS = [
   ...IBGE_BULK_QUESTIONS,
   ...IPREV_VERTICALIZED_QUESTIONS,
   ...CURATED_QUESTIONS,
+  ...PORTUGUES_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
 ].map(balanceQuestionOptions);
