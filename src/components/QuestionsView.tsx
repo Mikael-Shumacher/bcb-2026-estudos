@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Brain,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -13,14 +14,20 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { ContestConfig, Difficulty, Question, SubjectId, UserStudyState } from '../types';
+import { ContestConfig, Difficulty, ErrorReason, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { getSubjectQuestionCounts, queryQuestionPage, reshuffleQuestionOptions } from '../data/questionEngine';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
-import { importQuestionsFromPdfFiles } from '../services/pdfExamImporter';
 import { parseImportedQuestions } from '../services/githubSync';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
+
+const ERROR_REASONS: { id: ErrorReason; label: string }[] = [
+  { id: 'teoria', label: 'Falta de Teoria' },
+  { id: 'pegadinha', label: 'Pegadinha da Banca' },
+  { id: 'desatencao', label: 'Desatenção' },
+  { id: 'lei_formula', label: 'Esqueci Lei/Fórmula' },
+];
 
 interface QuestionsViewProps {
   state: UserStudyState;
@@ -29,6 +36,8 @@ interface QuestionsViewProps {
   onAnswer: (question: Question, selectedIndex: number, timeSpentSec: number) => void;
   onToggleFavorite: (questionId: string) => void;
   onSaveQuestionNote?: (questionId: string, note: string) => void;
+  onSetErrorReason?: (questionId: string, reason: ErrorReason) => void;
+  onCreateFlashcardFromQuestion?: (question: Question) => void;
   onAddCustomQuestions: (questions: Question[]) => void;
   onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
@@ -42,6 +51,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onAnswer,
   onToggleFavorite,
   onSaveQuestionNote,
+  onSetErrorReason,
+  onCreateFlashcardFromQuestion,
   onAddCustomQuestions,
   onOpenStudyLibrary,
 }) => {
@@ -254,43 +265,45 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     if (cursor > 0) setCursor((c) => c - 1);
   };
 
-  // Atalhos de teclado profissionais (A-E / 1-5 marcar, Enter confirmar/próxima, Setas navegar, F favoritar)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (importOpen) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (!currentQuestion) return;
+  // Atalhos de teclado profissionais com ref estável (sem re-registrar a cada 1s)
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (importOpen) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!currentQuestion) return;
 
-      const key = e.key.toUpperCase();
-      const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(key);
-      const numIdx = ['1', '2', '3', '4', '5'].indexOf(key);
-      const optIdx = letterIdx >= 0 ? letterIdx : numIdx;
-      if (optIdx >= 0 && optIdx < currentQuestion.options.length && !revealed) {
+    const key = e.key.toUpperCase();
+    const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(key);
+    const numIdx = ['1', '2', '3', '4', '5'].indexOf(key);
+    const optIdx = letterIdx >= 0 ? letterIdx : numIdx;
+    if (optIdx >= 0 && optIdx < currentQuestion.options.length && !revealed) {
+      e.preventDefault();
+      setDraftSelection(optIdx);
+    } else if (e.key === 'Enter') {
+      if (!revealed && draftSelection !== null) {
         e.preventDefault();
-        setDraftSelection(optIdx);
-      } else if (e.key === 'Enter') {
-        if (!revealed && draftSelection !== null) {
-          e.preventDefault();
-          handleConfirmAnswer();
-        } else if (revealed) {
-          e.preventDefault();
-          goNext();
-        }
-      } else if (e.key === 'ArrowRight') {
+        handleConfirmAnswer();
+      } else if (revealed) {
         e.preventDefault();
         goNext();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        goPrev();
-      } else if (key === 'F') {
-        e.preventDefault();
-        onToggleFavorite(currentQuestion.id);
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      goNext();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goPrev();
+    } else if (key === 'F') {
+      e.preventDefault();
+      onToggleFavorite(currentQuestion.id);
+    }
+  };
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   const handleCreateQuestion = (e: React.FormEvent) => {
     e.preventDefault();
@@ -708,6 +721,29 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             )}
           </div>
 
+          {revealed && draftSelection !== currentQuestion.correctIndex && onSetErrorReason && (
+            <div className="reason-chip-box">
+              <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
+                Por que errei? (opcional — aparece no seu diagnóstico):
+              </span>
+              <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                {ERROR_REASONS.map((r) => {
+                  const isActive = state.answers[currentQuestion.id]?.errorReason === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      className={`reason-chip ${isActive ? 'active' : ''}`}
+                      onClick={() => onSetErrorReason(currentQuestion.id, r.id)}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {revealed && ((state.settings?.autoShowExplanation ?? true) || manualShowExplanation ? (
             <div className="explanation-box">
               <strong>Resolução Comentada:</strong> {currentQuestion.explanation}
@@ -717,15 +753,30 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     Base legal: {currentQuestion.lawRef}
                   </span>
                 ) : <span />}
-                {onOpenStudyLibrary && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline"
-                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
-                  >
-                    📖 Estudo Reverso: Ver Teoria do Tópico
-                  </button>
-                )}
+                <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                  {onCreateFlashcardFromQuestion && (() => {
+                    const exists = state.customFlashcards.some((f) => f.id === `FC-Q-${currentQuestion.id}`);
+                    return (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${exists ? '' : 'btn-outline'}`}
+                        disabled={exists}
+                        onClick={() => onCreateFlashcardFromQuestion(currentQuestion)}
+                      >
+                        <Brain size={14} /> {exists ? '✓ Nos Flashcards' : 'Virar Flashcard'}
+                      </button>
+                    );
+                  })()}
+                  {onOpenStudyLibrary && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline"
+                      onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
+                    >
+                      📖 Estudo Reverso: Ver Teoria do Tópico
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
@@ -733,15 +784,30 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <button type="button" className="btn btn-sm" onClick={() => setManualShowExplanation(true)}>
                 Ver Resolução Comentada e Base Legal
               </button>
-              {onOpenStudyLibrary && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline"
-                  onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
-                >
-                  📖 Estudo Reverso
-                </button>
-              )}
+              <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                {onCreateFlashcardFromQuestion && (() => {
+                  const exists = state.customFlashcards.some((f) => f.id === `FC-Q-${currentQuestion.id}`);
+                  return (
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${exists ? '' : 'btn-outline'}`}
+                      disabled={exists}
+                      onClick={() => onCreateFlashcardFromQuestion(currentQuestion)}
+                    >
+                      <Brain size={14} /> {exists ? '✓ Nos Flashcards' : 'Virar Flashcard'}
+                    </button>
+                  );
+                })()}
+                {onOpenStudyLibrary && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline"
+                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
+                  >
+                    📖 Estudo Reverso
+                  </button>
+                )}
+              </div>
             </div>
           ))}
 
@@ -853,6 +919,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   try {
                     const examBuf = await pdfExamFile.arrayBuffer();
                     const gabBuf = pdfGabFile ? await pdfGabFile.arrayBuffer() : null;
+                    const { importQuestionsFromPdfFiles } = await import('../services/pdfExamImporter');
                     const extracted = await importQuestionsFromPdfFiles({
                       examBuffer: examBuf,
                       gabaritoBuffer: gabBuf,

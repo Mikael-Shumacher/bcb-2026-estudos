@@ -18,11 +18,24 @@ export default defineConfig({
             './src/data/extraGuides',
             './src/data/studyLibrary',
           ],
+          'data-extra-guides': [
+            './src/data/extraGuidesPart2',
+            './src/data/extraGuidesPart3',
+          ],
           'data-exams': [
             './src/data/importedPdfExams',
             './src/data/realExams',
             './src/data/curatedQuestions',
             './src/data/extraQuestions',
+          ],
+          'data-enem-ita-oab': [
+            './src/data/enemItaOabQuestions',
+          ],
+          'data-vademecum': [
+            './src/data/vadeMecum',
+          ],
+          'data-drive': [
+            './src/data/driveCatalog',
           ],
         },
       },

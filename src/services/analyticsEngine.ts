@@ -1,4 +1,4 @@
-import { ContestConfig, SubjectId, UserStudyState } from '../types';
+import { ContestConfig, ErrorReason, SubjectId, UserStudyState } from '../types';
 import { EXAM_METADATA, SUBJECT_MAP } from '../data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
@@ -52,6 +52,36 @@ export interface StudyAnalyticsSummary {
   bySubject: SubjectAnalytics[];
   topWeaknesses: SubjectAnalytics[];
   last14Days: { iso: string; label: string; answered: number; correct: number; minutes: number }[];
+  heatmap84Days: {
+    iso: string;
+    label: string;
+    score: number;
+    level: 0 | 1 | 2 | 3 | 4;
+    answered: number;
+    minutes: number;
+    flashcards: number;
+  }[];
+  accuracyByDifficulty: {
+    difficulty: 'facil' | 'medio' | 'dificil';
+    label: string;
+    answered: number;
+    correct: number;
+    accuracy: number | null;
+  }[];
+  errorReasonStats: {
+    reason: ErrorReason;
+    label: string;
+    count: number;
+    pct: number;
+  }[];
+  simuladoTrend: {
+    id: string;
+    label: string;
+    dateLabel: string;
+    pct: number;
+    passed: boolean;
+    scoreText: string;
+  }[];
   weeklyPlan: {
     dayLabel: string;
     primarySubject: SubjectAnalytics;
@@ -116,6 +146,79 @@ export function computeStudyAnalytics(
       minutes: act?.studyMinutes ?? 0,
     });
   }
+
+  // Heatmap 84 days (12 weeks, GitHub-style)
+  const heatmap84Days: StudyAnalyticsSummary['heatmap84Days'] = [];
+  for (let d = 83; d >= 0; d--) {
+    const dt = new Date(todayDate);
+    dt.setDate(todayDate.getDate() - d);
+    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const act = state.dailyActivity[iso];
+    const answered = act?.questionsAnswered ?? 0;
+    const minutes = act?.studyMinutes ?? 0;
+    const flashcards = act?.flashcardsReviewed ?? 0;
+    const score = answered * 2 + Math.round(minutes / 10) + flashcards;
+    const level: 0 | 1 | 2 | 3 | 4 =
+      score === 0 ? 0 : score <= 6 ? 1 : score <= 18 ? 2 : score <= 36 ? 3 : 4;
+    heatmap84Days.push({
+      iso,
+      label: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
+      score,
+      level,
+      answered,
+      minutes,
+      flashcards,
+    });
+  }
+
+  // Accuracy by difficulty
+  const diffMeta: { difficulty: 'facil' | 'medio' | 'dificil'; label: string }[] = [
+    { difficulty: 'facil', label: 'Fácil' },
+    { difficulty: 'medio', label: 'Médio' },
+    { difficulty: 'dificil', label: 'Difícil' },
+  ];
+  const accuracyByDifficulty = diffMeta.map(({ difficulty, label }) => {
+    const subset = contestAnswers.filter((a) => (a.difficulty ?? 'medio') === difficulty);
+    const ok = subset.filter((a) => a.isCorrect).length;
+    return {
+      difficulty,
+      label,
+      answered: subset.length,
+      correct: ok,
+      accuracy: subset.length > 0 ? Math.round((ok / subset.length) * 100) : null,
+    };
+  });
+
+  // Error reason stats
+  const reasonLabels: { reason: ErrorReason; label: string }[] = [
+    { reason: 'teoria', label: 'Falta de Teoria' },
+    { reason: 'pegadinha', label: 'Pegadinha da Banca' },
+    { reason: 'desatencao', label: 'Desatenção' },
+    { reason: 'lei_formula', label: 'Esqueci Lei/Fórmula' },
+  ];
+  const wrongWithReason = allAnswers.filter((a) => !a.isCorrect && a.errorReason);
+  const errorReasonStats = reasonLabels.map(({ reason, label }) => {
+    const count = wrongWithReason.filter((a) => a.errorReason === reason).length;
+    const pct = wrongWithReason.length > 0 ? Math.round((count / wrongWithReason.length) * 100) : 0;
+    return { reason, label, count, pct };
+  });
+
+  // Simulado trend (last 10 chronological)
+  const simuladoTrend = [...state.simulados]
+    .slice(0, 10)
+    .reverse()
+    .map((sim, i) => {
+      const dt = new Date(sim.createdAt);
+      const pct = sim.maxScore > 0 ? Math.round((sim.score / sim.maxScore) * 100) : 0;
+      return {
+        id: sim.id,
+        label: `S${i + 1}`,
+        dateLabel: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
+        pct,
+        passed: sim.passedCutoff,
+        scoreText: `${sim.score.toFixed(1)}/${sim.maxScore.toFixed(1)}`,
+      };
+    });
 
   // Subject & topic breakdown + adaptive contest score projection
   let projectedScore = 0;
@@ -328,6 +431,10 @@ export function computeStudyAnalytics(
     bySubject,
     topWeaknesses,
     last14Days,
+    heatmap84Days,
+    accuracyByDifficulty,
+    errorReasonStats,
+    simuladoTrend,
     weeklyPlan,
     nextRecommendedAction,
   };

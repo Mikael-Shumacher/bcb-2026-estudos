@@ -13,7 +13,10 @@ import {
   RotateCcw,
   Target,
   TrendingUp,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import type { GlobalPomodoroController } from '../App';
 import {
   ContestConfig,
   ContestProfile,
@@ -49,6 +52,7 @@ interface DashboardViewProps {
   state: UserStudyState;
   activeContest: ContestProfile;
   contestConfig: ContestConfig;
+  pomodoro?: GlobalPomodoroController;
   onOpenContests: () => void;
   onSelectContest?: (id: string) => void;
   onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
@@ -64,6 +68,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   activeContest,
   contestConfig,
+  pomodoro,
   onOpenContests,
   onSelectContest,
   onNavigate,
@@ -96,26 +101,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [chartMetric, setChartMetric] = useState<'answered' | 'minutes'>('answered');
   const [moduleFilter, setModuleFilter] = useState<'all' | 'gerais' | 'especificos'>('all');
 
-  // Pomodoro compacto com Orbe 3D respiratório
-  const [pomoSubject, setPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>('geral');
-  const [pomoPresetMin, setPomoPresetMin] = useState(25);
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
+  // Local fallback only if rendered without global controller
+  const [localPomoSubject, setLocalPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>('geral');
+  const [localPomoPresetMin, setLocalPomoPresetMin] = useState(25);
+  const [localSecondsLeft, setLocalSecondsLeft] = useState(25 * 60);
+  const [localRunning, setLocalRunning] = useState(false);
 
   useEffect(() => {
-    if (!running) return;
+    if (pomodoro || !localRunning) return;
     const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
+      setLocalSecondsLeft((prev) => {
         if (prev <= 1) {
-          setRunning(false);
-          onLogStudyMinutes(pomoPresetMin, pomoSubject);
-          return pomoPresetMin * 60;
+          setLocalRunning(false);
+          onLogStudyMinutes(localPomoPresetMin, localPomoSubject);
+          return localPomoPresetMin * 60;
         }
         return prev - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [running, pomoPresetMin, pomoSubject, onLogStudyMinutes]);
+  }, [pomodoro, localRunning, localPomoPresetMin, localPomoSubject, onLogStudyMinutes]);
+
+  const pomoSubject = pomodoro?.subjectId ?? localPomoSubject;
+  const pomoPresetMin = pomodoro?.presetMin ?? localPomoPresetMin;
+  const pomoMode = pomodoro?.mode ?? 'focus';
+  const secondsLeft = pomodoro?.secondsLeft ?? localSecondsLeft;
+  const running = pomodoro?.running ?? localRunning;
+  const soundEnabled = pomodoro?.soundEnabled ?? true;
 
   const analytics = useMemo(() => computeStudyAnalytics(state, contestConfig), [state, contestConfig]);
 
@@ -274,10 +286,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {(() => {
             const todayISO = calendarSnap?.todayISO ?? new Date().toISOString().slice(0, 10);
             const nextHoliday = (calendarSnap?.holidays ?? []).find((h) => h.date >= todayISO);
-            const priorityIds = ['iprev-ma-2026', 'bcb-2026', 'ibge-apm-2026'];
-            const priorityContests = priorityIds
-              .map((id) => state.contests.find((c) => c.id === id))
-              .filter((c): c is ContestProfile => Boolean(c));
+            const others = [...state.contests]
+              .filter((c) => c.id !== activeContest.id)
+              .sort((a, b) => Math.max(0, diffDaysISO(todayISO, a.examDate)) - Math.max(0, diffDaysISO(todayISO, b.examDate)));
+            const priorityContests: ContestProfile[] = [activeContest, ...others].slice(0, 3);
 
             return (
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -618,30 +630,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="header-top-row">
                 <h2 className="section-h2">
-                  <Clock size={16} /> Foco Pomodoro 3D
+                  <Clock size={16} /> Pomodoro Global {pomoMode === 'break' ? '(Pausa)' : '3D'}
                 </h2>
                 <div className="btn-row">
                   {[25, 50].map((m) => (
                     <button
                       key={m}
                       type="button"
-                      className={`btn btn-sm ${pomoPresetMin === m ? 'btn-primary' : ''}`}
+                      className={`btn btn-sm ${pomoPresetMin === m && pomoMode === 'focus' ? 'btn-primary' : ''}`}
                       onClick={() => {
-                        setRunning(false);
-                        setPomoPresetMin(m);
-                        setSecondsLeft(m * 60);
+                        if (pomodoro) {
+                          pomodoro.onSelectPreset(m);
+                        } else {
+                          setLocalRunning(false);
+                          setLocalPomoPresetMin(m);
+                          setLocalSecondsLeft(m * 60);
+                        }
                       }}
                     >
                       {m}m
                     </button>
                   ))}
+                  {pomodoro && (
+                    <>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${pomoMode === 'break' ? 'btn-primary' : ''}`}
+                        onClick={pomodoro.onToggleMode}
+                        title="Alternar entre Foco e Pausa"
+                      >
+                        {pomoMode === 'focus' ? 'Pausa' : 'Foco'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={pomodoro.onToggleSound}
+                        aria-label={soundEnabled ? 'Desativar som ao finalizar' : 'Ativar som ao finalizar'}
+                        title={soundEnabled ? 'Som ativo' : 'Som silenciado'}
+                      >
+                        {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
               <select
                 className="select"
                 value={pomoSubject}
-                onChange={(e) => setPomoSubject(e.target.value as SubjectId | 'redacao' | 'geral')}
+                onChange={(e) => {
+                  const val = e.target.value as SubjectId | 'redacao' | 'geral';
+                  if (pomodoro) pomodoro.onChangeSubject(val);
+                  else setLocalPomoSubject(val);
+                }}
                 aria-label="Matéria do Pomodoro"
               >
                 <option value="geral">Estudo Geral ({activeContest.name})</option>
@@ -662,13 +703,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {mm}:{ss}
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                    {running ? 'Orbe em ritmo 4s/4s de foco profundo' : 'Inicie o foco para ativar o orbe 3D'}
+                    {running
+                      ? pomoMode === 'break'
+                        ? 'Respire e descanse — timer ativo no topo'
+                        : 'Foco persistente ativo em todas as abas'
+                      : 'Inicie o foco para acompanhar pelo topo'}
                   </div>
                 </div>
               </div>
 
-              <div className="btn-row" style={{ justifyContent: 'center' }}>
-                <button type="button" className="btn btn-primary" onClick={() => setRunning((r) => !r)}>
+              <div className="btn-row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => (pomodoro ? pomodoro.onToggle() : setLocalRunning((r) => !r))}
+                >
                   {running ? <Pause size={15} /> : <Play size={15} />}
                   {running ? 'Pausar' : 'Iniciar'}
                 </button>
@@ -676,8 +725,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   className="btn"
                   onClick={() => {
-                    setRunning(false);
-                    setSecondsLeft(pomoPresetMin * 60);
+                    if (pomodoro) {
+                      pomodoro.onReset();
+                    } else {
+                      setLocalRunning(false);
+                      setLocalSecondsLeft(localPomoPresetMin * 60);
+                    }
                   }}
                   aria-label="Reiniciar timer"
                 >
@@ -687,10 +740,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   className="btn"
                   onClick={() => {
-                    const mins = Math.max(1, Math.round((pomoPresetMin * 60 - secondsLeft) / 60));
-                    onLogStudyMinutes(mins, pomoSubject);
-                    setRunning(false);
-                    setSecondsLeft(pomoPresetMin * 60);
+                    if (pomodoro) {
+                      pomodoro.onSaveSessionNow();
+                    } else {
+                      const mins = Math.max(1, Math.round((localPomoPresetMin * 60 - localSecondsLeft) / 60));
+                      onLogStudyMinutes(mins, localPomoSubject);
+                      setLocalRunning(false);
+                      setLocalSecondsLeft(localPomoPresetMin * 60);
+                    }
                   }}
                 >
                   Salvar Sessão
@@ -848,6 +905,140 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })}
             </div>
           </section>
+
+          {/* Heatmap 12 Semanas (Mapa de Constância estilo GitHub) */}
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="header-top-row">
+              <div>
+                <h2 className="section-h2">
+                  <Flame size={16} color="var(--accent)" /> Mapa de Constância (Últimas 12 Semanas)
+                </h2>
+                <p className="page-sub">
+                  Cada quadrado representa um dia de estudo (questões + tempo ativo + flashcards)
+                </p>
+              </div>
+              <div className="heatmap-legend" aria-hidden="true">
+                <span>Menos</span>
+                <span className="heatmap-cell level-0" />
+                <span className="heatmap-cell level-1" />
+                <span className="heatmap-cell level-2" />
+                <span className="heatmap-cell level-3" />
+                <span className="heatmap-cell level-4" />
+                <span>Mais</span>
+              </div>
+            </div>
+            <div className="heatmap-scroll">
+              <div className="heatmap-grid" role="img" aria-label="Mapa de calor de constância dos últimos 84 dias">
+                {analytics.heatmap84Days.map((cell) => (
+                  <div
+                    key={cell.iso}
+                    className={`heatmap-cell level-${cell.level}`}
+                    title={`${cell.label}: ${cell.answered}q • ${cell.minutes} min • ${cell.flashcards} flashcards`}
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Raio-X: Acerto por Dificuldade & Causas de Erro */}
+          <section className="grid-2">
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <h2 className="section-h2">Desempenho por Dificuldade</h2>
+              {analytics.accuracyByDifficulty.map((row) => (
+                <div key={row.difficulty} style={{ display: 'grid', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                    <strong>{row.label}</strong>
+                    <span className="tabular" style={{ color: 'var(--muted)' }}>
+                      {row.accuracy !== null ? `${row.accuracy}% (${row.correct}/${row.answered}q)` : 'Sem treino'}
+                    </span>
+                  </div>
+                  <div className="progress-track" style={{ height: 8 }}>
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${row.accuracy ?? 0}%`,
+                        background:
+                          row.accuracy === null
+                            ? 'var(--surface-2)'
+                            : row.accuracy >= 70
+                              ? 'var(--success)'
+                              : row.accuracy >= 50
+                                ? 'var(--warning)'
+                                : 'var(--danger)',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="header-top-row">
+                <h2 className="section-h2">Principais Motivos de Erro</h2>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onNavigate('questoes')}
+                >
+                  Treinar
+                </button>
+              </div>
+              {analytics.errorReasonStats.every((r) => r.count === 0) ? (
+                <p className="page-sub">
+                  Quando errar uma questão no modo Treino, toque no motivo do erro (Falta de Teoria, Pegadinha, Desatenção ou Lei/Fórmula) para mapear aqui.
+                </p>
+              ) : (
+                analytics.errorReasonStats.map((r) => (
+                  <div key={r.reason} style={{ display: 'grid', gap: 4 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                      <span>{r.label}</span>
+                      <strong className="tabular">{r.count} ({r.pct}%)</strong>
+                    </div>
+                    <div className="progress-track" style={{ height: 7 }}>
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${r.pct}%`,
+                          background: r.reason === 'pegadinha' ? 'var(--accent)' : r.reason === 'teoria' ? 'var(--danger)' : 'var(--brand)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Evolução nos Simulados */}
+          {analytics.simuladoTrend.length > 0 && (
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="header-top-row">
+                <h2 className="section-h2">
+                  <Award size={16} color="var(--brand)" /> Evolução nos Simulados (Últimos {analytics.simuladoTrend.length})
+                </h2>
+                <span className="tag">Verde = Acima do Corte</span>
+              </div>
+              <div className="chart-bars">
+                {analytics.simuladoTrend.map((sim) => (
+                  <div
+                    key={sim.id}
+                    className="chart-col"
+                    title={`${sim.label} (${sim.dateLabel}): ${sim.scoreText} (${sim.pct}%)`}
+                  >
+                    <span className="chart-val tabular">{sim.pct}%</span>
+                    <div
+                      className="chart-bar"
+                      style={{
+                        height: `${Math.max(8, sim.pct)}%`,
+                        background: sim.passed ? 'var(--success)' : 'var(--warning)',
+                      }}
+                    />
+                    <span className="chart-lbl">{sim.label}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Desempenho por Disciplina */}
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

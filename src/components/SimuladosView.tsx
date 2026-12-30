@@ -1,5 +1,18 @@
-import React, { useEffect, useState } from 'react';
-import { Award, Bookmark, CheckCircle2, Clock, ExternalLink, Flag, Play, RotateCcw, XCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Award,
+  Bookmark,
+  Brain,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Flag,
+  Play,
+  RotateCcw,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { buildSimuladoQuestions, getQuestionById, reshuffleQuestionOptions } from '../data/questionEngine';
@@ -10,14 +23,50 @@ interface SimuladosViewProps {
   state: UserStudyState;
   contestConfig: ContestConfig;
   onFinishSimulado: (record: SimuladoRecord, answers: { question: Question; selectedIndex: number }[]) => void;
+  onCreateFlashcardFromQuestion?: (question: Question) => void;
+}
+
+interface SavedSimuladoDraft {
+  contestId: string;
+  simMode: SimuladoRecord['mode'];
+  simTitle: string;
+  questionIds: string[];
+  selections: Record<string, number>;
+  markedForReview: Record<string, boolean>;
+  elapsedSec: number;
+  currentIdx: number;
+  savedAt: number;
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
+const DRAFT_KEY = 'concursos_active_simulado_v1';
+
+function loadDraft(): SavedSimuladoDraft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedSimuladoDraft;
+    if (!parsed || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(draft: SavedSimuladoDraft | null) {
+  try {
+    if (!draft) localStorage.removeItem(DRAFT_KEY);
+    else localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 export const SimuladosView: React.FC<SimuladosViewProps> = ({
   state,
   contestConfig,
   onFinishSimulado,
+  onCreateFlashcardFromQuestion,
 }) => {
   const [activeQuestions, setActiveQuestions] = useState<Question[] | null>(null);
   const [simMode, setSimMode] = useState<SimuladoRecord['mode']>('completo_80');
@@ -28,6 +77,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const [markedForReview, setMarkedForReview] = useState<Record<string, boolean>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<SavedSimuladoDraft | null>(() => loadDraft());
+  const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'blank' | 'marked' | 'correct'>('all');
+  const [reviewSubjectFilter, setReviewSubjectFilter] = useState<SubjectId | 'all'>('all');
 
   useEffect(() => {
     if (!contestConfig.subjects.some((s) => s.id === focusSubject)) {
@@ -41,14 +94,65 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     return () => window.clearInterval(id);
   }, [activeQuestions, finishedResult]);
 
-  const contestSubjMap = Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s]));
-  const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
+  // Auto-save active simulado draft (throttled cleanly on meaningful changes or every 5s)
+  useEffect(() => {
+    if (!activeQuestions || finishedResult) return;
+    if (elapsedSec > 0 && elapsedSec % 5 !== 0) return;
+    const draft: SavedSimuladoDraft = {
+      contestId: contestConfig.id,
+      simMode,
+      simTitle,
+      questionIds: activeQuestions.map((q) => q.id),
+      selections,
+      markedForReview,
+      elapsedSec,
+      currentIdx,
+      savedAt: Date.now(),
+    };
+    saveDraft(draft);
+    setPendingDraft(draft);
+  }, [activeQuestions, finishedResult, contestConfig.id, simMode, simTitle, selections, markedForReview, elapsedSec, currentIdx]);
+
+  const contestSubjMap = useMemo(
+    () => Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s])),
+    [contestConfig.subjects]
+  );
+  const activeSubjectIds = useMemo(
+    () => new Set<string>(contestConfig.subjects.map((s) => s.id)),
+    [contestConfig.subjects]
+  );
   const contestRealQuestions = REAL_EXAM_QUESTIONS.filter((q) => activeSubjectIds.has(q.subjectId));
 
   const wrongQuestionPool = Object.entries(state.answers)
     .filter(([, rec]) => !rec.isCorrect)
     .map(([qid]) => getQuestionById(qid, state.customQuestions))
     .filter((q): q is Question => Boolean(q));
+
+  const flashcardIdSet = useMemo(
+    () => new Set(state.customFlashcards.map((f) => f.id)),
+    [state.customFlashcards]
+  );
+
+  const getTargetDurationSec = (mode: SimuladoRecord['mode'], count: number) => {
+    if (mode === 'completo_80') return contestConfig.durationMin * 60;
+    if (mode === 'meio_40') return Math.round((contestConfig.durationMin / 2) * 60);
+    const minPerQ = state.settings?.simuladoMinutesPerQuestion ?? 3;
+    return Math.round(count * minPerQ * 60);
+  };
+
+  const resetActiveRun = (questions: Question[], mode: SimuladoRecord['mode'], title: string) => {
+    setSimMode(mode);
+    setSimTitle(title);
+    setActiveQuestions(questions);
+    setCurrentIdx(0);
+    setSelections({});
+    setMarkedForReview({});
+    setElapsedSec(0);
+    setFinishedResult(null);
+    setConfirmFinishOpen(false);
+    setReviewFilter('all');
+    setReviewSubjectFilter('all');
+  };
 
   const startErrorsSimulado = () => {
     if (wrongQuestionPool.length === 0) return;
@@ -57,26 +161,12 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       .sort(() => Math.random() - 0.5)
       .slice(0, 30)
       .map((q, idx) => reshuffleQuestionOptions(q, seed + idx * 97));
-    setSimMode('rapido_20');
-    setSimTitle(`Simulado Só de Erros (${shuffled.length} Questões)`);
-    setActiveQuestions(shuffled);
-    setCurrentIdx(0);
-    setSelections({});
-    setMarkedForReview({});
-    setElapsedSec(0);
-    setFinishedResult(null);
+    resetActiveRun(shuffled, 'rapido_20', `Simulado Só de Erros (${shuffled.length} Questões)`);
   };
 
   const startRealExamSimulado = () => {
     const pool = contestRealQuestions.length > 0 ? contestRealQuestions : REAL_EXAM_QUESTIONS;
-    setSimMode('rapido_20');
-    setSimTitle(`Caderno de Provas Reais — ${contestConfig.name} (${pool.length} Questões)`);
-    setActiveQuestions(pool);
-    setCurrentIdx(0);
-    setSelections({});
-    setMarkedForReview({});
-    setElapsedSec(0);
-    setFinishedResult(null);
+    resetActiveRun(pool, 'rapido_20', `Caderno de Provas Reais — ${contestConfig.name} (${pool.length} Questões)`);
   };
 
   const startSimulado = (mode: SimuladoRecord['mode']) => {
@@ -94,17 +184,36 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           : mode === 'rapido_20'
             ? `Simulado Rápido Geral (${qs.length} Questões)`
             : `Simulado Focado — ${(contestSubjMap[focusSubject] ?? SUBJECT_MAP[focusSubject]).shortName}`;
-    setSimMode(mode);
-    setSimTitle(title);
-    setActiveQuestions(qs);
-    setCurrentIdx(0);
-    setSelections({});
-    setMarkedForReview({});
-    setElapsedSec(0);
-    setFinishedResult(null);
+    resetActiveRun(qs, mode, title);
   };
 
-  const handleFinish = () => {
+  const resumeDraft = () => {
+    if (!pendingDraft) return;
+    const rebuilt = pendingDraft.questionIds
+      .map((id) => getQuestionById(id, state.customQuestions))
+      .filter((q): q is Question => Boolean(q));
+    if (rebuilt.length === 0) {
+      saveDraft(null);
+      setPendingDraft(null);
+      return;
+    }
+    setSimMode(pendingDraft.simMode);
+    setSimTitle(pendingDraft.simTitle);
+    setActiveQuestions(rebuilt);
+    setSelections(pendingDraft.selections ?? {});
+    setMarkedForReview(pendingDraft.markedForReview ?? {});
+    setElapsedSec(pendingDraft.elapsedSec ?? 0);
+    setCurrentIdx(Math.min(Math.max(0, pendingDraft.currentIdx ?? 0), rebuilt.length - 1));
+    setFinishedResult(null);
+    setConfirmFinishOpen(false);
+  };
+
+  const discardDraft = () => {
+    saveDraft(null);
+    setPendingDraft(null);
+  };
+
+  const finalizeNow = () => {
     if (!activeQuestions) return;
     let geraisCorrect = 0;
     let geraisTotal = 0;
@@ -160,12 +269,107 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       bySubject,
     };
 
+    saveDraft(null);
+    setPendingDraft(null);
+    setConfirmFinishOpen(false);
     setFinishedResult(record);
     onFinishSimulado(record, answerPairs);
   };
 
+  const requestFinish = () => {
+    if (!activeQuestions) return;
+    const blankCount = activeQuestions.filter((item) => selections[item.id] === undefined).length;
+    const markedCount = activeQuestions.filter((item) => Boolean(markedForReview[item.id])).length;
+    if (blankCount > 0 || markedCount > 0) {
+      setConfirmFinishOpen(true);
+    } else {
+      finalizeNow();
+    }
+  };
+
+  const jumpToNextBlank = () => {
+    if (!activeQuestions) return;
+    for (let offset = 1; offset <= activeQuestions.length; offset++) {
+      const idx = (currentIdx + offset) % activeQuestions.length;
+      if (selections[activeQuestions[idx].id] === undefined) {
+        setCurrentIdx(idx);
+        setConfirmFinishOpen(false);
+        return;
+      }
+    }
+  };
+
+  const jumpToNextMarked = () => {
+    if (!activeQuestions) return;
+    for (let offset = 1; offset <= activeQuestions.length; offset++) {
+      const idx = (currentIdx + offset) % activeQuestions.length;
+      if (markedForReview[activeQuestions[idx].id]) {
+        setCurrentIdx(idx);
+        setConfirmFinishOpen(false);
+        return;
+      }
+    }
+  };
+
+  // Keyboard shortcuts during active simulado (stable ref)
+  const keyStateRef = useRef<{
+    active: boolean;
+    q: Question | null;
+    total: number;
+    currentIdx: number;
+    jumpToNextBlank: () => void;
+  }>({
+    active: false,
+    q: null,
+    total: 0,
+    currentIdx: 0,
+    jumpToNextBlank,
+  });
+  keyStateRef.current = {
+    active: Boolean(activeQuestions && !finishedResult),
+    q: activeQuestions ? activeQuestions[currentIdx] ?? null : null,
+    total: activeQuestions?.length ?? 0,
+    currentIdx,
+    jumpToNextBlank,
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const st = keyStateRef.current;
+      if (!st.active || !st.q) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const key = e.key.toUpperCase();
+      const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(key);
+      const numIdx = ['1', '2', '3', '4', '5'].indexOf(key);
+      const optIdx = letterIdx >= 0 ? letterIdx : numIdx;
+      const qId = st.q.id;
+
+      if (optIdx >= 0 && optIdx < st.q.options.length) {
+        e.preventDefault();
+        setSelections((prev) => ({ ...prev, [qId]: optIdx }));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentIdx((i) => Math.min(st.total - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentIdx((i) => Math.max(0, i - 1));
+      } else if (key === 'M') {
+        e.preventDefault();
+        setMarkedForReview((prev) => ({ ...prev, [qId]: !prev[qId] }));
+      } else if (key === 'U') {
+        e.preventDefault();
+        st.jumpToNextBlank();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const formatDuration = (sec: number) => {
-    const safe = Math.max(0, sec);
+    const safe = Math.max(0, Math.abs(sec));
     const h = Math.floor(safe / 3600);
     const m = Math.floor((safe % 3600) / 60);
     const s = safe % 60;
@@ -183,6 +387,40 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {pendingDraft && (
+          <div
+            className="card"
+            style={{
+              borderLeft: '4px solid var(--accent)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            <div>
+              <span className="tag" style={{ color: 'var(--accent)', marginBottom: 4 }}>
+                Simulado em andamento detectado
+              </span>
+              <div style={{ fontWeight: 800, fontSize: '0.98rem' }}>{pendingDraft.simTitle}</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+                Respondidas: <strong>{Object.keys(pendingDraft.selections ?? {}).length}/{pendingDraft.questionIds.length}</strong> •
+                Tempo decorrido: <strong>{formatDuration(pendingDraft.elapsedSec ?? 0)}</strong> •
+                Salvo em {new Date(pendingDraft.savedAt).toLocaleString('pt-BR')}
+              </div>
+            </div>
+            <div className="btn-row">
+              <button type="button" className="btn btn-primary btn-sm" onClick={resumeDraft}>
+                <Play size={14} /> Retomar de onde parei
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={discardDraft}>
+                <Trash2 size={14} /> Descartar
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="card">
           <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Award size={20} color="var(--brand)" /> Simulados Oficiais &amp; Provas Reais — {contestConfig.name}
@@ -339,8 +577,20 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     );
   }
 
-  // Resultado pós-simulado com gabarito comentado
+  // Resultado pós-simulado com gráfico por disciplina, filtros e gabarito comentado
   if (finishedResult) {
+    const presentSubjects = Object.keys(finishedResult.bySubject) as SubjectId[];
+    const filteredReview = activeQuestions
+      .map((q, idx) => ({ q, idx, sel: selections[q.id], isMarked: Boolean(markedForReview[q.id]) }))
+      .filter((item) => {
+        if (reviewSubjectFilter !== 'all' && item.q.subjectId !== reviewSubjectFilter) return false;
+        if (reviewFilter === 'wrong') return item.sel !== undefined && item.sel !== item.q.correctIndex;
+        if (reviewFilter === 'blank') return item.sel === undefined;
+        if (reviewFilter === 'marked') return item.isMarked;
+        if (reviewFilter === 'correct') return item.sel === item.q.correctIndex;
+        return true;
+      });
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="card hero-card">
@@ -373,37 +623,135 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </div>
         </div>
 
-        <div className="card">
-          <h2 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>Revisão Comentada do Simulado</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {activeQuestions.map((q, idx) => {
-              const sel = selections[q.id];
-              const ok = sel === q.correctIndex;
+        {/* Desempenho por Disciplina */}
+        <div className="card" style={{ display: 'grid', gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Desempenho por Disciplina</h2>
+          <div className="grid-2" style={{ gap: 10 }}>
+            {presentSubjects.map((sid) => {
+              const info = finishedResult.bySubject[sid];
+              if (!info) return null;
+              const s = contestSubjMap[sid] ?? SUBJECT_MAP[sid];
+              const pct = info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0;
+              const pts = Math.round(info.correct * s.weight * 10) / 10;
+              const maxPts = Math.round(info.total * s.weight * 10) / 10;
               return (
-                <div key={q.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <span className="tag">
-                      #{idx + 1} • {SUBJECT_MAP[q.subjectId].shortName} • {q.id}
+                <div key={sid} className="subject-row-card">
+                  <div className="header-top-row">
+                    <strong style={{ fontSize: '0.88rem' }}>{s.shortName}</strong>
+                    <span className="tag tabular">
+                      {info.correct}/{info.total} ({pct}%) • {pts}/{maxPts} pts
                     </span>
-                    {ok ? (
-                      <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <CheckCircle2 size={15} /> Correta ({LETTERS[q.correctIndex]})
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--danger)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <XCircle size={15} /> Marcada: {sel !== undefined ? LETTERS[sel] : 'Branco'} • Gabarito: {LETTERS[q.correctIndex]}
-                      </span>
-                    )}
                   </div>
-                  <p style={{ margin: '0 0 8px', fontSize: '0.92rem', fontWeight: 500 }}>{q.statement}</p>
-                  <QuestionImagesBlock images={q.images} label={q.id} lazy />
-                  <div className="explanation-box" style={{ marginTop: 6 }}>
-                    <strong>Comentário:</strong> {q.explanation}
+                  <div className="progress-track" style={{ height: 7 }}>
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${pct}%`,
+                        background: pct >= 70 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)',
+                      }}
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
+        </div>
+
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="header-top-row">
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
+              Revisão Comentada ({filteredReview.length} / {activeQuestions.length})
+            </h2>
+            <select
+              className="select"
+              style={{ width: 'auto', minWidth: 160 }}
+              value={reviewSubjectFilter}
+              onChange={(e) => setReviewSubjectFilter(e.target.value as SubjectId | 'all')}
+              aria-label="Filtrar revisão por disciplina"
+            >
+              <option value="all">Todas as matérias</option>
+              {presentSubjects.map((sid) => (
+                <option key={sid} value={sid}>
+                  {(contestSubjMap[sid] ?? SUBJECT_MAP[sid]).shortName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="tablist-row" role="tablist" aria-label="Filtrar revisão do simulado">
+            {(
+              [
+                ['all', 'Todas'],
+                ['wrong', 'Erradas'],
+                ['blank', 'Em Branco'],
+                ['marked', 'Marcadas ⚑'],
+                ['correct', 'Acertadas'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                className="tab-item"
+                aria-selected={reviewFilter === key}
+                onClick={() => setReviewFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {filteredReview.length === 0 ? (
+            <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: '0.88rem' }}>
+              Nenhuma questão neste filtro.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {filteredReview.map(({ q, idx, sel, isMarked }) => {
+                const ok = sel === q.correctIndex;
+                const s = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId];
+                const hasFlashcard = flashcardIdSet.has(`FC-Q-${q.id}`);
+                return (
+                  <div key={q.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="tag">
+                          #{idx + 1} • {s.shortName} • {q.id}
+                        </span>
+                        {isMarked && <span className="tag" style={{ color: 'var(--accent)' }}>⚑ Marcada</span>}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {ok ? (
+                          <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <CheckCircle2 size={15} /> Correta ({LETTERS[q.correctIndex]})
+                          </span>
+                        ) : (
+                          <span style={{ color: 'var(--danger)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <XCircle size={15} /> Marcada: {sel !== undefined ? LETTERS[sel] : 'Branco'} • Gabarito: {LETTERS[q.correctIndex]}
+                          </span>
+                        )}
+                        {onCreateFlashcardFromQuestion && (
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${hasFlashcard ? '' : 'btn-outline'}`}
+                            disabled={hasFlashcard}
+                            onClick={() => onCreateFlashcardFromQuestion(q)}
+                          >
+                            <Brain size={13} /> {hasFlashcard ? '✓ No baralho' : '+ Flashcard'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p style={{ margin: '0 0 8px', fontSize: '0.92rem', fontWeight: 500 }}>{q.statement}</p>
+                    <QuestionImagesBlock images={q.images} label={q.id} lazy />
+                    <div className="explanation-box" style={{ marginTop: 6 }}>
+                      <strong>Comentário:</strong> {q.explanation}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -411,58 +759,101 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
   // Execução ativa do simulado
   const q = activeQuestions[currentIdx];
-  const subj = SUBJECT_MAP[q.subjectId];
+  const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId];
   const answeredCount = Object.keys(selections).length;
+  const blankCount = activeQuestions.length - answeredCount;
+  const markedCount = Object.values(markedForReview).filter(Boolean).length;
+  const totalLimitSec = getTargetDurationSec(simMode, activeQuestions.length);
+  const diffSec = totalLimitSec - elapsedSec;
+  const isOvertime = diffSec < 0;
+  const isLow = !isOvertime && diffSec <= Math.min(900, Math.round(totalLimitSec * 0.15));
+  const avgSecPerAnswered = answeredCount > 0 ? Math.round(elapsedSec / answeredCount) : 0;
+  const progressPct = Math.round((answeredCount / Math.max(1, activeQuestions.length)) * 100);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <div style={{ fontWeight: 800 }}>{simTitle}</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-            Questão {currentIdx + 1} de {activeQuestions.length} • Respondidas: {answeredCount}/{activeQuestions.length}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <div style={{ fontWeight: 800 }}>{simTitle}</div>
+            <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+              Questão {currentIdx + 1} de {activeQuestions.length} • Respondidas: {answeredCount}/{activeQuestions.length}
+              {avgSecPerAnswered > 0 ? ` • Ritmo: ${avgSecPerAnswered}s/q` : ''}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span
+              className={`pill tabular ${isOvertime ? 'simulado-timer-over' : isLow ? 'simulado-timer-warn' : ''}`}
+              title={
+                isOvertime
+                  ? 'Tempo regulamentar esgotado — finalize quando estiver pronto'
+                  : simMode === 'completo_80'
+                    ? 'Cronômetro oficial regressivo do edital'
+                    : 'Tempo regressivo estimado para este simulado'
+              }
+            >
+              <Clock size={14} />{' '}
+              {isOvertime ? `+${formatDuration(Math.abs(diffSec))}` : `Restante: ${formatDuration(diffSec)}`}
+            </span>
+            <button type="button" className="btn btn-success btn-sm" onClick={requestFinish}>
+              <Flag size={14} /> Finalizar e Corrigir
+            </button>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {(() => {
-            const minPerQ = state.settings?.simuladoMinutesPerQuestion ?? 3;
-            const totalLimitSec =
-              simMode === 'completo_80'
-                ? contestConfig.durationMin * 60
-                : Math.round(activeQuestions.length * minPerQ * 60);
-            const remainingSec = Math.max(0, totalLimitSec - elapsedSec);
-            const isLow = remainingSec <= Math.min(900, Math.round(totalLimitSec * 0.15));
-            return (
-              <span
-                className="pill tabular"
-                style={{ color: isLow ? 'var(--danger)' : undefined }}
-                title={
-                  simMode === 'completo_80'
-                    ? 'Cronômetro oficial regressivo do edital'
-                    : `Meta regressiva: ${minPerQ} min/questão (${activeQuestions.length}q)`
-                }
-              >
-                <Clock size={14} /> Restante: {formatDuration(remainingSec)}
-              </span>
-            );
-          })()}
-          <button type="button" className="btn btn-success btn-sm" onClick={handleFinish}>
-            <Flag size={14} /> Finalizar e Corrigir
-          </button>
+
+        <div className="simulado-progress-bar" aria-label={`Progresso: ${progressPct}%`}>
+          <div className="simulado-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>
+
+        {confirmFinishOpen && (
+          <div className="callout-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+              <AlertTriangle size={16} color="var(--warning)" />
+              Antes de finalizar: {blankCount > 0 ? `${blankCount} em branco` : ''}
+              {blankCount > 0 && markedCount > 0 ? ' e ' : ''}
+              {markedCount > 0 ? `${markedCount} marcada(s) para revisão` : ''}.
+            </div>
+            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+              {blankCount > 0 && (
+                <button type="button" className="btn btn-sm" onClick={jumpToNextBlank}>
+                  Ir para próxima em branco
+                </button>
+              )}
+              {markedCount > 0 && (
+                <button type="button" className="btn btn-sm" onClick={jumpToNextMarked}>
+                  Ir para próxima marcada ⚑
+                </button>
+              )}
+              <button type="button" className="btn btn-success btn-sm" onClick={finalizeNow}>
+                <Flag size={13} /> Confirmar e Corrigir Agora
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setConfirmFinishOpen(false)}>
+                Continuar Prova
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Cartão-Resposta Rápido (com marcação de revisão) */}
       <div className="card" style={{ padding: '12px 14px', display: 'grid', gap: 8 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '0.78rem', color: 'var(--muted)' }}>
-          <span>Cartão-Resposta ({answeredCount}/{activeQuestions.length} respondidas)</span>
-          <button
-            type="button"
-            className={`btn btn-sm ${markedForReview[q.id] ? 'btn-primary' : ''}`}
-            onClick={() => setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
-          >
-            <Bookmark size={13} /> {markedForReview[q.id] ? 'Marcada p/ Revisar' : 'Marcar p/ Revisar'}
-          </button>
+          <span>Cartão-Resposta ({answeredCount}/{activeQuestions.length} respondidas • auto-salvo)</span>
+          <div className="btn-row">
+            {blankCount > 0 && (
+              <button type="button" className="btn btn-sm" onClick={jumpToNextBlank} title="Atalho: U">
+                Próxima em branco ({blankCount})
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn btn-sm ${markedForReview[q.id] ? 'btn-primary' : ''}`}
+              onClick={() => setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
+              title="Atalho: M"
+            >
+              <Bookmark size={13} /> {markedForReview[q.id] ? 'Marcada p/ Revisar' : 'Marcar p/ Revisar'}
+            </button>
+          </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {activeQuestions.map((item, idx) => {
@@ -551,13 +942,16 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               Próxima Questão
             </button>
           ) : (
-            <button type="button" className="btn btn-success" onClick={handleFinish}>
+            <button type="button" className="btn btn-success" onClick={requestFinish}>
               <Flag size={15} /> Encerrar e Ver Resultado
             </button>
           )}
         </div>
       </div>
 
+      <div style={{ fontSize: '0.76rem', color: 'var(--muted)', textAlign: 'center' }}>
+        Atalhos: <code>A–E</code>/<code>1–5</code> marcar • <code>←</code>/<code>→</code> navegar • <code>M</code> marcar p/ revisar • <code>U</code> próxima em branco
+      </div>
       <div style={{ fontSize: '0.78rem', color: 'var(--muted)', textAlign: 'center' }}>
         Referência do concurso ativo: {contestConfig.name} • Banca {contestConfig.banca} ({contestConfig.totalQuestions} questões • {contestConfig.maxScore} pontos).
       </div>

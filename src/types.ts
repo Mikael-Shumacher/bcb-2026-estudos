@@ -31,6 +31,8 @@ export type ModuleType = 'gerais' | 'especificos';
 
 export type Difficulty = 'facil' | 'medio' | 'dificil';
 
+export type ErrorReason = 'teoria' | 'pegadinha' | 'desatencao' | 'lei_formula';
+
 export interface SyllabusTopic {
   id: string;
   code: string;
@@ -190,6 +192,8 @@ export interface FlashcardProgress {
   nextReviewAt: number;
   lastReviewedAt: number;
   reviewsCount: number;
+  easeFactor?: number;
+  intervalDays?: number;
 }
 
 export interface CheatSheet {
@@ -234,6 +238,7 @@ export interface AnswerRecord {
   answeredAt: number;
   timeSpentSec: number;
   attempts?: number;
+  errorReason?: ErrorReason;
 }
 
 export interface StudyEvent {
@@ -295,6 +300,14 @@ export interface EssayDraft {
     vocabulario: number;
     normaCulta: number;
   };
+  enemScores?: {
+    c1: number;
+    c2: number;
+    c3: number;
+    c4: number;
+    c5: number;
+  };
+  rubricType?: 'fgv' | 'enem';
   totalScore: number;
   updatedAt: number;
 }

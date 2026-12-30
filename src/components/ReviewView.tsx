@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brain,
   CalendarClock,
@@ -13,6 +13,7 @@ import {
 import { ContestConfig, Flashcard, SubjectId, UserStudyState } from '../types';
 import { CHEAT_SHEETS, INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { SUBJECT_MAP } from '../data/syllabus';
+import { computeNextSm2, formatIntervalLabel } from '../services/spacedRepetition';
 
 interface ReviewViewProps {
   state: UserStudyState;
@@ -138,8 +139,36 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     if (!activeCard) return;
     onRateFlashcard(activeCard.id, rating);
     setFlipped(false);
-    setCardIndex((i) => i + 1);
+    if (!onlyDue) {
+      setCardIndex((i) => i + 1);
+    } else if (rating === 'again') {
+      setCardIndex((i) => (filteredCards.length > 1 ? (i + 1) % filteredCards.length : 0));
+    }
   };
+
+  // Atalhos de teclado na aba Flashcards (Espaço/Enter virar, 1-4 avaliar)
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (subTab !== 'flashcards' || showCreate || !activeCard) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (!flipped && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      setFlipped(true);
+    } else if (flipped) {
+      if (e.key === '1') { e.preventDefault(); handleRate('again'); }
+      else if (e.key === '2') { e.preventDefault(); handleRate('hard'); }
+      else if (e.key === '3') { e.preventDefault(); handleRate('good'); }
+      else if (e.key === '4') { e.preventDefault(); handleRate('easy'); }
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleCreateCard = (e: React.FormEvent) => {
     e.preventDefault();
@@ -365,26 +394,41 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 )}
               </button>
 
-              {flipped ? (
-                <div className="flashcard-actions">
-                  <button type="button" className="btn btn-danger" onClick={() => handleRate('again')}>
-                    <RotateCcw size={14} /> Errei (Rever já)
-                  </button>
-                  <button type="button" className="btn" onClick={() => handleRate('hard')}>
-                    Difícil (1 dia)
-                  </button>
-                  <button type="button" className="btn btn-primary" onClick={() => handleRate('good')}>
-                    Bom (7 dias)
-                  </button>
-                  <button type="button" className="btn btn-success" onClick={() => handleRate('easy')}>
-                    <Sparkles size={14} /> Fácil (15–30d)
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+              {flipped ? (() => {
+                const prog = state.flashcardProgress[activeCard.id];
+                const againLbl = formatIntervalLabel(computeNextSm2(prog, 'again').intervalDays);
+                const hardLbl = formatIntervalLabel(computeNextSm2(prog, 'hard').intervalDays);
+                const goodLbl = formatIntervalLabel(computeNextSm2(prog, 'good').intervalDays);
+                const easyLbl = formatIntervalLabel(computeNextSm2(prog, 'easy').intervalDays);
+                return (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <div className="flashcard-actions">
+                      <button type="button" className="btn btn-danger" onClick={() => handleRate('again')}>
+                        <RotateCcw size={14} /> Errei ({againLbl})
+                      </button>
+                      <button type="button" className="btn" onClick={() => handleRate('hard')}>
+                        Difícil ({hardLbl})
+                      </button>
+                      <button type="button" className="btn btn-primary" onClick={() => handleRate('good')}>
+                        Bom ({goodLbl})
+                      </button>
+                      <button type="button" className="btn btn-success" onClick={() => handleRate('easy')}>
+                        <Sparkles size={14} /> Fácil ({easyLbl})
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '0.73rem', color: 'var(--muted)', textAlign: 'center' }}>
+                      Atalhos: <code>1</code> Errei • <code>2</code> Difícil • <code>3</code> Bom • <code>4</code> Fácil
+                    </div>
+                  </div>
+                );
+              })() : (
+                <div style={{ display: 'grid', gap: 6, justifyItems: 'center' }}>
                   <button type="button" className="btn btn-primary" onClick={() => setFlipped(true)}>
                     <Eye size={16} /> Mostrar Resposta
                   </button>
+                  <span style={{ fontSize: '0.73rem', color: 'var(--muted)' }}>
+                    Atalho: <code>Espaço</code> ou <code>Enter</code> para virar
+                  </span>
                 </div>
               )}
             </div>

@@ -10,9 +10,14 @@ import {
   LayoutDashboard,
   Menu,
   Moon,
+  Pause,
+  Play,
   RefreshCw,
+  RotateCcw,
+  Search,
   Settings,
   Sun,
+  Timer,
   X,
 } from 'lucide-react';
 import {
@@ -20,6 +25,7 @@ import {
   BookResource,
   CloudBackendConfig,
   ContestProfile,
+  ErrorReason,
   EssayDraft,
   Flashcard,
   KanbanTaskItem,
@@ -50,6 +56,7 @@ import {
   saveThemePref,
 } from './services/storage';
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
+import { computeNextSm2 } from './services/spacedRepetition';
 import { repairExistingEnemImages } from './services/publicExamApi';
 import { getTotalBankSize } from './data/questionEngine';
 import { STUDY_ARTICLES } from './data/studyLibrary';
@@ -67,6 +74,52 @@ const EssayView = lazy(() => import('./components/EssayView').then((m) => ({ def
 const SyncDialog = lazy(() => import('./components/SyncDialog').then((m) => ({ default: m.SyncDialog })));
 const ContestDialog = lazy(() => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog })));
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+
+export interface GlobalPomodoroController {
+  subjectId: SubjectId | 'redacao' | 'geral';
+  presetMin: number;
+  breakMin: number;
+  mode: 'focus' | 'break';
+  secondsLeft: number;
+  running: boolean;
+  soundEnabled: boolean;
+  onToggle: () => void;
+  onReset: () => void;
+  onSelectPreset: (minutes: number) => void;
+  onChangeSubject: (subjectId: SubjectId | 'redacao' | 'geral') => void;
+  onToggleMode: () => void;
+  onToggleSound: () => void;
+  onSaveSessionNow: () => void;
+}
+
+function playSoftChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.11);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.11 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.65);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.11);
+      osc.stop(now + i * 0.11 + 0.7);
+    });
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 1400);
+  } catch {
+    // ignore audio errors
+  }
+}
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -116,9 +169,22 @@ export const App: React.FC = () => {
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
   const [contestDialogOpen, setContestDialogOpen] = useState(false);
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(loadThemePref);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  // Pomodoro Global Persistente (funciona em qualquer aba, baseado em relógio real Date.now())
+  const [pomoSubject, setPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>('geral');
+  const [pomoPresetMin, setPomoPresetMin] = useState(25);
+  const [pomoBreakMin, setPomoBreakMin] = useState(5);
+  const [pomoMode, setPomoMode] = useState<'focus' | 'break'>('focus');
+  const [pomoSecondsLeft, setPomoSecondsLeft] = useState(25 * 60);
+  const [pomoRunning, setPomoRunning] = useState(false);
+  const [pomoSoundEnabled, setPomoSoundEnabled] = useState(true);
+  const pomoEndAtRef = useRef<number | null>(null);
+  const pomoSoundRef = useRef(pomoSoundEnabled);
+  pomoSoundRef.current = pomoSoundEnabled;
 
   const drawerRef = useRef<HTMLDialogElement>(null);
   const syncTimerRef = useRef<number | null>(null);
@@ -245,8 +311,24 @@ export const App: React.FC = () => {
     return () => document.removeEventListener('visibilitychange', onVisChange);
   }, [performSync]);
 
+  // Atalho global Ctrl+K / Cmd+K para Paleta de Comandos
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
+
   const mutateState = useCallback(
-    (updater: (prev: UserStudyState) => UserStudyState, event?: Omit<StudyEvent, 'id' | 'deviceId' | 'timestamp'>) => {
+    (
+      updater: (prev: UserStudyState) => UserStudyState,
+      event?: Omit<StudyEvent, 'id' | 'deviceId' | 'timestamp'>,
+      options?: { deferCloudSync?: boolean }
+    ) => {
       const dev = deviceRef.current;
       dev.lastSeenAt = Date.now();
       setState((prev) => {
@@ -274,10 +356,20 @@ export const App: React.FC = () => {
         if (authRef.current) {
           setPendingCount((c) => c + 1);
           if (navigator.onLine) {
-            if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
-            syncTimerRef.current = window.setTimeout(() => {
-              void performSync(authRef.current ?? undefined, next);
-            }, 2500);
+            if (options?.deferCloudSync) {
+              if (!syncTimerRef.current) {
+                syncTimerRef.current = window.setTimeout(() => {
+                  syncTimerRef.current = null;
+                  void performSync(authRef.current ?? undefined, stateRef.current);
+                }, 300_000);
+              }
+            } else {
+              if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+              syncTimerRef.current = window.setTimeout(() => {
+                syncTimerRef.current = null;
+                void performSync(authRef.current ?? undefined, next);
+              }, 2500);
+            }
           }
         }
         return next;
@@ -286,7 +378,7 @@ export const App: React.FC = () => {
     [performSync]
   );
 
-  // Captura automática de tempo ativo de estudo (1 minuto ativo = +1 min salvo automaticamente!)
+  // Captura automática de tempo ativo de estudo (coalesce por dia + matéria e adia sync para 5 min)
   useEffect(() => {
     if (!loaded) return;
     const interval = window.setInterval(() => {
@@ -298,25 +390,37 @@ export const App: React.FC = () => {
           : section === 'questoes' && questionSubjectFilter !== 'all'
             ? questionSubjectFilter
             : 'geral';
-      mutateState((prev) => {
-        const prevAct = prev.dailyActivity[today] ?? {
-          date: today,
-          questionsAnswered: 0,
-          questionsCorrect: 0,
-          studyMinutes: 0,
-        };
-        return {
-          ...prev,
-          studySessions: [
-            { id: `AUTO-${Date.now()}`, date: today, subjectId: activeSubj, minutes: 1, source: 'auto', createdAt: Date.now() },
-            ...prev.studySessions.slice(0, 499),
-          ],
-          dailyActivity: {
-            ...prev.dailyActivity,
-            [today]: { ...prevAct, studyMinutes: prevAct.studyMinutes + 1 },
-          },
-        };
-      });
+      const sessionId = `AUTO-${today}-${activeSubj}`;
+      mutateState(
+        (prev) => {
+          const prevAct = prev.dailyActivity[today] ?? {
+            date: today,
+            questionsAnswered: 0,
+            questionsCorrect: 0,
+            studyMinutes: 0,
+          };
+          const existing = prev.studySessions.find((s) => s.id === sessionId);
+          const nextSessions = existing
+            ? [
+                { ...existing, minutes: existing.minutes + 1, createdAt: Date.now() },
+                ...prev.studySessions.filter((s) => s.id !== sessionId),
+              ].slice(0, 500)
+            : [
+                { id: sessionId, date: today, subjectId: activeSubj, minutes: 1, source: 'auto' as const, createdAt: Date.now() },
+                ...prev.studySessions,
+              ].slice(0, 500);
+          return {
+            ...prev,
+            studySessions: nextSessions,
+            dailyActivity: {
+              ...prev.dailyActivity,
+              [today]: { ...prevAct, studyMinutes: prevAct.studyMinutes + 1 },
+            },
+          };
+        },
+        undefined,
+        { deferCloudSync: true }
+      );
     }, 60_000);
     return () => window.clearInterval(interval);
   }, [loaded, section, studyTab, questionSubjectFilter, mutateState]);
@@ -795,21 +899,7 @@ export const App: React.FC = () => {
         (prev) => {
           const cur = prev.flashcardProgress[cardId];
           const now = Date.now();
-          let nextLevel = 0;
-          let days = 0;
-          if (rating === 'again') {
-            nextLevel = 0;
-            days = 0;
-          } else if (rating === 'hard') {
-            nextLevel = 1;
-            days = 1;
-          } else if (rating === 'good') {
-            nextLevel = Math.min(3, (cur?.level ?? 1) + 1);
-            days = 7;
-          } else {
-            nextLevel = 4;
-            days = (cur?.level ?? 0) >= 3 ? 30 : 15;
-          }
+          const { level: nextLevel, intervalDays: days, easeFactor } = computeNextSm2(cur, rating);
           const prevAct = prev.dailyActivity[today] ?? {
             date: today,
             questionsAnswered: 0,
@@ -827,6 +917,8 @@ export const App: React.FC = () => {
                 lastReviewedAt: now,
                 nextReviewAt: days === 0 ? now : now + days * DAY_MS,
                 reviewsCount: (cur?.reviewsCount ?? 0) + 1,
+                easeFactor,
+                intervalDays: days,
               },
             },
             dailyActivity: {
@@ -844,6 +936,60 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
+  const handleSetAnswerErrorReason = useCallback(
+    (questionId: string, reason: ErrorReason) => {
+      mutateState((prev) => {
+        const existing = prev.answers[questionId];
+        if (!existing) return prev;
+        return {
+          ...prev,
+          answers: {
+            ...prev.answers,
+            [questionId]: {
+              ...existing,
+              errorReason: existing.errorReason === reason ? undefined : reason,
+            },
+          },
+        };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleCreateFlashcardFromQuestion = useCallback(
+    (q: Question) => {
+      const cardId = `FC-Q-${q.id}`;
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      const correctLetter = letters[q.correctIndex] ?? 'A';
+      const correctOpt = q.options[q.correctIndex] ?? '';
+      const frontText = `[${q.banca}] ${q.statement.slice(0, 260)}${q.statement.length > 260 ? '...' : ''}`;
+      const backParts = [
+        `Gabarito: ${correctLetter}) ${correctOpt}`,
+        q.explanation ? q.explanation.slice(0, 360) + (q.explanation.length > 360 ? '...' : '') : '',
+        q.lawRef ? `Base: ${q.lawRef}` : '',
+      ].filter(Boolean);
+      const card: Flashcard = {
+        id: cardId,
+        subjectId: q.subjectId,
+        tag: q.topicTitle.slice(0, 36),
+        front: frontText,
+        back: backParts.join('\n\n'),
+        isCustom: true,
+      };
+      mutateState(
+        (prev) => {
+          if (prev.customFlashcards.some((f) => f.id === cardId)) return prev;
+          return {
+            ...prev,
+            customFlashcards: [card, ...prev.customFlashcards],
+          };
+        },
+        { type: 'flashcard', subjectId: q.subjectId, label: `Criou flashcard da questão ${q.id}` }
+      );
+    },
+    [mutateState]
+  );
+
   const handleAddFlashcard = useCallback(
     (card: Flashcard) => {
       mutateState((prev) => ({
@@ -856,12 +1002,13 @@ export const App: React.FC = () => {
 
   const handleSaveEssay = useCallback(
     (draft: EssayDraft) => {
+      const denom = draft.rubricType === 'enem' ? 1000 : 60;
       mutateState(
         (prev) => ({
           ...prev,
           essays: [draft, ...prev.essays.filter((e) => e.id !== draft.id)],
         }),
-        { type: 'essay', subjectId: 'redacao', label: `Salvou redação (${draft.totalScore.toFixed(1)}/60 pts)`, value: draft.totalScore }
+        { type: 'essay', subjectId: 'redacao', label: `Salvou redação (${draft.totalScore.toFixed(draft.rubricType === 'enem' ? 0 : 1)}/${denom} pts)`, value: draft.totalScore }
       );
     },
     [mutateState]
@@ -905,6 +1052,99 @@ export const App: React.FC = () => {
     },
     [mutateState]
   );
+
+  // Tick real do Pomodoro Global (sem drift quando a aba fica em segundo plano)
+  useEffect(() => {
+    if (!pomoRunning) {
+      pomoEndAtRef.current = null;
+      return;
+    }
+    if (!pomoEndAtRef.current) {
+      pomoEndAtRef.current = Date.now() + pomoSecondsLeft * 1000;
+    }
+    const timer = window.setInterval(() => {
+      const endAt = pomoEndAtRef.current;
+      if (!endAt) return;
+      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      if (left <= 0) {
+        pomoEndAtRef.current = null;
+        setPomoRunning(false);
+        if (pomoSoundRef.current) playSoftChime();
+        if (pomoMode === 'focus') {
+          handleLogStudyMinutes(pomoPresetMin, pomoSubject);
+          setPomoMode('break');
+          setPomoSecondsLeft(pomoBreakMin * 60);
+        } else {
+          setPomoMode('focus');
+          setPomoSecondsLeft(pomoPresetMin * 60);
+        }
+      } else {
+        setPomoSecondsLeft(left);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [pomoRunning, pomoMode, pomoPresetMin, pomoBreakMin, pomoSubject, handleLogStudyMinutes, pomoSecondsLeft]);
+
+  const handleTogglePomodoro = useCallback(() => {
+    setPomoRunning((prev) => {
+      if (prev) {
+        pomoEndAtRef.current = null;
+        return false;
+      }
+      pomoEndAtRef.current = Date.now() + pomoSecondsLeft * 1000;
+      return true;
+    });
+  }, [pomoSecondsLeft]);
+
+  const handleResetPomodoro = useCallback(() => {
+    pomoEndAtRef.current = null;
+    setPomoRunning(false);
+    setPomoSecondsLeft((pomoMode === 'focus' ? pomoPresetMin : pomoBreakMin) * 60);
+  }, [pomoMode, pomoPresetMin, pomoBreakMin]);
+
+  const pomodoro: GlobalPomodoroController = {
+    subjectId: pomoSubject,
+    presetMin: pomoPresetMin,
+    breakMin: pomoBreakMin,
+    mode: pomoMode,
+    secondsLeft: pomoSecondsLeft,
+    running: pomoRunning,
+    soundEnabled: pomoSoundEnabled,
+    onToggle: handleTogglePomodoro,
+    onReset: handleResetPomodoro,
+    onSelectPreset: (minutes: number) => {
+      pomoEndAtRef.current = null;
+      setPomoRunning(false);
+      setPomoMode('focus');
+      setPomoPresetMin(minutes);
+      setPomoBreakMin(minutes >= 50 ? 10 : 5);
+      setPomoSecondsLeft(minutes * 60);
+    },
+    onChangeSubject: setPomoSubject,
+    onToggleMode: () => {
+      pomoEndAtRef.current = null;
+      setPomoRunning(false);
+      setPomoMode((m) => {
+        const next = m === 'focus' ? 'break' : 'focus';
+        setPomoSecondsLeft((next === 'focus' ? pomoPresetMin : pomoBreakMin) * 60);
+        return next;
+      });
+    },
+    onToggleSound: () => setPomoSoundEnabled((v) => !v),
+    onSaveSessionNow: () => {
+      const totalSec = (pomoMode === 'focus' ? pomoPresetMin : pomoBreakMin) * 60;
+      const mins = Math.max(1, Math.round((totalSec - pomoSecondsLeft) / 60));
+      if (pomoMode === 'focus') handleLogStudyMinutes(mins, pomoSubject);
+      pomoEndAtRef.current = null;
+      setPomoRunning(false);
+      setPomoSecondsLeft(totalSec);
+    },
+  };
+
+  const showPomoPill =
+    pomoRunning || pomoSecondsLeft < (pomoMode === 'focus' ? pomoPresetMin : pomoBreakMin) * 60;
+  const pomoMM = String(Math.floor(pomoSecondsLeft / 60)).padStart(2, '0');
+  const pomoSS = String(pomoSecondsLeft % 60).padStart(2, '0');
 
   const handleUpdateGoals = useCallback(
     (dailyGoalQuestions: number, dailyGoalMinutes: number) => {
@@ -1255,6 +1495,49 @@ export const App: React.FC = () => {
           </div>
 
           <div className="topbar-actions">
+            {showPomoPill && (
+              <div
+                className={`pomo-topbar-pill ${pomoRunning ? 'is-running' : ''} ${pomoMode === 'break' ? 'is-break' : ''}`}
+                role="status"
+                aria-label={`Pomodoro ${pomoMode === 'focus' ? 'foco' : 'pausa'} ${pomoMM}:${pomoSS}`}
+              >
+                <span className="pomo-dot" aria-hidden="true" />
+                <Timer size={13} />
+                <span className="tabular" style={{ fontWeight: 700, fontSize: '0.8rem' }}>
+                  {pomoMM}:{pomoSS}
+                </span>
+                <button
+                  type="button"
+                  className="pomo-pill-btn"
+                  onClick={handleTogglePomodoro}
+                  aria-label={pomoRunning ? 'Pausar Pomodoro' : 'Retomar Pomodoro'}
+                  title={pomoRunning ? 'Pausar Pomodoro' : 'Retomar Pomodoro'}
+                >
+                  {pomoRunning ? <Pause size={12} /> : <Play size={12} />}
+                </button>
+                <button
+                  type="button"
+                  className="pomo-pill-btn"
+                  onClick={handleResetPomodoro}
+                  aria-label="Reiniciar Pomodoro"
+                  title="Reiniciar Pomodoro"
+                >
+                  <RotateCcw size={12} />
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setPaletteOpen(true)}
+              title="Busca rápida e comandos (Ctrl+K)"
+              aria-label="Buscar (Ctrl+K)"
+            >
+              <Search size={14} />
+              <span className="hide-xs">Buscar</span>
+            </button>
+
             <button
               type="button"
               className="btn btn-sm"
@@ -1316,6 +1599,7 @@ export const App: React.FC = () => {
               state={state}
               activeContest={activeContest}
               contestConfig={contestConfig}
+              pomodoro={pomodoro}
               onOpenContests={() => setContestDialogOpen(true)}
               onSelectContest={handleSelectContest}
               onNavigate={handleNavigate}
@@ -1414,11 +1698,18 @@ export const App: React.FC = () => {
                   onAnswer={handleAnswer}
                   onToggleFavorite={handleToggleFavorite}
                   onSaveQuestionNote={handleSaveQuestionNote}
+                  onSetErrorReason={handleSetAnswerErrorReason}
+                  onCreateFlashcardFromQuestion={handleCreateFlashcardFromQuestion}
                   onAddCustomQuestions={handleAddCustomQuestions}
                   onOpenStudyLibrary={handleOpenStudyLibrary}
                 />
               ) : (
-                <SimuladosView state={state} contestConfig={contestConfig} onFinishSimulado={handleFinishSimulado} />
+                <SimuladosView
+                  state={state}
+                  contestConfig={contestConfig}
+                  onFinishSimulado={handleFinishSimulado}
+                  onCreateFlashcardFromQuestion={handleCreateFlashcardFromQuestion}
+                />
               )}
             </div>
           )}
@@ -1621,6 +1912,34 @@ export const App: React.FC = () => {
           onUpdateSettings={handleUpdateSettings}
           onImportState={handleImportFullState}
           onResetState={handleResetState}
+        />
+
+        {/* Global Command Palette (Ctrl+K) */}
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          contests={contests}
+          activeContestId={activeContest.id}
+          contestConfig={contestConfig}
+          pomoRunning={pomoRunning}
+          onNavigate={handleNavigate}
+          onOpenSimulados={() => {
+            setQuestionsTab('simulados');
+            setSection('questoes');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenFlashcards={() => {
+            setReviewTab('flashcards');
+            setSection('revisar');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOpenStudyLibrary={handleOpenStudyLibrary}
+          onOpenVadeMecum={handleOpenVadeMecum}
+          onSelectContest={handleSelectContest}
+          onTogglePomodoro={handleTogglePomodoro}
+          onCycleTheme={cycleTheme}
+          onOpenSync={() => setSyncDialogOpen(true)}
+          onOpenSettings={() => setSettingsDialogOpen(true)}
         />
       </Suspense>
     </div>
