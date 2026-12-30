@@ -1,5 +1,6 @@
 import { ContestConfig, ContestProfile, SubjectId, SubjectInfo } from '../types';
 import { ESSAY_PROMPTS, EXAM_METADATA, MA_STATUTE_TOPIC, SUBJECTS, SUBJECT_MAP } from './syllabus';
+import { buildIbgeRecenseadorSubjects } from './ibgeRecenseadorProgram';
 
 function customizeSubject(
   baseId: SubjectId,
@@ -382,11 +383,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     minEspecificosPct: 0,
     portalUrl: 'https://www.cesgranrio.org.br/',
     color: '#0d9488',
-    subjects: [
-      customizeSubject('portugues', { module: 'gerais', examQuestions: 15, weight: 1.0 }),
-      customizeSubject('rlm', { name: 'Matemática', shortName: 'Matemática', module: 'gerais', examQuestions: 15, weight: 1.0 }),
-      customizeSubject('ibge_tecnicos', { name: 'Conhecimentos Técnicos do Censo Agro', shortName: 'Censo Agro', module: 'especificos', examQuestions: 30, weight: 1.0 }),
-    ],
+    subjects: buildIbgeRecenseadorSubjects(),
     essayPrompts: [],
   },
 

@@ -4,6 +4,7 @@ import { SPECIFIC_DETAILED_GUIDES } from './detailedGuidesPart2';
 import { EXTRA_DETAILED_GUIDES } from './extraGuides';
 import { EXTRA_DETAILED_GUIDES_PART2 } from './extraGuidesPart2';
 import { EXTRA_DETAILED_GUIDES_PART3 } from './extraGuidesPart3';
+import { IBGE_RECENSEADOR_GUIDES } from './ibgeRecenseadorProgram';
 
 /**
  * 102 Apostilas Detalhadas Tópico-a-Tópico (Cobertura 100% dos Editais BCB 2026,
@@ -17,6 +18,7 @@ export const STUDY_ARTICLES: StudyArticle[] = [
   ...EXTRA_DETAILED_GUIDES,
   ...EXTRA_DETAILED_GUIDES_PART2,
   ...EXTRA_DETAILED_GUIDES_PART3,
+  ...IBGE_RECENSEADOR_GUIDES,
 ];
 
 export const BOOK_RESOURCES: BookResource[] = [
