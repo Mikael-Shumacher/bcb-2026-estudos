@@ -5,6 +5,7 @@ import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
 import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
+import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -2131,6 +2132,8 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   if (vade) return vade;
   const curated = ALL_CURATED_QUESTIONS.find((q) => q.id === id);
   if (curated) return curated;
+  const exclusiveSimQuestion = IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions).find((q) => q.id === id);
+  if (exclusiveSimQuestion) return exclusiveSimQuestion;
 
   const match = /^GEN-([A-Z]+)-(\d{4})$/.exec(id);
   if (match) {
@@ -2219,6 +2222,7 @@ export function queryQuestionPage(
     contextualizeGeneratedQuestion(q, filter.contestId, filter.contestName, filter.contestBanca);
 
   const matches = (q: Question): boolean => {
+    if (q.simuladoOnly) return false;
     if (filter.subjectId === 'all' && contestSubjects && contestSubjects.length > 0 && !activeSubjectSet.has(q.subjectId)) {
       return false;
     }

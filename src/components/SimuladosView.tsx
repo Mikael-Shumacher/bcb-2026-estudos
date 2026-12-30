@@ -24,6 +24,7 @@ import {
 } from '../data/questionEngine';
 import { CONTEST_TARGETED_QUESTIONS } from '../data/contestTargetedQuestions';
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
+import { IBGE_EXCLUSIVE_SIMULADOS } from '../data/ibgeExclusiveSimulados';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 
 interface SimuladosViewProps {
@@ -200,6 +201,14 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             ? `Simulado Rápido Geral (${qs.length} Questões)`
             : `Simulado Focado — ${(contestSubjMap[focusSubject] ?? SUBJECT_MAP[focusSubject]).shortName}`;
     resetActiveRun(qs, mode, title);
+  };
+
+  const startExclusiveIbgeSimulado = (examId: string) => {
+    const exam = IBGE_EXCLUSIVE_SIMULADOS.find((item) => item.id === examId);
+    if (!exam) return;
+    const seed = Date.now() % 100000;
+    const questions = exam.questions.map((question, index) => reshuffleQuestionOptions(question, seed + index * 131));
+    resetActiveRun(questions, 'completo_80', `${exam.title} (60 questões)`);
   };
 
   const resumeDraft = () => {
@@ -451,6 +460,18 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         <div className="grid-2">
+          {contestConfig.id === 'ibge-apm-2026' && IBGE_EXCLUSIVE_SIMULADOS.map((exam) => (
+            <div key={exam.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
+              <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent)' }}>Banco reservado • não aparece no treino</span>
+              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{exam.title} (60 questões)</h2>
+              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+                Caderno autoral separado do banco normal, com 15 questões de Português, 15 de Matemática e 30 técnicas.
+              </p>
+              <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startExclusiveIbgeSimulado(exam.id)}>
+                <Play size={16} /> Iniciar caderno inédito
+              </button>
+            </div>
+          ))}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--brand)' }}>Padrão Completo do Edital</span>
             <h2 style={{ margin: 0, fontSize: '1.1rem' }}>

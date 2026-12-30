@@ -219,6 +219,7 @@ export interface Question {
   images?: string[];
   correctIndex: number;
   explanation: string;
+  simuladoOnly?: boolean;
   lawRef?: string;
   examInfo?: {
     banca: string;
