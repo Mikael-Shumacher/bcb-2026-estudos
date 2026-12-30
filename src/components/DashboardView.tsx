@@ -28,7 +28,7 @@ import {
   UserStudyState,
 } from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
-import { getContestTheme, getShortContestLabel } from '../data/contestThemes';
+import { getContestTheme } from '../data/contestThemes';
 import { ContestEmblem } from './ContestEmblem';
 import {
   buildGoogleCalendarUrl,
@@ -56,7 +56,6 @@ interface DashboardViewProps {
   contestConfig: ContestConfig;
   pomodoro?: GlobalPomodoroController;
   onOpenContests: () => void;
-  onSelectContest?: (id: string) => void;
   onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
@@ -72,7 +71,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   contestConfig,
   pomodoro,
   onOpenContests,
-  onSelectContest,
   onNavigate,
   onLogStudyMinutes,
   onUpdateGoals,
@@ -138,6 +136,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     if (Number.isNaN(target)) return analytics.daysToExam;
     return Math.max(0, Math.ceil((target - Date.now()) / (24 * 60 * 60 * 1000)));
   }, [activeContest.examDate, analytics.daysToExam]);
+  const isPastExamDate = Boolean(activeContest.examDate) &&
+    new Date(`${activeContest.examDate}T00:00:00-03:00`).getTime() < new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00-03:00`).getTime();
 
   const subjectMasteryVec = useMemo(
     () =>
@@ -209,43 +209,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="contest-theme-pill">{contestTheme.themeName}</span>
               </div>
               <p className="page-sub">
-                {activeContest.orgao} • Banca {activeContest.banca} • Prova em{' '}
+                {activeContest.orgao} • Banca {activeContest.banca} • Data da prova{' '}
                 {activeContest.examDate.split('-').reverse().join('/')}
               </p>
             </div>
           </div>
           <div className="btn-row">
-            <span className="pill countdown-pill tabular">
-              <Calendar size={14} /> Faltam {activeDaysToExam} dias
-            </span>
-            <button type="button" className="btn btn-sm" onClick={onOpenContests}>
-              <Award size={14} /> Concursos ({state.contests.length})
-            </button>
+            {isPastExamDate ? (
+              <span className="pill" title="Data histórica do edital anexado">Edital com prova já aplicada</span>
+            ) : (
+              <span className="pill countdown-pill tabular">
+                <Calendar size={14} /> Faltam {activeDaysToExam} dias
+              </span>
+            )}
           </div>
         </div>
-
-        {onSelectContest && state.contests.length > 1 && (
-          <div className="contest-switcher-strip" role="group" aria-label="Trocar concurso e tema visual">
-            {state.contests.map((c) => {
-              const t = getContestTheme(c);
-              const isCurrent = c.id === activeContest.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`contest-chip ${isCurrent ? 'is-active' : ''}`}
-                  style={{ '--chip-color': c.color } as React.CSSProperties}
-                  onClick={() => onSelectContest(c.id)}
-                  aria-pressed={isCurrent}
-                  title={`Ativar ${c.name} — tema ${t.themeName}`}
-                >
-                  <ContestEmblem themeKey={t.themeKey} size={24} />
-                  <span>{getShortContestLabel(c.name)}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         <div className="tablist-row" role="tablist" aria-label="Visões do painel">
           <button
@@ -320,6 +298,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             const nextHoliday = (calendarSnap?.holidays ?? []).find((h) => h.date >= todayISO);
             const others = [...state.contests]
               .filter((c) => c.id !== activeContest.id)
+              .filter((c) => diffDaysISO(todayISO, c.examDate) >= 0)
               .sort((a, b) => Math.max(0, diffDaysISO(todayISO, a.examDate)) - Math.max(0, diffDaysISO(todayISO, b.examDate)));
             const priorityContests: ContestProfile[] = [activeContest, ...others].slice(0, 3);
 
@@ -349,7 +328,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                 <div className="grid-3" style={{ gap: 10 }}>
                   {priorityContests.map((c) => {
-                    const daysLeft = Math.max(0, diffDaysISO(todayISO, c.examDate));
+                    const rawDaysLeft = diffDaysISO(todayISO, c.examDate);
+                    const isPast = rawDaysLeft < 0;
+                    const daysLeft = Math.max(0, rawDaysLeft);
                     const isCurrent = c.id === activeContest.id;
                     const gcalUrl = buildGoogleCalendarUrl({
                       title: `Prova: ${c.name}`,
@@ -371,23 +352,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="header-top-row">
                           <strong style={{ fontSize: '0.88rem' }}>{c.name}</strong>
                           <span className="tag" style={{ color: c.color }}>
-                            {daysLeft}d
+                            {isPast ? 'Histórico' : `${daysLeft}d`}
                           </span>
                         </div>
                         <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                          Prova: <strong>{formatDateBR(c.examDate)}</strong> • Banca {c.banca}
+                          Prova: <strong>{formatDateBR(c.examDate)}</strong>{isPast ? ' • edital histórico' : ` • Banca ${c.banca}`}
                         </div>
                         <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                          {onSelectContest && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${isCurrent ? 'btn-primary' : ''}`}
-                              onClick={() => onSelectContest(c.id)}
-                            >
-                              {isCurrent ? '✓ Ativo' : 'Estudar Este'}
-                            </button>
-                          )}
-                          <a
+                          {!isPast && <a
                             href={gcalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -395,8 +367,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             title="Adicionar data da prova ao Google Agenda"
                           >
                             <ExternalLink size={12} /> Google Agenda
-                          </a>
-                          <button
+                          </a>}
+                          {!isPast && <button
                             type="button"
                             className="btn btn-sm"
                             onClick={() =>
@@ -409,7 +381,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             title="Baixar lembrete de calendário (.ics)"
                           >
                             .ics
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     );
@@ -848,6 +820,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               const espTotalQ = contestConfig.subjects
                 .filter((s) => s.module === 'especificos')
                 .reduce((a, s) => a + s.examQuestions, 0);
+              if (geraisTotalQ + espTotalQ === 0) {
+                return (
+                  <div className="mini-stat" style={{ gridColumn: '1 / -1' }}>
+                    <span className="stat-label">Distribuição da prova</span>
+                    <strong>O edital informa 20 questões gerais e 30 específicas, sem detalhar a quantidade por disciplina.</strong>
+                  </div>
+                );
+              }
               const minGerais = Math.ceil((geraisTotalQ * contestConfig.minGeraisPct) / 100);
               const minEsp = Math.ceil((espTotalQ * contestConfig.minEspecificosPct) / 100);
               return (

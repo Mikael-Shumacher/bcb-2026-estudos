@@ -10,12 +10,37 @@ import {
 
 const ALL_BUILTIN_CONTESTS = [
   BUILTIN_IPREV_MA_CONTEST,
-  BUILTIN_BCB_CONTEST,
   BUILTIN_IBGE_CONTEST,
+  BUILTIN_BCB_CONTEST,
   BUILTIN_ENEM_CONTEST,
   BUILTIN_ITA_CONTEST,
   BUILTIN_OAB_CONTEST,
 ];
+
+function syncBuiltinContestMetadata(contests: UserStudyState['contests']): UserStudyState['contests'] {
+  const builtins = new Map(ALL_BUILTIN_CONTESTS.map((contest) => [contest.id, contest]));
+  const update = (contest: UserStudyState['contests'][number]) => {
+    const official = builtins.get(contest.id);
+    if (!official) return contest;
+    return {
+      ...contest,
+      name: official.name,
+      orgao: official.orgao,
+      cargo: official.cargo,
+      banca: official.banca,
+      examDate: official.examDate,
+      color: official.color,
+      notes: official.notes,
+      isBuiltin: true,
+    };
+  };
+  const existingById = new Map(contests.map((contest) => [contest.id, contest]));
+  const orderedBuiltins = ALL_BUILTIN_CONTESTS
+    .filter((contest) => existingById.has(contest.id))
+    .map((contest) => update(existingById.get(contest.id)!));
+  const customContests = contests.filter((contest) => !builtins.has(contest.id));
+  return [...orderedBuiltins, ...customContests];
+}
 
 const DB_NAME = 'bcb2026_study_db';
 const DB_VERSION = 2;
@@ -202,6 +227,7 @@ export async function loadStudyState(): Promise<UserStudyState> {
       contests = [...contests, bc];
     }
   }
+  contests = syncBuiltinContestMetadata(contests);
   return {
     ...base,
     ...saved,
@@ -382,6 +408,7 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
       contests = [...contests, bc];
     }
   }
+  contests = syncBuiltinContestMetadata(contests);
 
   const simulados = mergeById(remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
   const essays = mergeById(remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);

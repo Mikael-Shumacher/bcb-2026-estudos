@@ -17,6 +17,7 @@ import {
 import { ContestConfig, Difficulty, ErrorReason, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import {
+  getContestTargetedQuestionCount,
   getSubjectQuestionCounts,
   isQuestionDirectlyTargeted,
   queryQuestionPage,
@@ -85,7 +86,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
   const [onlyWithImages, setOnlyWithImages] = useState<boolean>(false);
-  const [onlyTargetedForContest, setOnlyTargetedForContest] = useState<boolean>(false);
+  const [onlyTargetedForContest, setOnlyTargetedForContest] = useState<boolean>(true);
   const contestTheme = useMemo(
     () => getContestTheme({ id: contestConfig.id, name: contestConfig.name, orgao: contestConfig.orgao, banca: contestConfig.banca }),
     [contestConfig.id, contestConfig.name, contestConfig.orgao, contestConfig.banca]
@@ -147,13 +148,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     else if (!importOpen && dlg.open) dlg.close();
   }, [importOpen]);
 
-  useEffect(() => {
-    setCursor(0);
-    setOnlyTargetedForContest(false);
-  }, [contestConfig.id]);
-
   const subjectCounts = useMemo(
     () => getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects, contestConfig.id),
+    [state.customQuestions, contestConfig.subjects, contestConfig.id]
+  );
+  const contestTargetedCount = useMemo(
+    () => getContestTargetedQuestionCount(state.customQuestions, contestConfig.subjects, contestConfig.id),
     [state.customQuestions, contestConfig.subjects, contestConfig.id]
   );
 
@@ -190,6 +190,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       ),
     [subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
+
+  useEffect(() => {
+    setCursor(0);
+    setOnlyTargetedForContest(contestTargetedCount > 0);
+  }, [contestConfig.id, contestTargetedCount]);
 
   const rawQuestion = queryRes.items[0] ?? null;
 
@@ -375,6 +380,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   return (
     <div className="view-stack">
       <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
+      {['iprev-ma-2026', 'ibge-apm-2026', 'bcb-2026'].includes(contestConfig.id) && (
+        <div className="question-bank-note">Questões de treino alinhadas ao edital selecionado; não são questões oficiais de provas anteriores.</div>
+      )}
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="question-toolbar">
@@ -580,7 +588,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     setSource('all');
                     setBancaFilter('all');
                     setOnlyRealAndLaw(false);
-                    setOnlyTargetedForContest(false);
+                    setOnlyTargetedForContest(contestTargetedCount > 0);
                     setOnlyWithImages(false);
                     setStatus('all');
                     setSearch('');

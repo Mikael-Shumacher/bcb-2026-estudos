@@ -2423,6 +2423,17 @@ body {
   border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
 }
 
+.question-bank-note {
+  margin: -2px 0 0;
+  padding: 8px 11px;
+  border-left: 3px solid var(--brand);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 .contest-switcher-trigger > svg:last-child {
   flex: 0 0 auto;
   color: var(--muted);

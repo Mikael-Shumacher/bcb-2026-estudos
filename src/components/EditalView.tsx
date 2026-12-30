@@ -217,7 +217,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
                     <span className="tag" style={{ color: subj.color, background: `color-mix(in srgb, ${subj.color} 14%, transparent)` }}>
-                      {subj.module === 'gerais' ? 'Gerais' : 'Específicos'} • {subj.examQuestions}q
+                      {subj.module === 'gerais' ? 'Gerais' : 'Específicos'} • {subj.examQuestions > 0 ? `${subj.examQuestions}q` : 'quantidade não detalhada'}
                     </span>
                     <span className="tag tabular">{doneInSubj}/{subj.topics.length} vistos ({pctSubj}%)</span>
                   </div>

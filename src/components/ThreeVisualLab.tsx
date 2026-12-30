@@ -644,7 +644,7 @@ export const ThreeVisualLab: React.FC<ThreeVisualLabProps> = ({
             id: `subj-${subj.id}`,
             label: `${subj.shortName} ${subAns.length > 0 ? `${pct}%` : 'Novo'}`,
             title: `${subj.name} — ${subAns.length > 0 ? `${pct}% de acerto (${ok}/${subAns.length})` : 'Ainda sem questões respondidas'}`,
-            detail: `${subj.summary} (Peso ${subj.weight} • ${subj.examQuestions} questões na prova).`,
+            detail: `${subj.summary} (${subj.examQuestions > 0 ? `Peso ${subj.weight} • ${subj.examQuestions} questões na prova` : 'o edital não informa a distribuição de questões por disciplina'}).`,
             color: cssColor,
             subjectId: subj.id,
           },

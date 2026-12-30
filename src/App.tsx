@@ -1485,16 +1485,6 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => setContestDialogOpen(true)}
-            aria-label="Gerenciar e trocar concursos"
-            title="Meus Concursos (adicionar ou trocar edital)"
-          >
-            <Award size={15} /> <span className="nav-label">Concursos ({contests.length})</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-sm"
             onClick={() => setSyncDialogOpen(true)}
             aria-label={auth ? `Conta sincronizada ${auth.username}` : 'Conectar backend na nuvem'}
           >
@@ -1648,7 +1638,6 @@ export const App: React.FC = () => {
               contestConfig={contestConfig}
               pomodoro={pomodoro}
               onOpenContests={() => setContestDialogOpen(true)}
-              onSelectContest={handleSelectContest}
               onNavigate={handleNavigate}
               onLogStudyMinutes={handleLogStudyMinutes}
               onUpdateGoals={handleUpdateGoals}

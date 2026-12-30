@@ -53,6 +53,8 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
         className="contest-switcher-trigger"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label={`Trocar concurso. Concurso atual: ${active.name}`}
+        title="Clique para trocar de concurso"
         onClick={() => {
           if (open) {
             setOpen(false);
@@ -68,7 +70,7 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
         <ContestEmblem themeKey={theme.themeKey} size={compact ? 30 : 34} label={active.name} />
         <span className="contest-switcher-current">
           <strong>{active.name}</strong>
-          <small>{active.orgao} · {active.cargo} · {active.banca}</small>
+          <small>Trocar concurso</small>
         </span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>

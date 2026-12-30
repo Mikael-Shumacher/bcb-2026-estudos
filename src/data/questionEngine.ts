@@ -2503,6 +2503,21 @@ export function getSubjectQuestionCounts(
   return counts;
 }
 
+export function getContestTargetedQuestionCount(
+  customQuestions: Question[],
+  contestSubjects: SubjectInfo[],
+  contestId: string
+): number {
+  const subjectIds = new Set(contestSubjects.map((subject) => subject.id));
+  const unique = new Map<string, Question>();
+  for (const question of [...ALL_CURATED_QUESTIONS, ...REAL_EXAM_QUESTIONS, ...customQuestions]) {
+    if (subjectIds.has(question.subjectId) && isQuestionDirectlyTargeted(question, contestId)) {
+      unique.set(question.id, question);
+    }
+  }
+  return unique.size;
+}
+
 export function getSubjectLabel(subjectId: SubjectId): string {
   return SUBJECT_MAP[subjectId]?.name ?? subjectId;
 }

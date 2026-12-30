@@ -191,7 +191,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: `subj-${s.id}`,
         category: 'Disciplinas do Edital',
         title: s.name,
-        subtitle: `Ir para questões de ${s.shortName} (${s.examQuestions}q na prova)`,
+        subtitle: s.examQuestions > 0
+          ? `Ir para questões de ${s.shortName} (${s.examQuestions}q na prova)`
+          : `Ir para questões de ${s.shortName} (edital sem divisão por matéria)`,
         keywords: `${s.name} ${s.shortName} questoes materia`,
         icon: <HelpCircle size={16} />,
         run: () => onNavigate('questoes', s.id),

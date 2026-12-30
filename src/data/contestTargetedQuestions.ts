@@ -1,18 +1,17 @@
 import { Question } from '../types';
 
 /**
- * Banco Editorial de Questões Direcionadas por Concurso / Edital.
- * Todas as questões carregam `examInfo.contestId` exato para isolamento e
- * priorização imediata em Questões e Simulados.
+ * Banco de questões de treino alinhadas a concursos e editais.
+ * Estes itens foram elaborados para estudo e não são questões oficiais de provas anteriores.
  *
- * Fontes oficiais incorporadas:
+ * Editais oficiais usados como base do conteÃºdo:
  * - Edital nº 01/2026 SEAD-MA (FCC) — IPREV-MA (Cód. 38) e DETRAN-MA (Cód. 37)
- * - Edital nº 10/2021 IBGE Recenseador (FGV) + APM Nível Médio
+ * - Edital nº 10/2021 IBGE Recenseador (FGV)
  * - Edital nº 02/2026 BCB (FGV) • Matriz ENEM/INEP • ITA/DCTA • OAB/FGV
  */
-export const CONTEST_TARGETED_QUESTIONS: Question[] = [
+export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
   // =========================================================================
-  // 1. IPREV-MA — Edital nº 01/2026 SEAD-MA (Banca FCC) — 17 Questões
+  // 1. IPREV-MA — Edital Unificado nº 01/2026 SEAD-MA (Banca FCC)
   // =========================================================================
   {
     id: 'TRG-IPREV-01',
@@ -395,7 +394,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = [
   },
 
   // =========================================================================
-  // 2. IBGE — Edital Recenseador (FGV 10/2021) + APM — 16 Questões
+  // 2. IBGE — Recenseador (FGV, Edital nº 10/2021)
   // =========================================================================
   {
     id: 'TRG-IBGE-01',
@@ -1591,4 +1590,17 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = [
     lawRef: 'Resolução CMN / Estatuto do FGC',
     examInfo: { banca: 'Cesgranrio', orgao: 'Banco do Brasil', ano: 2026, cargo: 'Escriturário', contestId: 'bb-escriturario' },
   },
-];
+].map((question) => {
+  if (!['iprev-ma-2026', 'ibge-apm-2026', 'bcb-2026'].includes(question.examInfo?.contestId ?? '')) {
+    return question;
+  }
+  const contestId = question.examInfo?.contestId;
+  return {
+    ...question,
+    source: 'gerada',
+    statement: question.statement.replace(/^\([^)]*(?:FCC|FGV)[^)]*\)\s*/i, 'Questão de treino — '),
+    examInfo: contestId === 'ibge-apm-2026'
+      ? { ...question.examInfo!, ano: 2021, cargo: 'Recenseador' }
+      : question.examInfo,
+  };
+}) as Question[]);
