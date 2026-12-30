@@ -148,6 +148,7 @@ export interface VideoLesson {
   youtubeId: string;
   subjectId: SubjectId | 'redacao';
   contestId?: string;
+  topicId?: string;
   title: string;
   channel: string;
   topicTag: string;

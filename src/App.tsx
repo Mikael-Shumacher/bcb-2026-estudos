@@ -82,6 +82,7 @@ const QuestionCharacterizationReview = lazy(() => import('./components/QuestionC
 import { ToastContainer } from './components/Toast';
 import { useAppToast } from './components/ToastContext';
 import { ALL_SUBJECTS } from './data/syllabus';
+import { FOCUSED_VIDEO_LESSONS } from './data/focusedStudyAdditions';
 
 export interface GlobalPomodoroController {
   subjectId: SubjectId | 'redacao' | 'geral';
@@ -733,12 +734,23 @@ export const App: React.FC = () => {
   const handleToggleWatchedVideo = useCallback(
     (videoId: string) => {
       mutateState(
-        (prev) => ({
-          ...prev,
-          watchedVideos: prev.watchedVideos.includes(videoId)
-            ? prev.watchedVideos.filter((id) => id !== videoId)
-            : [...prev.watchedVideos, videoId],
-        }),
+        (prev) => {
+          const wasWatched = prev.watchedVideos.includes(videoId);
+          const video = [...FOCUSED_VIDEO_LESSONS, ...(prev.customVideos ?? [])].find((item) => item.id === videoId);
+          const topicId = video?.topicId;
+          const currentTopic = topicId ? prev.topicProgress[topicId] : undefined;
+          const nextTopic = topicId ? {
+            ...(currentTopic ?? { theoryDone: false, reviewDone: false, practiceDone: false, notes: '', reviewCount: 0, updatedAt: 0 }),
+            videoDone: !wasWatched,
+            updatedAt: Date.now(),
+            ...(!wasWatched && !currentTopic?.nextReviewAt ? { nextReviewAt: Date.now() + DAY_MS } : {}),
+          } : null;
+          return {
+            ...prev,
+            watchedVideos: wasWatched ? prev.watchedVideos.filter((id) => id !== videoId) : [...prev.watchedVideos, videoId],
+            ...(topicId && nextTopic ? { topicProgress: { ...prev.topicProgress, [topicId]: nextTopic } } : {}),
+          };
+        },
         { type: 'video', subjectId: 'geral', label: `Atualizou aula em vídeo ${videoId}` }
       );
     },

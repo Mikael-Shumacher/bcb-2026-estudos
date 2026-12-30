@@ -101,8 +101,10 @@ export const VideosView: React.FC<VideosViewProps> = ({
   }, [allVideos, subjectFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
 
   const companionArticles = useMemo(
-    () => STUDY_ARTICLES.filter((a) => a.subjectId === activeVideo.subjectId),
-    [activeVideo.subjectId]
+    () => activeVideo.topicId
+      ? STUDY_ARTICLES.filter((a) => a.topicId === activeVideo.topicId)
+      : STUDY_ARTICLES.filter((a) => a.subjectId === activeVideo.subjectId),
+    [activeVideo.subjectId, activeVideo.topicId]
   );
   const [silentChapterIdx, setSilentChapterIdx] = useState(0);
   const companionArticle = companionArticles[silentChapterIdx] ?? companionArticles[0] ?? null;

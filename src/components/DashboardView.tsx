@@ -130,6 +130,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const soundEnabled = pomodoro?.soundEnabled ?? true;
 
   const analytics = useMemo(() => computeStudyAnalytics(state, contestConfig), [state, contestConfig]);
+  const ibgeWeekPlan = useMemo(() => {
+    if (contestConfig.id !== 'ibge-apm-2026') return [];
+    const schedule = [
+      ['Segunda', 'portugues'], ['Terça', 'rlm'], ['Quarta', 'ibge_tecnicos'],
+      ['Quinta', 'portugues'], ['Sexta', 'rlm'], ['Sábado', 'ibge_tecnicos'],
+    ] as const;
+    const answers = Object.values(state.answers);
+    const used = new Set<string>();
+    return schedule.map(([day, subjectId]) => {
+      const subject = contestConfig.subjects.find((item) => item.id === subjectId) ?? contestConfig.subjects[0];
+      const ranked = subject.topics.map((topic) => {
+        const records = answers.filter((answer) => answer.topicId === topic.id);
+        const correct = records.filter((answer) => answer.isCorrect).length;
+        const progress = state.topicProgress[topic.id];
+        const due = Boolean(progress?.nextReviewAt && progress.nextReviewAt <= Date.now());
+        const accuracy = records.length ? Math.round((correct / records.length) * 100) : null;
+        const score = (due ? 10000 : 0) + (records.length === 0 ? 5000 : 0) + (!progress?.theoryDone ? 1500 : 0) + (accuracy === null ? 0 : (100 - accuracy) * 20) - records.length;
+        return { topic, records: records.length, accuracy, due, score };
+      }).filter((item) => !used.has(item.topic.id)).sort((a, b) => b.score - a.score);
+      const focus = ranked[0];
+      if (focus) used.add(focus.topic.id);
+      const action = !focus || focus.records === 0
+        ? 'Estudar o resumo e resolver 10 questões do tópico.'
+        : focus.due
+          ? 'Fazer revisão espaçada e refazer questões erradas.'
+          : (focus.accuracy ?? 100) < 70
+            ? 'Reforçar a teoria e resolver 10 questões difíceis.'
+            : 'Resolver 15 questões e registrar as dúvidas.';
+      return { day, subject, topic: focus?.topic, action };
+    });
+  }, [contestConfig, state.answers, state.topicProgress]);
 
   const activeDaysToExam = useMemo(() => {
     const target = new Date(`${activeContest.examDate}T09:00:00-03:00`).getTime();
@@ -1148,7 +1179,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="grid-2">
-              {analytics.weeklyPlan.map((day) => (
+              {ibgeWeekPlan.length > 0 ? ibgeWeekPlan.map((day) => (
+                <div key={day.day} className="subject-row-card">
+                  <div className="header-top-row">
+                    <strong>{day.day}</strong>
+                    <span className="tag">{day.subject.shortName}</span>
+                  </div>
+                  {day.topic && <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{day.topic.title}</div>}
+                  <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{day.action}</div>
+                </div>
+              )) : analytics.weeklyPlan.map((day) => (
                 <div key={day.dayLabel} className="subject-row-card">
                   <div className="header-top-row">
                     <strong>{day.dayLabel}</strong>

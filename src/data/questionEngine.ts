@@ -4,6 +4,7 @@ import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
 import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
 import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
+import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -38,6 +39,7 @@ const ALL_CURATED_QUESTIONS = [
   ...ADDITIONAL_TARGETED_QUESTIONS,
   ...FOCUSED_PRACTICE_QUESTIONS,
   ...IBGE_VERTICALIZED_QUESTIONS,
+  ...IBGE_CHALLENGE_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
@@ -2453,7 +2455,8 @@ export function buildSimuladoQuestions(
       ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject),
       ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject),
     ]);
-    [...custom.slice(0, 3), ...pool.slice(0, 12)].forEach((q) => {
+    const hardPool = shuffleWithSeed(pool.filter((q) => q.difficulty === 'dificil'), Math.floor(rng() * 0xffffffff));
+    [...custom.slice(0, 3), ...hardPool.slice(0, 4), ...pool].forEach((q) => {
       if (result.length < 20) tryAdd(q);
     });
     let attempts = 0;
@@ -2466,8 +2469,18 @@ export function buildSimuladoQuestions(
   }
 
   const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
-  for (const subj of activeSubjects) {
-    const count = Math.max(1, Math.round(subj.examQuestions / divisor));
+  const targetTotal = Math.round(activeSubjects.reduce((sum, subj) => sum + subj.examQuestions, 0) / divisor);
+  const exactSlots = activeSubjects.map((subj) => subj.examQuestions / divisor);
+  const slotCounts = exactSlots.map((slot) => Math.floor(slot));
+  let remainingSlots = targetTotal - slotCounts.reduce((sum, count) => sum + count, 0);
+  const remainderOrder = exactSlots
+    .map((slot, index) => ({ index, remainder: slot - Math.floor(slot) }))
+    .sort((a, b) => b.remainder - a.remainder || activeSubjects[b.index].examQuestions - activeSubjects[a.index].examQuestions);
+  for (let i = 0; i < remainderOrder.length && remainingSlots > 0; i++, remainingSlots--) {
+    slotCounts[remainderOrder[i].index] += 1;
+  }
+  for (const [subjectIndex, subj] of activeSubjects.entries()) {
+    const count = Math.max(1, slotCounts[subjectIndex]);
     const pool = prioritizeForContest([
       ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
       ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
@@ -2477,6 +2490,14 @@ export function buildSimuladoQuestions(
 
     // Prioritize targeted contest questions (up to 60% of the subject slot, max 6)
     const directCap = Math.min(Math.max(4, Math.ceil(count * 0.6)), 6, count);
+    const hardDirect = shuffleWithSeed(
+      pool.filter((q) => q.difficulty === 'dificil' && isQuestionDirectlyTargeted(q, contestMeta?.id)),
+      Math.floor(rng() * 0xffffffff)
+    );
+    const challengeTarget = Math.min(hardDirect.length, directCap, Math.max(1, Math.ceil(count * 0.2)));
+    for (const cq of hardDirect.slice(0, challengeTarget)) {
+      if (tryAdd(cq)) added++;
+    }
     for (const cq of pool) {
       if (added >= directCap) break;
       if (tryAdd(cq)) added++;

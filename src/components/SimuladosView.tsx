@@ -397,6 +397,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     const espCount = contestConfig.subjects.filter((s) => s.module === 'especificos').reduce((a, s) => a + s.examQuestions, 0);
     const halfCount = Math.round(contestConfig.totalQuestions / 2);
     const distSummary = contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ');
+    const ibgeChallengeCount = contestConfig.id === 'ibge-apm-2026'
+      ? contestConfig.subjects.reduce((total, subject) => total + Math.ceil(subject.examQuestions * 0.2), 0)
+      : 0;
     const relatedPapers = PAST_EXAM_PAPERS.filter((p) => p.contestIds.includes(contestConfig.id));
     const displayPapers = relatedPapers.length > 0 ? relatedPapers : PAST_EXAM_PAPERS.slice(0, 4);
 
@@ -456,6 +459,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
               {distSummary}.
             </p>
+            {ibgeChallengeCount > 0 && (
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--accent)' }}>
+                Inclui {ibgeChallengeCount} questões difíceis distribuídas entre as três disciplinas.
+              </p>
+            )}
             <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('completo_80')}>
               <Play size={16} /> Iniciar Simulado Completo ({contestConfig.totalQuestions}q)
             </button>
