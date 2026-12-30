@@ -1,0 +1,53 @@
+import React, { createContext, useContext, useCallback, useState } from 'react';
+import type { ToastItem, ToastKind } from './Toast';
+
+interface ToastContextType {
+  toasts: ToastItem[];
+  show: (params: { kind?: ToastKind; title: string; message?: string; duration?: number }) => string;
+  dismiss: (id: string) => void;
+  success: (title: string, message?: string, duration?: number) => string;
+  error: (title: string, message?: string, duration?: number) => string;
+  info: (title: string, message?: string, duration?: number) => string;
+  loading: (title: string, message?: string, duration?: number) => string;
+}
+
+const ToastContext = createContext<ToastContextType | null>(null);
+
+export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const dismiss = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const show = useCallback(
+    ({ kind = 'info', title, message, duration = 5000 }: { kind?: ToastKind; title: string; message?: string; duration?: number }) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev, { id, kind, title, message: message ?? '', duration }]);
+      if (duration > 0) {
+        setTimeout(() => dismiss(id), duration);
+      }
+      return id;
+    },
+    [dismiss]
+  );
+
+  const success = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'success', title, message, duration }), [show]);
+  const error = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'error', title, message, duration }), [show]);
+  const info = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'info', title, message, duration }), [show]);
+  const loading = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'loading', title, message, duration: 0 }), [show]);
+
+  return (
+    <ToastContext.Provider value={{ toasts, show, dismiss, success, error, info, loading }}>
+      {children}
+    </ToastContext.Provider>
+  );
+};
+
+export const useAppToast = (): ToastContextType => {
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error('useAppToast must be used within a ToastProvider');
+  return ctx;
+};
+
+export type { ToastItem, ToastKind };

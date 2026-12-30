@@ -3007,3 +3007,340 @@ body {
   --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(45 212 191 / 0.26), transparent 62%),
     linear-gradient(135deg, #047857 0%, #022c22 62%, #065f46 100%);
 }
+
+/* ==========================================================================
+   Sistema de Notificações (Toast)
+   ========================================================================== */
+.toast-container {
+  position: fixed;
+  top: 104px;
+  right: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .toast-container {
+    top: 80px;
+    right: 10px;
+    left: 10px;
+    align-items: center;
+  }
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  min-width: 280px;
+  max-width: min(420px, 92vw);
+  animation: toastSlideIn 0.22s ease-out forwards;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 768px) {
+  .toast {
+    min-width: auto;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.toast-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toast-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  overflow-wrap: break-word;
+}
+
+.toast-message {
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+.toast-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.toast-dismiss:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.toast--success { border-color: color-mix(in srgb, var(--success) 40%, transparent); }
+.toast--error { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.toast--info { border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.toast--loading { border-color: color-mix(in srgb, var(--muted) 40%, transparent); }
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   DESIGN POLISH — Melhorias de hierarquia visual e acessibilidade
+   ========================================================================== */
+
+/* Hierarquia visual dos cards principais — bordas coloridas por concurso */
+.kpi-card::before {
+  height: 4px;
+  opacity: 0.9;
+}
+
+/* Cards com destaque de interação */
+.card:hover {
+  border-color: color-mix(in srgb, var(--brand) 28%, var(--border));
+}
+
+/* Botões com estado ativo mais claro */
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-primary:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* Estados de foco para acessibilidade — mais visíveis */
+.btn:focus-visible,
+.nav-btn:focus-visible,
+.tab-item:focus-visible,
+.option-btn:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 50%, transparent);
+  outline-offset: 2px;
+}
+
+/* Links com sublinhado sutil no hover */
+a {
+  transition: color 0.15s ease;
+}
+
+a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Navegação mobile — pílula ativa mais destacada */
+.mobile-nav-btn[aria-current="page"] {
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--brand) 40%, transparent);
+}
+
+/* Sidebar — indicador de página ativa mais elegante */
+.nav-btn[aria-current="page"]::before {
+  width: 4px;
+  top: 10px;
+  bottom: 10px;
+}
+
+/* Títulos de seção com gradiente sutil por concurso */
+.section-h2 {
+  background: linear-gradient(90deg, currentColor 70%, color-mix(in srgb, var(--brand) 40%, transparent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 700;
+}
+
+/* Subtítulos com contraste adequado */
+.page-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Tags com borda sutil */
+.tag {
+  border: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+}
+
+/* Cards de tópico com efeito de profundidade */
+.subject-row-card {
+  position: relative;
+}
+
+.subject-row-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, var(--contest-color, var(--brand)), transparent);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: destination-out;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.subject-row-card:hover::after {
+  opacity: 1;
+}
+
+/* Barra de progresso com brilho */
+.progress-fill {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, #fff 40%, transparent) 40%,
+    transparent 80%
+  );
+  animation: progressShimmer 2s infinite;
+}
+
+@keyframes progressShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+/* Dialog com sombra mais profunda */
+dialog:modal {
+  box-shadow: 0 32px 80px rgb(0 0 0 / 0.45);
+}
+
+/* Utilitário: texto com contorno para leitura sobre imagens/gradientes */
+.text-outline {
+  -webkit-text-stroke: 0.5px color-mix(in srgb, #000 30%, transparent);
+  text-stroke: 0.5px color-mix(in srgb, #000 30%, transparent);
+}
+
+/* Melhoria de contraste em telas pequenas */
+@media (max-width: 480px) {
+  .card {
+    padding: 14px;
+  }
+  .btn {
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+  .option-btn {
+    min-height: 52px;
+    padding: 14px 16px;
+  }
+}
+
+/* Animação suave de entrada para cards */
+.card {
+  animation: cardFadeIn 0.3s ease-out forwards;
+  opacity: 0;
+  animation-delay: 0.05s;
+}
+
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reduzir movimento se solicitado */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .progress-fill::after {
+    animation: none;
+  }
+}
+
+/* Filtros e selects com ícone de seta */
+.select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2352677f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+  padding-right: 34px;
+}
+
+/* Input de busca com ícone integrado */
+.input[type="search"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2352677f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'%3E%3C/circle%3E%3Cpath d='M21 21l-4.3-4.3'%3E%3C/path%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 10px center;
+  background-size: 16px;
+  padding-left: 34px;
+}
+
+/* Scrollbar customizada mais sutil */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}

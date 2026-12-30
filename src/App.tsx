@@ -77,6 +77,8 @@ const SyncDialog = lazy(() => import('./components/SyncDialog').then((m) => ({ d
 const ContestDialog = lazy(() => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog })));
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
 const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+import { ToastContainer } from './components/Toast';
+import { useAppToast } from './components/ToastContext';
 
 export interface GlobalPomodoroController {
   subjectId: SubjectId | 'redacao' | 'geral';
@@ -139,6 +141,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const REVIEW_INTERVALS_DAYS = [1, 7, 15, 30];
 
 export const App: React.FC = () => {
+  const { toasts } = useAppToast();
   const [section, setSection] = useState<MainSection>('painel');
   const [studyTab, setStudyTab] = useState<StudySubTab>('livros');
   const [questionsTab, setQuestionsTab] = useState<QuestionsSubTab>('treino');
@@ -1961,6 +1964,10 @@ export const App: React.FC = () => {
           onOpenSettings={() => setSettingsDialogOpen(true)}
         />
       </Suspense>
+
+      {/* Sistema Global de Notificações (Toast) */}
+      <ToastContainer toasts={toasts} onDismiss={(id: string) => {}} />
+
     </div>
   );
 };
