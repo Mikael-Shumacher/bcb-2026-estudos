@@ -191,6 +191,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
+  // Quando o concurso ativo tiver questões diretamente direcionadas, ativa o filtro
+  // "Só direcionadas" automaticamente. O usuário ainda pode desligar via toggle.
+  useEffect(() => {
+    if (!onlyTargetedForContest && queryRes.targetedCount > 0) {
+      setOnlyTargetedForContest(true);
+    }
+  }, [queryRes.targetedCount, onlyTargetedForContest]);
+
   const rawQuestion = queryRes.items[0] ?? null;
 
   // Congela a semente de embaralhamento da questão atual ao entrar nela,

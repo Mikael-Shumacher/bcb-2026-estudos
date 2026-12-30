@@ -2360,6 +2360,32 @@ body {
   box-shadow: 0 4px 14px -8px var(--chip-color, var(--brand));
 }
 
+/* Seletor rápido de concurso (desktop sidebar) */
+.sidebar-contest-switcher .contest-switcher-item:hover {
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  border-color: var(--brand);
+  transform: translateX(2px);
+}
+
+.sidebar-contest-switcher .contest-switcher-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+/* Seletor compacto (mobile drawer) */
+.contest-switcher-compact {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+.contest-switcher-compact .btn.btn-sm:hover {
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
 .contest-theme-pill {
   display: inline-flex;
   align-items: center;

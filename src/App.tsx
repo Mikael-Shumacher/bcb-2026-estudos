@@ -66,6 +66,7 @@ import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } f
 import { getContestConfig } from './data/contestEngine';
 import { getContestTheme } from './data/contestThemes';
 import { ContestEmblem } from './components/ContestEmblem';
+import { ContestSwitcher } from './components/ContestSwitcher';
 import { DashboardView } from './components/DashboardView';
 const QuestionsView = lazy(() => import('./components/QuestionsView').then((m) => ({ default: m.QuestionsView })));
 const SimuladosView = lazy(() => import('./components/SimuladosView').then((m) => ({ default: m.SimuladosView })));
@@ -1457,7 +1458,17 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        <nav className="nav-list">
+      {/* Seletor rápido de concurso (desktop) */}
+      <div className="sidebar-contest-switcher" style={{ padding: '0 12px', marginTop: 8 }}>
+        <ContestSwitcher
+          contests={contests}
+          activeContestId={activeContest.id}
+          onSelectContest={handleSelectContest}
+          onManageContests={() => setContestDialogOpen(true)}
+        />
+      </div>
+
+      <nav className="nav-list">
           {MAIN_PILLARS.map((item) => (
             <button
               key={item.id}
@@ -1843,6 +1854,15 @@ export const App: React.FC = () => {
         </div>
 
         <div className="dialog-body" style={{ padding: 14, gap: 6 }}>
+          {/* Seletor rápido de concurso (mobile drawer) */}
+          <ContestSwitcher
+            contests={contests}
+            activeContestId={activeContest.id}
+            onSelectContest={handleSelectContest}
+            onManageContests={() => { setDrawerOpen(false); setContestDialogOpen(true); }}
+            compact
+          />
+
           <button type="button" className="nav-btn" onClick={() => handleNavigate('painel')}>
             <LayoutDashboard size={18} /> Painel &amp; Evolução
           </button>
