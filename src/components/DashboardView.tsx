@@ -230,7 +230,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="view-stack">
       {/* Cabeçalho compacto Multi-Concurso + Troca Rápida de Identidade Visual */}
-      <div className="card compact-header">
+      <div className="card compact-header dashboard-header">
         <div className="header-top-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
             <ContestEmblem themeKey={contestTheme.themeKey} size={48} label={activeContest.name} />
@@ -256,7 +256,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="tablist-row" role="tablist" aria-label="Visões do painel">
+        <div className="tablist-row tabs-3" role="tablist" aria-label="Visões do painel">
           <button
             type="button"
             role="tab"

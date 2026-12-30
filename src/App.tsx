@@ -1653,7 +1653,7 @@ export const App: React.FC = () => {
           {section === 'estudar' && (
             <div className="view-stack">
               <div className="card compact-subnav">
-                <div className="tablist-row" role="tablist" aria-label="Área de estudos">
+                <div className="tablist-row tabs-3" role="tablist" aria-label="Área de estudos">
                   <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'livros'} onClick={() => setStudyTab('livros')}>
                     Livros &amp; Textos
                   </button>

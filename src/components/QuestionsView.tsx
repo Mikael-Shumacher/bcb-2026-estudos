@@ -642,7 +642,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </button>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm question-icon-btn"
                 onClick={() => onToggleFavorite(currentQuestion.id)}
                 aria-pressed={state.favorites.includes(currentQuestion.id)}
                 aria-label="Favoritar questão"
@@ -718,7 +718,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   {!revealed && (
                     <button
                       type="button"
-                      className={`btn btn-sm ${isEliminated ? 'btn-danger' : ''}`}
+                      className={`btn btn-sm question-icon-btn ${isEliminated ? 'btn-danger' : ''}`}
                       onClick={() => setEliminatedOpts((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                       title={isEliminated ? 'Restaurar alternativa' : 'Riscar / eliminar alternativa'}
                       aria-label={`Riscar alternativa ${LETTERS[idx]}`}

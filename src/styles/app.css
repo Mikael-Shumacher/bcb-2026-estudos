@@ -3733,3 +3733,89 @@ dialog:modal {
     min-width: calc(50% - 5px);
   }
 }
+
+/* Mobile layout fixes: readable headers, visible tabs and touch-friendly controls. */
+@media (max-width: 768px) {
+  .dashboard-header .header-top-row > div:first-child {
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+
+  .dashboard-header .header-top-row > div:first-child > svg {
+    align-self: flex-start;
+  }
+
+  .dashboard-header .header-top-row > div:first-child > div {
+    flex: 1;
+  }
+
+  .dashboard-header .page-h1 {
+    font-size: 1.08rem;
+  }
+
+  .dashboard-header .page-sub {
+    font-size: 0.78rem;
+  }
+
+  .dashboard-header .tablist-row,
+  .compact-subnav .tablist-row {
+    display: grid;
+    overflow: visible;
+  }
+
+  .compact-subnav .tablist-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-header .tablist-row.tabs-3,
+  .compact-subnav .tablist-row.tabs-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tab-item {
+    min-height: 44px;
+  }
+
+  .dashboard-header .tab-item,
+  .compact-subnav .tab-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .topbar {
+    padding-inline: 10px;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .topbar-actions .btn,
+  .topbar-actions .pill,
+  .question-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .topbar-actions .btn {
+    justify-content: center;
+  }
+
+  .video-playlist-items {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-header .contest-theme-pill {
+    display: none;
+  }
+
+  .dashboard-header .page-sub {
+    line-height: 1.4;
+  }
+}
