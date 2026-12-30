@@ -166,7 +166,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Art. 1º e parágrafo único da Lei nº 5.534/1968: toda pessoa natural ou jurídica é obrigada a prestar as informações solicitadas pelo IBGE, as quais terão sigilo absoluto, destinam-se exclusivamente a fins estatísticos e não podem ser objeto de certidão nem servir de prova em processo administrativo, fiscal ou judicial (exceto nas infrações da própria lei).',
     lawRef: 'Lei nº 5.534/1968, art. 1º',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2022, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2022, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-IBGE-02',
@@ -189,7 +189,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Seção I, inciso I do Código de Ética do IBGE: tais primados maiores devem nortear o servidor público no IBGE "seja no exercício do cargo ou função, ou fora dele, já que refletirá o exercício da vocação do próprio poder estatal". Aplica-se também aos temporários da Lei nº 8.745/93.',
     lawRef: 'Código de Ética do IBGE, Seção I, inc. I',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2022, cargo: 'Agente de Pesquisas e Mapeamento', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2022, cargo: 'Agente de Pesquisas e Mapeamento', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-IBGE-03',
@@ -212,7 +212,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Setor Censitário é a unidade territorial de coleta do IBGE, de área contínua e limites físicos identificáveis em campo (ruas, rios, estradas), dimensionada para ser percorrida por um recenseador ou agente no prazo previsto.',
     lawRef: 'Manual Técnico do IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2019, cargo: 'Agente Censitário / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2019, cargo: 'Agente Censitário / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-IBGE-04',
@@ -229,7 +229,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Escala E = d / D → 1 / 50.000 = 6 cm / D → D = 300.000 cm. Como 1 km = 100.000 cm, temos D = 300.000 / 100.000 = 3 km.',
     lawRef: 'Cartografia Básica — Escalas',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2022, cargo: 'APM / ACM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2022, cargo: 'APM / ACM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-IBGE-05',
@@ -246,7 +246,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Na divisão regional oficial do IBGE (5 macrorregiões: Norte, Nordeste, Centro-Oeste, Sudeste e Sul), o Maranhão pertence à Região Nordeste. Já "Meio-Norte" é uma sub-região da divisão geoeconômica (complexo regional de Pedro Pinchas Geiger), não a oficial do IBGE!',
     lawRef: 'Divisão Regional do Brasil — IBGE',
-    examInfo: { banca: 'IBFC', orgao: 'IBGE', ano: 2023, cargo: 'Agente de Pesquisas e Mapeamento', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'IBFC', orgao: 'IBGE', ano: 2023, cargo: 'Agente de Pesquisas e Mapeamento', contestId: 'ibge-historico-2021' },
   },
 
   // ================= MARANHÃO (IPREV-MA / TJ-MA / SEGEP-MA) =================
@@ -503,7 +503,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Questão oficial FGV — IBGE APM 2026: impulsionado pela industrialização e urbanização de São Paulo e Rio de Janeiro entre 1950 e 1980, o principal fluxo migratório interno brasileiro do século XX deu-se do Nordeste para o Sudeste.',
     lawRef: 'Geografia do Brasil — Dinâmica Populacional (IBGE)',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Agente de Pesquisas e Mapeamento (APM)', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Agente de Pesquisas e Mapeamento (APM)', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-IBGE-07',
@@ -520,7 +520,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Questão oficial FGV — IBGE APM 2026: o item I está errado porque os dados públicos agregados do IBGE subsidiam tanto o setor público quanto o setor privado e acadêmico. Os itens II e III estão corretos.',
     lawRef: 'Metodologia e Uso Social das Estatísticas IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Agente de Pesquisas e Mapeamento (APM)', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Agente de Pesquisas e Mapeamento (APM)', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-MA-05',
@@ -629,7 +629,7 @@ export const REAL_EXAM_QUESTIONS: Question[] = [
     explanation:
       'Quem se dirige, dirige-se A + aquela = àquela; quem entrega, entrega algo A + a supervisora = à supervisora. Proibida crase antes de verbo ("a responder"), pronome indefinido ("a todos"), artigo indefinido ("a um") e cidade sem especificação ("a São Luís" — quem volta de São Luís, volta DA? Não, volta DE São Luís!).',
     lawRef: 'Emprego da Crase — Banca FGV',
-    examInfo: { banca: 'FGV', orgao: 'IBGE / BCB', ano: 2024, cargo: 'Nível Médio', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE / BCB', ano: 2024, cargo: 'Nível Médio', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'REAL-RLM-01',

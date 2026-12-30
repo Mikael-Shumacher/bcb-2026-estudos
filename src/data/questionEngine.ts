@@ -1,6 +1,7 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
 import { CURATED_QUESTIONS } from './curatedQuestions';
 import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
+import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -32,6 +33,7 @@ function shuffleCuratedDeterministic(q: Question, idx: number): Question {
 const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
 const ALL_CURATED_QUESTIONS = [
   ...CONTEST_TARGETED_QUESTIONS,
+  ...ADDITIONAL_TARGETED_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
   ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),

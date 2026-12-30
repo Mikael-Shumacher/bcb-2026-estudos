@@ -3550,3 +3550,52 @@ dialog:modal {
 *::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
+.view-stack > .card {
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  box-shadow: 0 6px 22px rgb(15 23 42 / 0.045);
+}
+
+.view-stack h1,
+.view-stack h2,
+.view-stack h3 {
+  letter-spacing: -0.025em;
+}
+
+.question-bank-note {
+  border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand) 4%, var(--surface));
+  padding: 10px 13px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.contest-switcher-trigger {
+  min-height: 60px;
+  border-radius: 13px;
+  padding: 9px 10px;
+}
+
+.contest-switcher-menu {
+  border-radius: 15px;
+  box-shadow: 0 18px 48px rgb(15 23 42 / 0.18);
+}
+
+.contest-switcher-option {
+  min-height: 53px;
+  border-radius: 10px;
+}
+
+@media (max-width: 720px) {
+  .view-stack {
+    gap: 14px;
+  }
+
+  .question-toolbar {
+    gap: 8px;
+  }
+
+  .question-toolbar .btn-row {
+    flex-wrap: wrap;
+  }
+}

@@ -417,7 +417,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Conforme o item 1.2 do Edital do IBGE: Subárea = subdivisão sob responsabilidade do CCS; Posto de Coleta = local temporário de suporte onde se reúne a equipe (ACM, ACS e Recenseadores); Setor Censitário = unidade territorial de coleta e divulgação percorrida pelo recenseador.',
     lawRef: 'Edital IBGE Recenseador, item 1.2',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-02',
@@ -440,7 +440,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O Recenseador atua diretamente em campo, percorrendo seu setor censitário, coletando informações com o Dispositivo Móvel de Coleta (DMC) e cumprindo os protocolos técnicos e de sigilo sob supervisão do ACS e coordenação do ACM.',
     lawRef: 'Manual de Conhecimentos Técnicos IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-03',
@@ -463,7 +463,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O DMC é ferramenta oficial de coleta com guarda pessoal, uso exclusivo no trabalho censitário, registro presencial no endereço e transmissão segura para preservar a integridade e o sigilo dos dados (Lei nº 5.534/1968).',
     lawRef: 'Apostila Conhecimentos Técnicos IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-04',
@@ -486,7 +486,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'A seleção dos domicílios que respondem ao Questionário da Amostra (mais detalhado) é feita automaticamente pelo próprio DMC seguindo metodologia probabilística definida pelo IBGE.',
     lawRef: 'Apostila Conhecimentos Técnicos IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-05',
@@ -509,7 +509,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Domicílios Coletivos caracterizam-se pela convivência regida por normas administrativas (hotéis, pensões, presídios, hospitais/clínicas de internação, asilos, quartéis). Particular Permanente = construído para habitação; Improvisado = local não construído para habitação (ex.: galpão, tenda) mas habitado.',
     lawRef: 'Manual Técnico do Censo IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-06',
@@ -532,7 +532,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'É morador quem tem o domicílio como residência habitual na Data de Referência — estando presente ou temporariamente ausente por até 12 meses (ex.: viagem, internação temporária, trabalho temporário). Visitantes não são recenseados ali.',
     lawRef: 'Apostila Conhecimentos Técnicos IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-07',
@@ -555,7 +555,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O item 3.4 do Edital do IBGE veda a contratação de: (a) servidor público federal/estadual/municipal (art. 6º Lei 8.745/93 e art. 37 §10 CF); (b) quem teve contrato pela Lei 8.745/93 encerrado há menos de 24 meses (art. 9º, III); (c) sócio-gerente ou administrador de empresa privada, incluindo MEI.',
     lawRef: 'Lei nº 8.745/1993 e Edital IBGE, item 3.4',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-08',
@@ -578,7 +578,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'O Censo realiza módulo específico de treinamento (+1 dia) para PCTs, garantindo abordagem respeitosa, diálogo com lideranças indígenas/quilombolas e respeito absoluto à autodeclaração.',
     lawRef: 'Edital IBGE, Cap. 13 (Treinamento PCTs)',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-09',
@@ -595,7 +595,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Conforme o Código de Ética do IBGE (alinhado ao Decreto nº 1.171/1994), a única penalidade aplicável pela Comissão de Ética é a de censura, fundamentada em parecer assinado por todos os seus integrantes.',
     lawRef: 'Código de Ética do IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-10',
@@ -618,7 +618,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Art. 116, VIII da Lei nº 8.112/1990: guardar sigilo sobre assunto da repartição é dever expresso. Ordens manifestamente ilegais NÃO devem ser cumpridas (inc. IV). As demais alternativas descrevem proibições do art. 117.',
     lawRef: 'Lei nº 8.112/1990, art. 116, VIII',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-11',
@@ -641,7 +641,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Art. 142 da Lei nº 8.112/1990: 5 anos para demissão, cassação e destituição; 2 anos para suspensão; 180 dias para advertência (contados da data em que o fato se tornou conhecido).',
     lawRef: 'Lei nº 8.112/1990, art. 142',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-12',
@@ -658,7 +658,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'D = d × E = 8 cm × 25.000 = 200.000 cm. Como 1 km = 100.000 cm, 200.000 / 100.000 = 2 km.',
     lawRef: 'Cartografia Básica • Escalas',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-13',
@@ -675,7 +675,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Na divisão política oficial do IBGE, o Maranhão integra a Região Nordeste (com 9 estados). "Meio-Norte" pertence à divisão geoeconômica extraoficial de Pedro Pinchas Geiger.',
     lawRef: 'Regionalização Oficial IBGE',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-14',
@@ -692,7 +692,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'Grandezas inversamente proporcionais: 4 × 15 = 6 × x → 60 = 6x → x = 10 dias.',
     lawRef: 'Matemática FGV • Proporcionalidade',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-15',
@@ -709,7 +709,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       'R(100, 50) = 3,5 × 100 + 1,8 × 50 = 350 + 90 = R$ 440,00.',
     lawRef: 'Matemática FGV • Função do 1º Grau',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
   {
     id: 'TRG-IBGE-16',
@@ -726,7 +726,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     explanation:
       '"Para concluir" pode ser substituído por "a fim de concluir" ou "com o objetivo de concluir", expressando claramente valor semântico de finalidade.',
     lawRef: 'Língua Portuguesa FGV • Semântica dos Conectivos',
-    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-apm-2026' },
+    examInfo: { banca: 'FGV', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador / APM', contestId: 'ibge-historico-2021' },
   },
 
   // =========================================================================

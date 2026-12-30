@@ -31,13 +31,13 @@ export const BUILTIN_IPREV_MA_CONTEST: ContestProfile = {
 
 export const BUILTIN_IBGE_CONTEST: ContestProfile = {
   id: 'ibge-apm-2026',
-  name: 'IBGE — Recenseador (Edital 10/2021)',
+  name: 'IBGE — Recenseador (Censo Agro 2027)',
   orgao: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].orgao,
-  cargo: 'Recenseador — Censo Demográfico 2022',
+  cargo: 'Recenseador — 12º Censo Agropecuário, Florestal e Aquícola',
   banca: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].banca,
   examDate: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].examDate,
   color: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].color,
-  notes: 'Edital histórico IBGE nº 10/2021, FGV: Recenseador no Censo 2022 • ensino fundamental completo • 50 questões em 3h (10 Português, 10 Matemática, 5 Ética, 25 Conhecimentos Técnicos) • mínimo de 15 pontos e um acerto por disciplina. Prova aplicada em 27/03/2022; não é um edital de seleção futuro.',
+  notes: 'Edital IBGE nº 03/2026 • prova prevista para 31/01/2027 • Cesgranrio • 60 questões em 4h: Português (15), Matemática (15) e Conhecimentos Técnicos do 12º Censo Agro (30) • mínimo de 18 pontos e ao menos 1 ponto por disciplina. Questões de treino autorais são identificadas como treino.',
   isBuiltin: true,
   customTopics: [],
   createdAt: 1766880002000,

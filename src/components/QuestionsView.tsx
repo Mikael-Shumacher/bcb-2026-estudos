@@ -380,9 +380,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   return (
     <div className="view-stack">
       <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
-      {['iprev-ma-2026', 'ibge-apm-2026', 'bcb-2026'].includes(contestConfig.id) && (
-        <div className="question-bank-note">Questões de treino alinhadas ao edital selecionado; não são questões oficiais de provas anteriores.</div>
-      )}
+      <div className="question-bank-note">Questões autorais de treino alinhadas ao concurso selecionado; itens de provas anteriores aparecem identificados como prova real.</div>
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="question-toolbar">

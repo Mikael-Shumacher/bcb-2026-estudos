@@ -1575,17 +1575,6 @@ export const App: React.FC = () => {
               <kbd className="kbd-hint hide-xs">Ctrl K</kbd>
             </button>
 
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setContestDialogOpen(true)}
-              title="Trocar ou adicionar novos concursos"
-              aria-label="Meus Concursos"
-            >
-              <Award size={14} />
-              <span className="hide-xs">{activeContest.name.split('—')[0].trim()}</span>
-            </button>
-
             <span className={`pill ${isOnline ? 'online' : 'offline'}`} title={isOnline ? 'Conectado' : 'Modo Offline Ativo'}>
               {isOnline ? <Cloud size={13} /> : <CloudOff size={13} />}
               <span className="hide-xs">{isOnline ? 'Online' : 'Offline'}</span>
@@ -1879,18 +1868,6 @@ export const App: React.FC = () => {
           </button>
 
           <hr style={{ border: 0, borderTop: '1px solid var(--border)', width: '100%', margin: '8px 0' }} />
-
-          <button
-            type="button"
-            className="btn"
-            style={{ width: '100%' }}
-            onClick={() => {
-              setDrawerOpen(false);
-              setContestDialogOpen(true);
-            }}
-          >
-            <Award size={16} /> Meus Concursos ({contests.length})
-          </button>
 
           <button
             type="button"
