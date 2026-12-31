@@ -50,6 +50,25 @@ const ThreeFocusOrb = lazy(() =>
   import('./ThreeFocusOrb').then((m) => ({ default: m.ThreeFocusOrb }))
 );
 
+const CALENDAR_DAY_MS = 24 * 60 * 60 * 1000;
+
+function calendarDayUtc(dateString: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const value = Date.UTC(year, month - 1, day);
+  const date = new Date(value);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return value;
+}
+
+function todayCalendarDayUtc(): number {
+  const now = new Date();
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
 interface DashboardViewProps {
   state: UserStudyState;
   activeContest: ContestProfile;
@@ -110,17 +129,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(() => {
     if (pomodoro || !localRunning) return;
     const timer = window.setInterval(() => {
-      setLocalSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setLocalRunning(false);
-          onLogStudyMinutes(localPomoPresetMin, localPomoSubject);
-          return localPomoPresetMin * 60;
-        }
-        return prev - 1;
-      });
+      setLocalSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [pomodoro, localRunning, localPomoPresetMin, localPomoSubject, onLogStudyMinutes]);
+  }, [pomodoro, localRunning]);
+
+  useEffect(() => {
+    if (pomodoro || !localRunning || localSecondsLeft > 0) return;
+    setLocalRunning(false);
+    onLogStudyMinutes(localPomoPresetMin, localPomoSubject);
+    setLocalSecondsLeft(localPomoPresetMin * 60);
+  }, [pomodoro, localRunning, localSecondsLeft, localPomoPresetMin, localPomoSubject, onLogStudyMinutes]);
 
   const pomoSubject = pomodoro?.subjectId ?? localPomoSubject;
   const pomoPresetMin = pomodoro?.presetMin ?? localPomoPresetMin;
@@ -163,12 +182,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [contestConfig, state.answers, state.topicProgress]);
 
   const activeDaysToExam = useMemo(() => {
-    const target = new Date(`${activeContest.examDate}T09:00:00-03:00`).getTime();
-    if (Number.isNaN(target)) return analytics.daysToExam;
-    return Math.max(0, Math.ceil((target - Date.now()) / (24 * 60 * 60 * 1000)));
+    const target = calendarDayUtc(activeContest.examDate);
+    if (target === null) return analytics.daysToExam;
+    return Math.max(0, Math.round((target - todayCalendarDayUtc()) / CALENDAR_DAY_MS));
   }, [activeContest.examDate, analytics.daysToExam]);
-  const isPastExamDate = Boolean(activeContest.examDate) &&
-    new Date(`${activeContest.examDate}T00:00:00-03:00`).getTime() < new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00-03:00`).getTime();
+  const examCalendarDay = calendarDayUtc(activeContest.examDate);
+  const isPastExamDate = examCalendarDay !== null && examCalendarDay < todayCalendarDayUtc();
 
   const subjectMasteryVec = useMemo(
     () =>

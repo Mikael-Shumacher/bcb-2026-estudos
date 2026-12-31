@@ -110,7 +110,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
           ...state.customVideos.filter((v) => !v.contestId),
         ]
       : [
-          ...INITIAL_VIDEOS.filter((v) => !v.contestId && curatedVideoIds.has(v.id)),
+          ...INITIAL_VIDEOS.filter((v) => !v.contestId && (
+            curatedVideoIds.has(v.id) ||
+            v.recommendedContestIds?.includes(selectedContestId) ||
+            (curatedVideoIds.size === 0 && selectedSubjectIds.has(v.subjectId))
+          )),
           ...state.customVideos.filter((v) => !v.contestId && v.recommendedContestIds?.includes(selectedContestId)),
         ];
 
@@ -146,18 +150,17 @@ export const VideosView: React.FC<VideosViewProps> = ({
   }, [activeContestId]);
 
   useEffect(() => {
+    setNewScopeContestId(selectedContestId);
+  }, [selectedContestId]);
+
+  useEffect(() => {
     if (contestFilter !== 'all' && subjectFilter !== 'all' && subjectFilter !== 'redacao' && !selectedSubjectIds.has(subjectFilter)) {
       setSubjectFilter('all');
     }
     if (contestFilter !== 'all' && newSubj !== 'redacao' && !selectedSubjectIds.has(newSubj)) {
       setNewSubj(selectedContest?.subjects[0]?.id ?? 'portugues');
     }
-    if (allVideos.length > 0 && !allVideos.some((video) => video.id === activeVideo?.id)) {
-      setActiveVideo(allVideos[0]);
-    } else if (allVideos.length === 0) {
-      setActiveVideo(null);
-    }
-  }, [contestFilter, selectedContest, selectedSubjectIds, subjectFilter, newSubj, allVideos, activeVideo?.id]);
+  }, [contestFilter, selectedContest, selectedSubjectIds, subjectFilter, newSubj]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -243,29 +246,41 @@ export const VideosView: React.FC<VideosViewProps> = ({
       .filter(Boolean);
     const created: VideoLesson[] = [];
     const scopeContestId = newScope === 'contest' ? newScopeContestId : undefined;
+    const seenYouTubeIds = new Set(
+      [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS, ...state.customVideos].map((video) => video.youtubeId)
+    );
+    let duplicateCount = 0;
 
     lines.forEach((line, idx) => {
       const [rawUrl, inlineTitle] = line.split('|').map((s) => s.trim());
       const ytId = extractYouTubeId(rawUrl);
-      if (ytId) {
-        created.push({
-          id: `vid-usr-${Date.now()}-${idx}`,
-          youtubeId: ytId,
-          subjectId: newSubj,
-          contestId: scopeContestId,
-          title:
-            inlineTitle ||
-            (lines.length === 1 && newTitle.trim()
-              ? newTitle.trim()
-              : `${newTitle.trim() || 'Aula Personalizada'} #${idx + 1}`),
-          channel: 'Minha Biblioteca',
-          topicTag: 'Personalizado',
-          durationHint: 'YouTube',
-          isCustom: true,
-        });
+      if (!ytId) return;
+      if (seenYouTubeIds.has(ytId)) {
+        duplicateCount += 1;
+        return;
       }
+      seenYouTubeIds.add(ytId);
+      created.push({
+        id: `vid-usr-${Date.now()}-${idx}`,
+        youtubeId: ytId,
+        subjectId: newSubj,
+        contestId: scopeContestId,
+        title:
+          inlineTitle ||
+          (lines.length === 1 && newTitle.trim()
+            ? newTitle.trim()
+            : `${newTitle.trim() || 'Aula Personalizada'} #${idx + 1}`),
+        channel: 'Minha Biblioteca',
+        topicTag: 'Personalizado',
+        durationHint: 'YouTube',
+        isCustom: true,
+      });
     });
 
+    if (duplicateCount > 0) {
+      setFormErr(`${duplicateCount} link(s) já estão na videoteca ou foram repetidos no lote. Remova-os antes de salvar.`);
+      return;
+    }
     if (created.length === 0) {
       setFormErr('Nenhum link ou ID do YouTube válido encontrado. Ex.: https://www.youtube.com/watch?v=...');
       return;
@@ -290,7 +305,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
   const filteredWatched = filtered.filter((v) => state.watchedVideos.includes(v.id)).length;
   const essentialVideos = contestFilter === 'all'
     ? []
-    : allVideos.filter((video) => video.contestId === selectedContestId || curatedVideoIds.has(video.id));
+    : allVideos.filter((video) =>
+        video.contestId === selectedContestId ||
+        curatedVideoIds.has(video.id) ||
+        video.recommendedContestIds?.includes(selectedContestId) ||
+        (curatedVideoIds.size === 0 && !video.contestId)
+      );
   const essentialWatched = essentialVideos.filter((video) => state.watchedVideos.includes(video.id)).length;
   const nextRecommendedVideo = essentialVideos.find((video) => !state.watchedVideos.includes(video.id)) ?? essentialVideos[0] ?? null;
   const subjectSummary = (selectedContest?.subjects ?? contestConfig.subjects)

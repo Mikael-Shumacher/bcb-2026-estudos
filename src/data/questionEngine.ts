@@ -80,6 +80,16 @@ function isBcbExclusiveLegacy(q: Question): boolean {
   );
 }
 
+const HISTORICAL_CONTEST_ALIASES: Record<string, string> = {
+  'ibge-historico-2021': 'ibge-apm-2026',
+  'historico-ma-estadual': 'iprev-ma-2026',
+  'historico-ma-tribunais': 'iprev-ma-2026',
+};
+
+function isContestOwnerMatch(owner: string, contestId: string): boolean {
+  return owner === contestId || HISTORICAL_CONTEST_ALIASES[owner] === contestId;
+}
+
 /**
  * Garante que questões explicitamente vinculadas a um concurso incompatível
  * (ex.: ITA, OAB, ENEM, IBGE, BCB) não vazem para outro concurso.
@@ -92,10 +102,7 @@ export function isQuestionCompatibleWithContest(q: Question, contestId?: string)
   if (q.source === 'gerada' && !q.examInfo?.contestId) return true;
 
   const owner = q.examInfo?.contestId ?? inferLegacyContestOwner(q);
-  if (owner) {
-    if (owner === contestId) return true;
-    return false;
-  }
+  if (owner) return isContestOwnerMatch(owner, contestId);
 
   if (contestId !== 'bcb-2026' && isBcbExclusiveLegacy(q)) {
     return false;
@@ -108,7 +115,10 @@ export function isQuestionCompatibleWithContest(q: Question, contestId?: string)
  */
 export function isQuestionDirectlyTargeted(q: Question, contestId?: string): boolean {
   if (!contestId) return false;
-  if (q.examInfo?.contestId === contestId) return true;
+  if (q.source === 'propria' || q.source === 'importada') {
+    return !q.examInfo?.contestId || isContestOwnerMatch(q.examInfo.contestId, contestId);
+  }
+  if (q.examInfo?.contestId) return isContestOwnerMatch(q.examInfo.contestId, contestId);
   // Questões paramétricas são material geral de treino, não prova nem item
   // oficialmente direcionado, mesmo depois da contextualização da banca.
   if (q.source === 'gerada') return false;
@@ -583,7 +593,7 @@ function genRLM(index: number, rng: () => number): Question {
     const sum = nums.reduce((a, b) => a + b, 0);
     const mean = sum / 5;
     const median = nums[2];
-    const askMean = index % 2 === 0;
+    const askMean = Math.floor(index / 10) % 2 === 0;
     const correct = askMean ? `${mean.toLocaleString('pt-BR')}` : `${median.toLocaleString('pt-BR')}`;
     const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
       `${(mean + 1).toLocaleString('pt-BR')}`,
@@ -1705,7 +1715,7 @@ function genLogistica(index: number, rng: () => number): Question {
     const estFinalPeps = (q1 + q2 - saida) * p2;
     const precoMedio = (p1 + p2) / 2;
     const estFinalMedio = (q1 + q2 - saida) * precoMedio;
-    const askPeps = index % 2 === 0;
+    const askPeps = Math.floor(index / 6) % 2 === 0;
     const correct = fmtBRL(askPeps ? estFinalPeps : estFinalMedio);
     const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
       fmtBRL(askPeps ? estFinalMedio : estFinalPeps),
@@ -2162,13 +2172,27 @@ function questionVariantKey(q: Question): string {
     q.explanation,
     questionStemKey(q),
     q.options[q.correctIndex] ?? '',
-    Boolean(q.images?.length),
-    Boolean(q.optionImages?.some(Boolean)),
+    [...q.options].sort(),
+    [...(q.images ?? [])].sort(),
+    [...(q.optionImages ?? []).map((image) => image ?? '')].sort(),
   ]);
 }
 
 function questionCanonicalKey(q: Question): string {
-  return JSON.stringify([q.subjectId, questionStemKey(q), q.options[q.correctIndex] ?? '']);
+  return JSON.stringify([
+    q.subjectId,
+    q.topicId,
+    q.topicTitle,
+    q.difficulty,
+    q.banca,
+    q.lawRef ?? '',
+    q.explanation,
+    questionStemKey(q),
+    q.options[q.correctIndex] ?? '',
+    [...q.options].sort(),
+    [...(q.images ?? [])].sort(),
+    [...(q.optionImages ?? []).map((image) => image ?? '')].sort(),
+  ]);
 }
 
 const uniqueIndexCache = new Map<SubjectId, number[]>();
@@ -2307,9 +2331,8 @@ export function queryQuestionPage(
     }
     if (filter.subjectId !== 'all' && q.subjectId !== filter.subjectId) return false;
     if (!isQuestionCompatibleWithContest(q, filter.contestId)) return false;
-    if (filter.onlyTargetedForContest && filter.contestId) {
-      const isUser = q.source === 'propria' || q.source === 'importada';
-      if (!isUser && !isQuestionDirectlyTargeted(q, filter.contestId)) return false;
+    if (filter.onlyTargetedForContest && filter.contestId && !isQuestionDirectlyTargeted(q, filter.contestId)) {
+      return false;
     }
     if (filter.topicId !== 'all' && q.topicId !== filter.topicId) return false;
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;

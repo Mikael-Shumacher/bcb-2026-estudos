@@ -12,28 +12,105 @@ import { ALL_SUBJECTS } from '../src/data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS } from '../src/data/contestEngine';
 import { REAL_EXAM_QUESTIONS } from '../src/data/realExams';
 import { getAllVadeMecumQuestions } from '../src/data/lawQuestionGenerator';
+import { balanceQuestionOptions } from '../src/data/questionBalancer';
+import { CURATED_QUESTIONS } from '../src/data/curatedQuestions';
+import { PORTUGUES_QUESTIONS } from '../src/data/portuguesQuestions';
+import { IBGE_BULK_QUESTIONS } from '../src/data/ibgeBulkQuestions';
+import { IBGE_EXCLUSIVE_SIMULADOS } from '../src/data/ibgeExclusiveSimulados';
+import { FOCUSED_PRACTICE_QUESTIONS, FOCUSED_VIDEO_LESSONS } from '../src/data/focusedStudyAdditions';
+import { INITIAL_VIDEOS } from '../src/data/studyLibrary';
 import type { ContestConfig, Question } from '../src/types';
 
 const erros: string[] = [];
 let totalVariantes = 0;
 
+const genericClauses = [
+  'segundo critério objetivo adotado pela banca examinadora',
+  'conforme previsão expressa no regulamento aplicável',
+  'independentemente de autorização específica da chefia',
+];
+
+function validateQuestion(question: Question, label: string): void {
+  const balanced = balanceQuestionOptions(question);
+  if (!Number.isInteger(balanced.correctIndex) || balanced.correctIndex < 0 || balanced.correctIndex >= balanced.options.length) {
+    erros.push(`${label}: gabarito inválido`);
+  }
+  if (balanced.options.some((option) => !option.trim())) erros.push(`${label}: alternativa vazia`);
+  const normalized = balanced.options.map((option) => option.trim().toLowerCase().replace(/\s+/g, ' '));
+  if (new Set(normalized).size !== normalized.length) erros.push(`${label}: alternativas repetidas`);
+  for (const option of balanced.options) {
+    for (const clause of genericClauses) {
+      if (option.includes(clause)) erros.push(`${label}: enriquecimento semântico na alternativa`);
+    }
+  }
+}
+
 for (const { id } of ALL_SUBJECTS) {
   for (let index = 0; index < 1200; index++) {
     const q = generateQuestionAt(id, index);
     if (q.subjectId !== id) erros.push(`${q.id}: disciplina divergente`);
-    if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
-      erros.push(`${q.id}: gabarito inválido`);
-    }
-    if (!q.options[q.correctIndex]?.trim()) erros.push(`${q.id}: resposta certa vazia`);
-    if (new Set(q.options.map((option) => option.trim().toLowerCase())).size < q.options.length) {
-      erros.push(`${q.id}: alternativas repetidas`);
-    }
+    validateQuestion(q, q.id);
   }
   const indices = getUniqueGeneratedIndices(id);
   totalVariantes += indices.length;
   if (new Set(indices).size !== indices.length) erros.push(`${id}: índice duplicado na lista única`);
   console.log(`${id}: ${indices.length} variantes distintas`);
 }
+
+const staticGroups: [string, Question[]][] = [
+  ['curadas', CURATED_QUESTIONS],
+  ['portugues', PORTUGUES_QUESTIONS],
+  ['provas reais', REAL_EXAM_QUESTIONS],
+  ['vade mecum', getAllVadeMecumQuestions()],
+  ['IBGE bulk', IBGE_BULK_QUESTIONS],
+  ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
+  ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
+];
+for (const [group, questions] of staticGroups) {
+  for (const question of questions) validateQuestion(question, `${group}/${question.id}`);
+}
+
+const videos = [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS];
+if (new Set(videos.map((video) => video.id)).size !== videos.length) erros.push('Videoteca: IDs duplicados');
+if (new Set(videos.map((video) => video.youtubeId)).size !== videos.length) erros.push('Videoteca: vídeos do YouTube duplicados');
+
+for (const question of FOCUSED_PRACTICE_QUESTIONS) {
+  const contest = BUILTIN_CONTEST_CONFIGS[question.examInfo?.contestId ?? ''];
+  const subject = contest?.subjects.find((item) => item.id === question.subjectId);
+  if (!subject?.topics.some((topic) => topic.id === question.topicId)) {
+    erros.push(`prática focada/${question.id}: tópico inexistente ${question.topicId}`);
+  }
+}
+for (const question of IBGE_BULK_QUESTIONS) {
+  const subject = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].subjects.find((item) => item.id === question.subjectId);
+  if (!subject?.topics.some((topic) => topic.id === question.topicId)) {
+    erros.push(`IBGE bulk/${question.id}: tópico inexistente ${question.topicId}`);
+  }
+}
+
+const rlmSamples = Array.from({ length: 120 }, (_, index) => generateQuestionAt('rlm', index));
+if (!rlmSamples.some((question) => question.statement.includes('média aritmética')) ||
+    !rlmSamples.some((question) => question.statement.includes('mediana'))) {
+  erros.push('RLM: ramo média/mediana inacessível');
+}
+const logisticsSamples = Array.from({ length: 120 }, (_, index) => generateQuestionAt('logistica_patrimonial', index));
+if (!logisticsSamples.some((question) => question.statement.includes('PEPS')) ||
+    !logisticsSamples.some((question) => question.statement.includes('Custo Médio Ponderado'))) {
+  erros.push('Logística: ramo PEPS/custo médio inacessível');
+}
+
+for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
+  const subjectQuestions = contest.subjects.reduce((sum, subject) => sum + subject.examQuestions, 0);
+  if (subjectQuestions > 0 && subjectQuestions !== contest.totalQuestions) {
+    erros.push(`${contest.id}: disciplinas somam ${subjectQuestions}, esperado ${contest.totalQuestions}`);
+  }
+}
+const ibgeConfig = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'];
+const ibgePoints = ibgeConfig.subjects.reduce((sum, subject) => sum + subject.maxPoints, 0);
+if (Math.abs(ibgePoints - ibgeConfig.maxScore) > 0.001) erros.push(`IBGE: pontos ${ibgePoints}, esperado ${ibgeConfig.maxScore}`);
+const bcbConfig = BUILTIN_CONTEST_CONFIGS['bcb-2026'];
+const bcbPoints = bcbConfig.subjects.reduce((sum, subject) => sum + subject.maxPoints, 0);
+if (Math.abs(bcbPoints - bcbConfig.maxScore) > 0.001) erros.push(`BCB: pontos ${bcbPoints}, esperado ${bcbConfig.maxScore}`);
 
 const realOrLawIds = new Set([
   ...REAL_EXAM_QUESTIONS,
@@ -80,6 +157,13 @@ if (!customAll.items.some((question) => question.id === 'CUSTOM-UNICA')) erros.p
 const customCountSum = Object.values(getSubjectQuestionCounts(customQuestions, customContest.subjects, customContest.id))
   .reduce((sum, count) => sum + count, 0);
 if (customCountSum !== customAll.totalInBank) erros.push('Contador por disciplina difere do banco com questões importadas');
+const customTargeted = queryQuestionPage(
+  makeFilter(customContest, { onlyTargetedForContest: true, pageSize: 10000 }), {}, [], customQuestions, customContest.subjects
+);
+const customTargetedCount = getContestTargetedQuestionCount(customQuestions, customContest.subjects, customContest.id);
+if (customTargeted.totalMatched !== customTargetedCount || customTargeted.targetedCount !== customTargetedCount) {
+  erros.push('Contador de direcionadas diverge com questões personalizadas');
+}
 
 for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
   const all = runQuery(contest);
@@ -99,6 +183,14 @@ for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
   const realAndLaw = runQuery(contest, { onlyRealAndLaw: true, pageSize: 10000 });
   const invalidRealAndLaw = realAndLaw.items.find((question) => !realOrLawIds.has(question.id));
   if (invalidRealAndLaw) erros.push(`${contest.id}: filtro Real+Lei incluiu ${invalidRealAndLaw.id}`);
+  const realCount = REAL_EXAM_QUESTIONS.filter((question) =>
+    question.source === 'prova_real' &&
+    contest.subjects.some((subject) => subject.id === question.subjectId) &&
+    isQuestionCompatibleWithContest(question, contest.id)
+  ).length;
+  if (['ibge-apm-2026', 'iprev-ma-2026'].includes(contest.id) && realCount === 0) {
+    erros.push(`${contest.id}: caderno de provas reais ficou vazio`);
+  }
 
   const meta = {
     id: contest.id,
@@ -129,6 +221,14 @@ const easyVariants = runQuery(variantContest, {
 });
 if (easyVariants.items.length === 0 || easyVariants.items.some((question) => question.difficulty !== 'facil')) {
   erros.push('Variantes de Difficulty foram perdidas ou filtradas incorretamente');
+}
+const generatedVariants = runQuery(variantContest, {
+  subjectId: 'historia_geo_ma',
+  source: 'gerada',
+  pageSize: 10000,
+});
+for (const id of ['GEN-MA-0001', 'GEN-MA-0006']) {
+  if (!generatedVariants.items.some((question) => question.id === id)) erros.push(`Variante ${id} ausente do banco`);
 }
 
 console.log(`Total de variantes: ${totalVariantes} | Erros: ${erros.length}`);

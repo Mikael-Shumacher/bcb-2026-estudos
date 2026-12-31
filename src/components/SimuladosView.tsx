@@ -49,22 +49,37 @@ interface SavedSimuladoDraft {
 const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 const DRAFT_KEY = 'concursos_active_simulado_v1';
 
-function loadDraft(): SavedSimuladoDraft | null {
+function draftKey(contestId: string): string {
+  return `${DRAFT_KEY}:${contestId}`;
+}
+
+function loadDraft(contestId: string): SavedSimuladoDraft | null {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(draftKey(contestId)) ?? localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedSimuladoDraft;
-    if (!parsed || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) return null;
+    if (!parsed || parsed.contestId !== contestId || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
-function saveDraft(draft: SavedSimuladoDraft | null) {
+function saveDraft(draft: SavedSimuladoDraft | null, contestId: string) {
   try {
-    if (!draft) localStorage.removeItem(DRAFT_KEY);
-    else localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    if (draft) {
+      localStorage.setItem(draftKey(contestId), JSON.stringify(draft));
+      return;
+    }
+    localStorage.removeItem(draftKey(contestId));
+    const legacy = localStorage.getItem(DRAFT_KEY);
+    if (legacy) {
+      try {
+        if ((JSON.parse(legacy) as SavedSimuladoDraft).contestId === contestId) localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // Ignore malformed legacy data.
+      }
+    }
   } catch {
     // ignore quota errors
   }
@@ -86,10 +101,13 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const [activeOptionSeeds, setActiveOptionSeeds] = useState<Record<string, number>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
   const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
-  const [pendingDraft, setPendingDraft] = useState<SavedSimuladoDraft | null>(() => loadDraft());
+  const [pendingDraft, setPendingDraft] = useState<SavedSimuladoDraft | null>(() => loadDraft(contestConfig.id));
   const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'blank' | 'marked' | 'correct'>('all');
   const [reviewSubjectFilter, setReviewSubjectFilter] = useState<SubjectId | 'all'>('all');
+  const draftRef = useRef<SavedSimuladoDraft | null>(pendingDraft);
+  const lastDraftContentRef = useRef('');
+  draftRef.current = pendingDraft;
 
   useEffect(() => {
     if (!contestConfig.subjects.some((s) => s.id === focusSubject)) {
@@ -98,16 +116,32 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   }, [contestConfig, focusSubject]);
 
   useEffect(() => {
+    setPendingDraft(loadDraft(contestConfig.id));
+  }, [contestConfig.id]);
+
+  useEffect(() => {
     if (!activeQuestions || finishedResult) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(id);
   }, [activeQuestions, finishedResult]);
 
-  // Auto-save active simulado draft (throttled cleanly on meaningful changes or every 5s)
+  // Save meaningful changes immediately and the timer at most every five seconds.
   useEffect(() => {
     if (!activeQuestions || finishedResult) return;
-    if (elapsedSec > 0 && elapsedSec % 5 !== 0) return;
     const activeIds = new Set(activeQuestions.map((q) => q.id));
+    const content = JSON.stringify([
+      contestConfig.id,
+      simMode,
+      simTitle,
+      activeQuestions.map((q) => q.id),
+      selections,
+      markedForReview,
+      activeOptionSeeds,
+      currentIdx,
+    ]);
+    const timerDue = elapsedSec === 0 || elapsedSec % 5 === 0;
+    if (content === lastDraftContentRef.current && !timerDue) return;
+    lastDraftContentRef.current = content;
     const draft: SavedSimuladoDraft = {
       contestId: contestConfig.id,
       simMode,
@@ -115,14 +149,27 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       questionIds: activeQuestions.map((q) => q.id),
       selections: Object.fromEntries(Object.entries(selections).filter(([id]) => activeIds.has(id))),
       markedForReview: Object.fromEntries(Object.entries(markedForReview).filter(([id]) => activeIds.has(id))),
-      optionSeeds: activeOptionSeeds,
+      optionSeeds: Object.fromEntries(Object.entries(activeOptionSeeds).filter(([id]) => activeIds.has(id))),
       elapsedSec,
       currentIdx,
       savedAt: Date.now(),
     };
-    saveDraft(draft);
+    draftRef.current = draft;
+    saveDraft(draft, contestConfig.id);
     setPendingDraft(draft);
   }, [activeQuestions, finishedResult, contestConfig.id, simMode, simTitle, selections, markedForReview, activeOptionSeeds, elapsedSec, currentIdx]);
+
+  useEffect(() => {
+    const flushDraft = () => {
+      const draft = draftRef.current;
+      if (draft) saveDraft(draft, draft.contestId);
+    };
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, []);
 
   const contestSubjMap = useMemo(
     () => Object.fromEntries(contestConfig.subjects.map((s) => [s.id, s])),
@@ -144,7 +191,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const wrongQuestionPool = Object.entries(state.answers)
     .filter(([, rec]) => !rec.isCorrect)
     .map(([qid]) => getQuestionById(qid, state.customQuestions))
-    .filter((q): q is Question => Boolean(q));
+    .filter((q): q is Question => Boolean(q))
+    .filter((q) => activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id));
 
   const flashcardIdSet = useMemo(
     () => new Set(state.customFlashcards.map((f) => f.id)),
@@ -159,6 +207,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   const resetActiveRun = (questions: Question[], mode: SimuladoRecord['mode'], title: string, optionSeeds: Record<string, number> = {}) => {
+    draftRef.current = null;
+    lastDraftContentRef.current = '';
+    saveDraft(null, contestConfig.id);
+    setPendingDraft(null);
     setSimMode(mode);
     setSimTitle(title);
     setActiveQuestions(questions);
@@ -227,20 +279,21 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const resumeDraft = () => {
     if (!pendingDraft) return;
     if (pendingDraft.contestId !== contestConfig.id) {
-      saveDraft(null);
-      setPendingDraft(null);
+      setPendingDraft(loadDraft(contestConfig.id));
       return;
     }
     const rebuilt = pendingDraft.questionIds
       .map((id) => {
         const original = getQuestionById(id, state.customQuestions);
-        if (!original) return null;
+        if (!original || !isQuestionCompatibleWithContest(original, contestConfig.id)) return null;
+        if (!contestConfig.subjects.some((subject) => subject.id === original.subjectId)) return null;
         const optionSeed = pendingDraft.optionSeeds?.[id];
         return optionSeed === undefined ? original : reshuffleQuestionOptions(original, optionSeed);
       })
       .filter((q): q is Question => Boolean(q));
     if (rebuilt.length === 0) {
-      saveDraft(null);
+      draftRef.current = null;
+      saveDraft(null, contestConfig.id);
       setPendingDraft(null);
       return;
     }
@@ -265,7 +318,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   const discardDraft = () => {
-    saveDraft(null);
+    draftRef.current = null;
+    saveDraft(null, contestConfig.id);
     setPendingDraft(null);
   };
 
@@ -325,7 +379,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       bySubject,
     };
 
-    saveDraft(null);
+    draftRef.current = null;
+    saveDraft(null, contestConfig.id);
     setPendingDraft(null);
     setConfirmFinishOpen(false);
     setFinishedResult(record);

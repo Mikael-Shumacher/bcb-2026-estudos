@@ -132,10 +132,8 @@ function portugueseSeed(index: number): Seed {
 
 function rlmSeed(index: number): Seed {
   const topicIndex = index % IBGE_RECENSEADOR_TOPICS.rlm.length;
-  const topic = IBGE_RECENSEADOR_TOPICS.rlm[topicIndex];
   const n = 12 + (index % 18);
   const k = 2 + (index % 7);
-  void topic;
 
   switch (topicIndex) {
     case 0: {
@@ -149,32 +147,28 @@ function rlmSeed(index: number): Seed {
     case 2:
       return { prompt: `Uma variação foi de −${n} unidades e depois de +${k} unidades. Qual é o resultado líquido?`, answer: `${k - n} unidades.`, wrong: [`${n + k} unidades.`, `${n - k} unidades.`, `${n} unidades.`, `+${k} unidades.`], explanation: `Some os sinais: −${n} + ${k} = ${k - n}.` };
     case 3: {
-      const total = n * 4;
+      const total = n * 8;
       const part = total * k / 8;
-      if (part % 1 !== 0) return rlmSeed(index - 1);
-      return { prompt: `Uma equipe concluiu ${k}/8 de ${total} registros. Quantos registros concluiu?`, answer: `${part}.`, wrong: [`${total / k}.`, `${total - part}.`, `${part + k}.`, `${k * 8}.`], explanation: `${k}/8 de ${total} é ${part}: ${total} ÷ 8 × ${k}.` };
+      return { prompt: `Uma equipe concluiu ${k}/8 de ${total} registros. Quantos registros concluiu?`, answer: `${part}.`, wrong: [`${total / k}.`, `${total - part}.`, `${part + k}.`, `${part + 8}.`], explanation: `${k}/8 de ${total} é ${part}: ${total} ÷ 8 × ${k}.` };
     }
     case 4: {
-      const total = (n + k) * 12;
+      const total = (n + k + 12) * 12;
       const ratio = n;
       const result = (ratio * total) / (n + k + 12);
-      if (result % 1 !== 0) return rlmSeed(index - 1);
-      return { prompt: `Uma cota de ${total} visitas será dividida na razão ${n}:${k}:12. Quanto receberá a parte correspondente a ${n}?`, answer: `${result}.`, wrong: [`${k * 12}.`, `${total - result}.`, `${n * k}.`, `${total / n}.`], explanation: `Cada parte vale ${total} ÷ ${n + k + 12}; a parte ${n} corresponde ao valor informado.` };
+      return { prompt: `Uma cota de ${total} visitas será dividida na razão ${n}:${k}:12. Quanto receberá a parte correspondente a ${n}?`, answer: `${result}.`, wrong: [`${k * 12}.`, `${total - result + 1}.`, `${result + k}.`, `${total / n}.`], explanation: `Cada parte vale ${total} ÷ ${n + k + 12}; a parte ${n} corresponde ao valor informado.` };
     }
     case 5: {
       const people = k;
-      const days = n;
       const other = k + 2;
-      const result = (people * days) / other;
-      if (result % 1 !== 0) return rlmSeed(index - 1);
+      const days = other * n;
+      const result = people * n;
       return { prompt: `${people} agentes concluem uma etapa em ${days} dias no mesmo ritmo. Quanto tempo levarão ${other} agentes?`, answer: `${result} dias.`, wrong: [`${days + k} dias.`, `${days - k} dias.`, `${people + other} dias.`, `${days * k} dias.`], explanation: `Mais agentes reduzem o tempo na razão inversa: ${people} × ${days} ÷ ${other} = ${result}.` };
     }
     case 6: {
-      const base = 100 * k;
+      const base = 10000 * k;
       const first = n % 30;
       const next = k * 5;
       const final = base * (100 + first) / 100 * (100 - next) / 100;
-      if (final % 1 !== 0) return rlmSeed(index - 1);
       return { prompt: `Um índice de ${base} sobe ${first}% e depois cai ${next}% sobre o novo valor. Qual é o resultado final?`, answer: `${final}.`, wrong: [`${base}.`, `${base + first}.`, `${base - next}.`, `${base * (100 + first - next) / 100}.`], explanation: `Aumentos sucessivos são multiplicados pelas novas bases: ${base} × (100+${first})/100 × (100−${next})/100 = ${final}.` };
     }
     case 7: {
@@ -186,7 +180,7 @@ function rlmSeed(index: number): Seed {
       const km = n / 10;
       const meters = k * 100;
       const final = km * 1000 + meters;
-      return { prompt: `Uma equipe percorreu ${km.toFixed(1).replace('.', ',')} km e depois ${meters} m. Qual é a distância total em metros?`, answer: `${final} m.`, wrong: [`${km * 100 + meters} m.`, `${final + 100} m.`, `${n * 10 + meters} m.`, `${meters} m.`], explanation: `Converta quilômetros em metros antes de somar: ${km.toFixed(1).replace('.', ',')} km = ${km * 1000} m; total ${final} m.` };
+      return { prompt: `Uma equipe percorreu ${km.toFixed(1).replace('.', ',')} km e depois ${meters} m. Qual é a distância total em metros?`, answer: `${final} m.`, wrong: [`${km * 100 + meters} m.`, `${final + 100} m.`, `${n * 1000 + meters} m.`, `${meters} m.`], explanation: `Converta quilômetros em metros antes de somar: ${km.toFixed(1).replace('.', ',')} km = ${km * 1000} m; total ${final} m.` };
     }
     case 9: {
       const width = k;
@@ -204,19 +198,17 @@ function rlmSeed(index: number): Seed {
       const b = k * 10;
       const c = n + k;
       const total = a + b + c;
-      return { prompt: `Uma tabela registra ${a}, ${b} e ${c} unidades nas regiões Norte, Sul e Centro-Oeste. Qual é o total?`, answer: `${total}.`, wrong: [`${a + b}.`, `${b + c}.`, `${total - n}.`, `${n * k * c}.`], explanation: `Some os valores das três regiões: ${a}+${b}+${c}=${total}.` };
+      return { prompt: `Uma tabela registra ${a}, ${b} e ${c} unidades nas regiões Norte, Sul e Centro-Oeste. Qual é o total?`, answer: `${total}.`, wrong: [`${a + b}.`, `${b + c}.`, `${total + 1}.`, `${n * k * c}.`], explanation: `Some os valores das três regiões: ${a}+${b}+${c}=${total}.` };
     }
     case 12: {
-      const before = n * 10;
-      const after = before + k * 10;
+      const before = n * 100;
+      const after = before + n * k * 10;
       const variation = (after - before) / before * 100;
-      if (variation % 1 !== 0) return rlmSeed(index - 1);
-      return { prompt: `Em um gráfico, a produção passou de ${before} para ${after} unidades. Qual foi o aumento percentual?`, answer: `${variation}%.`, wrong: [`${k * 10}%.`, `${after / before * 100}%.`, `${100 - variation}%.`, `${k}%.`], explanation: `O aumento foi ${after-before}; percentual = ${after-before} ÷ ${before} × 100 = ${variation}%.` };
+      return { prompt: `Em um gráfico, a produção passou de ${before} para ${after} unidades. Qual foi o aumento percentual?`, answer: `${variation}%.`, wrong: [`${k * 5}%.`, `${after / before * 100}%.`, `${variation + 7}%.`, `${k}%.`], explanation: `O aumento foi ${after-before}; percentual = ${after-before} ÷ ${before} × 100 = ${variation}%.` };
     }
     default: {
       const cm = k;
-      const km = cm * n / 100000;
-      if (km % 0.01 !== 0) return rlmSeed(index - 1);
+      const km = cm * n / 100;
       return { prompt: `Em um mapa na escala 1:${n * 1000}, um percurso mede ${cm} cm. Qual é a distância aproximada no terreno?`, answer: `${km.toFixed(2).replace('.', ',')} km.`, wrong: [`${cm / n} km.`, `${n / cm} km.`, `${cm * n} km.`, `${km * 10} km.`], explanation: `${cm} cm × ${n * 1000} = ${cm * n * 1000} cm, o que corresponde a ${km.toFixed(2).replace('.', ',')} km.` };
     }
   }

@@ -56,9 +56,9 @@ export const IBGE_RECENSEADOR_TOPICS: Record<'portugues' | 'rlm' | 'ibge_tecnico
 
 export function buildIbgeRecenseadorSubjects(): SubjectInfo[] {
   return [
-    { ...SUBJECT_MAP.portugues, name: 'Língua Portuguesa — Recenseador IBGE', shortName: 'Português', module: 'gerais', examQuestions: 15, weight: 1, topics: IBGE_RECENSEADOR_TOPICS.portugues },
-    { ...SUBJECT_MAP.rlm, name: 'Matemática — Recenseador IBGE', shortName: 'Matemática', module: 'gerais', examQuestions: 15, weight: 1, topics: IBGE_RECENSEADOR_TOPICS.rlm },
-    { ...SUBJECT_MAP.ibge_tecnicos, name: 'Conhecimentos Técnicos — Censo Agro 2027', shortName: 'Censo Agro', module: 'especificos', examQuestions: 30, weight: 1, summary: 'Conteúdo técnico do estudo oficial indicado no Edital 03/2026, organizado em 17 tópicos verticais.', topics: IBGE_RECENSEADOR_TOPICS.ibge_tecnicos },
+    { ...SUBJECT_MAP.portugues, name: 'Língua Portuguesa — Recenseador IBGE', shortName: 'Português', module: 'gerais', examQuestions: 15, weight: 1, maxPoints: 15, topics: IBGE_RECENSEADOR_TOPICS.portugues },
+    { ...SUBJECT_MAP.rlm, name: 'Matemática — Recenseador IBGE', shortName: 'Matemática', module: 'gerais', examQuestions: 15, weight: 1, maxPoints: 15, topics: IBGE_RECENSEADOR_TOPICS.rlm },
+    { ...SUBJECT_MAP.ibge_tecnicos, name: 'Conhecimentos Técnicos — Censo Agro 2027', shortName: 'Censo Agro', module: 'especificos', examQuestions: 30, weight: 1, maxPoints: 30, summary: 'Conteúdo técnico do estudo oficial indicado no Edital 03/2026, organizado em 17 tópicos verticais.', topics: IBGE_RECENSEADOR_TOPICS.ibge_tecnicos },
   ];
 }
 

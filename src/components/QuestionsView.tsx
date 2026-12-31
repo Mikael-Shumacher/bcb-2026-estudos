@@ -248,6 +248,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       : (contestConfig.subjects.find((s) => s.id === subjectId) ?? SUBJECT_MAP[subjectId]).topics;
 
   const activeFilterCount =
+    (subjectId !== 'all' ? 1 : 0) +
     (topicId !== 'all' ? 1 : 0) +
     (difficulty !== 'all' ? 1 : 0) +
     (source !== 'all' ? 1 : 0) +
@@ -581,6 +582,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
+                    setSubjectId('all');
                     setTopicId('all');
                     setDifficulty('all');
                     setSource('all');

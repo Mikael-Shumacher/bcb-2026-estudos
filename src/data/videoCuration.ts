@@ -23,6 +23,26 @@ export const CURATED_VIDEO_IDS_BY_CONTEST: Record<string, string[]> = {
   ],
 };
 
+export const VIDEO_ID_ALIASES: Record<string, string> = {
+  'vid-iprev-topic-01': 'vid-prev-1',
+  'vid-iprev-topic-02': 'vid-prev-3',
+  'vid-iprev-topic-03': 'vid-prev-5',
+  'vid-iprev-topic-04': 'vid-dir-1',
+  'vid-iprev-topic-05': 'vid-dir-4',
+  'vid-iprev-topic-06': 'vid-dir-6',
+  'vid-iprev-topic-07': 'vid-cid-3',
+  'vid-iprev-topic-08': 'vid-gof-4',
+  'vid-iprev-topic-09': 'vid-gpe-3',
+};
+
+export function canonicalVideoId(id: string): string {
+  return VIDEO_ID_ALIASES[id] ?? id;
+}
+
+export function normalizeVideoIds(ids: string[]): string[] {
+  return Array.from(new Set(ids.map(canonicalVideoId)));
+}
+
 export function getCuratedVideoIds(contestId: string): Set<string> {
   return new Set(CURATED_VIDEO_IDS_BY_CONTEST[contestId] ?? []);
 }

@@ -59,7 +59,7 @@ import {
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { repairExistingEnemImages } from './services/publicExamApi';
-import { STUDY_ARTICLES } from './data/studyLibrary';
+import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from './data/studyLibrary';
 import { SUBJECT_MAP } from './data/syllabus';
 import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
 import { getContestConfig } from './data/contestEngine';
@@ -198,6 +198,8 @@ export const App: React.FC = () => {
 
   const drawerRef = useRef<HTMLDialogElement>(null);
   const syncTimerRef = useRef<number | null>(null);
+  const syncSequenceRef = useRef(0);
+  const stateMutationRef = useRef(0);
   const stateRef = useRef(state);
   const authRef = useRef(auth);
   const deviceRef = useRef(getOrCreateDeviceInfo());
@@ -245,19 +247,35 @@ export const App: React.FC = () => {
     const activeAuth = overrideAuth ?? authRef.current;
     const activeState = overrideState ?? stateRef.current;
     if (!activeAuth || !navigator.onLine) return;
+    const requestId = ++syncSequenceRef.current;
+    const mutationVersion = stateMutationRef.current;
     setIsSyncing(true);
     setSyncError(null);
     try {
       const { mergedState, updatedAuth } = await syncWithCloudBackend(activeAuth, activeState);
-      setState(mergedState);
+      if (requestId !== syncSequenceRef.current) return;
       setAuth(updatedAuth);
-      setPendingCount(0);
+      if (stateMutationRef.current !== mutationVersion) {
+        await saveCloudAuth(updatedAuth);
+        return;
+      }
+      stateRef.current = mergedState;
+      setState(mergedState);
       await saveStudyState(mergedState);
+      if (requestId !== syncSequenceRef.current) return;
+      if (stateMutationRef.current !== mutationVersion) {
+        await saveStudyState(stateRef.current);
+        await saveCloudAuth(updatedAuth);
+        return;
+      }
+      setPendingCount(0);
       await saveCloudAuth(updatedAuth);
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Falha ao sincronizar dados.');
+      if (requestId === syncSequenceRef.current) {
+        setSyncError(err instanceof Error ? err.message : 'Falha ao sincronizar dados.');
+      }
     } finally {
-      setIsSyncing(false);
+      if (requestId === syncSequenceRef.current) setIsSyncing(false);
     }
   }, []);
 
@@ -267,6 +285,7 @@ export const App: React.FC = () => {
     (async () => {
       const [savedState, savedAuth] = await Promise.all([loadStudyState(), loadCloudAuth()]);
       if (!mounted) return;
+      stateRef.current = savedState;
       setState(savedState);
       setAuth(savedAuth);
       setPendingCount(savedAuth?.pendingChanges ?? 0);
@@ -301,11 +320,11 @@ export const App: React.FC = () => {
     enemRepairDoneRef.current = true;
     void repairExistingEnemImages(stateRef.current.customQuestions).then(({ updated, fixedCount }) => {
       if (fixedCount > 0) {
-        setState((prev) => {
-          const next = { ...prev, customQuestions: updated, updatedAt: Date.now() };
-          void saveStudyState(next);
-          return next;
-        });
+        const next = { ...stateRef.current, customQuestions: updated, updatedAt: Date.now() };
+        stateMutationRef.current += 1;
+        stateRef.current = next;
+        setState(next);
+        void saveStudyState(next);
       }
     });
   }, [loaded, isOnline]);
@@ -341,49 +360,49 @@ export const App: React.FC = () => {
     ) => {
       const dev = deviceRef.current;
       dev.lastSeenAt = Date.now();
-      setState((prev) => {
-        const updated = updater(prev);
-        const nextEventLog = event
-          ? [
-              {
-                ...event,
-                id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                deviceId: dev.deviceId,
-                timestamp: Date.now(),
-              },
-              ...(updated.eventLog ?? []),
-            ].slice(0, 300)
-          : updated.eventLog ?? [];
+      const updated = updater(stateRef.current);
+      const nextEventLog = event
+        ? [
+            {
+              ...event,
+              id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              deviceId: dev.deviceId,
+              timestamp: Date.now(),
+            },
+            ...(updated.eventLog ?? []),
+          ].slice(0, 300)
+        : updated.eventLog ?? [];
 
-        const next: UserStudyState = {
-          ...updated,
-          updatedAt: Date.now(),
-          eventLog: nextEventLog,
-          devices: { ...(updated.devices ?? {}), [dev.deviceId]: { ...dev } },
-        };
-        void saveStudyState(next);
+      const next: UserStudyState = {
+        ...updated,
+        updatedAt: Date.now(),
+        eventLog: nextEventLog,
+        devices: { ...(updated.devices ?? {}), [dev.deviceId]: { ...dev } },
+      };
+      stateMutationRef.current += 1;
+      stateRef.current = next;
+      setState(next);
+      void saveStudyState(next);
 
-        if (authRef.current) {
-          setPendingCount((c) => c + 1);
-          if (navigator.onLine) {
-            if (options?.deferCloudSync) {
-              if (!syncTimerRef.current) {
-                syncTimerRef.current = window.setTimeout(() => {
-                  syncTimerRef.current = null;
-                  void performSync(authRef.current ?? undefined, stateRef.current);
-                }, 300_000);
-              }
-            } else {
-              if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+      if (authRef.current) {
+        setPendingCount((c) => c + 1);
+        if (navigator.onLine) {
+          if (options?.deferCloudSync) {
+            if (!syncTimerRef.current) {
               syncTimerRef.current = window.setTimeout(() => {
                 syncTimerRef.current = null;
-                void performSync(authRef.current ?? undefined, next);
-              }, 2500);
+                void performSync(authRef.current ?? undefined, stateRef.current);
+              }, 300_000);
             }
+          } else {
+            if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+            syncTimerRef.current = window.setTimeout(() => {
+              syncTimerRef.current = null;
+              void performSync(authRef.current ?? undefined, next);
+            }, 2500);
           }
         }
-        return next;
-      });
+      }
     },
     [performSync]
   );
@@ -454,6 +473,7 @@ export const App: React.FC = () => {
             answers: {
               ...prev.answers,
               [question.id]: {
+                ...prevAns,
                 questionId: question.id,
                 subjectId: question.subjectId,
                 topicId: question.topicId,
@@ -463,6 +483,7 @@ export const App: React.FC = () => {
                 answeredAt: Date.now(),
                 timeSpentSec,
                 attempts: (prevAns?.attempts ?? 0) + 1,
+                errorReason: isCorrect ? undefined : prevAns?.errorReason,
               },
             },
             dailyActivity: {
@@ -498,7 +519,9 @@ export const App: React.FC = () => {
           for (const { question, selectedIndex } of pairs) {
             const isCorrect = selectedIndex === question.correctIndex;
             if (isCorrect) correctAdded++;
+            const previousAnswer = nextAnswers[question.id];
             nextAnswers[question.id] = {
+              ...previousAnswer,
               questionId: question.id,
               subjectId: question.subjectId,
               topicId: question.topicId,
@@ -507,6 +530,8 @@ export const App: React.FC = () => {
               isCorrect,
               answeredAt: Date.now(),
               timeSpentSec: Math.max(5, Math.round(record.durationSec / Math.max(1, pairs.length))),
+              attempts: (previousAnswer?.attempts ?? 0) + 1,
+              errorReason: isCorrect ? undefined : previousAnswer?.errorReason,
             };
           }
           const prevAct = prev.dailyActivity[today] ?? {
@@ -561,17 +586,20 @@ export const App: React.FC = () => {
   const handleAddCustomQuestions = useCallback(
     (questions: Question[]) => {
       mutateState((prev) => {
-        const incoming = questions.map((q) => ({
-          ...q,
-          examInfo: {
-            banca: q.examInfo?.banca ?? q.banca,
-            orgao: q.examInfo?.orgao ?? '',
-            ano: q.examInfo?.ano ?? new Date().getFullYear(),
-            cargo: q.examInfo?.cargo ?? 'Banco do concurso selecionado',
-            contestId: prev.activeContestId,
-          },
-        }));
-        const incomingById = new Map(incoming.map((q) => [q.id, q]));
+        const incomingById = new Map<string, Question>();
+        for (const q of questions) {
+          incomingById.set(q.id, {
+            ...q,
+            examInfo: {
+              banca: q.examInfo?.banca ?? q.banca,
+              orgao: q.examInfo?.orgao ?? '',
+              ano: q.examInfo?.ano ?? new Date().getFullYear(),
+              cargo: q.examInfo?.cargo ?? 'Banco do concurso selecionado',
+              contestId: q.examInfo?.contestId ?? prev.activeContestId,
+            },
+          });
+        }
+        const incoming = Array.from(incomingById.values());
         const kept = prev.customQuestions.filter((q) => !incomingById.has(q.id));
         return {
           ...prev,
@@ -666,12 +694,21 @@ export const App: React.FC = () => {
   const handleToggleReadBook = useCallback(
     (bookId: string) => {
       mutateState(
-        (prev) => ({
-          ...prev,
-          readBooks: prev.readBooks.includes(bookId)
-            ? prev.readBooks.filter((id) => id !== bookId)
-            : [...prev.readBooks, bookId],
-        }),
+        (prev) => {
+          const book = [...BOOK_RESOURCES, ...(prev.customBooks ?? [])].find((item) => item.id === bookId);
+          const chapterCount = book?.offlineChapters?.length ?? 0;
+          const wasRead = prev.readBooks.includes(bookId) ||
+            (chapterCount > 0 && (prev.bookReadChapters?.[bookId]?.length ?? 0) >= chapterCount);
+          const nextChapters = wasRead ? [] : Array.from({ length: chapterCount }, (_, index) => index);
+          return {
+            ...prev,
+            readBooks: wasRead ? prev.readBooks.filter((id) => id !== bookId) : [...prev.readBooks, bookId],
+            bookReadChapters: {
+              ...(prev.bookReadChapters ?? {}),
+              [bookId]: nextChapters,
+            },
+          };
+        },
         { type: 'book', subjectId: 'geral', label: `Atualizou leitura do livro/lei ${bookId}` }
       );
     },
@@ -697,8 +734,19 @@ export const App: React.FC = () => {
         const next = cur.includes(chapterIdx)
           ? cur.filter((i) => i !== chapterIdx)
           : [...cur, chapterIdx].sort((a, b) => a - b);
+        const book = [...BOOK_RESOURCES, ...(prev.customBooks ?? [])].find((item) => item.id === bookId);
+        const chapterCount = book?.offlineChapters?.length ?? 0;
+        const allChaptersRead = chapterCount > 0 && next.length === chapterCount;
+        const readBooks = chapterCount > 0
+          ? allChaptersRead && !prev.readBooks.includes(bookId)
+            ? [...prev.readBooks, bookId]
+            : !allChaptersRead
+              ? prev.readBooks.filter((id) => id !== bookId)
+              : prev.readBooks
+          : prev.readBooks;
         return {
           ...prev,
+          readBooks,
           bookReadChapters: { ...(prev.bookReadChapters ?? {}), [bookId]: next },
         };
       });
@@ -736,7 +784,7 @@ export const App: React.FC = () => {
       mutateState(
         (prev) => {
           const wasWatched = prev.watchedVideos.includes(videoId);
-          const video = [...FOCUSED_VIDEO_LESSONS, ...(prev.customVideos ?? [])].find((item) => item.id === videoId);
+          const video = [...INITIAL_VIDEOS, ...FOCUSED_VIDEO_LESSONS, ...(prev.customVideos ?? [])].find((item) => item.id === videoId);
           const topicId = video?.topicId;
           const currentTopic = topicId ? prev.topicProgress[topicId] : undefined;
           const nextTopic = topicId ? {
@@ -1395,6 +1443,7 @@ export const App: React.FC = () => {
   };
 
   const handleDisconnectBackend = () => {
+    syncSequenceRef.current += 1;
     setAuth(null);
     setSyncError(null);
     setPendingCount(0);
@@ -1743,6 +1792,7 @@ export const App: React.FC = () => {
                 />
               ) : (
                 <SimuladosView
+                  key={activeContest.id}
                   state={state}
                   contestConfig={contestConfig}
                   onFinishSimulado={handleFinishSimulado}
@@ -1863,7 +1913,7 @@ export const App: React.FC = () => {
           <button type="button" className="nav-btn" onClick={() => { setQuestionsTab('treino'); handleNavigate('questoes'); }}>
             <HelpCircle size={18} /> Questões &amp; Simulados
           </button>
-          <button type="button" className="nav-btn" onClick={() => { setQuestionsTab('simulados'); handleNavigate('questoes'); }}>
+          <button type="button" className="nav-btn" onClick={() => { handleNavigate('questoes'); setQuestionsTab('simulados'); }}>
             <HelpCircle size={18} /> Simulados Oficiais
           </button>
           <button type="button" className="nav-btn" onClick={() => { setReviewTab('checklist'); handleNavigate('revisar'); }}>

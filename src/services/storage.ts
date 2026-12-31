@@ -1,4 +1,5 @@
 import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
+import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
 import {
   BUILTIN_BCB_CONTEST,
   BUILTIN_ENEM_CONTEST,
@@ -49,6 +50,15 @@ const STATE_KEY = 'user_study_state_v1';
 const AUTH_KEY = 'github_sync_auth_v1';
 const DEVICE_KEY = 'bcb2026_device_info_v1';
 const THEME_KEY = 'bcb2026_theme_pref';
+
+function normalizeVideoNotes(notes: Record<string, string> | undefined): Record<string, string> {
+  const normalized: Record<string, string> = {};
+  for (const [id, note] of Object.entries(notes ?? {})) {
+    const canonical = canonicalVideoId(id);
+    if (id === canonical || !(canonical in normalized)) normalized[canonical] = note;
+  }
+  return normalized;
+}
 
 export function getTodayISO(): string {
   const now = new Date();
@@ -164,20 +174,22 @@ function openDB(): Promise<IDBDatabase> {
 async function idbGet<T>(key: string): Promise<T | null> {
   try {
     const db = await openDB();
-    return await new Promise((resolve, reject) => {
+    const value = await new Promise<T | null>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
       const req = store.get(key);
-      req.onsuccess = () => resolve((req.result as T) ?? null);
+      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
       req.onerror = () => reject(req.error);
     });
+    if (value !== null) return value;
   } catch {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? (JSON.parse(raw) as T) : null;
-    } catch {
-      return null;
-    }
+    // Fallback to localStorage below.
+  }
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -249,9 +261,9 @@ export async function loadStudyState(): Promise<UserStudyState> {
     vadeHighlights: saved.vadeHighlights ?? {},
     readVadeArticles: Array.isArray(saved.readVadeArticles) ? saved.readVadeArticles : [],
     favoriteVadeArticles: Array.isArray(saved.favoriteVadeArticles) ? saved.favoriteVadeArticles : [],
-    watchedVideos: Array.isArray(saved.watchedVideos) ? saved.watchedVideos : [],
-    favoriteVideos: Array.isArray(saved.favoriteVideos) ? saved.favoriteVideos : [],
-    videoNotes: saved.videoNotes ?? {},
+    watchedVideos: normalizeVideoIds(Array.isArray(saved.watchedVideos) ? saved.watchedVideos : []),
+    favoriteVideos: normalizeVideoIds(Array.isArray(saved.favoriteVideos) ? saved.favoriteVideos : []),
+    videoNotes: normalizeVideoNotes(saved.videoNotes),
     customVideos: Array.isArray(saved.customVideos) ? saved.customVideos : [],
     customQuestions: Array.isArray(saved.customQuestions) ? saved.customQuestions : [],
     customFlashcards: Array.isArray(saved.customFlashcards) ? saved.customFlashcards : [],
@@ -347,8 +359,8 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
   const readArticles = Array.from(new Set([...remote.readArticles, ...local.readArticles]));
   const readBooks = Array.from(new Set([...(remote.readBooks ?? []), ...(local.readBooks ?? [])]));
   const favoriteBooks = Array.from(new Set([...(remote.favoriteBooks ?? []), ...(local.favoriteBooks ?? [])]));
-  const watchedVideos = Array.from(new Set([...remote.watchedVideos, ...local.watchedVideos]));
-  const favoriteVideos = Array.from(new Set([...(remote.favoriteVideos ?? []), ...(local.favoriteVideos ?? [])]));
+  const watchedVideos = normalizeVideoIds([...(remote.watchedVideos ?? []), ...(local.watchedVideos ?? [])]);
+  const favoriteVideos = normalizeVideoIds([...(remote.favoriteVideos ?? []), ...(local.favoriteVideos ?? [])]);
 
   const bookReadChapters: Record<string, number[]> = { ...(remote.bookReadChapters ?? {}) };
   for (const [bookId, chs] of Object.entries(local.bookReadChapters ?? {})) {
@@ -371,7 +383,7 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     }
   }
 
-  const videoNotes = { ...remote.videoNotes, ...local.videoNotes };
+  const videoNotes = normalizeVideoNotes({ ...(remote.videoNotes ?? {}), ...(local.videoNotes ?? {}) });
   const articleNotes = { ...(remote.articleNotes ?? {}), ...(local.articleNotes ?? {}) };
   const localNewer = local.updatedAt >= remote.updatedAt;
   const questionNotes = localNewer

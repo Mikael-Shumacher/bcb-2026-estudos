@@ -36,6 +36,12 @@ const ThreeVisualLab = lazy(() =>
   import('./ThreeVisualLab').then((m) => ({ default: m.ThreeVisualLab }))
 );
 
+function isBookComplete(book: BookResource, state: UserStudyState): boolean {
+  const totalChapters = book.offlineChapters?.length ?? 0;
+  const readChapters = state.bookReadChapters?.[book.id]?.length ?? 0;
+  return state.readBooks.includes(book.id) || (totalChapters > 0 && readChapters >= totalChapters);
+}
+
 interface StudyLibraryViewProps {
   state: UserStudyState;
   activeContestId: string;
@@ -307,19 +313,26 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     }).filter((g) => g.items.length > 0);
   }, [disciplineOrder, filteredArticles, state.readArticles, contestSubjMap, showAllCatalog, contestEffectiveTopicIds]);
 
+  const scopedBooks = useMemo(
+    () => allBooks.filter((book) => {
+      if (!showAllCatalog && book.contestId && book.contestId !== activeContestId) return false;
+      if (!showAllCatalog && book.excludeContestIds?.includes(activeContestId)) return false;
+      if (!showAllCatalog && book.subjectId !== 'redacao' && !visibleSubjectIds.has(book.subjectId)) return false;
+      return true;
+    }),
+    [allBooks, activeContestId, showAllCatalog, visibleSubjectIds]
+  );
+
   const filteredBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return allBooks.filter((b) => {
-      if (!showAllCatalog && b.contestId && b.contestId !== activeContestId) return false;
-      if (!showAllCatalog && b.excludeContestIds?.includes(activeContestId)) return false;
-      if (!showAllCatalog && b.subjectId !== 'redacao' && !visibleSubjectIds.has(b.subjectId)) return false;
-      if (subjectFilter !== 'all' && b.subjectId !== subjectFilter) return false;
-      if (onlyUnread && state.readBooks.includes(b.id)) return false;
-      if (onlyFavBooks && !(state.favoriteBooks ?? []).includes(b.id)) return false;
+    return scopedBooks.filter((book) => {
+      if (subjectFilter !== 'all' && book.subjectId !== subjectFilter) return false;
+      if (onlyUnread && state.readBooks.includes(book.id)) return false;
+      if (onlyFavBooks && !(state.favoriteBooks ?? []).includes(book.id)) return false;
       if (!q) return true;
-      return `${b.title} ${b.author} ${b.description} ${b.offlineExcerpt}`.toLowerCase().includes(q);
+      return `${book.title} ${book.author} ${book.description} ${book.offlineExcerpt}`.toLowerCase().includes(q);
     });
-  }, [allBooks, activeContestId, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks, showAllCatalog, visibleSubjectIds]);
+  }, [scopedBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks]);
 
   const getSubjectName = (id: SubjectId | 'redacao') =>
     id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].name;
@@ -814,10 +827,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
   // ==================== LEITOR DE LIVRO / LEI SECA OFFLINE COM PROGRESSO POR CAPÍTULO ====================
   if (openBook) {
-    const isBookRead = state.readBooks.includes(openBook.id);
-    const isFav = (state.favoriteBooks ?? []).includes(openBook.id);
     const readChs = state.bookReadChapters?.[openBook.id] ?? [];
     const totalChs = openBook.offlineChapters?.length ?? 0;
+    const isBookRead = isBookComplete(openBook, state);
+    const isFav = (state.favoriteBooks ?? []).includes(openBook.id);
     const chPct = totalChs > 0 ? Math.round((readChs.length / totalChs) * 100) : isBookRead ? 100 : 0;
 
     return (
@@ -934,7 +947,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               apostilas
             </strong>{' '}
             detalhadas ({showAllCatalog ? 'acervo total' : '100% do edital ativo'}) •{' '}
-            <strong>{state.readBooks.length}/{allBooks.length} livros/leis</strong> •{' '}
+            <strong>{scopedBooks.filter((book) => isBookComplete(book, state)).length}/{scopedBooks.length} livros/leis</strong> •{' '}
             <strong>10 Laboratórios 3D Interativos</strong>.
           </p>
         </div>
@@ -956,7 +969,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             aria-selected={tab === 'livros'}
             onClick={() => setTab('livros')}
           >
-            Leis &amp; Livros ({allBooks.length})
+            Leis &amp; Livros ({scopedBooks.length})
           </button>
           <button
             type="button"
@@ -1281,10 +1294,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {tab === 'livros' && (
         <div className="grid-2">
           {filteredBooks.map((book) => {
-            const isRead = state.readBooks.includes(book.id);
-            const isFav = (state.favoriteBooks ?? []).includes(book.id);
             const chTotal = book.offlineChapters?.length ?? 0;
             const chRead = (state.bookReadChapters?.[book.id] ?? []).length;
+            const isRead = isBookComplete(book, state);
+            const isFav = (state.favoriteBooks ?? []).includes(book.id);
             return (
               <article key={book.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div
