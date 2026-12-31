@@ -151,6 +151,8 @@ export interface VideoLesson {
   youtubeId: string;
   subjectId: SubjectId | 'redacao';
   contestId?: string;
+  /** Concursos em que uma aula geral foi curada como material de apoio. */
+  recommendedContestIds?: string[];
   excludeContestIds?: string[];
   topicId?: string;
   title: string;
