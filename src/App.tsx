@@ -1516,6 +1516,13 @@ export const App: React.FC = () => {
     >
       {/* Desktop & Tablet Sidebar */}
       <aside className="sidebar" aria-label="Navegação principal">
+        <div className="app-identity">
+          <ContestEmblem themeKey={contestTheme.themeKey} size={40} label="Estudos Pro" />
+          <div className="app-identity-copy">
+            <strong>Estudos Pro</strong>
+            <span>Seu plano de aprovação</span>
+          </div>
+        </div>
         <div className="brand-box">
           <ContestSwitcher
             contests={contests}
@@ -1587,7 +1594,9 @@ export const App: React.FC = () => {
           <div className="topbar-left">
             <ContestEmblem themeKey={contestTheme.themeKey} size={30} className="mobile-brand-icon" label={activeContest.name} />
             <strong className="topbar-title">
-              {MAIN_PILLARS.find((n) => n.id === section)?.shortLabel}
+              <span className="topbar-brand">Estudos Pro</span>
+              <span className="topbar-divider" aria-hidden="true">/</span>
+              <span className="topbar-current">{MAIN_PILLARS.find((n) => n.id === section)?.shortLabel}</span>
             </strong>
           </div>
 
