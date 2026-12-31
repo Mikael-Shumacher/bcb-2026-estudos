@@ -32,6 +32,9 @@ export default defineConfig({
           'data-enem-ita-oab': [
             './src/data/enemItaOabQuestions',
           ],
+          'data-pdf-books': [
+            './src/data/pdfBookQuestions',
+          ],
           'data-vademecum': [
             './src/data/vadeMecum',
           ],

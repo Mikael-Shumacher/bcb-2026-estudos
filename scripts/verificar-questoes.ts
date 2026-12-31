@@ -11,6 +11,7 @@ import type { QuestionFilter } from '../src/data/questionEngine';
 import { ALL_SUBJECTS } from '../src/data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS } from '../src/data/contestEngine';
 import { REAL_EXAM_QUESTIONS } from '../src/data/realExams';
+import { PDF_BOOK_QUESTIONS } from '../src/data/pdfBookQuestions';
 import { getAllVadeMecumQuestions } from '../src/data/lawQuestionGenerator';
 import { balanceQuestionOptions } from '../src/data/questionBalancer';
 import { CURATED_QUESTIONS } from '../src/data/curatedQuestions';
@@ -61,6 +62,7 @@ const staticGroups: [string, Question[]][] = [
   ['curadas', CURATED_QUESTIONS],
   ['portugues', PORTUGUES_QUESTIONS],
   ['provas reais', REAL_EXAM_QUESTIONS],
+  ['livros e apostilas (PDF)', PDF_BOOK_QUESTIONS],
   ['vade mecum', getAllVadeMecumQuestions()],
   ['IBGE bulk', IBGE_BULK_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
@@ -114,8 +116,27 @@ if (Math.abs(bcbPoints - bcbConfig.maxScore) > 0.001) erros.push(`BCB: pontos ${
 
 const realOrLawIds = new Set([
   ...REAL_EXAM_QUESTIONS,
+  ...PDF_BOOK_QUESTIONS,
   ...getAllVadeMecumQuestions(),
 ].map((question) => question.id));
+
+// Auditoria específica das questões extraídas de livros e apostilas
+if (new Set(PDF_BOOK_QUESTIONS.map((q) => q.id)).size !== PDF_BOOK_QUESTIONS.length) {
+  erros.push('PDF: IDs duplicados');
+}
+for (const q of PDF_BOOK_QUESTIONS) {
+  if (q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+    erros.push(`PDF/${q.id}: gabarito fora das alternativas`);
+  }
+  if (!q.explanation.trim()) erros.push(`PDF/${q.id}: sem justificativa/gabarito documentado`);
+  if (!/^PDF-(SERIE|RLM|APOST)-/.test(q.id)) erros.push(`PDF/${q.id}: identificador fora do padrão`);
+  for (const text of [q.statement, ...q.options]) {
+    if ((text.match(/<u>/g) ?? []).length !== (text.match(/<\/u>/g) ?? []).length ||
+        (text.match(/<b>/g) ?? []).length !== (text.match(/<\/b>/g) ?? []).length) {
+      erros.push(`PDF/${q.id}: marcação de destaque desbalanceada`);
+    }
+  }
+}
 
 const makeFilter = (contest: ContestConfig, overrides: Partial<QuestionFilter> = {}): QuestionFilter => ({
   subjectId: 'all',
@@ -231,8 +252,11 @@ const generatedVariants = runQuery(variantContest, {
   source: 'gerada',
   pageSize: 10000,
 });
-for (const id of ['GEN-MA-0001', 'GEN-MA-0006']) {
-  if (!generatedVariants.items.some((question) => question.id === id)) erros.push(`Variante ${id} ausente do banco`);
+if (!generatedVariants.items.some((question) => question.id === 'GEN-MA-0001')) {
+  erros.push('Variante GEN-MA-0001 ausente do banco');
+}
+if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
+  erros.push('Variante GEN-MA-0006 duplicada não foi removida na deduplicação');
 }
 
 console.log(`Total de variantes: ${totalVariantes} | Erros: ${erros.length}`);

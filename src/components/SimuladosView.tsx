@@ -25,6 +25,7 @@ import {
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
 import { IBGE_EXCLUSIVE_SIMULADOS } from '../data/ibgeExclusiveSimulados';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
+import { FormattedText } from './FormattedText';
 
 interface SimuladosViewProps {
   state: UserStudyState;
@@ -1038,7 +1039,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         <p style={{ margin: 0, fontSize: '1rem', fontWeight: 500, lineHeight: 1.6 }}>
-          <strong>{currentIdx + 1}.</strong> {q.statement}
+          <strong>{currentIdx + 1}.</strong> <FormattedText text={q.statement} />
         </p>
 
         <QuestionImagesBlock images={q.images} label={q.id} />
@@ -1055,7 +1056,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               >
                 <span className="option-letter">{LETTERS[idx]}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <span>{opt}</span>
+                  <span><FormattedText text={opt} /></span>
                   {optImg && (
                     <QuestionOptionMedia src={optImg} alt={`Figura da alternativa ${LETTERS[idx]} da questão ${q.id}`} />
                   )}

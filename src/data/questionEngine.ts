@@ -12,6 +12,7 @@ import { IPREV_VERTICALIZED_QUESTIONS } from './iprevVerticalizedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
+import { PDF_BOOK_QUESTIONS } from './pdfBookQuestions';
 import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { balanceQuestionOptions } from './questionBalancer';
 import { ALL_SUBJECTS, SUBJECT_MAP } from './syllabus';
@@ -39,6 +40,7 @@ function shuffleCuratedDeterministic(q: Question, idx: number): Question {
 
 const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
 const ALL_CURATED_QUESTIONS = [
+  ...PDF_BOOK_QUESTIONS,
   ...CONTEST_TARGETED_QUESTIONS,
   ...ADDITIONAL_TARGETED_QUESTIONS,
   ...FOCUSED_PRACTICE_QUESTIONS,
@@ -2158,47 +2160,48 @@ export function generateQuestionAt(subjectId: SubjectId, localIndex: number): Qu
   return q;
 }
 
+const MA_CITIES_FOR_DEDUP = [
+  'São Luís/MA', 'Imperatriz/MA', 'Caxias/MA', 'Timon/MA', 'Bacabal/MA',
+  'Balsas/MA', 'Pinheiro/MA', 'Santa Inês/MA',
+];
+
+/**
+ * Normaliza apenas elementos cosméticos (nomes, cidades e unidades) usados
+ * como variáveis de preenchimento em questões paramétricas. Números e valores
+ * são preservados, pois mudanças numéricas representam treinos distintos.
+ */
+function normalizeDedupText(text: string): string {
+  let t = text.replace(/^\([^)]+\)\s*/, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  for (const unit of BCB_UNITS) t = t.replace(unit.toLowerCase(), '<unidade>');
+  for (const city of MA_CITIES_FOR_DEDUP) t = t.replace(city.toLowerCase(), '<cidade>');
+  for (const name of NAMES) t = t.replace(new RegExp(`\\b${name.toLowerCase()}\\b`, 'g'), '<nome>');
+  return t;
+}
+
+function normalizedOptions(q: Question): string[] {
+  return q.options.map((o) => o.trim().replace(/\s+/g, ' ').toLowerCase());
+}
+
 function questionStemKey(q: Question): string {
-  return q.statement
-    .replace(/^\([^)]+\)\s*/, '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
+  return normalizeDedupText(q.statement);
 }
 
 function questionVariantKey(q: Question): string {
+  // Metadados de apresentação (banca, explicação, dificuldade, lei) NÃO diferenciam
+  // variantes: duas questões com o mesmo enunciado e alternativas são a mesma questão.
   return JSON.stringify([
     q.subjectId,
     q.topicId,
-    q.topicTitle,
-    q.difficulty,
-    q.source,
-    q.banca,
-    q.lawRef ?? '',
-    q.explanation,
     questionStemKey(q),
-    q.options[q.correctIndex] ?? '',
-    [...q.options].sort(),
+    [...normalizedOptions(q)].sort(),
+    normalizeDedupText(q.options[q.correctIndex] ?? ''),
     [...(q.images ?? [])].sort(),
     [...(q.optionImages ?? []).map((image) => image ?? '')].sort(),
   ]);
 }
 
 function questionCanonicalKey(q: Question): string {
-  return JSON.stringify([
-    q.subjectId,
-    q.topicId,
-    q.topicTitle,
-    q.difficulty,
-    q.banca,
-    q.lawRef ?? '',
-    q.explanation,
-    questionStemKey(q),
-    q.options[q.correctIndex] ?? '',
-    [...q.options].sort(),
-    [...(q.images ?? [])].sort(),
-    [...(q.optionImages ?? []).map((image) => image ?? '')].sort(),
-  ]);
+  return questionVariantKey(q);
 }
 
 const uniqueIndexCache = new Map<SubjectId, number[]>();
@@ -2256,6 +2259,8 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   if (real) return real;
   const vade = VADE_LAW_QUESTIONS.find((q) => q.id === id);
   if (vade) return vade;
+  const fromPdf = PDF_BOOK_QUESTIONS.find((q) => q.id === id);
+  if (fromPdf) return fromPdf;
   const curated = ALL_CURATED_QUESTIONS.find((q) => q.id === id);
   if (curated) return curated;
   const exclusiveSimQuestion = IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions).find((q) => q.id === id);
@@ -2331,7 +2336,7 @@ export function queryQuestionPage(
 
   const matches = (q: Question): boolean => {
     if (q.simuladoOnly) return false;
-    if (filter.onlyRealAndLaw && !REAL_EXAM_QUESTIONS.includes(q) && !VADE_LAW_QUESTIONS.includes(q)) return false;
+    if (filter.onlyRealAndLaw && !REAL_EXAM_QUESTIONS.includes(q) && !VADE_LAW_QUESTIONS.includes(q) && !PDF_BOOK_QUESTIONS.includes(q)) return false;
     if (filter.subjectId === 'all' && !activeSubjectSet.has(q.subjectId)) {
       return false;
     }

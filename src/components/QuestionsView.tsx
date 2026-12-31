@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ContestConfig, Difficulty, ErrorReason, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
+import { FormattedText } from './FormattedText';
 import {
   getContestTargetedQuestionCount,
   getSubjectQuestionCounts,
@@ -658,7 +659,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             {currentQuestion.id} • {currentQuestion.topicTitle}
           </div>
 
-          <p className="question-statement">{currentQuestion.statement}</p>
+          <p className="question-statement"><FormattedText text={currentQuestion.statement} /></p>
 
           <QuestionImagesBlock images={currentQuestion.images} label={currentQuestion.id} />
 
@@ -708,7 +709,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   >
                     <span className="option-letter">{LETTERS[idx]}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ fontSize: '0.92rem' }}>{opt}</span>
+                      <span style={{ fontSize: '0.92rem' }}><FormattedText text={opt} /></span>
                       {optImg && (
                         <QuestionOptionMedia
                           src={optImg}
