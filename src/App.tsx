@@ -145,7 +145,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const REVIEW_INTERVALS_DAYS = [1, 7, 15, 30];
 
 export const App: React.FC = () => {
-  const { toasts } = useAppToast();
+  const { toasts, dismiss } = useAppToast();
   const [section, setSection] = useState<MainSection>('painel');
   const [studyTab, setStudyTab] = useState<StudySubTab>('livros');
   const [questionsTab, setQuestionsTab] = useState<QuestionsSubTab>('treino');
@@ -197,6 +197,7 @@ export const App: React.FC = () => {
   pomoSoundRef.current = pomoSoundEnabled;
 
   const drawerRef = useRef<HTMLDialogElement>(null);
+  const characterizationRef = useRef<HTMLDialogElement>(null);
   const syncTimerRef = useRef<number | null>(null);
   const syncSequenceRef = useRef(0);
   const stateMutationRef = useRef(0);
@@ -212,6 +213,13 @@ export const App: React.FC = () => {
     if (drawerOpen && !dlg.open) dlg.showModal();
     else if (!drawerOpen && dlg.open) dlg.close();
   }, [drawerOpen]);
+
+  useEffect(() => {
+    const dlg = characterizationRef.current;
+    if (!dlg) return;
+    if (characterizationOpen && !dlg.open) dlg.showModal();
+    else if (!characterizationOpen && dlg.open) dlg.close();
+  }, [characterizationOpen]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -1516,13 +1524,6 @@ export const App: React.FC = () => {
     >
       {/* Desktop & Tablet Sidebar */}
       <aside className="sidebar" aria-label="Navegação principal">
-        <div className="app-identity">
-          <ContestEmblem themeKey={contestTheme.themeKey} size={40} label="Estudos Pro" />
-          <div className="app-identity-copy">
-            <strong>Estudos Pro</strong>
-            <span>Seu plano de aprovação</span>
-          </div>
-        </div>
         <div className="brand-box">
           <ContestSwitcher
             contests={contests}
@@ -1540,11 +1541,12 @@ export const App: React.FC = () => {
               type="button"
               className="nav-btn"
               aria-current={section === item.id ? 'page' : undefined}
+              aria-label={item.label}
               onClick={() => handleNavigate(item.id)}
               title={item.label}
             >
               {item.icon}
-              <span className="nav-label">{item.label}</span>
+              <span className="nav-label">{item.shortLabel}</span>
             </button>
           ))}
         </nav>
@@ -1594,9 +1596,7 @@ export const App: React.FC = () => {
           <div className="topbar-left">
             <ContestEmblem themeKey={contestTheme.themeKey} size={30} className="mobile-brand-icon" label={activeContest.name} />
             <strong className="topbar-title">
-              <span className="topbar-brand">Estudos Pro</span>
-              <span className="topbar-divider" aria-hidden="true">/</span>
-              <span className="topbar-current">{MAIN_PILLARS.find((n) => n.id === section)?.shortLabel}</span>
+              {MAIN_PILLARS.find((n) => n.id === section)?.shortLabel}
             </strong>
           </div>
 
@@ -2045,7 +2045,7 @@ export const App: React.FC = () => {
 
         {/* Question Characterization Review */}
         <dialog
-          open={characterizationOpen}
+          ref={characterizationRef}
           onClose={() => setCharacterizationOpen(false)}
           onCancel={(e) => {
             e.preventDefault();
@@ -2072,7 +2072,7 @@ export const App: React.FC = () => {
       </Suspense>
 
       {/* Sistema Global de Notificações (Toast) */}
-      <ToastContainer toasts={toasts} onDismiss={(id: string) => {}} />
+      <ToastContainer toasts={toasts} onDismiss={dismiss} />
 
     </div>
   );
