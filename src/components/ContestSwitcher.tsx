@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Award, ChevronDown, Check } from 'lucide-react';
 import type { ContestProfile } from '../types';
 import { ContestEmblem } from './ContestEmblem';
@@ -22,6 +23,7 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [menuPoint, setMenuPoint] = useState({ left: 0, top: 0 });
   const active = contests.find((contest) => contest.id === activeContestId) ?? contests[0];
@@ -29,7 +31,8 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -64,8 +67,13 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
             return;
           }
           const bounds = triggerRef.current?.getBoundingClientRect();
-          if (bounds && !compact) {
-            setMenuPoint({ left: Math.max(8, Math.min(bounds.left, window.innerWidth - 348)), top: bounds.bottom + 6 });
+          if (bounds) {
+            const menuWidth = Math.min(340, window.innerWidth - 16);
+            const menuHeight = Math.min(window.innerHeight - 16, window.innerHeight * 0.52 + 120);
+            setMenuPoint({
+              left: Math.max(8, Math.min(bounds.left, window.innerWidth - menuWidth - 8)),
+              top: Math.max(8, Math.min(bounds.bottom + 6, window.innerHeight - menuHeight - 8)),
+            });
           }
           setOpen(true);
         }}
@@ -78,12 +86,13 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
         <ChevronDown size={16} aria-hidden="true" />
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
-          className="contest-switcher-menu"
+          ref={menuRef}
+          className={`contest-switcher-menu${compact ? ' is-compact' : ''}`}
           role="menu"
           aria-label="Trocar concurso"
-          style={!compact ? { left: menuPoint.left, top: menuPoint.top } : undefined}
+          style={{ left: menuPoint.left, top: menuPoint.top }}
         >
           <div className="contest-switcher-menu-title">Meus concursos</div>
           <div className="contest-switcher-options">
@@ -122,7 +131,8 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
           >
             <Award size={15} /> Gerenciar concursos
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

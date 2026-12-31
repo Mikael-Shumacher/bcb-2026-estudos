@@ -357,7 +357,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             return (
               <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div className="header-top-row">
+                <div className="header-top-row dashboard-calendar-header">
                   <div>
                     <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <Calendar size={18} color="var(--brand)" /> Calendário Online &amp; Foco nas 3 Provas Principais
@@ -379,7 +379,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 </div>
 
-                <div className="grid-3" style={{ gap: 10 }}>
+                <div className="grid-3 dashboard-calendar-grid" style={{ gap: 10 }}>
                   {priorityContests.map((c) => {
                     const rawDaysLeft = diffDaysISO(todayISO, c.examDate);
                     const isPast = rawDaysLeft < 0;
@@ -475,7 +475,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <section className="grid-3">
             <div className="card kpi-card">
               <div className="stat-label">
-                <Target size={14} /> Prontidão / Nota Projetada
+                <Target size={14} /> Prontidão / Pontos Ponderados Projetados
               </div>
               <div className="stat-value tabular">
                 {analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ {contestConfig.maxScore} pts</span>
@@ -483,6 +483,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="kpi-sub">
                 Acerto geral: <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
               </div>
+              {contestConfig.id === 'iprev-ma-2026' && (
+                <div className="kpi-sub">
+                  Edital: 50 questões (20 gerais + 30 específicas); nota oficial de 0 a 10, mínimo 6,0.
+                </div>
+              )}
             </div>
 
             <div className="card kpi-card">

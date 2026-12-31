@@ -361,6 +361,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
     const passedGerais = geraisTotal === 0 || geraisCorrect >= Math.ceil((geraisTotal * contestConfig.minGeraisPct) / 100);
     const passedEsp = espTotal === 0 || espCorrect >= Math.ceil((espTotal * contestConfig.minEspecificosPct) / 100);
+    const isFullIprevExam = contestConfig.id === 'iprev-ma-2026' && activeQuestions.length === contestConfig.totalQuestions;
+    const iprevOfficialGrade =
+      geraisTotal > 0 && espTotal > 0
+        ? ((geraisCorrect / geraisTotal) * 10 + ((espCorrect / espTotal) * 10 * 2)) / 3
+        : 0;
 
     const record: SimuladoRecord = {
       id: `SIM-${Date.now()}`,
@@ -375,7 +380,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       especificosTotal: espTotal,
       score: Math.round(score * 100) / 100,
       maxScore: Math.round(maxScore * 100) / 100,
-      passedCutoff: passedGerais && passedEsp,
+      passedCutoff: isFullIprevExam ? iprevOfficialGrade >= 6 : passedGerais && passedEsp,
       bySubject,
     };
 

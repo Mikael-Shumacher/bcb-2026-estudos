@@ -2510,7 +2510,8 @@ body {
   z-index: 100;
   top: calc(100% + 6px);
   left: 0;
-  width: min(340px, calc(100vw - 28px));
+  width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -2571,11 +2572,19 @@ body {
   outline-offset: 2px;
 }
 
-.contest-switcher.is-compact .contest-switcher-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  left: auto;
+/* The calendar stays readable when the sidebar leaves a narrow content area. */
+.dashboard-calendar-header {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.dashboard-calendar-header > div {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.dashboard-calendar-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
 
 @media (max-width: 1080px) and (min-width: 769px) {

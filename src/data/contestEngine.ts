@@ -70,7 +70,9 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     totalQuestions: 50,
     generalQuestions: 20,
     specificQuestions: 30,
-    maxScore: 10,
+    // 20 gerais × peso 1 + 30 específicas × peso 2 = 80 pontos ponderados.
+    // O edital também expressa a nota final/habilitação em escala de 0 a 10.
+    maxScore: 80,
     hasDiscursiva: false,
     discursivaMaxPoints: 0,
     minGeraisPct: 0,
@@ -80,7 +82,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     subjects: buildIprevSubjects(),
     editalPreamble: [
       'Edital Unificado SEAD-MA nº 01/2026 (FCC) — código 38: Técnico Previdenciário do IPREV-MA, nível médio, 30h, 13 vagas (08 ampla concorrência, 02 para candidatos com deficiência e 03 para candidatos negros) + cadastro de reserva conforme o edital, vencimento inicial de R$ 2.507,00 + GEAP.',
-      'Prova prevista para 11/04/2027, pela manhã, com 3h: 20 questões de Conhecimentos Gerais (peso 1) e 30 de Conhecimentos Específicos (peso 2). O edital divulga apenas os totais por bloco, sem quantidade por disciplina. Nota final mínima: 6,00. Sem discursiva para nível médio.',
+      'Prova prevista para 11/04/2027, pela manhã, com 3h e 50 questões: 20 de Conhecimentos Gerais (peso 1) e 30 de Conhecimentos Específicos (peso 2), equivalentes a 80 pontos ponderados no simulado. O edital divulga apenas os totais por bloco, sem quantidade por disciplina. A nota final de habilitação é em escala de 0 a 10, com mínimo de 6,00. Sem discursiva para nível médio.',
       'Inscrições de 05/01/2027 a 04/02/2027 (DARE até 05/02/2027). Cidades de prova: Balsas, Barra do Corda, Caxias, Colinas, Imperatriz, Pinheiro e São Luís.',
     ],
     essayPrompts: [],
