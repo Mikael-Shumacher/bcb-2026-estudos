@@ -86,6 +86,8 @@ const HISTORICAL_CONTEST_ALIASES: Record<string, string> = {
   'historico-ma-tribunais': 'iprev-ma-2026',
 };
 
+const CONTESTS_WITH_BCB_GENERATED_ISOLATION = new Set(['iprev-ma-2026', 'ibge-apm-2026']);
+
 function isContestOwnerMatch(owner: string, contestId: string): boolean {
   return owner === contestId || HISTORICAL_CONTEST_ALIASES[owner] === contestId;
 }
@@ -97,9 +99,12 @@ function isContestOwnerMatch(owner: string, contestId: string): boolean {
 export function isQuestionCompatibleWithContest(q: Question, contestId?: string): boolean {
   if (!contestId) return true;
   if ((q.source === 'propria' || q.source === 'importada') && !q.examInfo?.contestId) return true;
-  // Questões paramétricas são adaptadas ao concurso na exibição; só um vínculo
-  // explícito deve impedi-las de aparecer em outro perfil.
-  if (q.source === 'gerada' && !q.examInfo?.contestId) return true;
+  // Questões paramétricas gerais podem ser adaptadas; itens rotulados como BCB
+  // não devem vazar para outros concursos.
+  if (q.source === 'gerada' && !q.examInfo?.contestId) {
+    if (contestId && CONTESTS_WITH_BCB_GENERATED_ISOLATION.has(contestId) && q.banca.includes('BCB 2026')) return false;
+    return true;
+  }
 
   const owner = q.examInfo?.contestId ?? inferLegacyContestOwner(q);
   if (owner) return isContestOwnerMatch(owner, contestId);
@@ -156,6 +161,7 @@ function contextualizeGeneratedQuestion(
   contestBanca?: string
 ): Question {
   if (q.source !== 'gerada' || !contestId || contestId === 'bcb-2026') return q;
+  if (contestId && CONTESTS_WITH_BCB_GENERATED_ISOLATION.has(contestId) && q.banca.includes('BCB 2026')) return q;
   const shortName = (contestName ?? contestId).split('—')[0].split('(')[0].trim();
   const shortBanca = (contestBanca ?? 'Banca').split('/')[0].split('(')[0].trim();
 

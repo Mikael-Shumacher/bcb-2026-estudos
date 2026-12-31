@@ -167,6 +167,10 @@ if (customTargeted.totalMatched !== customTargetedCount || customTargeted.target
 
 for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
   const all = runQuery(contest);
+  if (['iprev-ma-2026', 'ibge-apm-2026'].includes(contest.id)) {
+    const bcbGenerated = runQuery(contest, { source: 'gerada', pageSize: 10000 }).items.find((question) => question.banca.includes('BCB 2026'));
+    if (bcbGenerated) erros.push(`${contest.id}: questão BCB vazou para o banco (${bcbGenerated.id})`);
+  }
   if (all.totalMatched !== all.totalInBank) {
     erros.push(`${contest.id}: total filtrado ${all.totalMatched} difere do banco ${all.totalInBank}`);
   }

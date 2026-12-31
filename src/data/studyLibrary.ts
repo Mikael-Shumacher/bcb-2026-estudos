@@ -408,7 +408,7 @@ export const BOOK_RESOURCES: BookResource[] = [
     title: 'Código de Ética do IBGE & Lei do Sigilo Estatístico (Lei nº 5.534/1968)',
     author: 'IBGE / Presidência da República (Domínio Público)',
     type: 'legislacao',
-    description: 'Normas oficiais cobradas em 100% das provas de APM, ACS/ACM e Recenseador do IBGE: deveres, vedações, Comissão de Ética (censura) e sigilo absoluto das informações.',
+    description: 'Normas de ética e sigilo estatístico para o Recenseador e demais pesquisas do IBGE: deveres, vedações e proteção das informações individualizadas.',
     url: 'https://biblioteca.ibge.gov.br/',
     offlineExcerpt: 'Art. 1º Toda pessoa natural ou jurídica de direito público ou privado é obrigada a prestar as informações solicitadas pelo IBGE para a execução do Plano Nacional de Estatísticas.',
     offlineChapters: [
@@ -581,7 +581,7 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   // Cidadania & Ética (10 aulas)
   { id: 'vid-cid-1', youtubeId: 't6hY4A7gCqw', subjectId: 'cidadania', title: 'Decreto 1.171/94 na Prática: Tudo que Cai em Prova (Ética)', channel: 'Concursos Públicos', topicTag: 'Decreto 1.171/94', durationHint: 'Aula completa' },
   { id: 'vid-cid-2', youtubeId: 'KBB1p1IXFf4', subjectId: 'cidadania', title: 'Decreto 1.171/94 — Código de Ética Atualizado', channel: 'Prof. Guilherme de Luca', topicTag: 'Código de Ética', durationHint: 'Aula completa' },
-  { id: 'vid-cid-3', youtubeId: 'pc8eZwQyv9U', subjectId: 'cidadania', recommendedContestIds: ['iprev-ma-2026'], topicId: 'iprev-dir-improbity', title: 'Aula Completa — Lei de Improbidade Administrativa (Lei 8.429/92)', channel: 'Direito Administrativo', topicTag: 'Lei 8.429/92', durationHint: 'Aula completa' },
+  { id: 'vid-cid-3', youtubeId: 'pc8eZwQyv9U', subjectId: 'direito', recommendedContestIds: ['iprev-ma-2026'], topicId: 'iprev-dir-improbity', title: 'Aula Completa — Lei de Improbidade Administrativa (Lei 8.429/92)', channel: 'Direito Administrativo', topicTag: 'Lei 8.429/92', durationHint: 'Aula completa' },
   { id: 'vid-cid-4', youtubeId: 'aijSNepZW9U', subjectId: 'cidadania', title: 'Ética e Lei 8.112/90 — Questões FGV', channel: 'Questões FGV', topicTag: 'Regime Disciplinar', durationHint: 'Questões' },
   { id: 'vid-cid-5', youtubeId: 'QwNcy04oq8I', subjectId: 'cidadania', title: 'Improbidade Administrativa — Lei 8.429/92 Atualizada pela Lei 14.230/21', channel: 'Direito Adm Concursos', topicTag: 'Lei 14.230/21', durationHint: 'Aula atualizada' },
   { id: 'vid-cid-6', youtubeId: 'dJ9f4ME-sdI', subjectId: 'cidadania', title: 'Nova Lei de Improbidade (Lei 14.230/2021) — Saiba Tudo que Mudou', channel: 'Legislação Esquematizada', topicTag: 'Mudanças 14.230', durationHint: 'Resumo completo' },
@@ -641,16 +641,16 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-log-9', youtubeId: 'Edxj7WOosms', subjectId: 'logistica_patrimonial', title: 'Legislação Arquivística (Lei nº 8.159/91) e Tabela de Temporalidade', channel: 'Arquivologia Federal', topicTag: 'Lei 8.159/91', durationHint: 'Aula completa' },
 
   // Gestão Orçamentária e Financeira (10 aulas)
-  { id: 'vid-gof-1', youtubeId: 'UF5vhHLvXbg', subjectId: 'orcamentaria_financeira', title: 'AFO para Concursos: PPA, LDO e LOA — Resumo Completo', channel: 'Diego Jacques', topicTag: 'PPA / LDO / LOA', durationHint: 'Resumo completo' },
+  { id: 'vid-gof-1', youtubeId: 'UF5vhHLvXbg', subjectId: 'orcamentaria_financeira', topicId: 'iprev-afo-planning', title: 'AFO para Concursos: PPA, LDO e LOA — Resumo Completo', channel: 'Diego Jacques', topicTag: 'PPA / LDO / LOA', durationHint: 'Resumo completo' },
   { id: 'vid-gof-2', youtubeId: '4r8e_bg_whU', subjectId: 'orcamentaria_financeira', title: 'PPA, LDO e LOA em 1 Aula', channel: 'Diego Jacques', topicTag: 'Ciclo Orçamentário', durationHint: 'Aula intensiva' },
-  { id: 'vid-gof-3', youtubeId: 'Pecf9lc-UGo', subjectId: 'orcamentaria_financeira', title: 'Nova Lei de Licitações e Contratos — Lei 14.133/2021 Esquematizada', channel: 'Licitações & Contratos', topicTag: 'Lei 14.133/2021', durationHint: 'Aula completa' },
+  { id: 'vid-gof-3', youtubeId: 'Pecf9lc-UGo', subjectId: 'orcamentaria_financeira', topicId: 'iprev-dir-bidding', title: 'Nova Lei de Licitações e Contratos — Lei 14.133/2021 Esquematizada', channel: 'Licitações & Contratos', topicTag: 'Lei 14.133/2021', durationHint: 'Aula completa' },
   { id: 'vid-gof-4', youtubeId: '2TUR6tDnVcQ', subjectId: 'orcamentaria_financeira', recommendedContestIds: ['iprev-ma-2026'], topicId: 'iprev-afo-controls', title: 'Lei de Responsabilidade Fiscal (LC 101/2000) do Zero — Prof. Gabriela Zavadinack', channel: 'AFO & LRF', topicTag: 'LRF (LC 101/00)', durationHint: 'Aula completa' },
   { id: 'vid-gof-5', youtubeId: 'RFMOSmqsz8A', subjectId: 'orcamentaria_financeira', title: 'Noções de AFO e Orçamento Público — Prof. Luciana Marinho', channel: 'Estratégia Concursos', topicTag: 'AFO Completa', durationHint: 'Hora da verdade' },
-  { id: 'vid-gof-6', youtubeId: 'QenNA5q3uDM', subjectId: 'orcamentaria_financeira', title: 'As 5 Modalidades de Licitação na Lei nº 14.133/2021 (Pregão ao Diálogo)', channel: 'Contratos Públicos', topicTag: 'Modalidades 14.133', durationHint: 'Aula direta' },
-  { id: 'vid-gof-7', youtubeId: 'tFoestWFnDY', subjectId: 'orcamentaria_financeira', title: 'Lei 14.133/21: Fases do Art. 17, Dispensa vs. Inexigibilidade e Julgamento', channel: 'Licitações Concursos', topicTag: 'Fases & Contratação Direta', durationHint: 'Revisão 2026' },
-  { id: 'vid-gof-8', youtubeId: 'IA14hlQRiC0', subjectId: 'orcamentaria_financeira', title: 'AFO: Restos a Pagar (Processados e Não Processados) — Aula Completa', channel: 'AFO Completa', topicTag: 'Restos a Pagar', durationHint: 'Aula completa' },
-  { id: 'vid-gof-9', youtubeId: 'EMqeOp-DE1Q', subjectId: 'orcamentaria_financeira', title: 'Despesas de Exercícios Anteriores (DEA) vs. Restos a Pagar', channel: 'AFO Completa', topicTag: 'DEA & Despesa', durationHint: 'Aula completa' },
-  { id: 'vid-gof-10', youtubeId: 'j_OxzRhNhtU', subjectId: 'orcamentaria_financeira', title: 'Suprimento de Fundos (Regime de Adiantamento) e Estágios da Despesa', channel: 'AFO Concursos', topicTag: 'Suprimento & Empenho', durationHint: 'Aula completa' },
+  { id: 'vid-gof-6', youtubeId: 'QenNA5q3uDM', subjectId: 'orcamentaria_financeira', topicId: 'iprev-dir-bidding', title: 'As 5 Modalidades de Licitação na Lei nº 14.133/2021 (Pregão ao Diálogo)', channel: 'Contratos Públicos', topicTag: 'Modalidades 14.133', durationHint: 'Aula direta' },
+  { id: 'vid-gof-7', youtubeId: 'tFoestWFnDY', subjectId: 'orcamentaria_financeira', topicId: 'iprev-dir-bidding', title: 'Lei 14.133/21: Fases do Art. 17, Dispensa vs. Inexigibilidade e Julgamento', channel: 'Licitações Concursos', topicTag: 'Fases & Contratação Direta', durationHint: 'Revisão 2026' },
+  { id: 'vid-gof-8', youtubeId: 'IA14hlQRiC0', subjectId: 'orcamentaria_financeira', topicId: 'iprev-afo-execution', title: 'AFO: Restos a Pagar (Processados e Não Processados) — Aula Completa', channel: 'AFO Completa', topicTag: 'Restos a Pagar', durationHint: 'Aula completa' },
+  { id: 'vid-gof-9', youtubeId: 'EMqeOp-DE1Q', subjectId: 'orcamentaria_financeira', topicId: 'iprev-afo-execution', title: 'Despesas de Exercícios Anteriores (DEA) vs. Restos a Pagar', channel: 'AFO Completa', topicTag: 'DEA & Despesa', durationHint: 'Aula completa' },
+  { id: 'vid-gof-10', youtubeId: 'j_OxzRhNhtU', subjectId: 'orcamentaria_financeira', topicId: 'iprev-afo-execution', title: 'Suprimento de Fundos (Regime de Adiantamento) e Estágios da Despesa', channel: 'AFO Concursos', topicTag: 'Suprimento & Empenho', durationHint: 'Aula completa' },
 
   // Segurança Institucional (6 aulas)
   { id: 'vid-seg-1', youtubeId: 'TQ4yQXdSCxs', subjectId: 'seguranca_institucional', title: 'Curso de Segurança Institucional para Concursos — Prof. Alexandre Herculano', channel: 'Estratégia Concursos', topicTag: 'Seg. Institucional', durationHint: 'Curso completo' },

@@ -13,13 +13,13 @@ export const CURATED_VIDEO_IDS_BY_CONTEST: Record<string, string[]> = {
     // Conhecimentos específicos do Técnico Previdenciário
     'vid-prev-1', 'vid-prev-2', 'vid-prev-3', 'vid-prev-4', 'vid-prev-5',
     'vid-dir-1', 'vid-dir-2', 'vid-dir-4', 'vid-dir-5', 'vid-dir-6', 'vid-dir-15',
-    'vid-gof-1', 'vid-gof-3', 'vid-gof-4', 'vid-gof-6', 'vid-gof-8',
+    'vid-gof-1', 'vid-gof-3', 'vid-gof-4', 'vid-gof-6', 'vid-gof-7', 'vid-gof-8', 'vid-gof-9', 'vid-gof-10',
     'vid-gpe-1', 'vid-gpe-2', 'vid-gpe-3', 'vid-gpe-4',
   ],
   'ibge-apm-2026': [
     'vid-pt-1', 'vid-pt-4', 'vid-pt-6',
     'vid-rlm-1', 'vid-rlm-3', 'vid-rlm-4', 'vid-rlm-5', 'vid-rlm-10',
-    'vid-ibge-1', 'vid-ibge-2', 'vid-ibge-3', 'vid-ibge-4', 'vid-ibge-5', 'vid-ibge-6',
+    'vid-ibge-1', 'vid-ibge-5', 'vid-ibge-6',
   ],
 };
 
