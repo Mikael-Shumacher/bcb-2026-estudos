@@ -807,6 +807,9 @@ input[type='search']::-webkit-search-results-decoration {
   font-size: clamp(0.95rem, 2.2vw, 1.04rem);
   line-height: 1.65;
   font-weight: 500;
+  /* Preserva os parágrafos do enunciado (contextualização e comando
+     separados, no padrão Cesgranrio das questões ibge-ces-*). */
+  white-space: pre-line;
 }
 
 .options-stack {
