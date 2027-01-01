@@ -1,0 +1,650 @@
+/**
+ * Fila unificada "Revisar hoje": questões erradas + flashcards vencidos
+ * numa sessão só, um item por vez.
+ *
+ * Regras das questões (escada fixa, não SM-2):
+ * - Errou (treino, simulado ou revisão) → entra/volta ao estágio 0,
+ *   vencendo em 1 dia. Nunca vence no mesmo dia do erro: revisar na
+ *   hora é decorar a resposta que acabou de ver, não retenção.
+ * - Acertou na revisão com o item vencido → sobe um degrau:
+ *   1 → 3 → 7 → 15 dias. Acertar no degrau de 15 dias domina a
+ *   questão e ela sai da fila (masteredAt fica como tombstone).
+ * - Errou na revisão → reseta para 1 dia (lapses + 1), igual ao
+ *   'again' do SM-2 dos flashcards.
+ * - Acertou antes de vencer (ex.: reencontrou no treino) → não avança
+ *   nem sai da fila: avanço só com espaçamento cumprido. Isso também
+ *   é o anti-farm de estágio — revisar a mesma questão várias vezes
+ *   no mesmo dia não sobe degrau nem rende XP novo (o XP é derivado
+ *   por registro único no xpEngine; attempts maior não paga mais).
+ *
+ * Por que escada fixa e não SM-2 para questões: questão tem resultado
+ * binário (acertou/errou), sem o auto-relato de dificuldade que alimenta
+ * o easeFactor; e o horizonte é curto e conhecido (provas em semanas/
+ * poucos meses), então 1-3-7-15 garante 4 recuperações espaçadas e uma
+ * saída clara ("dominada") antes da prova. Flashcards continuam no
+ * SM-2 (spacedRepetition.ts), que já personaliza pelo rating.
+ *
+ * Estado/migração: o progresso mora em state.questionReview (opcional).
+ * Estado antigo sem o campo é derivado das respostas: toda questão com
+ * última resposta errada entra no estágio 0 vencendo answeredAt + 1 dia
+ * (normalizeQuestionReview materializa isso na normalização do
+ * storage). Nada é apagado: o caderno de erros continua sendo o filtro
+ * !isCorrect das respostas; a fila só agenda quando rever cada erro.
+ * Um erro novo posterior ao registro (ex.: dominou, meses depois errou
+ * no treino num aparelho em versão antiga) reabre a entrada — ver
+ * effectiveQuestionReview.
+ *
+ * Flashcards na fila: só os já iniciados e vencidos
+ * (flashcardProgress com nextReviewAt até hoje). Cartão nunca visto
+ * NÃO entra — são 116 cartões iniciais e a fila nasceria inundada;
+ * cartão novo continua sendo descoberto na aba Flashcards. Cartão
+ * personalizado excluído sai do catálogo e, portanto, da fila (o
+ * tombstone de customFlashcards já resolve a presença no sync).
+ *
+ * Vencimento é por DIA local: item que vence hoje está disponível o
+ * dia todo; atrasado é o que venceu em dia anterior.
+ */
+import type {
+  AnswerRecord,
+  Flashcard,
+  Question,
+  QuestionReviewProgress,
+  SubjectId,
+  UserStudyState,
+} from '../types';
+import { INITIAL_FLASHCARDS } from '../data/reviewContent';
+import { buildFlashcardProgress, type Sm2Rating } from './spacedRepetition';
+import { DAY_MS } from './shared';
+
+/** Degraus da escada das questões, em dias. */
+export const QUESTION_REVIEW_INTERVALS_DAYS = [1, 3, 7, 15] as const;
+
+/** Teto de itens por sessão focada (o restante continua na fila). */
+export const REVIEW_SESSION_LIMIT = 30;
+
+export type ReviewItemKind = 'question' | 'flashcard';
+
+export interface ReviewQueueItem {
+  kind: ReviewItemKind;
+  /** questionId ou cardId, conforme o kind. */
+  id: string;
+  subjectId?: SubjectId;
+  /** Só questão: tópico resolvido p/ o concurso (ou o original). */
+  topicId?: string;
+  errorReason?: AnswerRecord['errorReason'];
+  /** Questão: degrau 0..3 da escada. Flashcard: nível SM-2 0..4. */
+  stage: number;
+  /** Intervalo vigente em dias (flashcard pode ser 0 = reaprender já). */
+  intervalDays?: number;
+  dueAt: number;
+  /** 0 = vence hoje; > 0 = dias de atraso. */
+  overdueDays: number;
+  dueToday: boolean;
+  lapses: number;
+  reviewsCount: number;
+  lastReviewedAt?: number;
+}
+
+export interface DueReviews {
+  /** Itens vencidos (respeita options.limit), mais atrasados primeiro. */
+  items: ReviewQueueItem[];
+  /** Total vencido, sem o corte do limit. */
+  total: number;
+  questionCount: number;
+  flashcardCount: number;
+  /** Vencidos em dia anterior a hoje. */
+  overdueCount: number;
+  /** Vencidos hoje. */
+  dueTodayCount: number;
+  /** Itens ativos que ainda vão vencer (questões + flashcards). */
+  upcomingCount: number;
+  /** Próximo vencimento futuro, ou null se não há nada agendado. */
+  nextDueAt: number | null;
+  /** Questões já dominadas e fora da fila. */
+  masteredQuestionCount: number;
+}
+
+export interface ReviewQueueOptions {
+  /** Restringe às matérias do concurso ativo. Sem filtro: todas. */
+  subjectIds?: readonly SubjectId[] | ReadonlySet<SubjectId>;
+  /** Corta items (contagens continuam refletindo o total). */
+  limit?: number;
+}
+
+export type ReviewResultInput =
+  | {
+      kind: 'question';
+      /** Questão como apresentada (alternativas já embaralhadas, se for o caso). */
+      question: Question;
+      selectedIndex: number;
+      timeSpentSec?: number;
+      /** Tópico resolvido p/ o concurso ativo, se o chamador souber. */
+      resolvedTopicId?: string;
+    }
+  | { kind: 'flashcard'; cardId: string; rating: Sm2Rating };
+
+// ---------------------------------------------------------------------------
+// Dias locais
+// ---------------------------------------------------------------------------
+
+function localDayStart(timestamp: number): number {
+  const d = new Date(timestamp);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** Dias locais inteiros de `from` até `to` (positivo se `to` é depois). */
+export function localDayDiff(to: number, from: number): number {
+  return Math.round((localDayStart(to) - localDayStart(from)) / DAY_MS);
+}
+
+function todayISO(now: number): string {
+  const d = new Date(now);
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+// ---------------------------------------------------------------------------
+// Registro da questão: sanitização, derivação/migração e merge
+// ---------------------------------------------------------------------------
+
+function finiteOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizeRecord(questionId: string, raw: unknown): QuestionReviewProgress | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Partial<QuestionReviewProgress>;
+  const nextReviewAt = finiteOr(rec.nextReviewAt, 0);
+  const updatedAt = finiteOr(rec.updatedAt, 0);
+  if (nextReviewAt <= 0 || updatedAt <= 0) return null;
+  const masteredAt = finiteOr(rec.masteredAt, 0);
+  return {
+    questionId,
+    stage: Math.min(
+      QUESTION_REVIEW_INTERVALS_DAYS.length - 1,
+      Math.max(0, Math.floor(finiteOr(rec.stage, 0)))
+    ),
+    nextReviewAt,
+    lastReviewedAt: Math.max(0, finiteOr(rec.lastReviewedAt, 0)),
+    reviewsCount: Math.max(0, Math.floor(finiteOr(rec.reviewsCount, 0))),
+    lapses: Math.max(0, Math.floor(finiteOr(rec.lapses, 0))),
+    ...(masteredAt > 0 ? { masteredAt } : {}),
+    updatedAt,
+  };
+}
+
+/**
+ * Registro efetivo de uma questão, reconciliando o salvo com a última
+ * resposta. Um erro posterior ao registro (answeredAt > updatedAt)
+ * reabre/reseta a entrada no estágio 0 vencendo answeredAt + 1 dia —
+ * cobre o estado antigo sem questionReview (todas as erradas entram
+ * assim) e o erro novo numa questão já dominada/avançada feito num
+ * caminho que não chamou applyAnswerToReviewQueue.
+ */
+export function effectiveQuestionReview(
+  answer: AnswerRecord | undefined,
+  record: QuestionReviewProgress | undefined
+): QuestionReviewProgress | undefined {
+  if (answer && !answer.isCorrect && answer.answeredAt > (record?.updatedAt ?? 0)) {
+    return {
+      questionId: answer.questionId,
+      stage: 0,
+      nextReviewAt: answer.answeredAt + DAY_MS,
+      lastReviewedAt: record?.lastReviewedAt ?? answer.answeredAt,
+      reviewsCount: record?.reviewsCount ?? 0,
+      lapses:
+        (record?.lapses ?? 0) + (record && (record.masteredAt || record.stage > 0) ? 1 : 0),
+      updatedAt: answer.answeredAt,
+    };
+  }
+  return record;
+}
+
+/**
+ * Normaliza o mapa salvo e materializa as entradas derivadas das
+ * respostas erradas (migração do estado antigo, sem perder nada).
+ * Registros de questões sem resposta atual são preservados (podem ser
+ * de questão personalizada excluída; a fila decide o que mostrar).
+ */
+export function normalizeQuestionReview(
+  answers: Record<string, AnswerRecord> | undefined,
+  saved: Record<string, QuestionReviewProgress> | undefined
+): Record<string, QuestionReviewProgress> {
+  const out: Record<string, QuestionReviewProgress> = {};
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    for (const [questionId, raw] of Object.entries(saved)) {
+      const rec = sanitizeRecord(questionId, raw);
+      if (rec) out[questionId] = rec;
+    }
+  }
+  for (const [questionId, answer] of Object.entries(answers ?? {})) {
+    if (!answer || typeof answer !== 'object') continue;
+    const effective = effectiveQuestionReview(answer, out[questionId]);
+    if (effective) out[questionId] = effective;
+  }
+  return out;
+}
+
+/**
+ * Merge de sync por questão: vence o registro mais recente
+ * (updatedAt) — que é o mais avançado, exceto quando o mais recente é
+ * um reset por erro novo, e aí ele deve vencer mesmo. Empate de
+ * relógio prefere o mais avançado (dominada > estágio maior).
+ * reviewsCount/lapses entram pelo max, como attempts nas respostas:
+ * sincronizar de novo nunca regride contador.
+ */
+export function mergeQuestionReview(
+  a: Record<string, QuestionReviewProgress> | undefined,
+  b: Record<string, QuestionReviewProgress> | undefined
+): Record<string, QuestionReviewProgress> {
+  const out: Record<string, QuestionReviewProgress> = {};
+  const ids = new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]);
+  for (const id of ids) {
+    const left = a?.[id] ? sanitizeRecord(id, a[id]) : null;
+    const right = b?.[id] ? sanitizeRecord(id, b[id]) : null;
+    if (!left || !right) {
+      const only = left ?? right;
+      if (only) out[id] = only;
+      continue;
+    }
+    const rank = (rec: QuestionReviewProgress) =>
+      (rec.masteredAt ? QUESTION_REVIEW_INTERVALS_DAYS.length : rec.stage) * 1_000_000 +
+      rec.reviewsCount;
+    const winner =
+      left.updatedAt !== right.updatedAt
+        ? left.updatedAt > right.updatedAt
+          ? left
+          : right
+        : rank(left) >= rank(right)
+          ? left
+          : right;
+    out[id] = {
+      ...winner,
+      reviewsCount: Math.max(left.reviewsCount, right.reviewsCount),
+      lapses: Math.max(left.lapses, right.lapses),
+      lastReviewedAt: Math.max(left.lastReviewedAt, right.lastReviewedAt),
+    };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Transições da escada
+// ---------------------------------------------------------------------------
+
+/**
+ * Próximo registro após um resultado. `countAsReview` distingue a
+ * revisão na fila (conta em reviewsCount) da resposta comum no
+ * treino/simulado (só agenda/reseta). Retorna o próprio `cur` quando
+ * nada muda (acerto antecipado, acerto sem entrada na fila).
+ */
+function transitionQuestionReview(
+  cur: QuestionReviewProgress | undefined,
+  questionId: string,
+  isCorrect: boolean,
+  now: number,
+  countAsReview: boolean
+): QuestionReviewProgress | undefined {
+  if (!isCorrect) {
+    // Erro repetido no mesmo dia já no estágio 0 não empurra o
+    // vencimento nem infla lapses: continua vencendo amanhã.
+    if (
+      !countAsReview &&
+      cur &&
+      !cur.masteredAt &&
+      cur.stage === 0 &&
+      localDayDiff(now, cur.updatedAt) === 0
+    ) {
+      return cur;
+    }
+    return {
+      questionId,
+      stage: 0,
+      nextReviewAt: now + QUESTION_REVIEW_INTERVALS_DAYS[0] * DAY_MS,
+      lastReviewedAt: countAsReview ? now : (cur?.lastReviewedAt ?? now),
+      reviewsCount: (cur?.reviewsCount ?? 0) + (countAsReview ? 1 : 0),
+      lapses: (cur?.lapses ?? 0) + (cur && (cur.masteredAt || cur.stage > 0) ? 1 : 0),
+      updatedAt: now,
+    };
+  }
+
+  // Acerto: só avança quem está na fila e já venceu (dia do
+  // vencimento ou depois). Antes disso é treino, não revisão espaçada.
+  if (!cur || cur.masteredAt) return cur;
+  if (localDayDiff(cur.nextReviewAt, now) > 0) return cur;
+  const reviewsCount = cur.reviewsCount + (countAsReview ? 1 : 0);
+  if (cur.stage >= QUESTION_REVIEW_INTERVALS_DAYS.length - 1) {
+    return {
+      ...cur,
+      reviewsCount,
+      lastReviewedAt: now,
+      masteredAt: now,
+      updatedAt: now,
+    };
+  }
+  const stage = cur.stage + 1;
+  return {
+    ...cur,
+    stage,
+    nextReviewAt: now + QUESTION_REVIEW_INTERVALS_DAYS[stage] * DAY_MS,
+    reviewsCount,
+    lastReviewedAt: now,
+    updatedAt: now,
+  };
+}
+
+export interface QuestionReviewOutcome {
+  /** Saiu da fila (acertou no degrau de 15 dias). */
+  mastered: boolean;
+  /** Subiu de degrau (ou dominou) com este resultado. */
+  advanced: boolean;
+  stage: number;
+  /** Intervalo até a próxima revisão; null se dominada/sem entrada. */
+  intervalDays: number | null;
+  nextDueAt: number | null;
+}
+
+/** O que acontece com a questão se o resultado for este (p/ o banner). */
+export function previewQuestionReviewOutcome(
+  state: UserStudyState,
+  questionId: string,
+  isCorrect: boolean,
+  now: number = Date.now()
+): QuestionReviewOutcome {
+  const cur = effectiveQuestionReview(state.answers?.[questionId], state.questionReview?.[questionId]);
+  const next = transitionQuestionReview(cur, questionId, isCorrect, now, true);
+  if (!next) {
+    return { mastered: false, advanced: false, stage: 0, intervalDays: null, nextDueAt: null };
+  }
+  const mastered = Boolean(next.masteredAt);
+  return {
+    mastered,
+    advanced: Boolean(cur) && (mastered || next.stage > (cur?.stage ?? 0)),
+    stage: next.stage,
+    intervalDays: mastered ? null : QUESTION_REVIEW_INTERVALS_DAYS[next.stage],
+    nextDueAt: mastered ? null : next.nextReviewAt,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Fila
+// ---------------------------------------------------------------------------
+
+function flashcardCatalog(state: UserStudyState): Flashcard[] {
+  const seen = new Set<string>();
+  const catalog: Flashcard[] = [];
+  for (const card of [...(state.customFlashcards ?? []), ...INITIAL_FLASHCARDS]) {
+    if (!card || typeof card.id !== 'string' || seen.has(card.id)) continue;
+    seen.add(card.id);
+    catalog.push(card);
+  }
+  return catalog;
+}
+
+/**
+ * Fila "Revisar hoje": questões vencidas + flashcards vencidos,
+ * mais atrasados primeiro (empate: questão antes de flashcard, depois
+ * id — ordem estável entre aparelhos). Contagens e próximo vencimento
+ * vêm junto para Dashboard/recomendação sem recalcular.
+ */
+export function getDueReviews(
+  state: UserStudyState,
+  now: number = Date.now(),
+  options: ReviewQueueOptions = {}
+): DueReviews {
+  const subjectFilter = options.subjectIds ? new Set(options.subjectIds) : null;
+  const inScope = (subjectId: SubjectId | undefined) =>
+    !subjectFilter || (subjectId !== undefined && subjectFilter.has(subjectId));
+
+  const due: ReviewQueueItem[] = [];
+  let upcomingCount = 0;
+  let nextDueAt: number | null = null;
+  let masteredQuestionCount = 0;
+  const noteUpcoming = (dueAt: number) => {
+    upcomingCount += 1;
+    if (nextDueAt === null || dueAt < nextDueAt) nextDueAt = dueAt;
+  };
+
+  const answers = state.answers ?? {};
+  const questionIds = new Set([
+    ...Object.keys(answers),
+    ...Object.keys(state.questionReview ?? {}),
+  ]);
+  for (const questionId of questionIds) {
+    const answer = answers[questionId];
+    const record = effectiveQuestionReview(answer, state.questionReview?.[questionId]);
+    if (!record) continue;
+    if (!inScope(answer?.subjectId)) continue;
+    if (record.masteredAt) {
+      masteredQuestionCount += 1;
+      continue;
+    }
+    const overdueDays = localDayDiff(now, record.nextReviewAt);
+    if (overdueDays < 0) {
+      noteUpcoming(record.nextReviewAt);
+      continue;
+    }
+    due.push({
+      kind: 'question',
+      id: questionId,
+      subjectId: answer?.subjectId,
+      topicId: answer?.resolvedTopicId ?? answer?.topicId,
+      errorReason: answer && !answer.isCorrect ? answer.errorReason : undefined,
+      stage: record.stage,
+      intervalDays: QUESTION_REVIEW_INTERVALS_DAYS[record.stage],
+      dueAt: record.nextReviewAt,
+      overdueDays,
+      dueToday: overdueDays === 0,
+      lapses: record.lapses,
+      reviewsCount: record.reviewsCount,
+      lastReviewedAt: record.lastReviewedAt || undefined,
+    });
+  }
+
+  const progress = state.flashcardProgress ?? {};
+  for (const card of flashcardCatalog(state)) {
+    const cardProgress = progress[card.id];
+    // Nunca revisado não entra na fila (ver cabeçalho); excluído não
+    // está no catálogo. Só vencido de verdade.
+    if (!cardProgress || !inScope(card.subjectId)) continue;
+    const overdueDays = localDayDiff(now, cardProgress.nextReviewAt);
+    if (overdueDays < 0) {
+      noteUpcoming(cardProgress.nextReviewAt);
+      continue;
+    }
+    due.push({
+      kind: 'flashcard',
+      id: card.id,
+      subjectId: card.subjectId,
+      stage: Math.min(4, Math.max(0, Math.floor(finiteOr(cardProgress.level, 0)))),
+      intervalDays: cardProgress.intervalDays,
+      dueAt: cardProgress.nextReviewAt,
+      overdueDays,
+      dueToday: overdueDays === 0,
+      lapses: 0,
+      reviewsCount: Math.max(0, Math.floor(finiteOr(cardProgress.reviewsCount, 0))),
+      lastReviewedAt: cardProgress.lastReviewedAt || undefined,
+    });
+  }
+
+  due.sort(
+    (a, b) =>
+      b.overdueDays - a.overdueDays ||
+      a.dueAt - b.dueAt ||
+      (a.kind === b.kind ? 0 : a.kind === 'question' ? -1 : 1) ||
+      a.id.localeCompare(b.id)
+  );
+
+  const questionCount = due.filter((item) => item.kind === 'question').length;
+  const overdueCount = due.filter((item) => item.overdueDays > 0).length;
+  return {
+    items:
+      options.limit !== undefined ? due.slice(0, Math.max(0, options.limit)) : due,
+    total: due.length,
+    questionCount,
+    flashcardCount: due.length - questionCount,
+    overdueCount,
+    dueTodayCount: due.length - overdueCount,
+    upcomingCount,
+    nextDueAt,
+    masteredQuestionCount,
+  };
+}
+
+/** Quantos itens vencidos há para revisar hoje. */
+export function countDue(
+  state: UserStudyState,
+  now: number = Date.now(),
+  options: ReviewQueueOptions = {}
+): number {
+  return getDueReviews(state, now, options).total;
+}
+
+/** Próximo vencimento futuro (questão ou flashcard), ou null. */
+export function getNextReviewDueAt(
+  state: UserStudyState,
+  now: number = Date.now(),
+  options: ReviewQueueOptions = {}
+): number | null {
+  return getDueReviews(state, now, options).nextDueAt;
+}
+
+// ---------------------------------------------------------------------------
+// Aplicar resultados
+// ---------------------------------------------------------------------------
+
+/**
+ * Agenda/reseta/avança a questão a partir de uma resposta comum
+ * (treino ou simulado). NÃO mexe em answers/dailyActivity — quem
+ * responde já registra isso; aqui é só a fila. Devolve o próprio
+ * estado quando nada muda (acerto fora da fila ou antecipado).
+ *
+ * Integração esperada no App: dentro do updater de handleAnswer e do
+ * handleFinishSimulado, compor com o estado já atualizado, ex.:
+ *   applyAnswerToReviewQueue(nextState, { questionId: q.id, isCorrect })
+ * Sem essa integração a fila continua correta pelo caminho derivado
+ * (erro entra, acerto fora da fila some), só perde o avanço de degrau
+ * quando o acerto acontece fora da sessão de revisão.
+ */
+export function applyAnswerToReviewQueue(
+  state: UserStudyState,
+  input: { questionId: string; isCorrect: boolean },
+  now: number = Date.now()
+): UserStudyState {
+  const cur = effectiveQuestionReview(
+    state.answers?.[input.questionId],
+    state.questionReview?.[input.questionId]
+  );
+  const next = transitionQuestionReview(cur, input.questionId, input.isCorrect, now, false);
+  if (next === cur) return state;
+  if (!next) return state;
+  return {
+    ...state,
+    questionReview: { ...(state.questionReview ?? {}), [input.questionId]: next },
+  };
+}
+
+/**
+ * Aplica o resultado de um item da sessão de revisão e devolve o
+ * estado completo atualizado: fila (questionReview/flashcardProgress),
+ * AnswerRecord da questão (attempts + 1, errorReason limpo no acerto)
+ * e dailyActivity do dia. É o único caminho da sessão — não chamar
+ * também handleAnswer/handleRateFlashcard para o mesmo item, senão
+ * attempts e contadores do dia contam duas vezes.
+ *
+ * XP sem farm: o XP é derivado por registro único (xpEngine). Acertar
+ * a revisão troca o registro de "errada" (2 XP) para "acertada depois"
+ * (fração + bônus, sempre menos que acertar de primeira); repetir a
+ * mesma questão no mesmo dia só aumenta attempts, que não paga mais
+ * (da 3ª tentativa em diante o valor é o mesmo) e não avança degrau
+ * (acerto antecipado não avança). Flashcard paga pelo nível SM-2, e
+ * 'again' derruba o nível.
+ */
+export function applyReviewResult(
+  state: UserStudyState,
+  input: ReviewResultInput,
+  now: number = Date.now()
+): UserStudyState {
+  const date = todayISO(now);
+  const prevAct = state.dailyActivity?.[date] ?? {
+    date,
+    questionsAnswered: 0,
+    questionsCorrect: 0,
+    studyMinutes: 0,
+    flashcardsReviewed: 0,
+  };
+
+  if (input.kind === 'flashcard') {
+    const nextProgress = buildFlashcardProgress(
+      state.flashcardProgress?.[input.cardId],
+      input.cardId,
+      input.rating,
+      now
+    );
+    return {
+      ...state,
+      updatedAt: now,
+      flashcardProgress: { ...(state.flashcardProgress ?? {}), [input.cardId]: nextProgress },
+      dailyActivity: {
+        ...(state.dailyActivity ?? {}),
+        [date]: { ...prevAct, flashcardsReviewed: (prevAct.flashcardsReviewed ?? 0) + 1 },
+      },
+    };
+  }
+
+  const { question, selectedIndex } = input;
+  const isCorrect = selectedIndex === question.correctIndex;
+  const prevAnswer = state.answers?.[question.id];
+  const cur = effectiveQuestionReview(prevAnswer, state.questionReview?.[question.id]);
+
+  // Repetição no mesmo dia de questão já acertada hoje e fora do
+  // vencimento (ex.: reabrir a sessão): no-op total. Sem isso, o
+  // attempts extra derrubaria o XP derivado da questão (a fórmula do
+  // xpEngine paga menos da 2ª/3ª tentativa) e contaria atividade em
+  // dobro — revisar de novo no mesmo dia não rende nem custa.
+  if (
+    isCorrect &&
+    prevAnswer?.isCorrect &&
+    localDayDiff(now, prevAnswer.answeredAt) === 0 &&
+    (!cur || cur.masteredAt || localDayDiff(cur.nextReviewAt, now) > 0)
+  ) {
+    return state;
+  }
+
+  const nextRecord = transitionQuestionReview(cur, question.id, isCorrect, now, true);
+
+  return {
+    ...state,
+    updatedAt: now,
+    answers: {
+      ...(state.answers ?? {}),
+      [question.id]: {
+        ...prevAnswer,
+        questionId: question.id,
+        subjectId: question.subjectId,
+        topicId: question.topicId,
+        resolvedTopicId: input.resolvedTopicId ?? prevAnswer?.resolvedTopicId,
+        difficulty: question.difficulty,
+        selectedIndex,
+        isCorrect,
+        answeredAt: now,
+        timeSpentSec: input.timeSpentSec ?? prevAnswer?.timeSpentSec ?? 0,
+        attempts: (prevAnswer?.attempts ?? 0) + 1,
+        errorReason: isCorrect ? undefined : prevAnswer?.errorReason,
+      },
+    },
+    ...(nextRecord
+      ? { questionReview: { ...(state.questionReview ?? {}), [question.id]: nextRecord } }
+      : {}),
+    dailyActivity: {
+      ...(state.dailyActivity ?? {}),
+      [date]: {
+        ...prevAct,
+        questionsAnswered: prevAct.questionsAnswered + 1,
+        questionsCorrect: prevAct.questionsCorrect + (isCorrect ? 1 : 0),
+      },
+    },
+  };
+}
