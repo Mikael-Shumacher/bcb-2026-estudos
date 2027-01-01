@@ -16,8 +16,8 @@ import {
   questionModelKey,
   type ExclusiveExam,
 } from '../src/data/questionEngine';
-import { createInitialStudyState, mergeStudyStates } from '../src/services/storage';
-import { computeProgression, formatXpNumber, legacyXpOf, XP_LEVELS } from '../src/services/xpEngine';
+import { createInitialStudyState, effectivePassedCutoffForRecord, mergeStudyStates, normalizeStudyState } from '../src/services/storage';
+import { computeProgression, formatXpNumber, getPatenteLadder, legacyXpOf, patenteFamilyForContest, patenteForXp, questionXpOf, XP_LEVELS } from '../src/services/xpEngine';
 import {
   applyAnswerToReviewQueue,
   getDueReviews,
@@ -64,18 +64,18 @@ describe('engine de XP', () => {
       medio: answer({ questionId: 'medio', difficulty: 'medio' }),
       dificil: answer({ questionId: 'dificil', difficulty: 'dificil' }),
       errada: answer({ questionId: 'errada', isCorrect: false }),
-      // Acertar depois de errar paga menos que acertar de primeira.
+      // Acertar depois de errar completa o valor cheio; repetir nunca subtrai.
       revisada2: answer({ questionId: 'revisada2', difficulty: 'dificil', attempts: 2 }),
       revisada3: answer({ questionId: 'revisada3', difficulty: 'dificil', attempts: 3 }),
     };
-    // 5 + 8 + 12 + 2 + 11 + 9
-    assert.equal(breakdownXp(state, 'questoes'), 47);
+    // 5 + 8 + 12 + 2 + 12 + 12 (revisão completa o valor; repetir nunca subtrai)
+    assert.equal(breakdownXp(state, 'questoes'), 51);
     // Nunca regride: a fórmula antiga pagaria 5*15 + 4 = 79 neste histórico.
     const progression = computeProgression(state, NOW);
     assert.equal(progression.legacyXp, 79);
     assert.equal(legacyXpOf(state), 79);
     assert.equal(progression.totalXp, 79);
-    assert.equal(breakdownXp(state, 'legado-preservado'), 32);
+    assert.equal(breakdownXp(state, 'legado-preservado'), 28);
   });
 
   test('tópicos, vídeo, artigo, livro e Vade somam uma vez por registro', () => {
@@ -591,5 +591,127 @@ describe('análise pós-simulado', () => {
     const priorities = analysis.reviewNext.map((item) => item.priority);
     assert.deepEqual(priorities, [...priorities].sort((x, y) => y - x));
     assert.equal(analysis.time.source, 'por-questao');
+  });
+});
+
+describe('refino: patentes por concurso e XP monotônico', () => {
+  test('XP monotônico: re-acertar vale +0 e nunca subtrai (4a)', () => {
+    for (const [difficulty, base] of [['facil', 5], ['medio', 8], ['dificil', 12]] as const) {
+      assert.equal(questionXpOf({ isCorrect: true, difficulty, attempts: 1 }), base);
+      assert.equal(questionXpOf({ isCorrect: true, difficulty, attempts: 2 }), base);
+      assert.equal(questionXpOf({ isCorrect: true, difficulty, attempts: 9 }), base);
+      assert.equal(questionXpOf({ isCorrect: false, difficulty, attempts: 1 }), 2);
+      assert.equal(questionXpOf({ isCorrect: false, difficulty, attempts: 2, everCorrect: true }), base);
+    }
+  });
+
+  test('patentes: mesmos limiares, nomes por família, trocar não perde XP', () => {
+    assert.equal(patenteFamilyForContest('bcb-2026'), 'bancario');
+    assert.equal(patenteFamilyForContest('bb-escriturario'), 'bancario');
+    assert.equal(patenteFamilyForContest('iprev-ma-2026'), 'previdencia');
+    assert.equal(patenteFamilyForContest('inss-tecnico'), 'previdencia');
+    assert.equal(patenteFamilyForContest('enem-2026'), 'enem');
+    assert.equal(patenteFamilyForContest('ita-2027'), 'ita');
+    assert.equal(patenteFamilyForContest('oab-exame-ordem'), 'juridico');
+    assert.equal(patenteFamilyForContest('tj-ma-tecnico'), 'juridico');
+    assert.equal(patenteFamilyForContest('tce-ma-tecnico'), 'fiscalizacao');
+    assert.equal(patenteFamilyForContest('detran-ma-assistente'), 'transito');
+    assert.equal(patenteFamilyForContest('contest-custom-xyz'), 'generica');
+    assert.equal(patenteFamilyForContest(undefined), 'ibge');
+    for (const id of ['ibge-apm-2026', 'bcb-2026', 'iprev-ma-2026', 'enem-2026', 'oab-exame-ordem']) {
+      const ladder = getPatenteLadder(id);
+      assert.equal(ladder.length, 18);
+      assert.deepEqual(ladder.map((e) => e.minXp), XP_LEVELS.map((e) => e.minXp));
+    }
+    assert.equal(patenteForXp(5000, 'bcb-2026').name, 'Analista de Regulação');
+    assert.equal(patenteForXp(5000, 'ibge-apm-2026').name, 'Analista de Setor');
+    const state = createInitialStudyState();
+    state.watchedVideos = Array.from({ length: 200 }, (_, i) => `v${i}`);
+    const ibge = computeProgression({ ...state, activeContestId: 'ibge-apm-2026' }, NOW);
+    const bcb = computeProgression({ ...state, activeContestId: 'bcb-2026' }, NOW);
+    assert.equal(bcb.totalXp, ibge.totalXp);
+    assert.equal(bcb.level, ibge.level);
+    assert.notEqual(bcb.levelName, ibge.levelName);
+  });
+});
+
+describe('refino: selo de corte antigo (4b) e sync com aparelho antigo (4c)', () => {
+  const ibgeSim = (partial: Partial<SimuladoRecord>): SimuladoRecord => ({
+    id: 'SIM-1', title: 'Simulado', mode: 'completo_80', createdAt: NOW,
+    durationSec: 7200, totalQuestions: 60, geraisCorrect: 0, geraisTotal: 30,
+    especificosCorrect: 0, especificosTotal: 30, score: 0, maxScore: 60,
+    passedCutoff: true, bySubject: {}, contestId: 'ibge-apm-2026', ...partial,
+  });
+  const bySubject = (pt: number, rlm: number, tec: number) => ({
+    portugues: { correct: pt, total: 15 },
+    rlm: { correct: rlm, total: 15 },
+    ibge_tecnicos: { correct: tec, total: 30 },
+  });
+  const normalizedSim = (record: SimuladoRecord) => {
+    const state = createInitialStudyState();
+    state.simulados = [record];
+    return normalizeStudyState(state).simulados[0];
+  };
+
+  test('IBGE: selo antigo true com 12/60 vira false e preserva o original', () => {
+    const out = normalizedSim(ibgeSim({ geraisCorrect: 7, especificosCorrect: 5, bySubject: bySubject(4, 3, 5) }));
+    assert.equal(out.passedCutoff, false);
+    assert.equal(out.passedCutoffAsRecorded, true);
+  });
+
+  test('IBGE: zerado numa disciplina reprova; legado sem contestId é inferido', () => {
+    assert.equal(normalizedSim(ibgeSim({ geraisCorrect: 15, especificosCorrect: 17, bySubject: bySubject(15, 0, 17) })).passedCutoff, false);
+    const legacy = ibgeSim({ geraisCorrect: 5, especificosCorrect: 5, bySubject: bySubject(3, 2, 5) });
+    delete legacy.contestId;
+    const out = normalizedSim(legacy);
+    assert.equal(out.contestId, 'ibge-apm-2026');
+    assert.equal(out.passedCutoff, false);
+  });
+
+  test('indeterminável não inventa: IBGE oficial sem bySubject acima de 18 é null', () => {
+    const rec = ibgeSim({ geraisCorrect: 15, especificosCorrect: 10, bySubject: {} });
+    assert.equal(effectivePassedCutoffForRecord(rec), null);
+    assert.equal(normalizedSim(rec).passedCutoff, true, 'gravado mantido');
+  });
+
+  test('BCB 15+25 e IPREV média 6,00 recalculam dos agregados', () => {
+    assert.equal(normalizedSim(ibgeSim({
+      contestId: 'bcb-2026', totalQuestions: 80, geraisCorrect: 14,
+      especificosCorrect: 30, especificosTotal: 50,
+    })).passedCutoff, false);
+    assert.equal(normalizedSim(ibgeSim({
+      contestId: 'iprev-ma-2026', totalQuestions: 50, geraisCorrect: 12, geraisTotal: 20,
+      especificosCorrect: 18, especificosTotal: 30, passedCutoff: false,
+    })).passedCutoff, true);
+  });
+
+  test('aparelho antigo sem questionReview não apaga a fila (nos dois sentidos)', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const t0 = new Date(2027, 0, 1, 12).getTime();
+    const novo = createInitialStudyState();
+    novo.updatedAt = t0 + 10 * DAY;
+    novo.answers = { q1: answer({ questionId: 'q1', isCorrect: false, answeredAt: t0 }) };
+    novo.questionReview = {
+      q1: { questionId: 'q1', stage: 2, nextReviewAt: t0 + 11 * DAY,
+            lastReviewedAt: t0 + 4 * DAY, reviewsCount: 2, lapses: 0, updatedAt: t0 + 4 * DAY },
+    };
+    const antigo = createInitialStudyState();
+    antigo.updatedAt = t0 + 10 * DAY + 1000;
+    antigo.answers = { q1: answer({ questionId: 'q1', isCorrect: false, answeredAt: t0 }) };
+    delete antigo.questionReview;
+    assert.equal(mergeStudyStates(novo, antigo).questionReview?.q1.stage, 2);
+    assert.equal(mergeStudyStates(antigo, novo).questionReview?.q1.stage, 2);
+    const merged = mergeStudyStates(novo, antigo);
+    assert.deepEqual(mergeStudyStates(merged, antigo).questionReview, merged.questionReview);
+  });
+
+  test('campo de topo desconhecido atravessa o merge (ausente não apaga)', () => {
+    const local = createInitialStudyState();
+    local.updatedAt = 2000;
+    const remote = createInitialStudyState() as UserStudyState & Record<string, unknown>;
+    remote.updatedAt = 1000;
+    remote.campoFuturo = { aninhado: [1, 2, 3] };
+    const merged = mergeStudyStates(local, remote) as UserStudyState & Record<string, unknown>;
+    assert.deepEqual(merged.campoFuturo, { aninhado: [1, 2, 3] });
   });
 });

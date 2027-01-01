@@ -285,6 +285,8 @@ export interface AnswerRecord {
   answeredAt: number;
   timeSpentSec: number;
   attempts?: number;
+  /** Já acertou esta questão alguma vez (XP nunca regride ao errar depois). */
+  everCorrect?: boolean;
   errorReason?: ErrorReason;
 }
 
@@ -336,7 +338,25 @@ export interface SimuladoRecord {
   especificosTotal: number;
   score: number;
   maxScore: number;
+  /**
+   * Selo de corte. Registros antigos (IBGE/IPREV com mínimos 0/0 no
+   * config da época) gravaram `true` sempre; a normalização do storage
+   * recalcula este campo na leitura a partir dos agregados/detalhe
+   * gravados sempre que o corte é determinável (ver readStoredCutoff em
+   * simuladoAnalysis.ts). Quando não é determinável (sem contestId,
+   * sem detalhe por disciplina, treino de um bloco só), o valor gravado
+   * é mantido como está e a exibição deve usar
+   * effectivePassedCutoff/effectivePassedCutoffForRecord (boolean |
+   * null) em vez de ler este campo direto — null = sem leitura de
+   * corte, não aprovado nem reprovado.
+   */
   passedCutoff: boolean;
+  /**
+   * Valor original de passedCutoff quando a normalização o corrigiu
+   * pelo recálculo. Preserva o registro como foi gravado (migração não
+   * destrutiva); ausente se nunca houve correção.
+   */
+  passedCutoffAsRecorded?: boolean;
   bySubject: Partial<Record<SubjectId, { correct: number; total: number }>>;
   /** Concurso do simulado (ausente em registros antigos). */
   contestId?: string;

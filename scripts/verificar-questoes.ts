@@ -1089,11 +1089,13 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     const secondTry = computeProgression(stateWithAnswer(difficulty, 2), now).derivedXp;
     const thirdTry = computeProgression(stateWithAnswer(difficulty, 3), now).derivedXp;
     const wrong = computeProgression(stateWithAnswer(difficulty, 1, false), now).derivedXp;
-    if (!(secondTry < firstTry)) {
-      erros.push(`XP anti-farm ${difficulty}: acertar na 2ª (${secondTry}) deveria render menos que de primeira (${firstTry})`);
+    // XP nunca regride por estudar mais: re-acertar vale +0 (teto por
+    // questão), nunca menos que o já ganho.
+    if (!(secondTry === firstTry)) {
+      erros.push(`XP monotônico ${difficulty}: acertar na 2ª (${secondTry}) deveria manter o teto da 1ª (${firstTry})`);
     }
-    if (!(thirdTry < secondTry)) {
-      erros.push(`XP anti-farm ${difficulty}: acertar na 3ª (${thirdTry}) deveria render menos que na 2ª (${secondTry})`);
+    if (!(thirdTry === firstTry)) {
+      erros.push(`XP monotônico ${difficulty}: acertar na 3ª (${thirdTry}) deveria manter o teto da 1ª (${firstTry})`);
     }
     if (!(wrong < thirdTry)) {
       erros.push(`XP anti-farm ${difficulty}: errar (${wrong}) deveria render menos que revisar e acertar (${thirdTry})`);

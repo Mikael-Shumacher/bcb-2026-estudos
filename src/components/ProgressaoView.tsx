@@ -3,22 +3,44 @@ import {
   Award,
   CalendarDays,
   Check,
+  FileSearch,
   Flame,
+  GraduationCap,
+  HeartHandshake,
+  Landmark,
   Lock,
+  Map as MapIcon,
   Medal,
+  Rocket,
+  Route,
+  Scale,
   Sparkles,
   TrendingUp,
   Trophy,
   Zap,
+  type LucideIcon,
 } from 'lucide-react';
 import type { UserStudyState } from '../types';
 import {
   computeProgression,
   formatEstimatedDays,
   formatXpNumber,
-  XP_LEVELS,
+  getPatenteFamily,
   XP_RULES,
 } from '../services/xpEngine';
+
+/** Ícone lucide de cada família de patentes (xpEngine guarda só o nome). */
+const PATENTE_FAMILY_ICONS: Record<string, LucideIcon> = {
+  map: MapIcon,
+  landmark: Landmark,
+  'heart-handshake': HeartHandshake,
+  'graduation-cap': GraduationCap,
+  rocket: Rocket,
+  scale: Scale,
+  'file-search': FileSearch,
+  route: Route,
+  trophy: Trophy,
+};
 import { ProgressBar } from './ProgressBar';
 
 // Re-export por compatibilidade; a definição vive no xpEngine para o
@@ -27,6 +49,13 @@ export { formatEstimatedDays, formatXpNumber };
 
 interface ProgressaoViewProps {
   state: UserStudyState;
+  /**
+   * Concurso ativo (só nomeia a patente/escada). Opcional: sem ele, a view
+   * usa state.activeContestId — o Dashboard não precisa mudar para a
+   * escada temática funcionar.
+   */
+  contestId?: string;
+  contestName?: string;
 }
 
 /**
@@ -34,9 +63,19 @@ interface ProgressaoViewProps {
  * como ganhar XP, escada de patentes, origem do XP e conquistas.
  * Progressão pessoal — não há ranking entre usuários (sem backend para isso).
  */
-export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
-  const progression = useMemo(() => computeProgression(state), [state]);
+export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state, contestId, contestName }) => {
+  const activeContestId = contestId ?? state.activeContestId;
+  const activeContestName =
+    contestName ?? state.contests?.find((contest) => contest.id === activeContestId)?.name;
+  const progression = useMemo(
+    () => computeProgression(state, Date.now(), activeContestId),
+    [state, activeContestId]
+  );
+  const patenteFamily = getPatenteFamily(activeContestId);
+  const FamilyIcon = PATENTE_FAMILY_ICONS[patenteFamily.icon] ?? Trophy;
   const {
+    ladder,
+    patenteFamilyLabel,
     totalXp,
     derivedXp,
     legacyXp,
@@ -130,7 +169,7 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
       <section className="card prog-hero" aria-label="Sua patente atual">
         <div className="prog-hero-top">
           <span className="tag prog-hero-tag">
-            <Trophy size={13} aria-hidden="true" /> Patente atual • Nível {level} de {XP_LEVELS.length}
+            <FamilyIcon size={13} aria-hidden="true" /> Patente atual • Nível {level} de {ladder.length}
           </span>
           <span className="prog-hero-xp tabular">{formatXpNumber(totalXp)} XP</span>
         </div>
@@ -157,6 +196,11 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
           ) : (
             'Patente máxima alcançada! Continue mantendo sua constância.'
           )}
+        </p>
+        <p className="prog-hero-legacy">
+          Escada de patentes: <strong>{patenteFamilyLabel}</strong>
+          {activeContestName ? <> ({activeContestName})</> : null}. Seu XP é global — trocar de
+          concurso muda só os nomes e o ícone da patente, nunca o XP nem o nível.
         </p>
         {legacyXp > derivedXp && (
           <p className="prog-hero-legacy">
@@ -234,8 +278,9 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
         </table>
         <div className="prog-notes">
           <p>
-            <strong>Sem farm:</strong> repetir a mesma questão não soma de novo; erro revisado vale
-            um bônus menor que acertar de primeira. O XP premia avanço real, não repetição.
+            <strong>Sem farm, sem regressão:</strong> repetir a mesma questão não soma de novo —
+            e também nunca subtrai. Acertar na revisão completa o valor da questão; repetir o
+            acerto vale 0 XP extra. O XP premia avanço real, não repetição.
           </p>
           <p>
             Esta é uma <strong>progressão pessoal</strong>: não há ranking com outros usuários (o
@@ -247,10 +292,13 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
       {/* Escada de patentes */}
       <section className="card u-stack-12" aria-label="Escada de patentes">
         <h2 className="section-h2">
-          <Trophy size={16} color="var(--accent-ink)" aria-hidden="true" /> Escada de patentes
+          <FamilyIcon size={16} color="var(--accent-ink)" aria-hidden="true" /> Escada de patentes
         </h2>
+        <p className="page-sub">
+          {patenteFamily.description} Os limiares de XP são os mesmos em todas as escadas.
+        </p>
         <ol className="prog-ladder">
-          {XP_LEVELS.map((entry) => {
+          {ladder.map((entry) => {
             const isCurrent = entry.level === level;
             const isDone = !isCurrent && totalXp >= entry.minXp;
             const statusClass = isCurrent ? ' is-current' : isDone ? ' is-done' : ' is-future';

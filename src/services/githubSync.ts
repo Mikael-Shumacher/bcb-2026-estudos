@@ -42,6 +42,18 @@ async function findSyncGistId(token: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * Serializa o estado para escrita no remoto SEM filtrar campos: o que
+ * veio do remoto e este aparelho não conhece (campo de versão mais
+ * nova, ex.: a fila de revisão num aparelho antigo) já foi preservado
+ * pelo merge/normalização do storage e precisa voltar na escrita,
+ * senão sincronizar apaga o campo do outro aparelho. Nunca montar o
+ * payload campo a campo aqui.
+ */
+export function serializeStateForSync(state: UserStudyState): string {
+  return JSON.stringify(state);
+}
+
 function ghHeaders(token: string): HeadersInit {
   return {
     Authorization: `Bearer ${token.trim()}`,
@@ -166,6 +178,10 @@ export async function syncWithCloudBackend(
     });
     if (!res.ok) throw new Error(`Falha ao sincronizar com servidor backend (HTTP ${res.status}).`);
     const data = (await res.json()) as { state: UserStudyState };
+    // Servidor em versão antiga pode devolver o estado sem campos novos
+    // (ex.: questionReview): o merge com o local preserva a fila e os
+    // campos desconhecidos deste aparelho. O que o servidor gravou por
+    // cima lá dentro não é controlável daqui.
     const mergedState = data?.state ? mergeStudyStates(localState, normalizeStudyState(data.state)) : localState;
     return {
       mergedState,
@@ -214,7 +230,7 @@ export async function syncWithCloudBackend(
       headers: ghHeaders(auth.token),
       body: JSON.stringify({
         message: `sync: progresso BCB 2026 (${new Date().toISOString()})`,
-        content: toBase64Utf8(JSON.stringify(mergedState)),
+        content: toBase64Utf8(serializeStateForSync(mergedState)),
         ...(fileSha ? { sha: fileSha } : {}),
       }),
     });
@@ -272,7 +288,7 @@ export async function syncWithCloudBackend(
   const mergedState = remoteState
     ? mergeStudyStates(localState, remoteState)
     : { ...localState, updatedAt: Date.now() };
-  const payload = JSON.stringify(mergedState);
+  const payload = serializeStateForSync(mergedState);
 
   if (gistId) {
     const patchRes = await fetch(`https://api.github.com/gists/${gistId}`, {

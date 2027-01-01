@@ -248,7 +248,10 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                     <span>{c.orgao} • {c.cargo}</span>
                     <span>Banca: <strong>{c.banca}</strong></span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Calendar size={12} /> Prova: {c.examDate.split('-').reverse().join('/')}
+                      <Calendar size={12} />{' '}
+                      {c.examDate < new Date().toISOString().slice(0, 10)
+                        ? `Aguardando novo edital (última prova ${c.examDate.split('-').reverse().join('/')})`
+                        : `Prova: ${c.examDate.split('-').reverse().join('/')}`}
                     </span>
                   </div>
 

@@ -3,6 +3,7 @@ import { ArrowRight, Clock } from 'lucide-react';
 import type { MainSection, SubjectId } from '../types';
 import {
   TIME_BUDGETS,
+  type NavigateOptions,
   type Recommendation,
   type RecommendationResult,
   type TimeBudgetMin,
@@ -25,7 +26,7 @@ export interface NextStepCardProps {
   eyebrow: string;
   timeBudgetMin: TimeBudgetMin;
   onTimeBudgetChange: (minutes: TimeBudgetMin) => void;
-  onNavigate: (section: MainSection, subjectId?: SubjectId, topicId?: string) => void;
+  onNavigate: (section: MainSection, subjectId?: SubjectId, topicId?: string, opts?: NavigateOptions) => void;
   /** Ação secundária do hero (ex.: Apostilas & Lab Visual). */
   secondaryAction?: { label: string; onClick: () => void };
 }
@@ -51,8 +52,14 @@ export const NextStepCard: React.FC<NextStepCardProps> = ({
   secondaryAction,
 }) => {
   const { principal, alternativas } = result;
+  // Deep-link: "estudar tópico" abre o Edital no tópico; simulado abre
+  // Simulados no modo certo (opts vindas do destino da recomendação).
   const go = (rec: Recommendation) =>
-    onNavigate(rec.destino.section, rec.destino.subjectId, rec.destino.topicId);
+    onNavigate(rec.destino.section, rec.destino.subjectId, rec.destino.topicId, {
+      editalTopic: rec.destino.editalTopic,
+      simuladoQuestions: rec.destino.simuladoQuestions,
+      reviewTab: rec.destino.reviewTab,
+    });
 
   return (
     <section className="card hero-card dash-hero next-step-card" aria-labelledby="next-step-title">
