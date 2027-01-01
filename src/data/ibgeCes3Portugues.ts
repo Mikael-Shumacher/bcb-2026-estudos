@@ -17,28 +17,11 @@
  * a cargo do coordenador).
  */
 
-import { Question } from '../types';
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const LP1 = 'Compreensão de texto';
-const LP2 = 'Significação: sinônimos, antônimos e homônimos';
-const LP3 = 'Pontuação';
-const LP4 = 'Estrutura e sequência lógica de frases e parágrafos';
-const LP5 = 'Ortografia oficial';
-const LP6 = 'Acentuação gráfica';
-const LP7 = 'Classes de palavras';
-const LP8 = 'Concordância nominal e verbal';
-const LP9 = 'Regência nominal e verbal';
-const LP10 = 'Verbos regulares e irregulares; vozes verbais';
-const LP11 = 'Emprego dos pronomes';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, LP1, LP2, LP3, LP4, LP5, LP6, LP7, LP8, LP9, LP10,
+  LP11
+} from './ibgeSeedShared';
 
 const SEEDS: Seed[] = [
   // ---------------- LP1 ----------------
@@ -415,33 +398,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-const counters = new Map<string, number>();
-
-export const IBGE_CES3_PORTUGUES: Question[] = SEEDS.map((seed, index) => {
-  const next = (counters.get(seed.topicId) ?? 0) + 1;
-  counters.set(seed.topicId, next);
-  const topicNumber = seed.topicId.slice(-2);
-  const correctPosition = (index + 4) % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-ces3-lp${topicNumber}-${String(next).padStart(2, '0')}`,
-    subjectId: 'portugues',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_CES3_PORTUGUES: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-ces3-lp', subjectId: 'portugues', correctOffset: 4 });

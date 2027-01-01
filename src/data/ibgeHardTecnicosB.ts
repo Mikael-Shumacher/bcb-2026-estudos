@@ -1,4 +1,7 @@
-import { Question } from '../types';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, CT8, CT9, CT10, CT11, CT12, CT13
+} from './ibgeSeedShared';
 
 /**
  * Questões difíceis autorais, estilo Cesgranrio, para Conhecimentos Técnicos
@@ -6,22 +9,6 @@ import { Question } from '../types';
  * Cenários de campo com decisão operacional; conteúdo fiel a
  * ibgeRecenseadorProgram.ts e ibgeDeepTecnicos.ts.
  */
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const CT8 = 'Descritivo do setor e cobertura territorial';
-const CT9 = 'Divisão político-administrativa e geocódigo';
-const CT10 = 'Situação e tipo dos setores censitários';
-const CT11 = 'Povos e Comunidades Tradicionais e AIO';
-const CT12 = 'Endereço segundo o CNEFE';
-const CT13 = 'Coordenadas geográficas e ponto de acesso';
 
 const SEEDS: Seed[] = [
   // ---------------- CT8 — Descritivo do setor e cobertura territorial ----------------
@@ -253,30 +240,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-export const IBGE_HARD_TECNICOS_B: Question[] = SEEDS.map((seed, index) => {
-  const ct = seed.topicId.slice(-2);
-  const seq = (index % 3) + 1;
-  const correctPosition = index % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-hard-ct${ct}-${String(seq).padStart(2, '0')}`,
-    subjectId: 'ibge_tecnicos',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_HARD_TECNICOS_B: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-hard-ct', subjectId: 'ibge_tecnicos' });

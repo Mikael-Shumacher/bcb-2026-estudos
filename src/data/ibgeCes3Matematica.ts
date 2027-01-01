@@ -14,31 +14,11 @@
  * questionEngine (integração a cargo do coordenador).
  */
 
-import { Question } from '../types';
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const MAT1 = 'Números naturais: operações, propriedades, múltiplos e divisores';
-const MAT2 = 'Problemas com números naturais';
-const MAT3 = 'Números inteiros: operações e propriedades';
-const MAT4 = 'Números racionais: frações, decimais e problemas';
-const MAT5 = 'Razão, proporção e divisão proporcional';
-const MAT6 = 'Regra de três simples e grandezas proporcionais';
-const MAT7 = 'Porcentagem';
-const MAT8 = 'Equações do 1º grau e problemas';
-const MAT9 = 'Medidas e conversões no sistema métrico decimal';
-const MAT10 = 'Áreas e perímetros';
-const MAT11 = 'Volumes';
-const MAT12 = 'Leitura de tabelas e quadros informativos';
-const MAT13 = 'Leitura e interpretação de gráficos';
-const MAT14 = 'Mapas, croquis, esquemas e representações gráficas';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, MAT1, MAT2, MAT3, MAT4, MAT5, MAT6, MAT7, MAT8,
+  MAT9, MAT10, MAT11, MAT12, MAT13, MAT14
+} from './ibgeSeedShared';
 
 const SEEDS: Seed[] = [
   // ---------------- MAT1 ----------------
@@ -379,33 +359,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-const counters = new Map<string, number>();
-
-export const IBGE_CES3_MATEMATICA: Question[] = SEEDS.map((seed, index) => {
-  const next = (counters.get(seed.topicId) ?? 0) + 1;
-  counters.set(seed.topicId, next);
-  const topicNumber = seed.topicId.slice(-2);
-  const correctPosition = (index + 2) % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-ces3-mat${topicNumber}-${String(next).padStart(2, '0')}`,
-    subjectId: 'rlm',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_CES3_MATEMATICA: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-ces3-mat', subjectId: 'rlm', correctOffset: 2 });

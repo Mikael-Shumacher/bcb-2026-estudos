@@ -1,4 +1,7 @@
-import { Question } from '../types';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, CT1, CT2, CT3, CT4, CT5, CT6, CT7
+} from './ibgeSeedShared';
 
 /**
  * Questões DIFÍCEIS autorais estilo Cesgranrio — Conhecimentos Técnicos
@@ -10,23 +13,6 @@ import { Question } from '../types';
  * examInfo.contestId = 'ibge-apm-2026' impede vazamento para outros
  * concursos.
  */
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const CT1 = 'O IBGE e a produção de informações';
-const CT2 = 'Objetivo, abrangência e referência do 12º Censo Agro';
-const CT3 = 'Estrutura censitária e funções de campo';
-const CT4 = 'Setor, área de trabalho e posto censitário';
-const CT5 = 'Instrumentos: mapa, descritivo, MME, DMC e manual';
-const CT6 = 'Lista prévia e atualização de endereços';
-const CT7 = 'Navegação, legenda, escala e imagem de satélite';
 
 const SEEDS: Seed[] = [
   // ---------------- CT1 — O IBGE e a produção de informações ----------------
@@ -320,33 +306,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-const counters = new Map<string, number>();
-
-export const IBGE_HARD_TECNICOS_A: Question[] = SEEDS.map((seed, index) => {
-  const next = (counters.get(seed.topicId) ?? 0) + 1;
-  counters.set(seed.topicId, next);
-  const topicNumber = seed.topicId.slice(-2);
-  const correctPosition = index % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-hard-ct${topicNumber}-${String(next).padStart(2, '0')}`,
-    subjectId: 'ibge_tecnicos',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_HARD_TECNICOS_A: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-hard-ct', subjectId: 'ibge_tecnicos' });
