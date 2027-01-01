@@ -561,7 +561,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
             <button
               type="button"
-              className={`btn btn-sm ${showFilters || activeFilterCount > 0 ? 'btn-primary' : ''}`}
+              className={`btn btn-sm ${showFilters || activeFilterCount > 0 ? 'btn-outline' : ''}`}
               aria-expanded={showFilters}
               onClick={() => setShowFilters((s) => !s)}
             >
@@ -727,6 +727,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       {!currentQuestion ? (
         <div className="card empty-state empty-state-pad32">
           <span>Nenhuma questão encontrada para esses filtros.</span>
+          <span>Ajuste disciplina, tópico ou status — ou limpe tudo para voltar ao banco completo.</span>
           <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
             Limpar filtros e ver todas
           </button>
@@ -759,8 +760,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <span className="tag tabular"><Clock size={12} /> {questionSec}s</span>
               <button
                 type="button"
-                className={`btn btn-sm ${showNoteBox || qNotes[currentQuestion.id] ? 'btn-primary' : ''}`}
+                className={`btn btn-sm ${showNoteBox || qNotes[currentQuestion.id] ? 'btn-outline' : ''}`}
                 aria-expanded={showNoteBox}
+                aria-label="Anotação pessoal desta questão"
                 onClick={() => setShowNoteBox((s) => !s)}
                 title="Anotação pessoal / macete desta questão (sincronizada na nuvem e backup)"
               >
@@ -771,7 +773,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 className="btn btn-sm question-icon-btn"
                 onClick={() => onToggleFavorite(currentQuestion.id)}
                 aria-pressed={state.favorites.includes(currentQuestion.id)}
-                aria-label="Favoritar questão"
+                aria-label={state.favorites.includes(currentQuestion.id) ? 'Desfavoritar questão' : 'Favoritar questão'}
               >
                 <Bookmark size={14} fill={state.favorites.includes(currentQuestion.id) ? 'currentColor' : 'none'} />
               </button>
@@ -779,7 +781,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
 
           <div className="u-note-78-600">
-            {currentQuestion.id} • {currentQuestion.topicTitle}
+            {currentQuestion.topicTitle}{' '}
+            <span className="tabular" style={{ fontWeight: 400, opacity: 0.75 }} title="Código da questão (para reporte)">
+              • {currentQuestion.id}
+            </span>
           </div>
 
           <p className="question-statement"><FormattedText text={currentQuestion.statement} /></p>
@@ -870,17 +875,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <div className="verdict-row">
                 {draftSelection === currentQuestion.correctIndex ? (
                   <span className="verdict-success" role="status">
-                    <CheckCircle2 size={18} /> Acertou! ({LETTERS[currentQuestion.correctIndex]})
+                    <CheckCircle2 size={18} /> Acertou! Gabarito: {LETTERS[currentQuestion.correctIndex]}
                   </span>
                 ) : (
                   <span className="verdict-danger" role="status">
-                    <XCircle size={18} /> Gabarito: {LETTERS[currentQuestion.correctIndex]}
+                    <XCircle size={18} /> Não foi dessa vez — gabarito: {LETTERS[currentQuestion.correctIndex]}
                   </span>
                 )}
                 {!frozenQuestion && (
                   <button
                     type="button"
-                    className="btn btn-sm u-ml-auto"
+                    className="btn btn-ghost btn-sm u-ml-auto"
+                    aria-label="Refazer esta questão"
                     onClick={() => {
                       setDraftSelection(null);
                       setRevealed(false);

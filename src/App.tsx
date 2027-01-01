@@ -2089,6 +2089,8 @@ export const App: React.FC = () => {
         <button
           type="button"
           className="mobile-nav-btn"
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(true)}
         >
           <Menu size={20} />

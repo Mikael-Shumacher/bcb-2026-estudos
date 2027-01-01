@@ -368,7 +368,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   : `Trilha priorizada de ${videoContestLabel}, organizada pela ordem das disciplinas do edital.`}
             </p>
           </div>
-          <button type="button" className="btn btn-primary btn-sm video-add-button" onClick={() => setShowAddForm((s) => !s)}>
+          <button type="button" className="btn btn-outline btn-sm video-add-button" onClick={() => setShowAddForm((s) => !s)}>
             <Plus size={15} /> {showAddForm ? 'Fechar' : 'Adicionar aula'}
           </button>
         </div>
@@ -871,7 +871,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
             ))}
             {filtered.length === 0 && (
               <div className="video-empty">
-                Nenhuma aula encontrada com esse filtro.
+                Nenhuma aula encontrada com esse filtro. Ajuste os filtros para ver a playlist completa.
               </div>
             )}
           </div>

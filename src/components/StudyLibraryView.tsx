@@ -900,7 +900,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
             <button
               type="button"
-              className={`btn btn-sm ${isRead ? 'btn-success' : 'btn-primary'}`}
+              className={`btn btn-sm ${isRead ? 'btn-success' : 'btn-outline'}`}
+              aria-pressed={isRead}
               onClick={() => onToggleReadArticle(openArticle.id)}
             >
               <CheckCircle2 size={14} /> {isRead ? 'Lido ✓' : 'Marcar Capítulo como Lido'}
@@ -1233,7 +1234,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         <div className="view-stack">
           {groupedArticles.length === 0 ? (
             <div className="card empty-state">
-              <span>Nenhum capítulo encontrado para esse filtro.</span>
+              <span>Nenhum capítulo encontrado para esse filtro. Limpe a busca para ver todas as apostilas de novo.</span>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1358,7 +1359,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {/* ABA 2: 22+ LIVROS, LEIS E MANUAIS OFICIAIS */}
       {tab === 'livros' && filteredBooks.length === 0 && (
         <div className="card empty-state">
-          <span>Nenhum livro encontrado para esse filtro.</span>
+          <span>Nenhum livro encontrado para esse filtro. Limpe a busca para ver todos os livros e leis de novo.</span>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -1612,7 +1613,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
             {filteredEntries.length === 0 && (
               <div className="card empty-state">
-                <span>Nenhum artigo encontrado para esse filtro.</span>
+                <span>Nenhum artigo encontrado para esse filtro. Limpe a busca para ver todos os artigos de novo.</span>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"

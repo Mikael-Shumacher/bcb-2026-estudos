@@ -4961,3 +4961,972 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 @media (pointer: coarse) {
   .cmd-footer { display: none; }
 }
+
+/* ==========================================================================
+   RODADA CLEAN (referências de plataformas)
+   --------------------------------------------------------------------------
+   Padrões adaptados (sem copiar identidade de ninguém): respiro e escala
+   única de espaçamento (Duolingo/Khan), cards leves de borda sutil sem
+   sombra pesada (Khan/Gran), uma ação primária óbvia e feedback de questão
+   em banner calmo sem avanço automático (Duolingo/Brilliant), meta discreta
+   e enunciado protagonista (Qconcursos), leitura em coluna confortável
+   (Khan/Estratégia) e estado vazio com respiro + caminho (NN/g).
+   O que NÃO entrou, de propósito: mascote, confete, vidas/corações, ranking
+   e guilt-trip de streak — infantilizaria um preparatório navy/dourado.
+
+   Regras desta camada:
+   - É append-only e vence por ordem; seletores iguais ou levemente mais
+     específicos que os das camadas anteriores, sem nenhum !important.
+   - Nenhuma cor fixa nova: tudo deriva das variáveis do tema/concurso
+     (--bg/--surface/--brand/--accent/--success/--danger/--sidebar-*),
+     exceto o hero navy/dourado, que já era fixo. Temas por concurso e
+     dark/sepia/oled continuam mandando na paleta.
+   - Contraste não foi reduzido: --muted/--text não foram clareados; a
+     hierarquia vem de tamanho/peso/espaço, não de apagar texto.
+   - Nenhuma animação nova; as transições abaixo são cobertas pelo bloco
+     global de prefers-reduced-motion e reafirmadas no fim desta seção.
+   ========================================================================== */
+
+/* --- 1. Tokens num lugar só ------------------------------------------------
+   Espaçamento em escala única 4/8/12/16/24/32. Os raios DERIVAM da
+   geometria que cada concurso já define (--card-radius/--radius-sm têm
+   especificidade maior em :root[data-contest], então ITA continua reto e
+   ENEM continua redondo): --radius-md é o raio do card do concurso e
+   --radius-lg é um degrau acima, em vez de achatar todos os temas num
+   valor só. Sombras bem mais leves: quem separa é a borda sutil. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 10px;
+  --radius-md: var(--card-radius, 16px);
+  --radius-lg: calc(var(--radius-md) + 4px);
+  --border-soft: color-mix(in srgb, var(--border) 62%, transparent);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px -6px rgb(0 0 0 / 0.06);
+  --shadow-md: 0 4px 14px -8px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 16px 40px -16px rgb(0 0 0 / 0.22);
+  --shadow: var(--shadow-sm);
+  --glass-bg: color-mix(in srgb, var(--surface) 88%, transparent);
+  --fs-meta: 0.8rem;
+  --fs-body: 0.95rem;
+  --fs-title: clamp(1.22rem, 2.5vw, 1.45rem);
+  --content-max: 1180px;
+  --reading-max: 760px;
+}
+
+/* Dark: as definições antigas de sombra/glass têm especificidade maior
+   (:root[data-theme="dark"] e o bloco prefers-color-scheme), então os
+   tokens leves precisam ser reafirmados nesses seletores — um pouco mais
+   presentes que no claro, mas bem abaixo do peso anterior. */
+:root[data-theme="dark"] {
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-md: 0 4px 14px -8px rgb(0 0 0 / 0.32);
+  --shadow-lg: 0 16px 40px -16px rgb(0 0 0 / 0.45);
+  --shadow: var(--shadow-sm);
+  --glass-bg: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.25);
+    --shadow-md: 0 4px 14px -8px rgb(0 0 0 / 0.32);
+    --shadow-lg: 0 16px 40px -16px rgb(0 0 0 / 0.45);
+    --shadow: var(--shadow-sm);
+    --glass-bg: color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+}
+
+/* Sépia/OLED redefinem --border no próprio leitor: recalcular o token ali
+   para a borda suave acompanhar o tema de leitura, não o da página. */
+.reader-theme-sepia,
+.reader-theme-oled {
+  --border-soft: color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+/* --- 2. Respiro: página, pilha de telas e grades --------------------------- */
+.page-wrap {
+  max-width: var(--content-max);
+  padding: var(--space-5) clamp(var(--space-4), 3vw, var(--space-5));
+}
+
+.view-stack {
+  gap: var(--space-4);
+}
+
+.grid-2,
+.grid-3,
+.grid-4,
+.glossary-grid {
+  gap: var(--space-4);
+}
+
+@media (min-width: 1100px) {
+  .view-stack {
+    gap: 20px;
+  }
+}
+
+/* --- 3. Cards leves: borda sutil manda, sombra quase nenhuma ---------------
+   Sem background aqui de propósito: hero/progressão/trilha têm fundo
+   próprio na mesma especificidade e não podem ser apagados. As bordas
+   de destaque idem, reafirmadas logo abaixo. */
+.card {
+  border-color: var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: clamp(var(--space-4), 2vw, 20px);
+  box-shadow: none;
+}
+
+/* .view-stack > .card tinha sombra própria e animação de entrada com
+   translateY; clean é estático e plano (também ajuda reduced-motion). */
+.view-stack > .card {
+  border-color: var(--border-soft);
+  box-shadow: none;
+  animation: none;
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
+}
+
+.hero-card {
+  border-color: var(--hero-border);
+}
+
+.prog-hero {
+  border-color: rgb(247 209 108 / 0.35);
+}
+
+.trail-card {
+  border-left-color: var(--contest-ink, var(--brand));
+}
+
+.sim-primary-card {
+  border-left-color: var(--accent);
+}
+
+.focus-question-card {
+  border-top: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.card.callout-box {
+  border-left-color: var(--accent);
+}
+
+/* Variantes de card com padding próprio que a regra geral atropelaria. */
+.card.accordion-card {
+  padding: 0;
+}
+
+.card.compact-subnav {
+  padding: var(--space-2);
+}
+
+.settings-section {
+  margin-bottom: var(--space-4);
+}
+
+/* Hover sem lift pesado: nada de translateY/sombra forte; só a borda
+   responde. Vale para KPI, livro, matéria, kanban, flashcard e playlist. */
+.kpi-card,
+.subject-row-card,
+.book-card,
+.kanban-task,
+.flashcard-box,
+.video-playlist-item {
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kpi-card:hover,
+.book-card:hover,
+.subject-row-card:hover,
+.kanban-task:hover,
+.flashcard-box:hover,
+.video-playlist-item:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--border));
+}
+
+/* O filete em gradiente que acendia no hover da matéria sai de cena. */
+.subject-row-card:hover::after {
+  opacity: 0;
+}
+
+.topic-item-card {
+  border-color: var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.subject-row-card {
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+/* --- 4. Hierarquia tipográfica ---------------------------------------------
+   Três níveis claros: título da tela, título de seção e meta pequena.
+   Meta menor, nunca mais clara: a cor continua --muted (contraste igual). */
+.page-h1 {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.section-h2 {
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.page-sub:not(.u-m-0) {
+  margin-top: var(--space-1);
+}
+
+.page-sub {
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.stat-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.stat-value {
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.kpi-sub {
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* Filete do KPI mais fino e discreto (era 4px a 90% de opacidade). */
+.kpi-card::before {
+  height: 2px;
+  opacity: 0.55;
+}
+
+/* --- 5. Hero: navy/dourado intacto, só mais leve ----------------------------
+   O gradiente e o CTA continuam os do concurso (--hero-gradient /
+   --hero-cta-bg); o que sai é o glow, o lift e a sombra pesada. */
+.hero-card,
+.prog-hero {
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px -20px rgb(6 22 42 / 0.45);
+}
+
+/* A margem negativa acompanha o novo padding do card, senão sobra faixa
+   do fundo nas bordas do hero em telas estreitas. */
+.hero-content {
+  margin: calc(clamp(var(--space-4), 2vw, 20px) * -1);
+  padding: clamp(20px, 3vw, 28px);
+}
+
+.hero-title {
+  font-size: clamp(1.15rem, 2.6vw, 1.4rem);
+  line-height: 1.25;
+}
+
+.hero-card .hero-tag {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.hero-card .hero-cta,
+.hero-card .hero-ghost {
+  box-shadow: none;
+}
+
+.hero-card .hero-cta:hover,
+.hero-card .hero-ghost:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.hero-card .hero-ghost {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* --- 6. Botões, abas e campos ----------------------------------------------
+   Alvo de toque de 44px, raio 12 e primária flat (sem sombra colorida).
+   A borda suave do .btn genérico não pode apagar as variantes: elas são
+   reafirmadas em seguida, na mesma especificidade e ordem posterior. */
+.btn {
+  min-height: 44px;
+  padding: 10px var(--space-4);
+  border-radius: 12px;
+  border-color: var(--border-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, filter 0.15s ease, transform 0.08s ease;
+}
+
+.btn-primary {
+  border-color: var(--brand);
+  box-shadow: none;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  filter: brightness(1.05);
+}
+
+.btn-success {
+  border-color: var(--success);
+  box-shadow: none;
+}
+
+.btn-danger-solid {
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+  box-shadow: none;
+}
+
+.btn-outline {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--brand) 35%, var(--border));
+  color: var(--brand);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Utilitária de cor continua mandando sobre o ghost (ex.: excluir). */
+.btn-ghost.u-ink-danger,
+.btn-ghost.u-ink-danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+/* Botões só de ícone mantêm o respiro compacto que já tinham. */
+.kanban-move-btn {
+  padding: 6px var(--space-2);
+}
+
+.option-eliminate-btn {
+  padding-inline: var(--space-2);
+}
+
+.search-trigger-btn {
+  padding-inline: 10px;
+}
+
+.btn-sm {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+
+.btn-lg {
+  min-height: 52px;
+  padding: var(--space-3) 20px;
+  border-radius: 12px;
+  font-size: 0.96rem;
+}
+
+/* Abas segmentadas mais leves: trilho discreto, ativa plana com filete. */
+.tablist-row {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+.tab-item {
+  min-height: 40px;
+  padding: var(--space-2) 14px;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab-item[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+
+.input,
+.select,
+.textarea {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  font-size: var(--fs-body);
+}
+
+.textarea {
+  min-height: auto;
+  line-height: 1.6;
+}
+
+/* A seta do select e a lupa da busca têm respiro próprio já definido com
+   especificidade maior; aqui só garantimos que o padding novo não a coma. */
+.select {
+  padding-right: 36px;
+}
+
+.question-goto-input {
+  min-height: 44px;
+  padding: 6px var(--space-2);
+}
+
+/* --- 7. Questões: enunciado protagonista, feedback em banner ---------------
+   Ritual único (selecionar → confirmar → banner → explicação → próxima),
+   sem deslocar a alternativa no hover e sem tingir a tela toda. */
+.focus-question-card {
+  gap: var(--space-4);
+}
+
+.question-statement {
+  font-size: 1.02rem;
+  font-weight: 500;
+  line-height: 1.65;
+}
+
+.options-stack {
+  gap: 10px;
+}
+
+.option-btn {
+  min-height: 56px;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  border: 1.5px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 14px;
+  background: var(--surface);
+  line-height: 1.55;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+/* Sem :disabled real no gabarito revelado (é aria-disabled): excluir os
+   estados para o hover não apagar selected/correct/wrong. */
+.option-btn:hover:not(:disabled):not(.selected):not(.correct):not(.wrong) {
+  transform: none;
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+
+.option-btn.selected {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface));
+}
+
+.option-btn.correct {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+}
+
+.option-btn.wrong {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+}
+
+.option-letter {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Veredito vira banner: fundo bem suave da cor do resultado + borda,
+   com o botão de continuar dentro. :has() lê o estado que já existe. */
+.verdict-row {
+  gap: var(--space-3);
+  padding: var(--space-3) 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+
+.verdict-row:has(.verdict-success) {
+  border-color: color-mix(in srgb, var(--success) 38%, transparent);
+  background: color-mix(in srgb, var(--success) 9%, var(--surface));
+}
+
+.verdict-row:has(.verdict-danger) {
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+}
+
+.verdict-success,
+.verdict-danger {
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* Explicação leve. Nos temas sépia/OLED as regras antigas com !important
+   continuam vencendo — de propósito, para não quebrar o leitor. */
+.explanation-box {
+  padding: var(--space-4);
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--brand);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.question-footer-actions {
+  gap: var(--space-3);
+}
+
+.question-nav-row {
+  border-top-color: var(--border-soft);
+}
+
+/* --- 8. Progresso, pills e tags --------------------------------------------
+   Barra fina e flat (sem sheen nem shimmer animado); pills/tags sem peso.
+   As variantes coloridas (online, contagem, sucesso, hero...) ficam de
+   fora do clareamento para não perder o significado. */
+.progress-track {
+  height: 6px;
+  border: 0;
+  background: var(--surface-2);
+}
+
+.progress-fill {
+  background-image: none;
+}
+
+.progress-fill::after {
+  content: none;
+}
+
+.prog-hero .progress-track {
+  height: 8px;
+}
+
+.prog-hero .progress-fill {
+  background: #f7d16c;
+}
+
+.pill:not(.online):not(.offline):not(.countdown-pill) {
+  padding: var(--space-1) 10px;
+  border-color: var(--border-soft);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.tag:not(.tag-success):not(.tag-accent-soft):not(.tag-targeted):not(.hero-tag):not(.prog-hero-tag):not(.prog-ladder-tag):not(.prog-achievement-tag) {
+  padding: 3px var(--space-2);
+  border-color: var(--border-soft);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  font-weight: 600;
+}
+
+/* --- 9. Navegação: flat, sem blur saturado ---------------------------------
+   Topbar translúcida leve; sidebar mantém a cor do concurso (é a
+   identidade), só perde o blur. A brand-box deixa o gradiente claro e
+   usa os tokens da própria sidebar — transparente aqui apagaria o
+   seletor de concurso sobre a sidebar navy no tema claro. */
+.topbar {
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--glass-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.sidebar {
+  padding: var(--space-4) var(--space-3);
+  background: var(--sidebar-bg);
+  border-right-color: var(--sidebar-border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.brand-box {
+  border: 1px solid var(--sidebar-btn-border);
+  border-radius: var(--radius-md);
+  background: var(--sidebar-btn-bg);
+  box-shadow: none;
+}
+
+.sidebar .contest-switcher-trigger {
+  color: var(--sidebar-text);
+}
+
+.sidebar .contest-switcher-trigger:hover,
+.sidebar .contest-switcher.is-open .contest-switcher-trigger {
+  background: var(--sidebar-hover);
+  border-color: var(--sidebar-border);
+}
+
+.sidebar .contest-switcher-current strong {
+  color: var(--sidebar-text);
+}
+
+.sidebar .contest-switcher-current small {
+  color: var(--sidebar-muted);
+}
+
+.sidebar .contest-switcher-trigger > svg:last-child {
+  color: var(--sidebar-muted);
+}
+
+.nav-btn {
+  min-height: 44px;
+  padding: 10px var(--space-3);
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.sidebar .nav-btn[aria-current="page"] {
+  box-shadow: none;
+}
+
+.nav-btn[aria-current="page"]::before {
+  width: 3px;
+}
+
+/* Bottom-nav mobile: flat, ativo claro (cor + fundo pill, sem sombra) e
+   safe-area reafirmada, pois esta regra base vence o padding antigo. */
+.mobile-nav {
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 -6px 18px -12px rgb(0 0 0 / 0.14);
+}
+
+.mobile-nav-btn {
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.mobile-nav-btn[aria-current="page"] {
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  color: var(--brand);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* --- 10. Leitor e flashcard -------------------------------------------------
+   Coluna de leitura ~760px e entrelinha generosa; o tamanho da fonte do
+   leitor continua vindo do ajuste do usuário (fontSize inline em %), por
+   isso títulos usam em e nenhum font-size absoluto é imposto ao texto. */
+.reader-article {
+  max-width: var(--reading-max);
+  gap: 18px;
+  padding: clamp(20px, 3.5vw, var(--space-6));
+  line-height: 1.7;
+}
+
+.reader-article p,
+.reader-article li {
+  line-height: 1.7;
+}
+
+.reader-article h2:not(.reader-video-heading) {
+  margin: var(--space-5) 0 0;
+  font-size: 1.18em;
+  line-height: 1.35;
+}
+
+.reader-article h3 {
+  margin: var(--space-4) 0 0;
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+/* Flashcard flat: sem gradiente, sem sombra, sem lift. */
+.flashcard-box {
+  min-height: 220px;
+  padding: clamp(20px, 4vw, var(--space-6));
+  border: 1px dashed color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.flashcard-box.is-flipped {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  background: color-mix(in srgb, var(--brand) 6%, var(--surface));
+  box-shadow: none;
+}
+
+.flashcard-text {
+  line-height: 1.6;
+}
+
+/* --- 11. Estados vazios ------------------------------------------------------
+   Respiro maior, texto muted legível e CTA centralizado (só CSS). */
+.empty-state,
+.empty-state-pad28,
+.empty-state-pad32,
+.empty-state-pad36 {
+  padding: clamp(var(--space-6), 6vw, 48px) var(--space-5);
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.empty-state {
+  gap: var(--space-3);
+  justify-items: center;
+  text-align: center;
+}
+
+.empty-state .btn {
+  justify-self: center;
+}
+
+.video-empty,
+.cmd-empty {
+  padding: var(--space-5);
+  line-height: 1.6;
+}
+
+.kanban-empty {
+  padding: var(--space-4) var(--space-2);
+  border-color: var(--border-soft);
+  border-radius: 12px;
+  line-height: 1.5;
+}
+
+/* --- 12. Simulado: barra sticky leve ---------------------------------------- */
+.simulado-sticky-bar {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-sm);
+}
+
+.simulado-sticky-meta {
+  font-size: 0.78rem;
+}
+
+.simulado-sticky .callout-box {
+  box-shadow: none;
+}
+
+/* --- 13. Acessibilidade -------------------------------------------------------
+   Foco visível reforçado nos controles desta rodada (o bloco global já
+   cobre a/button/input/select/textarea) e alvos de toque ≥40/44px. */
+.option-btn:focus-visible,
+.tab-item:focus-visible,
+.nav-btn:focus-visible,
+.mobile-nav-btn:focus-visible,
+.flashcard-box:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .btn:not(.btn-sm),
+  .nav-btn,
+  .tab-item {
+    min-height: 44px;
+  }
+
+  .option-btn {
+    min-height: 56px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+  }
+
+  /* 16px no toque evita o zoom automático do iOS ao focar o campo;
+     reafirmado porque o font-size base desta seção venceria a regra
+     antiga de mesma especificidade. */
+  .input,
+  .select,
+  .textarea {
+    font-size: 16px;
+  }
+}
+
+/* Dialog também entra no clima: sombra do token leve, não a antiga. */
+dialog:modal {
+  box-shadow: var(--shadow-lg);
+}
+
+/* --- 14. Mobile: reafirmar o que a camada base atropelaria ------------------
+   Regras base no fim do arquivo vencem media queries antigas de mesma
+   especificidade; estes blocos devolvem os ajustes de tela estreita já
+   com os valores clean (respiro de 16px, grades de 12px, ação primária
+   da questão em largura total na zona do polegar). */
+/* Tablet: o rail de ícones (68px) mantém o padding compacto antigo. */
+@media (max-width: 1080px) and (min-width: 769px) {
+  .sidebar {
+    padding: 14px var(--space-2);
+  }
+
+  .nav-btn {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  .page-wrap {
+    padding: var(--space-4) var(--space-4) var(--space-5);
+  }
+
+  .view-stack {
+    gap: var(--space-4);
+  }
+
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    gap: var(--space-3);
+  }
+
+  /* KPIs continuam numa faixa só, sem estourar a primeira tela. */
+  .kpi-grid {
+    gap: var(--space-2);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  .card.accordion-card {
+    padding: 0;
+  }
+
+  .card.compact-subnav {
+    padding: var(--space-2);
+  }
+
+  .hero-content {
+    margin: calc(var(--space-4) * -1);
+    padding: 20px var(--space-4);
+  }
+
+  .reader-article {
+    padding: 20px var(--space-4);
+  }
+
+  .tab-item {
+    min-height: 44px;
+    padding: var(--space-2) 10px;
+  }
+
+  .empty-state,
+  .empty-state-pad28,
+  .empty-state-pad32,
+  .empty-state-pad36 {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+
+@media (max-width: 640px) {
+  /* Uma ação primária por tela, largura total: confirmar/próxima. */
+  .question-footer-actions > .btn-primary,
+  .verdict-row > .btn-primary {
+    flex: 1 1 100%;
+    min-height: 52px;
+  }
+
+  .option-btn {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid-4 {
+    gap: 10px;
+  }
+
+  .kpi-grid {
+    gap: var(--space-2);
+  }
+}
+
+/* Movimento reduzido: além do bloco global, as transições desta seção
+   são desligadas explicitamente. */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .tab-item,
+  .option-btn,
+  .kpi-card,
+  .subject-row-card,
+  .book-card,
+  .kanban-task,
+  .flashcard-box,
+  .video-playlist-item,
+  .mobile-nav-btn {
+    transition: none;
+  }
+
+  .view-stack > .card {
+    animation: none;
+  }
+}
+
+/* --- Integração clean: foco do simulado + subnav desaninhada --- */
+/* Simulado ativo = foco total (Quizlet Test/Duolingo): some a bottom-nav
+   mobile; o container sinaliza com .simulado-focus (SimuladosView). */
+@media (max-width: 768px) {
+  body:has(.simulado-focus) .mobile-nav {
+    display: none;
+  }
+
+  body:has(.simulado-focus) .app-shell {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Topbar enxuta no celular: status online é ruído permanente aqui
+     (sync/configurações seguem no Menu e na sidebar). */
+  .topbar-online-pill {
+    display: none;
+  }
+}
+
+/* Subnav segmentada já tem superfície própria: sem moldura de card
+   em volta (card dentro de card). */
+.card.compact-subnav {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}

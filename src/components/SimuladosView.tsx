@@ -961,7 +961,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
           {filteredReview.length === 0 ? (
             <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: '0.88rem' }}>
-              Nenhuma questão neste filtro.
+              Nenhuma questão neste filtro. Troque a matéria ou o filtro acima para ver a revisão completa.
             </div>
           ) : (
             <div className="u-stack-14">
@@ -1032,7 +1032,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const progressPct = Math.round((answeredCount / Math.max(1, activeQuestions.length)) * 100);
 
   return (
-    <div className="u-stack-14">
+    // simulado-focus: sinal de foco p/ o CSS esconder distrações (ex.: bottom-nav via :has)
+    <div className="u-stack-14 simulado-focus" role="region" aria-label="Simulado em andamento">
       {/* Barra compacta sticky: questão, timer e finalizar sempre à vista */}
       <div className="simulado-sticky">
         <div className="simulado-sticky-bar">
@@ -1136,7 +1137,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             )}
             <button
               type="button"
-              className={`btn btn-sm ${markedForReview[q.id] ? 'btn-primary' : ''}`}
+              className={`btn btn-sm ${markedForReview[q.id] ? 'btn-outline' : ''}`}
+              aria-pressed={Boolean(markedForReview[q.id])}
               onClick={() => setMarkedForReview((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
               title="Atalho: M"
             >
@@ -1167,6 +1169,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                   color: isCur ? 'var(--brand-contrast)' : 'var(--text)',
                   borderColor: isCur ? 'var(--brand)' : isRev ? 'var(--accent)' : isAns ? 'var(--success)' : 'var(--border)',
                 }}
+                aria-current={isCur ? 'true' : undefined}
+                aria-label={`Questão ${idx + 1}${isCur ? ', atual' : ''}${isAns ? ', respondida' : ', em branco'}${isRev ? ', marcada para revisão' : ''}`}
                 onClick={() => setCurrentIdx(idx)}
               >
                 {idx + 1}{isRev ? '⚑' : ''}
@@ -1216,7 +1220,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
           <button
             type="button"
-            className="btn"
+            className="btn btn-ghost"
+            aria-label="Questão anterior do simulado"
             disabled={currentIdx === 0}
             onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
           >

@@ -357,7 +357,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
           })}
           {filteredPersonal.length === 0 && (
             <div className="card" style={{ gridColumn: '1 / -1', textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
-              Nenhum item do Meu Drive corresponde ao filtro atual.
+              Nenhum item do Meu Drive corresponde ao filtro atual. Ajuste a busca ou a trilha para ver seus itens de novo.
             </div>
           )}
         </div>
@@ -437,7 +437,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
               })}
               {filteredCourses.length === 0 && (
                 <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem' }}>
-                  Nenhum curso encontrado para este filtro.
+                  Nenhum curso encontrado para este filtro. Ajuste a busca para ver todos os cursos de novo.
                 </p>
               )}
             </div>
@@ -529,7 +529,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
             })}
             {filteredEnemUnits.length === 0 && (
               <div className="card" style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>
-                Nenhum tópico do cronograma ENEM corresponde aos filtros selecionados.
+                Nenhum tópico do cronograma ENEM corresponde aos filtros selecionados. Ajuste os filtros para ver o cronograma completo.
               </div>
             )}
           </div>
