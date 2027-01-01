@@ -17,9 +17,13 @@ import { balanceQuestionOptions } from '../src/data/questionBalancer';
 import { CURATED_QUESTIONS } from '../src/data/curatedQuestions';
 import { PORTUGUES_QUESTIONS } from '../src/data/portuguesQuestions';
 import { IBGE_BULK_QUESTIONS } from '../src/data/ibgeBulkQuestions';
+import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestions';
+import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
+import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
 import { IBGE_EXCLUSIVE_SIMULADOS } from '../src/data/ibgeExclusiveSimulados';
 import { FOCUSED_PRACTICE_QUESTIONS, FOCUSED_VIDEO_LESSONS } from '../src/data/focusedStudyAdditions';
-import { INITIAL_VIDEOS } from '../src/data/studyLibrary';
+import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../src/data/studyLibrary';
+import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../src/data/materialsIndex';
 import type { ContestConfig, Question } from '../src/types';
 
 const erros: string[] = [];
@@ -257,6 +261,126 @@ if (!generatedVariants.items.some((question) => question.id === 'GEN-MA-0001')) 
 }
 if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   erros.push('Variante GEN-MA-0006 duplicada não foi removida na deduplicação');
+}
+
+// ---------------------------------------------------------------------------
+// IBGE Recenseador: trava contra "questões sem sentido" e conteúdo raso.
+// Origem: o bulk antigo repetia os mesmos modelos com "versão/registro N"
+// falso no enunciado (mesma questão 5–9x), tinha item com dois gabaritos
+// defensáveis e alternativas-fragmento; os guias por tópico eram um template
+// genérico com atividades meta ("qual primeiro procedimento ajuda a dominar
+// o tópico?"). Estas checagens impedem a regressão.
+// ---------------------------------------------------------------------------
+{
+  const ibgeTopics = Object.values(IBGE_RECENSEADOR_TOPICS).flat();
+  const ibgeTopicIds = new Set(ibgeTopics.map((topic) => topic.id));
+  const ibgeTargeted: [string, Question[]][] = [
+    ['IBGE bulk', IBGE_BULK_QUESTIONS],
+    ['IBGE verticalizadas', IBGE_VERTICALIZED_QUESTIONS],
+    ['IBGE desafio', IBGE_CHALLENGE_QUESTIONS],
+    ['IBGE cadernos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
+  ];
+  const fakeVersion = /\b(versão|registro|procedimento|orientação|instrução|situação|operação|expediente|questionário|percurso|frase|caso)\s+\d+\b/i;
+  const placeholder = /\b(lorem|placeholder|TODO|XXX|undefined|NaN)\b/;
+  const seenStems = new Map<string, string>();
+  for (const [group, questions] of ibgeTargeted) {
+    for (const q of questions) {
+      const label = `${group}/${q.id}`;
+      if (!ibgeTopicIds.has(q.topicId)) erros.push(`${label}: tópico fora do edital IBGE (${q.topicId})`);
+      if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas, tem ${q.options.length}`);
+      if (q.statement.trim().length < 20) erros.push(`${label}: enunciado curto demais`);
+      if (q.explanation.trim().length < 40) erros.push(`${label}: explicação curta demais (não ensina)`);
+      if (fakeVersion.test(q.statement)) erros.push(`${label}: número falso de versão/registro no enunciado`);
+      if (placeholder.test(q.statement) || q.options.some((o) => placeholder.test(o))) {
+        erros.push(`${label}: placeholder no enunciado/alternativas`);
+      }
+      // Mesma questão disfarçada: enunciado E alternativas iguais ignorando
+      // números (variante paramétrica de matemática, com contas diferentes,
+      // é treino legítimo; repetir enunciado+opções com "versão N" não é).
+      const stem =
+        q.statement.toLowerCase().replace(/\d+([.,]\d+)?/g, '#').replace(/\s+/g, ' ').trim() +
+        ' || ' +
+        [...q.options].sort().join(' | ').toLowerCase();
+      const previous = seenStems.get(stem);
+      if (previous) erros.push(`${label}: enunciado repetido (mesmo modelo de ${previous})`);
+      else seenStems.set(stem, q.id);
+    }
+  }
+  // Cobertura mínima por tópico: verticalizadas (2) + desafio (1) + bulk.
+  const perTopic = new Map<string, number>();
+  for (const [, questions] of ibgeTargeted.slice(0, 3)) {
+    for (const q of questions) perTopic.set(q.topicId, (perTopic.get(q.topicId) ?? 0) + 1);
+  }
+  for (const topic of ibgeTopics) {
+    if ((perTopic.get(topic.id) ?? 0) < 4) {
+      erros.push(`IBGE ${topic.code} (${topic.id}): só ${perTopic.get(topic.id) ?? 0} questões de treino`);
+    }
+  }
+  // Conteúdo profundo: os 44 guias precisam de seções próprias, texto
+  // substancial e ao menos 3 atividades de fixação reais por tópico.
+  const guides = STUDY_ARTICLES.filter((a) => a.id.startsWith('guide-ibge-rec-'));
+  if (guides.length !== ibgeTopics.length) {
+    erros.push(`IBGE guias: ${guides.length} artigos para ${ibgeTopics.length} tópicos`);
+  }
+  const seenBodies = new Map<string, string>();
+  const metaActivity = /primeiro procedimento ajuda a dominar|aplicação correta deste tópico|memorizar o nome do tópico/i;
+  for (const guide of guides) {
+    const label = `IBGE guia/${guide.id}`;
+    if (!guide.topicId || !ibgeTopicIds.has(guide.topicId)) erros.push(`${label}: topicId inválido`);
+    if (guide.sections.length < 5) erros.push(`${label}: só ${guide.sections.length} seções`);
+    const bodyChars = guide.sections.reduce((sum, s) => sum + s.body.length, 0);
+    if (bodyChars < 3000) erros.push(`${label}: conteúdo raso (${bodyChars} caracteres de corpo)`);
+    for (const section of guide.sections) {
+      const key = section.body.trim().toLowerCase().replace(/\s+/g, ' ');
+      const previous = seenBodies.get(key);
+      if (previous) erros.push(`${label}: seção repetida de ${previous} (template genérico)`);
+      else seenBodies.set(key, guide.id);
+    }
+    const activities = guide.activities ?? [];
+    if (activities.length < 3) erros.push(`${label}: só ${activities.length} atividades de fixação`);
+    for (const act of activities) {
+      if (metaActivity.test(act.prompt)) erros.push(`${label}/${act.id}: atividade meta genérica`);
+      if (act.options.length !== 4) erros.push(`${label}/${act.id}: esperado 4 alternativas`);
+      if (new Set(act.options.map((o) => o.trim().toLowerCase())).size !== act.options.length) {
+        erros.push(`${label}/${act.id}: alternativas repetidas`);
+      }
+      if (act.correctIndex < 0 || act.correctIndex >= act.options.length) {
+        erros.push(`${label}/${act.id}: gabarito fora do intervalo`);
+      }
+      if (act.feedback.trim().length < 60) erros.push(`${label}/${act.id}: feedback curto demais`);
+    }
+  }
+}
+
+// Índice leve de materiais (materialsIndex.ts) precisa estar em sincronia
+// com os dados reais, senão o bundle inicial mostra contagens erradas.
+// Correção: rode `npm run gerar-indice`.
+{
+  const sameList = (label: string, real: string[], indexed: string[]) => {
+    if (real.length !== indexed.length || real.some((value, i) => value !== indexed[i])) {
+      erros.push(`materialsIndex desatualizado (${label}): rode npm run gerar-indice`);
+    }
+  };
+  sameList(
+    'apostilas',
+    STUDY_ARTICLES.map((a) => `${a.id}|${a.subjectId}|${a.title}|${a.topicId ?? ''}`),
+    ARTICLE_INDEX.map((a) => `${a.id}|${a.subjectId}|${a.title}|${a.topicId ?? ''}`)
+  );
+  sameList(
+    'livros',
+    BOOK_RESOURCES.map((b) => `${b.id}|${b.subjectId}|${b.offlineChapters?.length ?? 0}`),
+    BOOK_INDEX.map((b) => `${b.id}|${b.subjectId}|${b.chapterCount}`)
+  );
+  sameList(
+    'vídeos',
+    INITIAL_VIDEOS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`),
+    VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`)
+  );
+  sameList(
+    'vídeos focados',
+    FOCUSED_VIDEO_LESSONS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`),
+    FOCUSED_VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`)
+  );
 }
 
 console.log(`Total de variantes: ${totalVariantes} | Erros: ${erros.length}`);

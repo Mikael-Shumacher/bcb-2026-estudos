@@ -1,7 +1,7 @@
 import { ContestConfig, ErrorReason, SubjectId, UserStudyState } from '../types';
 import { EXAM_METADATA, SUBJECT_MAP } from '../data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
-import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
+import { ARTICLE_INDEX, BOOK_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { getTodayISO } from './storage';
 
@@ -315,11 +315,11 @@ export function computeStudyAnalytics(
   }
 
   const editalCoveragePct = Math.round((editalSeenTopics / Math.max(1, editalTotalTopics)) * 100);
-  const contestArticles = STUDY_ARTICLES.filter(
+  const contestArticles = ARTICLE_INDEX.filter(
     (a) => activeSubjectIds.has(a.subjectId) || (cfg.hasDiscursiva && a.subjectId === 'redacao')
   );
-  const contestBooks = BOOK_RESOURCES.filter((b) => activeSubjectIds.has(b.subjectId));
-  const contestVideos = INITIAL_VIDEOS.filter(
+  const contestBooks = BOOK_INDEX.filter((b) => activeSubjectIds.has(b.subjectId));
+  const contestVideos = VIDEO_INDEX.filter(
     (v) => activeSubjectIds.has(v.subjectId) || (cfg.hasDiscursiva && v.subjectId === 'redacao')
   );
   const totalMaterials =

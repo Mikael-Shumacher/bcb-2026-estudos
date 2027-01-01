@@ -1,21 +1,48 @@
 {
+  "id": "./",
   "name": "BCB 2026 — Estudos para Técnico do Banco Central",
   "short_name": "BCB 2026",
   "description": "Preparação completa, offline e sincronizada para o Concurso de Técnico do Banco Central do Brasil (Edital nº 02/2026 - FGV).",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#091522",
   "theme_color": "#0b3b60",
   "lang": "pt-BR",
-  "categories": ["education", "productivity"],
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
-  ]
+  ],
+  "prefer_related_applications": false
 }

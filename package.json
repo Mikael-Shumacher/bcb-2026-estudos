@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "verificar": "esbuild scripts/verificar-questoes.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/verificar.cjs && node node_modules/.cache/verificar.cjs"
+    "verificar": "esbuild scripts/verificar-questoes.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/verificar.cjs && node node_modules/.cache/verificar.cjs",
+    "gerar-indice": "esbuild scripts/gerar-indice-materiais.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/gerar-indice.cjs && node node_modules/.cache/gerar-indice.cjs",
+    "gerar-icones": "node scripts/gerar-icones.mjs",
+    "prebuild": "node scripts/gerar-icones.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

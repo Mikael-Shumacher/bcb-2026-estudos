@@ -58,16 +58,16 @@ const groups: Group[] = [
       { prompt: 'Calcule 18 + 4 × (12 − 7).', answer: '38.', wrong: ['110.', '58.', '22.', '90.'], explanation: 'Primeiro os parênteses: 12 − 7 = 5; depois 4 × 5 = 20; por fim 18 + 20 = 38.' },
     ],
     [
-      { prompt: 'Se 7 equipes visitam 9 unidades cada, quantas unidades são visitadas ao todo?', answer: '63.', wrong: ['16.', '56.', '72.', '79.'], explanation: 'São 7 grupos de 9: 7 × 9 = 63.' },
-      { prompt: 'Uma rota tem 84 km e foi dividida igualmente em 6 trechos. Qual é a extensão de cada trecho?', answer: '14 km.', wrong: ['12 km.', '16 km.', '78 km.', '504 km.'], explanation: '84 ÷ 6 = 14 km por trecho.' },
+      { prompt: 'Se 7 equipes visitam 9 unidades cada, quantas unidades são visitadas ao todo?', answer: '63.', wrong: ['16.', '56.', '72.', '79.'], explanation: 'Grupos iguais pedem multiplicação: são 7 grupos de 9 unidades, logo 7 × 9 = 63 no total.' },
+      { prompt: 'Uma rota tem 84 km e foi dividida igualmente em 6 trechos. Qual é a extensão de cada trecho?', answer: '14 km.', wrong: ['12 km.', '16 km.', '78 km.', '504 km.'], explanation: 'Dividir o percurso em trechos iguais é uma divisão: 84 ÷ 6 = 14 km por trecho. Conferindo: 14 × 6 = 84 km.' },
     ],
     [
       { prompt: 'Um saldo de deslocamento varia −12 km pela manhã e +7 km à tarde, em relação ao ponto inicial. Qual é a variação final?', answer: '−5 km.', wrong: ['+19 km.', '−19 km.', '+5 km.', '−84 km.'], explanation: '−12 + 7 = −5; a variação líquida permanece negativa.' },
       { prompt: 'O produto (−6) × (−4) é:', answer: '+24.', wrong: ['−24.', '+10.', '−10.', '+2.'], explanation: 'Na multiplicação de dois números negativos, os sinais iguais produzem resultado positivo.' },
     ],
     [
-      { prompt: 'Três quartos de 28 questionários correspondem a:', answer: '21 questionários.', wrong: ['7 questionários.', '18 questionários.', '24 questionários.', '25 questionários.'], explanation: '28 ÷ 4 = 7; 7 × 3 = 21.' },
-      { prompt: 'Uma equipe concluiu 2/5 de 150 visitas. Quantas visitas concluiu?', answer: '60.', wrong: ['30.', '50.', '75.', '120.'], explanation: '150 ÷ 5 = 30; 30 × 2 = 60.' },
+      { prompt: 'Três quartos de 28 questionários correspondem a:', answer: '21 questionários.', wrong: ['7 questionários.', '18 questionários.', '24 questionários.', '25 questionários.'], explanation: 'Fração de quantidade: divida pelo denominador e multiplique pelo numerador. 28 ÷ 4 = 7 (cada quarto); 7 × 3 = 21 (três quartos).' },
+      { prompt: 'Uma equipe concluiu 2/5 de 150 visitas. Quantas visitas concluiu?', answer: '60.', wrong: ['30.', '50.', '75.', '120.'], explanation: 'Fração de quantidade: 150 ÷ 5 = 30 (cada quinto); tomando 2 quintos, 30 × 2 = 60.' },
     ],
     [
       { prompt: 'Uma verba de R$ 90 mil será dividida na razão 2:3 entre duas equipes. Quais valores correspondem às partes?', answer: 'R$ 36 mil e R$ 54 mil.', wrong: ['R$ 30 mil e R$ 60 mil.', 'R$ 40 mil e R$ 50 mil.', 'R$ 45 mil e R$ 45 mil.', 'R$ 18 mil e R$ 72 mil.'], explanation: 'A razão tem 5 partes; cada parte vale R$ 18 mil. Assim, 2 partes = 36 e 3 partes = 54.' },
@@ -78,8 +78,8 @@ const groups: Group[] = [
       { prompt: 'Quatro pessoas concluem um trabalho em 12 dias. No mesmo ritmo, oito pessoas levariam:', answer: '6 dias.', wrong: ['3 dias.', '8 dias.', '16 dias.', '24 dias.'], explanation: 'Pessoas e tempo são inversamente proporcionais: dobrar a equipe reduz o tempo pela metade.' },
     ],
     [
-      { prompt: 'Em uma área com 240 unidades, 15% foram visitadas. Quantas unidades isso representa?', answer: '36.', wrong: ['15.', '24.', '30.', '40.'], explanation: '0,15 × 240 = 36.' },
-      { prompt: 'Um equipamento de R$ 800 teve desconto de 10%. Qual é o preço após o desconto?', answer: 'R$ 720.', wrong: ['R$ 710.', 'R$ 780.', 'R$ 790.', 'R$ 880.'], explanation: '10% de 800 é 80; 800 − 80 = R$ 720.' },
+      { prompt: 'Em uma área com 240 unidades, 15% foram visitadas. Quantas unidades isso representa?', answer: '36.', wrong: ['15.', '24.', '30.', '40.'], explanation: 'Porcentagem é fração de 100: 15% = 0,15. Então 15% de 240 = 0,15 × 240 = 36.' },
+      { prompt: 'Um equipamento de R$ 800 teve desconto de 10%. Qual é o preço após o desconto?', answer: 'R$ 720.', wrong: ['R$ 710.', 'R$ 780.', 'R$ 790.', 'R$ 880.'], explanation: 'Desconto de 10%: calcule a taxa sobre o preço (10% de 800 = 80) e subtraia: 800 − 80 = R$ 720.' },
     ],
     [
       { prompt: 'Se 3x − 5 = 16, qual é o valor de x?', answer: '7.', wrong: ['3.', '5.', '11.', '21.'], explanation: '3x = 21; dividindo os dois membros por 3, x = 7.' },
@@ -180,7 +180,7 @@ const groups: Group[] = [
       { prompt: 'Duas áreas não contíguas pertencem ao mesmo produtor. Qual conclusão é adequada?', answer: 'A reunião em um estabelecimento depende de todos os critérios do manual, não apenas do produtor comum.', wrong: ['Sempre formam um estabelecimento único.', 'Nunca podem integrar um mesmo estabelecimento.', 'Devem ser contadas duas vezes por estarem separadas.', 'A decisão depende somente do município onde ficam.'], explanation: 'Áreas descontínuas exigem análise conjunta dos critérios oficiais de exploração e organização.' },
     ],
     [
-      { prompt: 'Durante a coleta, qual procedimento protege o sigilo das informações?', answer: 'Preservar o sigilo e a confidencialidade, registrando fielmente as informações no DMC.', wrong: ['Divulgar respostas individualizadas para comprovar a visita.', 'Compartilhar credenciais com outro recenseador.', 'Usar nome de pessoa como referência do endereço.', 'Substituir respostas por médias municipais.'], explanation: 'O edital exige sigilo das informações registradas e proteção da confidencialidade; o registro fiel não autoriza divulgación.' },
+      { prompt: 'Durante a coleta, qual procedimento protege o sigilo das informações?', answer: 'Preservar o sigilo e a confidencialidade, registrando fielmente as informações no DMC.', wrong: ['Divulgar respostas individualizadas para comprovar a visita.', 'Compartilhar credenciais com outro recenseador.', 'Usar nome de pessoa como referência do endereço.', 'Substituir respostas por médias municipais.'], explanation: 'O edital exige sigilo das informações registradas e proteção da confidencialidade; o registro fiel não autoriza divulgação.' },
       { prompt: 'Como registrar um ponto de referência sem violar o sigilo estatístico?', answer: 'Usar uma referência fixa, visível e útil, sem identificar pessoas no endereço.', wrong: ['Usar o nome completo do produtor como ponto de referência.', 'Divulgar o questionário para a comunidade.', 'Omitir todas as informações para preservar sigilo.', 'Compartilhar os dados com outro setor sem autorização.'], explanation: 'A apostila orienta referência útil para localização e veda identificar pessoas nos componentes do endereço.' },
     ],
     [

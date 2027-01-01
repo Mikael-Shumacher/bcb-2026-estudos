@@ -101,6 +101,20 @@ function isContestOwnerMatch(owner: string, contestId: string): boolean {
 export function isQuestionCompatibleWithContest(q: Question, contestId?: string): boolean {
   if (!contestId) return true;
   if ((q.source === 'propria' || q.source === 'importada') && !q.examInfo?.contestId) return true;
+  // IBGE Recenseador: Matemática e Conhecimentos Técnicos só aceitam questões
+  // dos tópicos do edital verticalizado (ibge-rec-*). O banco genérico de
+  // "rlm" é lógica proposicional/combinatória/matemática financeira do BCB —
+  // fora do edital do Recenseador (naturais, frações, porcentagem, escala...)
+  // — e o de ibge_tecnicos genérico (ibge-1..3) é do cargo APM histórico.
+  // Português genérico é mantido: o recorte (compreensão, gramática) se
+  // sobrepõe ao edital e serve como treino complementar.
+  if (
+    contestId === 'ibge-apm-2026' &&
+    (q.subjectId === 'rlm' || q.subjectId === 'ibge_tecnicos') &&
+    !q.topicId.startsWith('ibge-rec-')
+  ) {
+    return false;
+  }
   // Questões paramétricas gerais podem ser adaptadas; itens rotulados como BCB
   // não devem vazar para outros concursos.
   if (q.source === 'gerada' && !q.examInfo?.contestId) {
