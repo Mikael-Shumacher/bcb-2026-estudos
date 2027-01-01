@@ -1,4 +1,3 @@
-import { Difficulty, SubjectId } from '../types';
 import type { IbgeSimSeed } from './ibgeSimTecnicos';
 
 // Português dos cadernos inéditos C/D/E (3 blocos de 15).
