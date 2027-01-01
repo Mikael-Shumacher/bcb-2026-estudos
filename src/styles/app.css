@@ -4425,3 +4425,223 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 
 /* --- Deep-link de vídeo: seção não fica escondida sob a topbar --- */
 .reader-video { scroll-margin-top: 76px; }
+
+/* ==========================================================================
+   PROGRESSÃO (XP/patentes) — aba do Dashboard + card resumido.
+   Identidade navy/dourado do hero; demais superfícies usam os tokens do
+   tema (claro/escuro). Sem animação nova: só a transição já existente da
+   .progress-fill, coberta pelo bloco global de prefers-reduced-motion.
+   ========================================================================== */
+.prog-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.prog-inline-icon { vertical-align: -2px; }
+
+/* Hero da patente: navy fixo nos dois temas (como .hero-card), texto claro
+   e barra dourada — var(--brand) sumiria sobre o navy no tema claro. */
+.prog-hero {
+  display: grid;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse 60% 90% at 90% 0%, rgb(247 209 108 / 0.22), transparent 60%),
+    linear-gradient(135deg, #0a2d4c 0%, #071b2f 60%, #0d324d 100%);
+  border-color: rgb(247 209 108 / 0.35);
+  color: #f4f8fc;
+}
+.prog-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prog-hero-tag { background: rgb(255 255 255 / 0.16); color: #f7d16c; }
+.prog-hero-xp {
+  font-weight: 800;
+  color: #f7d16c;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.prog-hero-name { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; }
+.prog-hero .progress-track {
+  height: 10px;
+  background: rgb(255 255 255 / 0.16);
+  border-color: rgb(255 255 255 / 0.28);
+}
+.prog-hero .progress-fill { background: linear-gradient(90deg, #e8b93e, #f7d16c); }
+.prog-hero-next { margin: 0; font-size: 0.92rem; color: rgb(224 238 250 / 0.92); }
+.prog-hero-next strong { color: #ffffff; }
+.prog-hero-legacy { margin: 0; font-size: 0.8rem; color: rgb(224 238 250 / 0.75); }
+
+/* Stats rápidas: flex para a última fileira esticar sem buraco */
+.prog-stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.prog-stat { flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
+.prog-stat .stat-value { font-size: 1.18rem; }
+
+/* Tabela "Como ganhar XP" */
+.prog-rules { width: 100%; border-collapse: collapse; }
+.prog-rules th {
+  text-align: left;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 6px 8px;
+}
+.prog-rules td { padding: 10px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+.prog-rule-label { font-weight: 700; font-size: 0.9rem; }
+.prog-rule-xp { font-weight: 800; color: var(--accent-ink); white-space: nowrap; }
+.prog-rule-desc { font-size: 0.86rem; color: var(--muted); }
+.prog-notes { display: grid; gap: 8px; }
+.prog-notes p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.prog-notes strong { color: var(--text); }
+
+/* Escada de patentes */
+.prog-ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.prog-ladder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.prog-ladder-item.is-future { background: transparent; border-style: dashed; }
+.prog-ladder-item.is-done { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+.prog-ladder-item.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: var(--shadow);
+}
+.prog-ladder-badge {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.prog-ladder-item.is-done .prog-ladder-badge {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--on-success);
+}
+.prog-ladder-item.is-current .prog-ladder-badge {
+  background: #f7d16c;
+  border-color: #f7d16c;
+  color: #071b2f;
+}
+.prog-ladder-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.prog-ladder-sub { font-size: 0.76rem; color: var(--muted); }
+.prog-ladder-tag { background: var(--accent); color: #071b2f; flex: none; }
+
+/* Origem do XP */
+.prog-breakdown { display: grid; gap: 12px; }
+.prog-breakdown-row { display: grid; gap: 6px; }
+.prog-breakdown-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+.prog-breakdown-count, .prog-breakdown-pct { color: var(--muted); font-weight: 600; }
+
+/* Conquistas */
+.prog-achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px;
+}
+.prog-achievement {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+.prog-achievement.is-unlocked {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.prog-achievement-head { display: flex; align-items: center; gap: 8px; }
+.prog-achievement-head strong { flex: 1; min-width: 0; font-size: 0.92rem; }
+.prog-achievement-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.prog-achievement.is-unlocked .prog-achievement-icon { background: #f7d16c; color: #071b2f; }
+.prog-achievement-tag {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+  flex: none;
+}
+.prog-achievement-desc { margin: 0; font-size: 0.84rem; color: var(--muted); }
+.prog-achievement-progress { font-size: 0.78rem; color: var(--muted); }
+
+/* Escada em colunas quando há largura */
+@media (min-width: 760px) {
+  .prog-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1150px) {
+  .prog-ladder { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Mobile: 4 sub-abas do Dashboard, stats 3+2, regras empilhadas */
+@media (max-width: 768px) {
+  .dashboard-header .tablist-row.tabs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-header .tab-item { padding-inline: 6px; font-size: 0.8rem; }
+  .prog-stat { flex-basis: 28%; }
+}
+@media (max-width: 640px) {
+  .prog-rules, .prog-rules tbody { display: block; }
+  .prog-rules thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .prog-rules tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+  }
+  .prog-rules td { border-top: none; padding: 0; }
+  .prog-rule-desc { grid-column: 1 / -1; margin-top: 2px; }
+}

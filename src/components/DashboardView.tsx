@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Target,
   TrendingUp,
+  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -39,6 +40,9 @@ import {
   syncOnlineCalendar,
 } from '../services/calendarService';
 import { KanbanBoardSection } from './KanbanBoardSection';
+import { computeProgression } from '../services/xpEngine';
+import { ProgressaoView, formatEstimatedDays, formatXpNumber } from './ProgressaoView';
+import { ProgressBar } from './ProgressBar';
 import { DAY_MS, downloadFile } from '../services/shared';
 import { getTodayISO } from '../services/storage';
 
@@ -174,6 +178,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const soundEnabled = pomodoro?.soundEnabled ?? true;
 
   const analytics = useMemo(() => computeStudyAnalytics(state, contestConfig), [state, contestConfig]);
+  const progression = useMemo(() => computeProgression(state), [state]);
   const ibgeWeekPlan = useMemo(() => {
     if (contestConfig.id !== 'ibge-apm-2026') return [];
     const schedule = [
@@ -285,7 +290,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="tablist-row tabs-3" role="tablist" aria-label="Visões do painel">
+        <div className="tablist-row tabs-4" role="tablist" aria-label="Visões do painel">
           <button
             type="button"
             role="tab"
@@ -303,6 +308,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => setSubTab('evolucao')}
           >
             Evolução &amp; Notas
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="tab-item prog-tab"
+            aria-selected={subTab === 'progressao'}
+            onClick={() => setSubTab('progressao')}
+          >
+            <Trophy size={14} aria-hidden="true" /> Progressão
           </button>
           <button
             type="button"
@@ -518,30 +532,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </section>
           )}
 
-          {/* Patente/XP (QConcursos) + Ciclo de Estudos Automático (Estudaqui/Estudei) */}
+          {/* Patente/XP (engine de progressão) + Ciclo de Estudos Automático */}
           {(() => {
-            const answersArr = Object.values(state.answers || {});
-            const correctCount = answersArr.filter((a) => a.isCorrect).length;
-            const wrongCount = answersArr.length - correctCount;
-            const vadeCount = state.readVadeArticles?.length ?? 0;
-            const xp = correctCount * 15 + wrongCount * 4 + vadeCount * 10 + state.simulados.length * 50;
-            const ranks = [
-              { name: 'Recruta', min: 0 },
-              { name: 'Técnico Júnior', min: 250 },
-              { name: 'Analista Pleno', min: 800 },
-              { name: 'Auditor Fiscal', min: 2000 },
-              { name: 'Aprovado(a) Elite', min: 4500 },
-            ];
-            let rankIdx = 0;
-            for (let i = 0; i < ranks.length; i++) {
-              if (xp >= ranks[i].min) rankIdx = i;
-            }
-            const curRank = ranks[rankIdx];
-            const nextRank = ranks[rankIdx + 1];
-            const rankPct = nextRank
-              ? Math.min(100, Math.round(((xp - curRank.min) / (nextRank.min - curRank.min)) * 100))
-              : 100;
-
             const cycleList = [...analytics.bySubject]
               .sort((a, b) => {
                 const pa = (a.weight * a.examQuestions) * (1 + (100 - (a.accuracy ?? 40)) / 100);
@@ -574,16 +566,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <section className="grid-2 u-gap-12">
                 <div className="card u-grid-8">
                   <div className="header-top-row">
-                    <strong className="u-fs-94">Patente de Estudo: {curRank.name}</strong>
-                    <span className="tag u-ink-brand">{xp.toLocaleString('pt-BR')} XP</span>
+                    <strong className="u-fs-94">
+                      <Trophy size={15} color="var(--accent-ink)" aria-hidden="true" className="prog-inline-icon" /> Patente de
+                      Estudo: {progression.levelName}{' '}
+                      <span className="u-note-78">(nível {progression.level})</span>
+                    </strong>
+                    <span className="tag u-ink-brand tabular">
+                      {formatXpNumber(progression.totalXp)} XP
+                    </span>
                   </div>
-                  <div className="progress-track u-h-8">
-                    <div className="progress-fill" style={{ width: `${rankPct}%`, background: 'var(--brand)' }} />
-                  </div>
+                  <ProgressBar
+                    value={progression.nextLevel ? progression.progressPct : 100}
+                    label={
+                      progression.nextLevel
+                        ? `Progresso para a patente ${progression.nextLevel.name}`
+                        : 'Patente máxima alcançada'
+                    }
+                    tone="brand"
+                  />
                   <div className="u-note-78">
-                    {nextRank
-                      ? `Faltam ${(nextRank.min - xp).toLocaleString('pt-BR')} XP para ${nextRank.name} (+15 XP/acerto, +10 XP/artigo Vade Mecum).`
+                    {progression.nextLevel
+                      ? `Faltam ${formatXpNumber(progression.xpRemaining)} XP para ${progression.nextLevel.name}${formatEstimatedDays(progression.estimatedDaysToNextLevel)}.`
                       : 'Patente máxima alcançada! Continue mantendo sua constância.'}
+                  </div>
+                  <div className="header-top-row">
+                    <span className="u-note-78">
+                      <Flame size={13} color="var(--accent-ink)" aria-hidden="true" className="prog-inline-icon" /> Sequência:{' '}
+                      <strong className="tabular">
+                        {progression.streakDays} {progression.streakDays === 1 ? 'dia' : 'dias'}
+                      </strong>{' '}
+                      • Hoje: <strong className="tabular">+{formatXpNumber(progression.todayXp)} XP</strong>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setSubTab('progressao')}
+                    >
+                      Ver progressão <ArrowRight size={14} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
 
@@ -1161,7 +1181,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* ================= ABA 3: PLANO SEMANAL & KANBAN ================= */}
+      {/* ================= ABA 3: PROGRESSÃO (XP/PATENTES) ================= */}
+      {subTab === 'progressao' && <ProgressaoView state={state} />}
+
+      {/* ================= ABA 4: PLANO SEMANAL & KANBAN ================= */}
       {subTab === 'plano' && (
         <div className="view-stack">
           <KanbanBoardSection
