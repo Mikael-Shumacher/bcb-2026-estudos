@@ -104,9 +104,32 @@ let extraSubjectGenerator: ((subjectId: SubjectId, index: number, rng: () => num
 let assembledCurated: Question[] | null = null;
 let realOrLawRefSet: Set<Question> | null = null;
 
+/**
+ * Cache de UMA consulta (a última) de queryQuestionPage, independente de
+ * página: navegar Anterior/Próxima só muda `page`, mas sem cache cada
+ * clique revarria o banco inteiro (medido: ~150–275 ms por chamada no
+ * BCB em desktop; mais no celular). A chave cobre todos os campos do
+ * filtro exceto page/pageSize + identidade de answers/favorites/
+ * customQuestions/contestSubjects (estado é imutável no App: qualquer
+ * mudança gera referência nova e fura o cache). Banco (re)carregado
+ * invalida via invalidateAssembledBank/geradores extras.
+ */
+interface QueryPageCache {
+  key: string;
+  answeredMap: unknown;
+  favorites: unknown;
+  customQuestions: unknown;
+  contestSubjects: unknown;
+  ordered: Question[];
+  totalInBank: number;
+  targetedCount: number;
+}
+let queryPageCache: QueryPageCache | null = null;
+
 function invalidateAssembledBank(): void {
   assembledCurated = null;
   realOrLawRefSet = null;
+  queryPageCache = null;
 }
 
 function registerCuratedPart(id: CuratedPartId, questions: Question[]): void {
@@ -307,9 +330,11 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
     load: async () => {
       const extra = await import('./extraQuestions');
       extraSubjectGenerator = extra.generateExtraSubjectQuestion;
+      queryPageCache = null;
     },
     loadSyncNode: () => {
       extraSubjectGenerator = require('./extraQuestions').generateExtraSubjectQuestion;
+      queryPageCache = null;
     },
   },
   secundarios: {
@@ -3016,6 +3041,34 @@ export function queryQuestionPage(
     Number.isFinite(filter.pageSize) && filter.pageSize > 0
       ? Math.floor(filter.pageSize)
       : 20;
+  const cacheKey = [
+    filter.subjectId, filter.topicId, filter.difficulty, filter.source, filter.status,
+    filter.banca ?? '', filter.contestId ?? '', filter.contestName ?? '', filter.contestBanca ?? '',
+    filter.onlyTargetedForContest ? 1 : 0, filter.onlyRealAndLaw ? 1 : 0,
+    filter.onlyWithImages ? 1 : 0, filter.shuffleSeed ?? 0, filter.search,
+  ].join('\u0001');
+  if (
+    queryPageCache &&
+    queryPageCache.key === cacheKey &&
+    queryPageCache.answeredMap === answeredMap &&
+    queryPageCache.favorites === favorites &&
+    queryPageCache.customQuestions === customQuestions &&
+    queryPageCache.contestSubjects === contestSubjects
+  ) {
+    const start = page * pageSize;
+    return {
+      items: queryPageCache.ordered.slice(start, start + pageSize),
+      totalMatched: queryPageCache.ordered.length,
+      totalInBank: queryPageCache.totalInBank,
+      targetedCount: queryPageCache.targetedCount,
+    };
+  }
+  const storeCache = (ordered: Question[]): void => {
+    queryPageCache = {
+      key: cacheKey, answeredMap, favorites, customQuestions, contestSubjects,
+      ordered, totalInBank, targetedCount,
+    };
+  };
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
   const ctx = (q: Question) =>
@@ -3147,6 +3200,7 @@ export function queryQuestionPage(
       }
     }
     const orderedFound = orderByContestRelevance(allFound);
+    storeCache(orderedFound);
     const start = page * pageSize;
     return {
       items: orderedFound.slice(start, start + pageSize),
@@ -3180,6 +3234,7 @@ export function queryQuestionPage(
   }
 
   const orderedCollected = orderByContestRelevance(collected);
+  storeCache(orderedCollected);
   const start = page * pageSize;
   return {
     items: orderedCollected.slice(start, start + pageSize),

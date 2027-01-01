@@ -230,7 +230,8 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state, contestId
               <Flame size={16} color="var(--accent-ink)" aria-hidden="true" /> Constância (12 semanas)
             </h2>
             <p className="page-sub">
-              {heatmapActiveDays} {heatmapActiveDays === 1 ? 'dia ativo' : 'dias ativos'} nos últimos 84 dias
+              <span className="tabular">{heatmapActiveDays}</span>{' '}
+              {heatmapActiveDays === 1 ? 'dia ativo' : 'dias ativos'} nos últimos 84 dias
               {streakDays > 0 ? ` • sequência atual de ${streakDays} ${streakDays === 1 ? 'dia' : 'dias'}` : ''}
             </p>
           </div>
@@ -245,7 +246,11 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state, contestId
           </div>
         </div>
         <div className="heatmap-scroll">
-          <div className="heatmap-grid" role="img" aria-label="Mapa de calor de constância dos últimos 84 dias">
+          <div
+            className="heatmap-grid"
+            role="img"
+            aria-label={`Mapa de calor de constância dos últimos 84 dias: ${heatmapActiveDays} dias ativos, sequência atual de ${streakDays} ${streakDays === 1 ? 'dia' : 'dias'}`}
+          >
             {heatmap.map((cell) => (
               <div key={cell.iso} className={`heatmap-cell level-${cell.level}`} title={cell.title} />
             ))}
@@ -259,6 +264,7 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state, contestId
           <Sparkles size={16} color="var(--accent-ink)" aria-hidden="true" /> Como ganhar XP
         </h2>
         <table className="prog-rules">
+          <caption className="sr-only">Quanto XP cada ação de estudo rende e como a regra funciona</caption>
           <thead>
             <tr>
               <th scope="col">Ação</th>
@@ -324,9 +330,15 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state, contestId
                 {isCurrent ? (
                   <span className="tag prog-ladder-tag">Atual</span>
                 ) : isDone ? (
-                  <Check size={16} color="var(--success)" aria-label="Patente concluída" />
+                  <>
+                    <Check size={16} color="var(--success)" aria-hidden="true" />
+                    <span className="sr-only">Patente concluída</span>
+                  </>
                 ) : (
-                  <Lock size={15} color="var(--muted)" aria-label="Patente futura" />
+                  <>
+                    <Lock size={15} color="var(--muted)" aria-hidden="true" />
+                    <span className="sr-only">Patente futura</span>
+                  </>
                 )}
               </li>
             );
@@ -349,7 +361,7 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state, contestId
             {breakdownRows.map((row) => (
               <div key={row.id} className="prog-breakdown-row">
                 <div className="prog-breakdown-head">
-                  <span>
+                  <span className="u-minw-0">
                     {row.label}
                     {row.count > 0 && <span className="prog-breakdown-count tabular"> ×{row.count}</span>}
                   </span>

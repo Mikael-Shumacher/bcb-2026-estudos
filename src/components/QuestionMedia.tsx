@@ -49,9 +49,9 @@ const ImageZoomDialog: React.FC<ImageZoomDialogProps> = ({ src, alt, onClose }) 
       style={{ maxWidth: 'min(96vw, 960px)', width: '100%' }}
     >
       <div className="dialog-head">
-        <h1 id={titleId} style={{ margin: 0, fontSize: '1rem' }}>
+        <h2 id={titleId} className="tabular" style={{ margin: 0, fontSize: '1rem' }}>
           Visualização da Figura ({Math.round(zoom * 100)}%)
-        </h1>
+        </h2>
         <div className="btn-row">
           <button
             type="button"
@@ -105,6 +105,7 @@ const ImageZoomDialog: React.FC<ImageZoomDialogProps> = ({ src, alt, onClose }) 
           <img
             src={src}
             alt={alt}
+            decoding="async"
             style={{
               maxWidth: zoom === 1 ? '100%' : 'none',
               width: zoom === 1 ? 'auto' : `${zoom * 100}%`,
@@ -153,7 +154,7 @@ export const QuestionImagesBlock: React.FC<QuestionImagesBlockProps> = ({ images
             }}
           >
             {failedUrls[url] ? (
-              <div style={{ fontSize: '0.82rem', color: '#991b1b', textAlign: 'center', padding: '14px 8px' }}>
+              <div role="status" style={{ fontSize: '0.82rem', color: '#991b1b', textAlign: 'center', padding: '14px 8px', overflowWrap: 'anywhere' }}>
                 Imagem indisponível offline ou bloqueada no momento. Conecte-se à internet para recarregar{' '}
                 <strong>{label}</strong>.
               </div>
@@ -162,8 +163,13 @@ export const QuestionImagesBlock: React.FC<QuestionImagesBlockProps> = ({ images
                 src={url}
                 alt={`Figura ${idx + 1} da questão ${label}`}
                 loading={lazy ? 'lazy' : undefined}
+                decoding="async"
                 style={{
                   maxWidth: '100%',
+                  // Reserva mínima: sem dimensão intrínseca (PNG remoto),
+                  // a figura nascia com altura 0 e empurrava as
+                  // alternativas ao carregar (layout shift).
+                  minHeight: 120,
                   maxHeight: 380,
                   margin: '0 auto',
                   objectFit: 'contain',
@@ -186,7 +192,7 @@ export const QuestionImagesBlock: React.FC<QuestionImagesBlockProps> = ({ images
                 flexWrap: 'wrap',
               }}
             >
-              <span>
+              <span className="tabular" style={{ overflowWrap: 'anywhere' }}>
                 Figura {idx + 1} de {images.length} • {label}
               </span>
               {!failedUrls[url] && (
@@ -222,6 +228,11 @@ export const QuestionOptionMedia: React.FC<QuestionOptionMediaProps> = ({ src, a
   const [zoomSrc, setZoomSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+    setZoomSrc(null);
+  }, [src]);
+
   return (
     <>
       <div
@@ -240,7 +251,7 @@ export const QuestionOptionMedia: React.FC<QuestionOptionMediaProps> = ({ src, a
         }}
       >
         {failed ? (
-          <span style={{ fontSize: '0.75rem', color: '#991b1b' }}>
+          <span role="status" style={{ fontSize: '0.75rem', color: '#991b1b' }}>
             Figura da alternativa indisponível offline.
           </span>
         ) : (
@@ -248,6 +259,7 @@ export const QuestionOptionMedia: React.FC<QuestionOptionMediaProps> = ({ src, a
             src={src}
             alt={alt}
             loading={lazy ? 'lazy' : undefined}
+            decoding="async"
             style={{ maxHeight: 150, maxWidth: 'calc(100% - 44px)', objectFit: 'contain', display: 'block' }}
             onError={() => setFailed(true)}
           />

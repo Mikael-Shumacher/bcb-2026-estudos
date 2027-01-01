@@ -107,7 +107,17 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
     }
   }, [contestId, kind, status?.sizes, status?.totalBytes]);
 
-  if (status?.state === 'unsupported') return null;
+  if (status?.state === 'unsupported') {
+    return (
+      <section className="card u-stack-12" aria-label="Estudar offline">
+        <p className="u-p-90" role="status">
+          Este navegador não suporta baixar o pacote offline (sem service worker ou cache).
+          O estudo online segue normal; para treinar sem internet, abra o app num navegador
+          atual e instale-o na tela inicial.
+        </p>
+      </section>
+    );
+  }
 
   const downloading = progress !== null;
   const percent =
@@ -145,11 +155,21 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
   return (
     <section className="card u-stack-12" aria-label="Estudar offline">
       <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Download size={18} color="var(--brand)" /> Estudar offline — {shortName}
+        <Download size={18} color="var(--brand)" /> Pacote offline — {shortName}
       </h2>
       <div
         role="radiogroup"
         aria-label="Pacote offline"
+        onKeyDown={(event) => {
+          if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return;
+          event.preventDefault();
+          const next = kind === 'essencial' ? 'completo' : 'essencial';
+          handleSelectKind(next);
+          const group = event.currentTarget;
+          window.requestAnimationFrame(() => {
+            group.querySelector<HTMLButtonElement>(`[data-kind="${next}"]`)?.focus();
+          });
+        }}
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
@@ -164,6 +184,7 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
               key={option}
               type="button"
               role="radio"
+              data-kind={option}
               aria-checked={selected}
               className={selected ? 'btn btn-primary' : 'btn btn-outline'}
               onClick={() => handleSelectKind(option)}
@@ -180,7 +201,7 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
                 {KIND_LABEL[option]}
                 {optionSize ? ` • ${optionSize}` : ''}
-                {downloadedKind === option && <CheckCircle2 size={15} aria-label="baixado" />}
+                {downloadedKind === option && (<><CheckCircle2 size={15} aria-hidden="true" /><span className="sr-only">(baixado)</span></>)}
               </span>
               <span style={{ fontSize: '0.82rem', fontWeight: 400, lineHeight: 1.35 }}>
                 {KIND_DESCRIPTION[option]}
@@ -201,7 +222,7 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
         />
       )}
       {error && (
-        <p className="u-p-90" role="alert">
+        <p className="u-p-90 u-ink-danger" role="alert">
           {error}
         </p>
       )}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Bookmark,
@@ -68,6 +68,7 @@ const QuestionNoteBox: React.FC<{
   }, [questionId]);
   return (
     <textarea
+      id="q-note-textarea"
       className="textarea"
       rows={2}
       aria-label="Minha anotação nesta questão"
@@ -106,6 +107,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [bancaFilter, setBancaFilter] = useState<string>('all');
   const [status, setStatus] = useState<'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites'>('all');
   const [search, setSearch] = useState('');
+  // Consulta ao banco pelo valor diferido: a tecla nunca espera a varredura.
+  const deferredSearch = useDeferredValue(search);
   const [showFilters, setShowFilters] = useState(false);
 
   // Modo Foco: 1 questão por vez!
@@ -224,7 +227,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           onlyRealAndLaw,
           onlyWithImages,
           shuffleSeed,
-          search,
+          search: deferredSearch,
           page: cursor,
           pageSize: 1,
         },
@@ -233,7 +236,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.customQuestions,
         contestConfig.subjects
       ),
-    [bankReady, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [bankReady, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, deferredSearch, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   // Só ao trocar de concurso: antes, importar questões mudava a contagem
@@ -341,18 +344,45 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     };
   }, [currentQuestion?.id, revealed]);
 
+  const filterBtnRef = useRef<HTMLButtonElement>(null);
+  const filterPanelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!showFilters) return;
+    const isMobileSheet = window.matchMedia('(max-width: 768px)').matches;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setShowFilters(false);
+      if (e.key === 'Tab' && isMobileSheet && filterPanelRef.current) {
+        const focusables = Array.from(
+          filterPanelRef.current.querySelectorAll<HTMLElement>(
+            'button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => !el.hasAttribute('disabled'));
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
-    const isMobileSheet = window.matchMedia('(max-width: 768px)').matches;
     const prevOverflow = document.body.style.overflow;
-    if (isMobileSheet) document.body.style.overflow = 'hidden';
+    if (isMobileSheet) {
+      document.body.style.overflow = 'hidden';
+      filterPanelRef.current
+        ?.querySelector<HTMLElement>('.filter-sheet-head .btn')
+        ?.focus({ preventScroll: true });
+    }
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (isMobileSheet) document.body.style.overflow = prevOverflow;
+      if (isMobileSheet) {
+        document.body.style.overflow = prevOverflow;
+        filterBtnRef.current?.focus({ preventScroll: true });
+      }
     };
   }, [showFilters]);
 
@@ -487,7 +517,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   // Atalhos de teclado profissionais com ref estável (sem re-registrar a cada 1s)
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
-    if (importOpen) return;
+    if (importOpen || showFilters) return;
+    // Dialog modal aberto (zoom de figura): atalho não marca atrás dele.
+    if (document.querySelector('dialog[open]')) return;
     // Não roubar Ctrl/Cmd/Alt+tecla do navegador (Ctrl+F, Ctrl+A etc.)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -638,6 +670,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
             <button
               type="button"
+              ref={filterBtnRef}
               className={`btn btn-sm ${showFilters || activeFilterCount > 0 ? 'btn-outline' : ''}`}
               aria-expanded={showFilters}
               aria-controls="q-filter-panel"
@@ -683,7 +716,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             aria-label="Fechar filtros"
             onClick={() => setShowFilters(false)}
           />
-          <div className="filter-panel" id="q-filter-panel" role="group" aria-label="Filtros de questões">
+          <div className="filter-panel" id="q-filter-panel" role="group" aria-label="Filtros de questões" ref={filterPanelRef}>
             <div className="filter-sheet-head">
               <span className="filter-sheet-handle" aria-hidden="true" />
               <div className="filter-sheet-title-row">
@@ -782,9 +815,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <option value="ITA">ITA / DCTA (Exatas)</option>
                 <option value="OAB">OAB / FGV (Exame de Ordem)</option>
                 <option value="FCC">FCC (Maranhão / IPREV-MA)</option>
-                <option value="FGV">FGV (IBGE / BCB / OAB)</option>
+                <option value="FGV">FGV (BCB / OAB)</option>
                 <option value="Cebraspe">Cebraspe (INSS / BCB)</option>
-                <option value="Cesgranrio">Cesgranrio (Banco do Brasil)</option>
+                <option value="Cesgranrio">Cesgranrio (IBGE / Banco do Brasil)</option>
                 <option value="IBFC">IBFC (IBGE)</option>
                 <option value="EJEF">EJEF / TJ-MG (Técnico Judiciário)</option>
                 <option value="Consulplan">Consulplan (Provas Gerais / História)</option>
@@ -872,7 +905,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           <span>Nenhuma questão encontrada para esses filtros.</span>
           <span>Ajuste disciplina, tópico ou status — ou limpe tudo para voltar ao banco completo.</span>
           <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
-            Limpar filtros e ver todas
+            Limpar filtros
           </button>
         </div>
       ) : (
@@ -883,7 +916,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 className="tag"
                 style={{
                   background: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId]?.color ?? '#888'} 15%, transparent)`,
-                  color: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId]?.color ?? '#888'} 62%, var(--text))`,
+                  color: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId]?.color ?? '#888'} 55%, var(--text))`,
                 }}
               >
                 {SUBJECT_MAP[currentQuestion.subjectId]?.shortName ?? currentQuestion.subjectId}
@@ -891,7 +924,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <span className="tag tabular">
                 {cursor + 1} / {queryRes.totalMatched.toLocaleString('pt-BR')}
               </span>
-              <span className="tag">{currentQuestion.difficulty.toUpperCase()}</span>
+              <span className="tag">{{ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' }[currentQuestion.difficulty]}</span>
               {isQuestionDirectlyTargeted(currentQuestion, contestConfig.id) && (
                 <span className="tag tag-targeted">
                   🎯 Direcionada • {getShortContestLabel(contestConfig.name)}
@@ -900,7 +933,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
 
             <div className="btn-row">
-              <span className="tag tabular"><Clock size={12} /> {questionSec}s</span>
+              <span className="tag tabular" aria-label={`Tempo nesta questão: ${Math.floor(questionSec / 60)}min ${String(questionSec % 60).padStart(2, '0')}s`}>
+                <Clock size={12} aria-hidden /> {Math.floor(questionSec / 60)}:{String(questionSec % 60).padStart(2, '0')}
+              </span>
               <button
                 type="button"
                 className={`btn btn-sm ${showNoteBox || qNotes[currentQuestion.id] ? 'btn-outline' : ''}`}
@@ -923,7 +958,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           </div>
 
-          <div className="u-note-78-600">
+          <div className="u-note-78-600" style={{ overflowWrap: 'anywhere' }}>
             {currentQuestion.topicTitle}{' '}
             <span className="tabular" style={{ fontWeight: 400, opacity: 0.75 }} title="Código da questão (para reporte)">
               • {currentQuestion.id}
@@ -936,7 +971,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           {showNoteBox && (
             <div className="question-note-box">
-              <label className="field-label u-mb-4">Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
+              <label className="field-label u-mb-4" htmlFor="q-note-textarea">Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
               <QuestionNoteBox
                 key={currentQuestion.id}
                 questionId={currentQuestion.id}
@@ -959,9 +994,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               const optImg = currentQuestion.optionImages?.[idx];
               return (
                 <div key={idx} className="option-row">
+                  <div className="option-flex u-stack-8">
                   <button
                     type="button"
-                    className={`${cls} option-flex${isEliminated ? ' is-eliminated' : ''}`}
+                    className={`${cls}${isEliminated ? ' is-eliminated' : ''}`}
                     aria-pressed={!revealed ? draftSelection === idx : undefined}
                     aria-disabled={revealed || undefined}
                     onClick={() => {
@@ -976,16 +1012,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     }}
                   >
                     <span className="option-letter">{LETTERS[idx]}</span>
-                    <div className="u-flex1-minw0">
-                      <span className="u-fs-92"><FormattedText text={opt} /></span>
-                      {optImg && (
-                        <QuestionOptionMedia
-                          src={optImg}
-                          alt={`Figura da alternativa ${LETTERS[idx]} da questão ${currentQuestion.id}`}
-                        />
-                      )}
-                    </div>
+                    <span className="u-flex1-minw0 u-fs-92"><FormattedText text={opt} /></span>
                   </button>
+                  {optImg && (
+                    <QuestionOptionMedia
+                      src={optImg}
+                      alt={`Figura da alternativa ${LETTERS[idx]} da questão ${currentQuestion.id}`}
+                    />
+                  )}
+                  </div>
                   {!revealed && (
                     <button
                       type="button"
@@ -1041,6 +1076,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <button
                   type="button"
                   className={`btn btn-primary btn-lg${frozenQuestion ? ' u-ml-auto' : ''}`}
+                  autoFocus
                   disabled={!canGoNext}
                   onClick={goNext}
                 >
@@ -1152,6 +1188,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <input
                 key={cursor}
                 type="number"
+                inputMode="numeric"
+                enterKeyHint="go"
                 min={1}
                 max={queryRes.totalMatched}
                 className="input tabular question-goto-input"
@@ -1196,19 +1234,19 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
         <div className="dialog-body">
           <div className="tablist-row" role="tablist" aria-label="Formas de expandir o banco de questões" onKeyDown={handleTablistKeyDown}>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'law'} tabIndex={importTab === 'law' ? 0 : -1} onClick={() => setImportTab('law')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'law'} tabIndex={importTab === 'law' ? 0 : -1} onClick={() => { setImportTab('law'); setImportFeedback(null); }}>
               Gerar da Lei (Vade Mecum)
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'api'} tabIndex={importTab === 'api' ? 0 : -1} onClick={() => setImportTab('api')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'api'} tabIndex={importTab === 'api' ? 0 : -1} onClick={() => { setImportTab('api'); setImportFeedback(null); }}>
               API Pública (ENEM Real)
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'pdf'} tabIndex={importTab === 'pdf' ? 0 : -1} onClick={() => setImportTab('pdf')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'pdf'} tabIndex={importTab === 'pdf' ? 0 : -1} onClick={() => { setImportTab('pdf'); setImportFeedback(null); }}>
               Extrair de PDF (Offline)
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} tabIndex={importTab === 'create' ? 0 : -1} onClick={() => setImportTab('create')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} tabIndex={importTab === 'create' ? 0 : -1} onClick={() => { setImportTab('create'); setImportFeedback(null); }}>
               Criar Questão
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'bulk'} tabIndex={importTab === 'bulk' ? 0 : -1} onClick={() => setImportTab('bulk')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'bulk'} tabIndex={importTab === 'bulk' ? 0 : -1} onClick={() => { setImportTab('bulk'); setImportFeedback(null); }}>
               Importar JSON / CSV
             </button>
           </div>
@@ -1235,12 +1273,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <div className="grid-2 u-gap-10">
                 <label className="card file-drop-card">
                   <strong>1. PDF da Prova *</strong>
-                  <div className="muted u-mt-4">{pdfExamFile ? pdfExamFile.name : 'Selecionar arquivo .pdf'}</div>
+                  <div className="muted u-mt-4" style={{ overflowWrap: 'anywhere' }}>{pdfExamFile ? pdfExamFile.name : 'Selecionar arquivo .pdf'}</div>
                   <input type="file" accept="application/pdf" className="file-input-hidden" onChange={(e) => setPdfExamFile(e.target.files?.[0] ?? null)} />
                 </label>
                 <label className="card file-drop-card">
                   <strong>2. PDF do Gabarito (opcional)</strong>
-                  <div className="muted u-mt-4">{pdfGabFile ? pdfGabFile.name : 'Selecionar arquivo .pdf'}</div>
+                  <div className="muted u-mt-4" style={{ overflowWrap: 'anywhere' }}>{pdfGabFile ? pdfGabFile.name : 'Selecionar arquivo .pdf'}</div>
                   <input type="file" accept="application/pdf" className="file-input-hidden" onChange={(e) => setPdfGabFile(e.target.files?.[0] ?? null)} />
                 </label>
               </div>
@@ -1405,6 +1443,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <div className="grid-2 u-gap-8">
                   <input
                     className="input"
+                    type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     aria-label="URL do endpoint JSON" placeholder="URL do endpoint JSON (ex.: https://api.exemplo/questoes?banca=FCC)"
                     value={extApiUrl}
                     onChange={(e) => setExtApiUrl(e.target.value)}
@@ -1514,10 +1553,21 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <div className="u-grid-6">
                 <input
                   className="input"
+                  type={newImageUrl.startsWith('data:') ? 'text' : 'url'} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                   aria-label="URL da imagem do enunciado (opcional)" placeholder="URL da imagem/figura do enunciado (opcional — ex.: https://...)"
                   value={newImageUrl.startsWith('data:') ? 'Imagem offline anexada ✓' : newImageUrl}
+                  readOnly={newImageUrl.startsWith('data:')}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                 />
+                {newImageUrl.startsWith('data:') && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-ghost u-self-start u-ink-danger"
+                    onClick={() => setNewImageUrl('')}
+                  >
+                    Remover imagem anexada
+                  </button>
+                )}
                 <label className="btn btn-sm btn-outline u-self-start u-cursor">
                   🖼️ Ou enviar imagem offline (PNG/JPG/SVG/WebP até 800KB)
                   <input

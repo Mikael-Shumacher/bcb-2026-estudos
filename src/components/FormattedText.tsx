@@ -444,6 +444,7 @@ export const QuestionText: React.FC<{
 }> = ({ text, variant = 'statement', className }) => {
   const blocks = parseQuestionText(text, variant);
   const highlightCaps = variant === 'statement';
+  if (blocks.length === 0) return null;
   return (
     <div className={`qt qt-${variant}${className ? ` ${className}` : ''}`}>
       {blocks.map((block, idx) => {

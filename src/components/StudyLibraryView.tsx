@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   AlertTriangle,
@@ -41,6 +41,35 @@ import { LETTERS, matchesSearchTokens, normalizeSearch, searchTokens } from '../
 const VisualLab = lazy(() =>
   import('./VisualLab').then((m) => ({ default: m.VisualLab }))
 );
+
+/**
+ * Texto de busca normalizado dos artigos, montado preguiçosamente na
+ * primeira busca com termo e reaproveitado depois: normalizar o corpo
+ * inteiro dos 233 artigos a cada tecla custava ~22 ms/tecla em desktop
+ * (bem mais no celular); com o cache, ~1 ms. Quem nunca busca não paga
+ * a montagem (~60 ms, uma vez). O `details` do tópico varia por
+ * concurso e continua fora do cache (anexado na hora, é texto curto).
+ */
+let articleSearchCache: Map<string, { header: string; full: string }> | null = null;
+function articleSearchText(a: StudyArticle): { header: string; full: string } {
+  if (!articleSearchCache) {
+    articleSearchCache = new Map(
+      STUDY_ARTICLES.map((art) => {
+        const header = normalizeSearch(`${art.title} ${art.subtitle} ${art.editalCode ?? ''}`);
+        const glossaryText = (art.glossary ?? []).map((g) => `${g.term} ${g.definition}`).join(' ');
+        const sectionsText = art.sections
+          .map((sec) => `${sec.heading} ${sec.body} ${(sec.keyPoints ?? []).join(' ')} ${sec.codeBlock ?? ''} ${sec.callout ?? ''}`)
+          .join(' ');
+        const exText = art.concreteExample
+          ? `${art.concreteExample.title} ${art.concreteExample.scenario} ${art.concreteExample.resolution}`
+          : '';
+        const body = normalizeSearch(`${art.tags.join(' ')} ${glossaryText} ${sectionsText} ${art.fgvTrap ?? ''} ${exText}`);
+        return [art.id, { header, full: `${header} ${body}` }] as const;
+      })
+    );
+  }
+  return articleSearchCache.get(a.id) ?? { header: '', full: '' };
+}
 
 function readChapterCount(book: BookResource, state: UserStudyState): number {
   const totalChapters = book.offlineChapters?.length ?? 0;
@@ -91,6 +120,14 @@ interface StudyLibraryViewProps {
 
 type ReaderTheme = 'default' | 'sepia' | 'oled';
 
+/** Rolagem suave só para quem não pediu reduced-motion (como no Edital). */
+function scrollBehavior(): ScrollBehavior {
+  return typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth';
+}
+
 export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   state,
   activeContestId,
@@ -113,12 +150,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'drive' | 'labvisual'>('apostilas');
   const [vadeLawId, setVadeLawId] = useState<string>(VADE_MECUM_LAWS[0].id);
   const [vadeQuery, setVadeQuery] = useState('');
+  const deferredVadeQuery = useDeferredValue(vadeQuery);
   const [vadeOnlyHighYield, setVadeOnlyHighYield] = useState(false);
   const [vadeOnlyFav, setVadeOnlyFav] = useState(false);
   const [vadeSearchAllLaws, setVadeSearchAllLaws] = useState(false);
   const [vadeFlashMode, setVadeFlashMode] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [localPdfs, setLocalPdfs] = useState<StoredPdfMeta[]>([]);
+  const [pdfsLoaded, setPdfsLoaded] = useState(false);
   const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
   const [activePdfName, setActivePdfName] = useState<string>('');
   const [activePdfId, setActivePdfId] = useState<string | null>(null);
@@ -128,9 +167,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [onlyFavBooks, setOnlyFavBooks] = useState(false);
   const [search, setSearch] = useState('');
+  // A lista filtra pelo valor diferido: digitar nunca espera a filtragem.
+  const deferredSearch = useDeferredValue(search);
   const [expandedGroup, setExpandedGroup] = useState<SubjectId | 'redacao' | null>(
     contestConfig.subjects[0]?.id ?? 'tecnologia'
   );
+  // Grupo recolhido manualmente enquanto filtro/busca força todos
+  // abertos (trigger era botão morto nesse estado). Limpa sem força.
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [openArticle, setOpenArticle] = useState<StudyArticle | null>(null);
   const [openBook, setOpenBook] = useState<BookResource | null>(null);
   const [fontScale, setFontScale] = useState<number>(100);
@@ -172,7 +216,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   };
 
   useEffect(() => {
-    listLocalPdfs().then(setLocalPdfs).catch(() => {});
+    listLocalPdfs().then(setLocalPdfs).catch(() => {}).finally(() => setPdfsLoaded(true));
     return () => {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -191,6 +235,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   useEffect(() => {
     stopSpeechGlobal();
   }, [tab, openArticle?.id, openBook?.id]);
+
+  useEffect(() => {
+    if (subjectFilter === 'all' && !search.trim()) {
+      setCollapsedGroups((prev) => (Object.keys(prev).length ? {} : prev));
+    }
+  }, [subjectFilter, search]);
 
   const visibleSubjects = showAllCatalog ? ALL_SUBJECTS : contestConfig.subjects;
   const visibleSubjectIds = useMemo(
@@ -275,7 +325,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         if (navRequest.autoplayVideo && firstVideo) {
           window.setTimeout(() => {
             const section = document.querySelector('.reader-video');
-            section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            section?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
             if (!navigator.onLine) {
               section?.querySelector<HTMLButtonElement>('.reader-video-thumb')?.focus({ preventScroll: true });
             }
@@ -307,7 +357,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   );
 
   const { filteredArticles, bodyOnlyMatches } = useMemo(() => {
-    const tokens = searchTokens(search);
+    const tokens = searchTokens(deferredSearch);
     const matchedBodyOnly = new Set<string>();
     const list = STUDY_ARTICLES.filter((a) => {
       if (!showAllCatalog) {
@@ -321,23 +371,18 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       if (subjectFilter !== 'all' && a.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readArticles.includes(a.id)) return false;
       if (tokens.length === 0) return true;
-      const headerText = normalizeSearch(`${a.title} ${a.subtitle} ${a.editalCode ?? ''}`);
-      if (matchesSearchTokens(headerText, tokens)) return true;
+      const searchText = articleSearchText(a);
+      if (matchesSearchTokens(searchText.header, tokens)) return true;
 
-      const glossaryText = (a.glossary ?? []).map((g) => `${g.term} ${g.definition}`).join(' ');
-      const sectionsText = a.sections
-        .map((s) => `${s.heading} ${s.body} ${(s.keyPoints ?? []).join(' ')} ${s.codeBlock ?? ''} ${s.callout ?? ''}`)
-        .join(' ');
-      const exText = a.concreteExample
-        ? `${a.concreteExample.title} ${a.concreteExample.scenario} ${a.concreteExample.resolution}`
-        : '';
       const topicDetails =
         a.subjectId !== 'redacao' && a.topicId
           ? (contestSubjMap[a.subjectId]?.topics ?? SUBJECT_MAP[a.subjectId].topics).find((t) => t.id === a.topicId)
               ?.details ?? ''
           : '';
-      const fullBodyText = normalizeSearch(`${a.tags.join(' ')} ${glossaryText} ${sectionsText} ${a.fgvTrap ?? ''} ${exText} ${topicDetails}`);
-      if (matchesSearchTokens(`${headerText} ${fullBodyText}`, tokens)) {
+      const fullText = topicDetails
+        ? `${searchText.full} ${normalizeSearch(topicDetails)}`
+        : searchText.full;
+      if (matchesSearchTokens(fullText, tokens)) {
         matchedBodyOnly.add(a.id);
         return true;
       }
@@ -347,7 +392,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   }, [
     subjectFilter,
     onlyUnread,
-    search,
+    deferredSearch,
     state.readArticles,
     showAllCatalog,
     visibleSubjectIds,
@@ -396,7 +441,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   );
 
   const filteredBooks = useMemo(() => {
-    const tokens = searchTokens(search);
+    const tokens = searchTokens(deferredSearch);
     return scopedBooks.filter((book) => {
       if (subjectFilter !== 'all' && book.subjectId !== subjectFilter) return false;
       // Livro concluído por capítulos também é "lido" no filtro.
@@ -408,14 +453,17 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         tokens
       );
     });
-  }, [scopedBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state]);
+  }, [scopedBooks, subjectFilter, onlyUnread, onlyFavBooks, deferredSearch, state]);
 
   const getSubjectName = (id: SubjectId | 'redacao') =>
     id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id]?.name ?? id;
 
   const openChapter = (art: StudyArticle) => {
+    // Sem reset, voltar e abrir outro capítulo com a mesma videoaula
+    // já abria o iframe tocando (autoplay) sem o usuário pedir.
+    setPlayingVideoId(null);
     setOpenArticle(art);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const handleCreateBook = (e: React.FormEvent) => {
@@ -464,13 +512,15 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     <div className="btn-row" role="group" aria-label="Tema de leitura">
       <button
         type="button"
+        aria-pressed={readerTheme === 'default'}
         className={`btn btn-sm ${readerTheme === 'default' ? 'btn-primary' : ''}`}
         onClick={() => setReaderTheme('default')}
       >
-        Claro
+        Padrão
       </button>
       <button
         type="button"
+        aria-pressed={readerTheme === 'sepia'}
         className={`btn btn-sm ${readerTheme === 'sepia' ? 'btn-primary' : ''}`}
         onClick={() => setReaderTheme('sepia')}
       >
@@ -478,6 +528,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       </button>
       <button
         type="button"
+        aria-pressed={readerTheme === 'oled'}
         className={`btn btn-sm ${readerTheme === 'oled' ? 'btn-primary' : ''}`}
         onClick={() => setReaderTheme('oled')}
       >
@@ -524,7 +575,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       speakText(`art-${openArticle.id}`, fullText);
     };
     const scrollToSec = (elId: string) => {
-      document.getElementById(elId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+      // Foco acompanha o salto: sem isso o teclado continua no chip do
+      // sumário e o próximo Tab volta para o topo do capítulo.
+      el.focus({ preventScroll: true });
     };
 
     return (
@@ -539,6 +595,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <button
               type="button"
               className={`btn btn-sm ${isChapterSpeaking ? 'btn-danger' : ''}`}
+              aria-pressed={isChapterSpeaking}
               onClick={toggleChapterAudio}
               title="Ouvir este capítulo em áudio offline"
             >
@@ -550,7 +607,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               type="button"
               className="btn btn-sm"
               onClick={() => setFontScale((s) => Math.max(85, s - 10))}
+              disabled={fontScale <= 85}
               aria-label="Diminuir fonte"
+              title={`Fonte em ${fontScale}%`}
             >
               <Type size={13} /> A-
             </button>
@@ -558,7 +617,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               type="button"
               className="btn btn-sm"
               onClick={() => setFontScale((s) => Math.min(135, s + 10))}
+              disabled={fontScale >= 135}
               aria-label="Aumentar fonte"
+              title={`Fonte em ${fontScale}%`}
             >
               <Type size={15} /> A+
             </button>
@@ -574,6 +635,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <button
               type="button"
               className={`btn btn-sm ${isRead ? 'btn-success' : 'btn-primary'}`}
+              aria-pressed={isRead}
               onClick={() => onToggleReadArticle(openArticle.id)}
             >
               <CheckCircle2 size={15} /> {isRead ? 'Lido ✓' : 'Concluir'}
@@ -656,7 +718,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                           <img
                             src={`https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`}
                             alt=""
+                            width={480}
+                            height={360}
                             loading="lazy"
+                            decoding="async"
                           />
                           <span className="reader-video-play">
                             <span>
@@ -698,9 +763,13 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 type="button"
                 className="tag"
                 style={{ cursor: 'pointer', border: '1px solid var(--border)' }}
+                title={sec.heading}
+                aria-label={`Ir para a seção: ${sec.heading}`}
                 onClick={() => scrollToSec(`reader-sec-${idx}`)}
               >
-                {sec.heading.length > 28 ? `${sec.heading.slice(0, 28)}…` : sec.heading}
+                {sec.heading.length > 28
+                  ? `${sec.heading.slice(0, 28).replace(/\s+\S*$/, '')}…`
+                  : sec.heading}
               </button>
             ))}
             {openArticle.glossary && openArticle.glossary.length > 0 && (
@@ -724,6 +793,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <section
               key={idx}
               id={`reader-sec-${idx}`}
+              tabIndex={-1}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -745,7 +815,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 </ul>
               )}
               {sec.codeBlock && (
-                <pre className="code-block">
+                <pre className="code-block" tabIndex={0} aria-label="Tabela ou código rolável horizontalmente">
                   <code>{sec.codeBlock}</code>
                 </pre>
               )}
@@ -754,7 +824,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           ))}
 
           {openArticle.glossary && openArticle.glossary.length > 0 && (
-            <section id="reader-glossary" style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 10, scrollMarginTop: 76 }}>
+            <section id="reader-glossary" tabIndex={-1} style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 10, scrollMarginTop: 76 }}>
               <h2 style={{ margin: 0, fontSize: '1.1em', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Sparkles size={17} color="var(--brand)" /> Glossário Descomplicado ({openArticle.glossary.length}{' '}
                 termos-chave)
@@ -776,7 +846,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           )}
 
           {openArticle.concreteExample && (
-            <section id="reader-example" className="concrete-example-box" style={{ scrollMarginTop: 76 }}>
+            <section id="reader-example" tabIndex={-1} className="concrete-example-box" style={{ scrollMarginTop: 76 }}>
               <div className="concrete-example-head">
                 <Lightbulb size={17} /> {openArticle.concreteExample.title}
               </div>
@@ -799,7 +869,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           )}
 
           {activities.length > 0 && (
-            <section id="reader-activities" style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 12, scrollMarginTop: 76 }}>
+            <section id="reader-activities" tabIndex={-1} style={{ paddingTop: 16, borderTop: '1px solid var(--border)', display: 'grid', gap: 12, scrollMarginTop: 76 }}>
               <div className="header-top-row">
                 <div>
                   <h2 style={{ margin: 0, fontSize: '1.12em', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -860,10 +930,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                             key={optIdx}
                             type="button"
                             className={cls}
-                            disabled={isAnswered}
-                            onClick={() =>
-                              setActivityAnswers((prev) => ({ ...prev, [act.id]: optIdx }))
-                            }
+                            aria-disabled={isAnswered || undefined}
+                            onClick={() => {
+                              if (isAnswered) return;
+                              setActivityAnswers((prev) => ({ ...prev, [act.id]: optIdx }));
+                            }}
                           >
                             <span className="option-letter">{LETTERS[optIdx]}</span>
                             <span style={{ fontSize: '0.9em', lineHeight: 1.45 }}>{opt}</span>
@@ -909,6 +980,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 className="textarea"
                 rows={4}
                 placeholder="Escreva seus pontos-chave, macetes ou dúvidas sobre este capítulo..."
+                lang="pt-BR"
+                spellCheck
+                autoCapitalize="sentences"
                 value={state.articleNotes[openArticle.id] || ''}
                 onChange={(e) => onSaveArticleNote(openArticle.id, e.target.value)}
               />
@@ -927,7 +1001,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             }}
           >
             {prevChapter ? (
-              <button type="button" className="btn btn-sm" onClick={() => openChapter(prevChapter)}>
+              <button type="button" className="btn btn-sm" onClick={() => openChapter(prevChapter)} aria-label={`Capítulo anterior: ${prevChapter.title}`} title={prevChapter.title}>
                 <ArrowLeft size={14} /> {prevChapter.editalCode ?? 'Anterior'}
               </button>
             ) : (
@@ -944,7 +1018,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </button>
 
             {nextChapter ? (
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => openChapter(nextChapter)}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => openChapter(nextChapter)} aria-label={`Próximo capítulo: ${nextChapter.title}`} title={nextChapter.title}>
                 Próximo: {nextChapter.editalCode ?? 'Capítulo'} <ArrowRight size={14} />
               </button>
             ) : (
@@ -975,17 +1049,18 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </button>
           <div className="btn-row">
             {renderReaderThemeControls()}
-            <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.max(85, s - 10))}>
+            <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.max(85, s - 10))} disabled={fontScale <= 85} aria-label="Diminuir fonte" title={`Fonte em ${fontScale}%`}>
               A-
             </button>
-            <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.min(135, s + 10))}>
+            <button type="button" className="btn btn-sm" onClick={() => setFontScale((s) => Math.min(135, s + 10))} disabled={fontScale >= 135} aria-label="Aumentar fonte" title={`Fonte em ${fontScale}%`}>
               A+
             </button>
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => onToggleFavoriteBook(openBook.id)}
-              aria-label="Favoritar livro"
+              aria-pressed={isFav}
+              aria-label={isFav ? `Desfavoritar livro: ${openBook.title}` : `Favoritar livro: ${openBook.title}`}
             >
               <Star size={14} fill={isFav ? 'currentColor' : 'none'} color={isFav ? 'var(--accent)' : 'currentColor'} />
             </button>
@@ -997,6 +1072,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <button
               type="button"
               className={`btn btn-sm ${isBookRead ? 'btn-success' : 'btn-primary'}`}
+              aria-pressed={isBookRead}
               onClick={() => onToggleReadBook(openBook.id)}
             >
               <CheckCircle2 size={15} /> {isBookRead ? 'Livro Lido ✓' : 'Concluir Livro'}
@@ -1043,6 +1119,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                       <h2 style={{ margin: 0, fontSize: '1.08em', color: 'var(--brand)' }}>{ch.title}</h2>
                       <button
                         type="button"
+                        aria-pressed={doneCh}
                         className={`btn btn-sm ${doneCh ? 'btn-success' : ''}`}
                         onClick={() => onToggleBookChapter(openBook.id, idx)}
                       >
@@ -1116,7 +1193,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             aria-selected={tab === 'pdfs'} tabIndex={tab === 'pdfs' ? 0 : -1}
             onClick={() => {
               setTab('pdfs');
-              listLocalPdfs().then(setLocalPdfs);
+              listLocalPdfs().then(setLocalPdfs).catch(() => {}).finally(() => setPdfsLoaded(true));
             }}
           >
             PDFs Offline ({localPdfs.length})
@@ -1141,7 +1218,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </button>
         </div>
 
-        {tab !== 'labvisual' && tab !== 'drive' && (
+        {(tab === 'apostilas' || tab === 'livros') && (
           <div className="filter-bar lib-filter-bar">
             <select
               className="select"
@@ -1243,6 +1320,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               <option value="redacao">Prova Discursiva (Redação)</option>
             </select>
             <input
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
               className="input"
               aria-label="Link externo do PDF ou lei (opcional)"
               placeholder="Link externo do PDF/Lei (opcional)"
@@ -1286,8 +1369,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </div>
           ) : (
             groupedArticles.map((group) => {
+              const forcedOpen = subjectFilter !== 'all' || search.trim().length > 0;
               const isOpen =
-                subjectFilter !== 'all' || search.trim().length > 0 || expandedGroup === group.subjectId;
+                (forcedOpen || expandedGroup === group.subjectId) && !collapsedGroups[group.subjectId];
               const pct = Math.round((group.readCount / Math.max(1, group.totalCount)) * 100);
               return (
                 <section key={group.subjectId} className="card accordion-card">
@@ -1295,9 +1379,16 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     type="button"
                     className="accordion-trigger"
                     aria-expanded={isOpen}
-                    onClick={() =>
-                      setExpandedGroup((prev) => (prev === group.subjectId ? null : group.subjectId))
-                    }
+                    onClick={() => {
+                      if (isOpen && forcedOpen) {
+                        setCollapsedGroups((prev) => ({ ...prev, [group.subjectId]: true }));
+                      } else if (isOpen) {
+                        setExpandedGroup(null);
+                      } else {
+                        setCollapsedGroups((prev) => ({ ...prev, [group.subjectId]: false }));
+                        setExpandedGroup(group.subjectId);
+                      }
+                    }}
                   >
                     <div className="u-row-10-flex1">
                       {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
@@ -1305,7 +1396,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                         <div className="u-fw800-96">{group.label}</div>
                         <div className="u-note-77">
                           {group.moduleLabel} • {group.items.length}{' '}
-                          {group.items.length === 1 ? 'capítulo' : 'capítulos'} detalhados
+                          {group.items.length === 1 ? 'capítulo detalhado' : 'capítulos detalhados'}
                         </div>
                       </div>
                     </div>
@@ -1497,11 +1588,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {/* ABA 3: VADE MECUM INTERATIVO (LEI SECA + ÁUDIO-AULA + MARCA-TEXTO) */}
       {tab === 'vademecum' && (() => {
         const currentLaw = VADE_MECUM_LAWS.find((l) => l.id === vadeLawId) ?? VADE_MECUM_LAWS[0];
-        const vadeTokens = searchTokens(vadeQuery);
-        const q = vadeTokens.join(' ');
+        const vadeTokens = searchTokens(deferredVadeQuery);
         const readSet = new Set(state.readVadeArticles ?? []);
         const favSet = new Set(state.favoriteVadeArticles ?? []);
-        const useGlobalSearch = vadeSearchAllLaws && q.length >= 2;
+        // Sem o piso de 2 caracteres: com "Todas" marcado e termo de
+        // 1 caractere (ex.: "5"), a busca caía só na lei atual em silêncio.
+        const useGlobalSearch = vadeSearchAllLaws && vadeTokens.length > 0;
         const sourceEntries = useGlobalSearch
           ? VADE_MECUM_LAWS.flatMap((law) =>
               law.articles.map((art) => ({ art, lawShort: law.shortTitle, lawSubjectId: law.subjectId }))
@@ -1591,8 +1683,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </div>
               <div className="u-between-8">
                 <div className="u-note-82">
-                  <strong>{useGlobalSearch ? `Busca Global (${VADE_MECUM_LAWS.length} leis)` : currentLaw.title}</strong> • {filteredArts.length} artigo(s) •{' '}
-                  <strong className="u-ink-success">{readInLaw}/{currentLaw.articles.length} lidos ({readPct}%)</strong>
+                  <strong>{useGlobalSearch ? `Busca Global (${VADE_MECUM_LAWS.length} leis)` : currentLaw.title}</strong> • {filteredArts.length} {filteredArts.length === 1 ? 'artigo' : 'artigos'} •{' '}
+                  <strong className="u-ink-success">{readInLaw}/{currentLaw.articles.length} lidos em {currentLaw.shortTitle} ({readPct}%)</strong>
                 </div>
                 <div className="btn-row">
                   <button
@@ -1607,7 +1699,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     }
                   >
                     {speakingId === `law-${currentLaw.id}` ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                    {speakingId === `law-${currentLaw.id}` ? 'Parar Áudio' : `Ouvir Lei (${state.settings?.speechRate ?? 1}x)`}
+                    {speakingId === `law-${currentLaw.id}`
+                      ? 'Parar Áudio'
+                      : useGlobalSearch
+                        ? `Ouvir Resultados (${state.settings?.speechRate ?? 1}x)`
+                        : `Ouvir Lei (${state.settings?.speechRate ?? 1}x)`}
                   </button>
                   <a href={currentLaw.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
                     <ExternalLink size={13} /> PDF / Texto Oficial
@@ -1676,6 +1772,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     <div className="btn-row u-wrap">
                       <button
                         type="button"
+                        aria-pressed={isSpeaking}
                         className={`btn btn-sm ${isSpeaking ? 'btn-danger' : ''}`}
                         onClick={() => speakText(art.id, `${art.number}, ${art.title}. ${art.text}`)}
                         title="Ouvir artigo em áudio-aula offline"
@@ -1788,7 +1885,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </div>
 
             {pdfError && <div className="error-banner" role="alert">{pdfError}</div>}
-            {localPdfs.length === 0 ? (
+            {!pdfsLoaded ? (
+              <p className="u-p-86" role="status">
+                Carregando PDFs salvos neste aparelho…
+              </p>
+            ) : localPdfs.length === 0 ? (
               <p className="u-p-86">
                 Nenhum PDF importado ainda. Clique em <strong>+ Importar PDF</strong> para guardar editais e provas reais no seu aparelho.
               </p>
@@ -1904,7 +2005,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {tab === 'labvisual' && (
         <Suspense
           fallback={
-            <div className="card empty-state-pad36">
+            <div className="card empty-state-pad36" role="status">
               Carregando Laboratório Visual...
             </div>
           }

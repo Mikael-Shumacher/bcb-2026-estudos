@@ -9,6 +9,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   Menu,
+  Monitor,
   Moon,
   Pause,
   Play,
@@ -95,18 +96,52 @@ import { getContestTheme } from './data/contestThemes';
 import { ContestEmblem } from './components/ContestEmblem';
 import { ContestSwitcher } from './components/ContestSwitcher';
 import { DashboardView } from './components/DashboardView';
-const QuestionsView = lazy(() => import('./components/QuestionsView').then((m) => ({ default: m.QuestionsView })));
-const SimuladosView = lazy(() => import('./components/SimuladosView').then((m) => ({ default: m.SimuladosView })));
-const StudyLibraryView = lazy(() => import('./components/StudyLibraryView').then((m) => ({ default: m.StudyLibraryView })));
-const VideosView = lazy(() => import('./components/VideosView').then((m) => ({ default: m.VideosView })));
-const ReviewView = lazy(() => import('./components/ReviewView').then((m) => ({ default: m.ReviewView })));
-const EditalView = lazy(() => import('./components/EditalView').then((m) => ({ default: m.EditalView })));
-const EssayView = lazy(() => import('./components/EssayView').then((m) => ({ default: m.EssayView })));
-const SyncDialog = lazy(() => import('./components/SyncDialog').then((m) => ({ default: m.SyncDialog })));
-const ContestDialog = lazy(() => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog })));
-const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
-const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
-const QuestionCharacterizationReview = lazy(() => import('./components/QuestionCharacterizationReview').then((m) => ({ default: m.QuestionCharacterizationReview })));
+// Loaders nomeados: o mesmo import() alimenta o lazy e o prefetch
+// (hover/foco na navegação e idle), então o chunk chega antes do clique
+// e a troca de seção não mostra "Carregando módulo...". Prefetch que
+// falha (offline) é ignorado: o lazy chama o loader de novo no clique.
+const loadQuestionsView = () => import('./components/QuestionsView').then((m) => ({ default: m.QuestionsView }));
+const loadSimuladosView = () => import('./components/SimuladosView').then((m) => ({ default: m.SimuladosView }));
+const loadStudyLibraryView = () => import('./components/StudyLibraryView').then((m) => ({ default: m.StudyLibraryView }));
+const loadVideosView = () => import('./components/VideosView').then((m) => ({ default: m.VideosView }));
+const loadReviewView = () => import('./components/ReviewView').then((m) => ({ default: m.ReviewView }));
+const loadEditalView = () => import('./components/EditalView').then((m) => ({ default: m.EditalView }));
+const loadEssayView = () => import('./components/EssayView').then((m) => ({ default: m.EssayView }));
+const loadSyncDialog = () => import('./components/SyncDialog').then((m) => ({ default: m.SyncDialog }));
+const loadContestDialog = () => import('./components/ContestDialog').then((m) => ({ default: m.ContestDialog }));
+const loadSettingsDialog = () => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog }));
+const loadCommandPalette = () => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette }));
+const loadQuestionCharacterizationReview = () => import('./components/QuestionCharacterizationReview').then((m) => ({ default: m.QuestionCharacterizationReview }));
+const QuestionsView = lazy(loadQuestionsView);
+const SimuladosView = lazy(loadSimuladosView);
+const StudyLibraryView = lazy(loadStudyLibraryView);
+const VideosView = lazy(loadVideosView);
+const ReviewView = lazy(loadReviewView);
+const EditalView = lazy(loadEditalView);
+const EssayView = lazy(loadEssayView);
+const SyncDialog = lazy(loadSyncDialog);
+const ContestDialog = lazy(loadContestDialog);
+const SettingsDialog = lazy(loadSettingsDialog);
+const CommandPalette = lazy(loadCommandPalette);
+const QuestionCharacterizationReview = lazy(loadQuestionCharacterizationReview);
+
+/** Prefetch discreto: nunca em economia de dados ou rede 2G. */
+function prefetchChunk(load: () => Promise<unknown>): void {
+  const conn = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') return;
+  load().catch(() => {});
+}
+
+/** Chunk da aba padrão de cada seção (o que o clique na navegação abre). */
+const SECTION_PREFETCH: Partial<Record<MainSection, () => Promise<unknown>>> = {
+  estudar: loadStudyLibraryView,
+  questoes: loadQuestionsView,
+  revisar: loadEditalView,
+};
+function prefetchSection(sectionId: MainSection): void {
+  const load = SECTION_PREFETCH[sectionId];
+  if (load) prefetchChunk(load);
+}
 import { ToastContainer } from './components/Toast';
 import { useAppToast } from './components/ToastContext';
 import { ALL_SUBJECTS } from './data/syllabus';
@@ -127,6 +162,14 @@ export interface GlobalPomodoroController {
   onToggleMode: () => void;
   onToggleSound: () => void;
   onSaveSessionNow: () => void;
+}
+
+/** Rolagem suave só para quem não pediu reduced-motion (como no Edital/Leitor). */
+function scrollBehavior(): ScrollBehavior {
+  return typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth';
 }
 
 function playSoftChime() {
@@ -574,6 +617,22 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
+
+  // Em idle, pré-carrega os próximos passos mais prováveis a partir do
+  // Painel (Questões ~12 kB gzip + mídia, Revisar/Edital ~6 kB gzip):
+  // a primeira troca de seção já abre pronta e o SW guarda em cache.
+  useEffect(() => {
+    const run = () => {
+      prefetchSection('questoes');
+      prefetchSection('revisar');
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(run, 2500);
+    return () => window.clearTimeout(id);
   }, []);
 
   const mutateState = useCallback(
@@ -1869,7 +1928,7 @@ export const App: React.FC = () => {
     if (targetSection === 'questoes') setQuestionsTab('treino');
     if (targetSection === 'revisar' && opts?.reviewTab) setReviewTab(opts.reviewTab);
     setDrawerOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const handleOpenStudyLibrary = (
@@ -1888,7 +1947,7 @@ export const App: React.FC = () => {
     setSection('estudar');
     setStudyTab('livros');
     setDrawerOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const handleOpenVadeMecum = (lawId?: string) => {
@@ -1896,7 +1955,7 @@ export const App: React.FC = () => {
     setSection('estudar');
     setStudyTab('livros');
     setDrawerOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 
   const handleInstallPWA = async () => {
@@ -1967,6 +2026,8 @@ export const App: React.FC = () => {
               className="nav-btn"
               aria-current={section === item.id ? 'page' : undefined}
               aria-label={item.label}
+              onPointerEnter={() => prefetchSection(item.id)}
+              onFocus={() => prefetchSection(item.id)}
               onClick={() => handleNavigate(item.id)}
               title={item.label}
             >
@@ -1980,6 +2041,8 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn btn-sm"
+            onPointerEnter={() => prefetchChunk(loadSyncDialog)}
+            onFocus={() => prefetchChunk(loadSyncDialog)}
             onClick={() => setSyncDialogOpen(true)}
             aria-label={
               auth
@@ -1990,7 +2053,7 @@ export const App: React.FC = () => {
           >
             {auth ? (
               <>
-                {auth.avatarUrl ? <img src={auth.avatarUrl} alt={auth.username} className="avatar" /> : <Cloud size={15} />}
+                {auth.avatarUrl ? <img src={auth.avatarUrl} alt={auth.username} className="avatar" width={24} height={24} decoding="async" /> : <Cloud size={15} />}
                 <span className="nav-label" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   @{auth.username}
                   {pendingCount > 0 ? ` (${pendingCount})` : ''}
@@ -2006,6 +2069,8 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn btn-sm"
+            onPointerEnter={() => prefetchChunk(loadSettingsDialog)}
+            onFocus={() => prefetchChunk(loadSettingsDialog)}
             onClick={() => setSettingsDialogOpen(true)}
             aria-label="Configurações do aplicativo e backup"
             title="Configurações Gerais e Exportar/Importar Dados"
@@ -2067,9 +2132,12 @@ export const App: React.FC = () => {
             <button
               type="button"
               className="btn btn-sm search-trigger-btn"
+              onPointerEnter={() => prefetchChunk(loadCommandPalette)}
+              onFocus={() => prefetchChunk(loadCommandPalette)}
               onClick={() => setPaletteOpen(true)}
               title="Busca rápida e comandos (Ctrl+K)"
               aria-label="Buscar (Ctrl+K)"
+              aria-keyshortcuts="Control+k Meta+k"
             >
               <Search size={14} />
               <span className="hide-xs">Buscar</span>
@@ -2089,9 +2157,9 @@ export const App: React.FC = () => {
               aria-label="Sincronizar dados na nuvem"
             >
               {isSyncing ? (
-                <RefreshCw size={14} />
+                <RefreshCw size={14} className="spin-icon" aria-hidden="true" />
               ) : auth?.avatarUrl ? (
-                <img src={auth.avatarUrl} alt={auth.username} className="avatar" style={{ width: 18, height: 18 }} />
+                <img src={auth.avatarUrl} alt={auth.username} className="avatar" width={18} height={18} decoding="async" style={{ width: 18, height: 18 }} />
               ) : (
                 <Cloud size={14} />
               )}
@@ -2108,12 +2176,12 @@ export const App: React.FC = () => {
 
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm topbar-theme-btn"
               onClick={cycleTheme}
-              aria-label="Alternar tema"
-              title={`Tema: ${theme}`}
+              aria-label={`Alternar tema. Atual: ${theme === 'dark' ? 'escuro' : theme === 'light' ? 'claro' : 'sistema'}`}
+              title={`Tema: ${theme === 'dark' ? 'escuro' : theme === 'light' ? 'claro' : 'sistema'} (toque para trocar)`}
             >
-              {theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />}
+              {theme === 'dark' ? <Moon size={15} /> : theme === 'light' ? <Sun size={15} /> : <Monitor size={15} />}
             </button>
           </div>
         </header>
@@ -2147,7 +2215,7 @@ export const App: React.FC = () => {
               </button>
             </div>
           )}
-          <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando módulo...</div>}>
+          <Suspense fallback={<div className="card" role="status" aria-busy="true" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando módulo...</div>}>
           {/* 1. PAINEL & EVOLUÇÃO */}
           {section === 'painel' && (
             <DashboardView
@@ -2293,7 +2361,7 @@ export const App: React.FC = () => {
                   onUpdateTopic={handleUpdateTopic}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
-                  onOpenStudyLibrary={(subj, topicId) => handleOpenStudyLibrary(subj, topicId)}
+                  onOpenStudyLibrary={(subj, topicId, opts) => handleOpenStudyLibrary(subj, topicId, opts)}
                   onOpenVadeMecum={handleOpenVadeMecum}
                 />
               ) : (
@@ -2322,6 +2390,7 @@ export const App: React.FC = () => {
             type="button"
             className="mobile-nav-btn"
             aria-current={section === item.id ? 'page' : undefined}
+            onPointerDown={() => prefetchSection(item.id)}
             onClick={() => handleNavigate(item.id)}
           >
             {item.icon}
@@ -2362,7 +2431,7 @@ export const App: React.FC = () => {
           </button>
         </div>
 
-        <div className="dialog-body" style={{ padding: 14, gap: 6 }}>
+        <div className="dialog-body" style={{ padding: 14, paddingLeft: 'max(14px, env(safe-area-inset-left, 0px))', gap: 6 }}>
           {/* Seletor rápido de concurso (mobile drawer) */}
           <ContestSwitcher
             contests={contests}
@@ -2372,25 +2441,25 @@ export const App: React.FC = () => {
             compact
           />
 
-          <button type="button" className="nav-btn" onClick={() => { setStudyTab('livros'); handleNavigate('estudar'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadStudyLibraryView)} aria-current={section === 'estudar' && studyTab === 'livros' ? 'page' : undefined} onClick={() => { setStudyTab('livros'); handleNavigate('estudar'); }}>
             <BookOpen size={18} /> Livros &amp; Apostilas (Sem Áudio)
           </button>
-          <button type="button" className="nav-btn" onClick={() => { setStudyTab('videos'); handleNavigate('estudar'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadVideosView)} aria-current={section === 'estudar' && studyTab === 'videos' ? 'page' : undefined} onClick={() => { setStudyTab('videos'); handleNavigate('estudar'); }}>
             <BookOpen size={18} /> Videoaulas YouTube
           </button>
-          <button type="button" className="nav-btn" onClick={() => { setStudyTab('redacao'); handleNavigate('estudar'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadEssayView)} aria-current={section === 'estudar' && studyTab === 'redacao' ? 'page' : undefined} onClick={() => { setStudyTab('redacao'); handleNavigate('estudar'); }}>
             <BookOpen size={18} /> Oficina de Redação ({contestConfig.banca})
           </button>
-          <button type="button" className="nav-btn" onClick={() => { setQuestionsTab('treino'); handleNavigate('questoes'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadQuestionsView)} aria-current={section === 'questoes' && questionsTab === 'treino' ? 'page' : undefined} onClick={() => { setQuestionsTab('treino'); handleNavigate('questoes'); }}>
             <HelpCircle size={18} /> Questões &amp; Simulados
           </button>
-          <button type="button" className="nav-btn" onClick={() => { handleNavigate('questoes'); setQuestionsTab('simulados'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadSimuladosView)} aria-current={section === 'questoes' && questionsTab === 'simulados' ? 'page' : undefined} onClick={() => { handleNavigate('questoes'); setQuestionsTab('simulados'); }}>
             <HelpCircle size={18} /> Simulados Oficiais
           </button>
-          <button type="button" className="nav-btn" onClick={() => { setReviewTab('checklist'); handleNavigate('revisar'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadEditalView)} aria-current={section === 'revisar' && reviewTab === 'checklist' ? 'page' : undefined} onClick={() => { setReviewTab('checklist'); handleNavigate('revisar'); }}>
             <Brain size={18} /> Checklist Já Vistos
           </button>
-          <button type="button" className="nav-btn" onClick={() => { setReviewTab('flashcards'); handleNavigate('revisar'); }}>
+          <button type="button" className="nav-btn" onPointerEnter={() => prefetchChunk(loadReviewView)} aria-current={section === 'revisar' && reviewTab === 'flashcards' ? 'page' : undefined} onClick={() => { setReviewTab('flashcards'); handleNavigate('revisar'); }}>
             <Brain size={18} /> Flashcards &amp; Agenda
           </button>
 
@@ -2482,7 +2551,7 @@ export const App: React.FC = () => {
           onOpenFlashcards={() => {
             setReviewTab('flashcards');
             setSection('revisar');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: scrollBehavior() });
           }}
           onOpenStudyLibrary={handleOpenStudyLibrary}
           onOpenVadeMecum={handleOpenVadeMecum}

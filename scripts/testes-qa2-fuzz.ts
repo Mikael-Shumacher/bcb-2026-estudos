@@ -415,8 +415,8 @@ describe('acessibilidade: modais, toasts, busca e movimento (estático)', () => 
     assert.ok(css.includes('animation-delay: 0ms !important'));
     assert.ok(css.includes('transition-delay: 0ms !important'));
     assert.ok(css.includes('overflow-x: clip'));
-    assert.ok(css.includes('max-width: min(540px, calc(100vw - 24px))')); // dialog
-    assert.ok(css.includes('max-width: min(620px, calc(100vw - 24px))')); // paleta
+    assert.ok(css.includes('max-width: min(540px, calc(100vw - 24px - env(safe-area-inset-left')); // dialog
+    assert.ok(css.includes('max-width: min(620px, calc(100vw - 24px - env(safe-area-inset-left')); // paleta
     // Única rolagem horizontal é interna e contida (kanban/abas/heatmap).
     assert.ok(css.includes('.kanban-scroll {'));
   });

@@ -18,6 +18,34 @@ function clampScore(value: unknown, max: number, step = 0): number {
   return step > 0 ? Math.round(clamped / step) * step : clamped;
 }
 
+/** Nota com vírgula decimal (pt-BR); valor corrompido vira 0,0, nunca NaN. */
+export function formatEssayScore(value: unknown): string {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return n.toFixed(1).replace('.', ',');
+}
+
+/** Meta de uma redação salva, tolerante a registro vindo de sync/import
+ *  com campos fora do tipo (antes: "Invalid Date", "undefined linhas",
+ *  "NaN/60 pts" na lista). */
+export function essaySavedMeta(d: EssayDraft): { title: string; dateLabel: string; lines: number; total: number } {
+  const date = new Date(d.updatedAt);
+  return {
+    title:
+      typeof d.promptTitle === 'string' && d.promptTitle.trim()
+        ? d.promptTitle
+        : 'Redação sem título',
+    dateLabel: Number.isNaN(date.getTime())
+      ? 'data não registrada'
+      : date.toLocaleDateString('pt-BR'),
+    lines:
+      typeof d.lineCount === 'number' && Number.isFinite(d.lineCount)
+        ? Math.max(0, Math.round(d.lineCount))
+        : 0,
+    total:
+      typeof d.totalScore === 'number' && Number.isFinite(d.totalScore) ? d.totalScore : 0,
+  };
+}
+
 interface StoredEssayDraft {
   promptId?: string;
   text: string;
@@ -78,6 +106,10 @@ export const EssayView: React.FC<EssayViewProps> = ({
   const [c5, setC5] = useState(160);
 
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  // Excluir fica ao lado de abrir a redação: 1 toque errado apagava o texto
+  // sem volta. Primeiro toque arma a confirmação no próprio botão.
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const savedNoticeTimer = useRef<number | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const [essaySecLeft, setEssaySecLeft] = useState(60 * 60);
   const [essayRunning, setEssayRunning] = useState(false);
@@ -233,7 +265,8 @@ export const EssayView: React.FC<EssayViewProps> = ({
     onSaveEssay(draft);
     setEditingId(draft.id);
     setSavedNotice('Redação salva offline e pronta para sincronizar na sua conta GitHub!');
-    window.setTimeout(() => setSavedNotice(null), 3500);
+    if (savedNoticeTimer.current) window.clearTimeout(savedNoticeTimer.current);
+    savedNoticeTimer.current = window.setTimeout(() => setSavedNotice(null), 3500);
   };
 
   const handleLoadDraft = (d: EssayDraft) => {
@@ -345,12 +378,22 @@ export const EssayView: React.FC<EssayViewProps> = ({
               {lineStatus}
             </span>
             <div className="btn-row">
-              <span className="tag tabular">
-                <Clock size={12} /> {String(Math.floor(essaySecLeft / 60)).padStart(2, '0')}:
+              <span
+                className="tag tabular"
+                role="timer"
+                aria-label={`Tempo restante: ${Math.floor(essaySecLeft / 60)} minutos e ${essaySecLeft % 60} segundos`}
+              >
+                <Clock size={12} aria-hidden="true" /> {String(Math.floor(essaySecLeft / 60)).padStart(2, '0')}:
                 {String(essaySecLeft % 60).padStart(2, '0')}
               </span>
-              <button type="button" className="btn btn-sm" onClick={() => setEssayRunning((r) => !r)} aria-label="Iniciar ou pausar cronômetro de redação">
-                {essayRunning ? <Pause size={12} /> : <Play size={12} />}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setEssayRunning((r) => !r)}
+                aria-pressed={essayRunning}
+                aria-label={essayRunning ? 'Pausar cronômetro de redação' : 'Iniciar cronômetro de redação'}
+              >
+                {essayRunning ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
               </button>
               <button
                 type="button"
@@ -361,9 +404,9 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 }}
                 aria-label="Reiniciar cronômetro"
               >
-                <RotateCcw size={12} />
+                <RotateCcw size={16} aria-hidden="true" />
               </button>
-              <span className="tag tabular">{stats.words} palavras</span>
+              <span className="tag tabular">{stats.words} {stats.words === 1 ? 'palavra' : 'palavras'}</span>
             </div>
           </div>
 
@@ -393,6 +436,10 @@ export const EssayView: React.FC<EssayViewProps> = ({
             id="essay-editor"
             aria-label="Texto da redação"
             className="textarea essay-textarea"
+            lang="pt-BR"
+            spellCheck
+            autoCapitalize="sentences"
+            autoCorrect="on"
             rows={15}
             placeholder="Redija aqui sua dissertação argumentativa (Introdução, Desenvolvimento 1, Desenvolvimento 2 e Conclusão)..."
             value={text}
@@ -409,14 +456,12 @@ export const EssayView: React.FC<EssayViewProps> = ({
               </button>
             </div>
             {draftSavedAt && (
-              <span className="u-note-74" role="status">
-                Rascunho salvo automaticamente
-              </span>
+              <span className="u-note-74">Rascunho salvo automaticamente</span>
             )}
           </div>
 
           {savedNotice && (
-            <div className="essay-saved-notice">
+            <div className="essay-saved-notice" role="status">
               <CheckCircle2 size={15} /> {savedNotice}
             </div>
           )}
@@ -425,8 +470,9 @@ export const EssayView: React.FC<EssayViewProps> = ({
             <div className="callout-box u-grid-8-fs82">
               <strong>Analisador Offline de Redação</strong>
               <div>
-                Parágrafos: <strong>{stats.paragraphs}</strong> (ideal: 4) • Frases: <strong>{stats.sentenceCount}</strong> •
-                Média: <strong>{stats.avgWordsPerSentence} palavras/frase</strong>
+                Parágrafos: <strong className="tabular">{stats.paragraphs}</strong> (ideal: 4) • Frases:{' '}
+                <strong className="tabular">{stats.sentenceCount}</strong> • Média:{' '}
+                <strong className="tabular">{stats.avgWordsPerSentence} palavras/frase</strong>
                 {stats.avgWordsPerSentence > 35 && (
                   <span className="u-ink-warning u-fw-600"> (frases muito longas — considere dividir!)</span>
                 )}
@@ -446,9 +492,9 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 </span>
               </div>
               <div>
-                Conectivos detectados: <strong>{stats.usedConnectives.length}</strong>{' '}
+                Conectivos detectados: <strong className="tabular">{stats.usedConnectives.length}</strong>{' '}
                 {stats.usedConnectives.length > 0
-                  ? `(${stats.usedConnectives.slice(0, 6).join(', ')})`
+                  ? `(${stats.usedConnectives.slice(0, 6).join(', ')}${stats.usedConnectives.length > 6 ? ', …' : ''})`
                   : '(use conectivos como "portanto", "contudo", "além disso")'}
               </div>
               {stats.repeatedWords.length > 0 && (
@@ -490,7 +536,7 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 ] as const
               ).map(([label, value, setter]) => (
                 <label key={label} className="range-label">
-                  <span>{label}: <strong>{value}</strong> / 200</span>
+                  <span>{label}: <strong className="tabular">{value}</strong> / 200</span>
                   <input type="range" min={0} max={200} step={40} value={value} onChange={(e) => setter(Number(e.target.value))} />
                 </label>
               ))}
@@ -515,7 +561,7 @@ export const EssayView: React.FC<EssayViewProps> = ({
                         color: scaledScore >= minPass ? 'var(--success)' : 'var(--danger)',
                       }}
                     >
-                      {scaledScore.toFixed(1)} / {targetMax} pts ({scaledScore >= minPass ? 'Acima de 50%' : `Abaixo de ${minPass}`})
+                      {formatEssayScore(scaledScore)} / {targetMax} pts ({scaledScore >= minPass ? 'Acima de 50%' : `Abaixo de ${formatEssayScore(minPass)}`})
                     </span>
                   </div>
                 );
@@ -530,7 +576,7 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 ] as const
               ).map(([label, value, setter, max, step, fixed]) => (
                 <label key={label} className="range-label">
-                  <span>{label}: <strong>{fixed ? value.toFixed(1) : value}</strong></span>
+                  <span>{label}: <strong className="tabular">{fixed || !Number.isInteger(value) ? formatEssayScore(value) : value}</strong></span>
                   <input type="range" min={0} max={max} step={step} value={value} onChange={(e) => setter(Number(e.target.value))} />
                 </label>
               ))}
@@ -552,7 +598,8 @@ export const EssayView: React.FC<EssayViewProps> = ({
               </div>
             ) : (
               state.essays.map((d) => {
-                const isEnemDraft = d.rubricType === 'enem' || d.totalScore > 100;
+                const meta = essaySavedMeta(d);
+                const isEnemDraft = d.rubricType === 'enem' || meta.total > 100;
                 return (
                   <div
                     key={d.id} className="essay-saved-item"
@@ -561,11 +608,11 @@ export const EssayView: React.FC<EssayViewProps> = ({
                       type="button"
                       onClick={() => handleLoadDraft(d)} className="essay-saved-open"
                     >
-                      <div className="u-fw700-86">{d.promptTitle}</div>
-                      <div className="u-note-76">
-                        {new Date(d.updatedAt).toLocaleDateString('pt-BR')} • {d.lineCount} linhas •{' '}
+                      <div className="u-fw700-86" style={{ overflowWrap: 'break-word' }}>{meta.title}</div>
+                      <div className="u-note-76 tabular">
+                        {meta.dateLabel} • {meta.lines} {meta.lines === 1 ? 'linha' : 'linhas'} •{' '}
                         <strong>
-                          {isEnemDraft ? `${Math.round(d.totalScore)}/1000 pts (ENEM)` : `${d.totalScore.toFixed(1)}/60 pts`}
+                          {isEnemDraft ? `${Math.round(meta.total)}/1000 pts (ENEM)` : `${formatEssayScore(meta.total)}/60 pts`}
                         </strong>
                       </div>
                     </button>
@@ -573,15 +620,26 @@ export const EssayView: React.FC<EssayViewProps> = ({
                       type="button"
                       className="btn btn-sm btn-danger"
                       onClick={() => {
+                        if (pendingDeleteId !== d.id) {
+                          setPendingDeleteId(d.id);
+                          return;
+                        }
+                        setPendingDeleteId(null);
                         onDeleteEssay(d.id);
                         if (editingId === d.id) {
                           setEditingId(null);
                           setEditingPrompt(null);
                         }
                       }}
-                      aria-label={`Excluir redação: ${d.promptTitle}`}
+                      onBlur={() => setPendingDeleteId((cur) => (cur === d.id ? null : cur))}
+                      aria-label={
+                        pendingDeleteId === d.id
+                          ? `Confirmar exclusão da redação: ${meta.title}`
+                          : `Excluir redação: ${meta.title}`
+                      }
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={14} aria-hidden="true" />
+                      {pendingDeleteId === d.id ? ' Confirmar exclusão?' : ''}
                     </button>
                   </div>
                 );

@@ -559,3 +559,43 @@ describe('XP, patentes e anti-farm', () => {
     assert.equal(progression.activeDays, 0);
   });
 });
+
+describe('cache de consulta independente de página (fluidez)', () => {
+  const filter = (partial: Partial<QuestionFilter>): QuestionFilter => ({
+    subjectId: 'all', topicId: 'all', difficulty: 'all', source: 'all',
+    status: 'all', search: '', page: 0, pageSize: 1, contestId: bcb.id, ...partial,
+  });
+
+  test('trocar só a página devolve fatias consistentes do mesmo total', () => {
+    const answers = {}; const favs: string[] = []; const custom: Question[] = [];
+    const all = queryQuestionPage(filter({ pageSize: 100000 }), answers, favs, custom, bcb.subjects);
+    const p1 = queryQuestionPage(filter({ page: 1 }), answers, favs, custom, bcb.subjects);
+    const p2 = queryQuestionPage(filter({ page: 2 }), answers, favs, custom, bcb.subjects);
+    assert.equal(p1.totalMatched, all.totalMatched);
+    assert.equal(p1.items[0]?.id, all.items[1]?.id);
+    assert.equal(p2.items[0]?.id, all.items[2]?.id);
+    assert.equal(p1.targetedCount, all.targetedCount);
+  });
+
+  test('answers novo (referência nova) fura o cache: status reflete na hora', () => {
+    const favs: string[] = []; const custom: Question[] = [];
+    const all = queryQuestionPage(filter({ pageSize: 100000 }), {}, favs, custom, bcb.subjects);
+    const firstId = all.items[0].id;
+    const wrong = queryQuestionPage(
+      filter({ status: 'wrong' }), { [firstId]: { isCorrect: false } }, favs, custom, bcb.subjects
+    );
+    assert.equal(wrong.totalMatched, 1);
+    assert.equal(wrong.items[0]?.id, firstId);
+    const none = queryQuestionPage(filter({ status: 'wrong' }), {}, favs, custom, bcb.subjects);
+    assert.equal(none.totalMatched, 0);
+  });
+
+  test('busca diferente não reaproveita resultado da anterior', () => {
+    const answers = {}; const favs: string[] = []; const custom: Question[] = [];
+    const sem = queryQuestionPage(filter({}), answers, favs, custom, bcb.subjects);
+    const com = queryQuestionPage(filter({ search: 'funcao' }), answers, favs, custom, bcb.subjects);
+    assert.ok(com.totalMatched > 0 && com.totalMatched < sem.totalMatched);
+    const semDeNovo = queryQuestionPage(filter({}), answers, favs, custom, bcb.subjects);
+    assert.equal(semDeNovo.totalMatched, sem.totalMatched);
+  });
+});

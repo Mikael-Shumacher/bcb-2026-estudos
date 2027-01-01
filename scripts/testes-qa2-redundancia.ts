@@ -213,17 +213,47 @@ function safeDeadDecls(rules: Rule[]): string[] {
   return dead;
 }
 
-const EXPECTED_CSS_MAP_HASH = '5e45a74530ee76a397987d344363633cbaaf63e6c5055e1e24f3db04c8d08ae8';
+// Baseline = CSS do PR #24 + correções invisíveis mantidas
+// (hover:hover, contraste AA, safe-area, dvh, foco/overflow) + FLUIDEZ
+// 2A (detalhes sutis pedidos pelo Mikael, sem nova cor/seção/geometria:
+// fade de troca de tela, :active onde só havia hover, backdrop/drawer,
+// scroll-padding, overscroll em listas, seleção/caret, toast both,
+// tom da barra de progresso). A escala de tokens da rodada de design
+// foi revertida. Estudo profundo de bugs visuais (4 grupos, só bug claro):
+// appends escopados p/ overflow 320px, contraste AA, hover de alternativa
+// revelada, chip pressed, feedback de erro, safe-area e alvos de toque —
+// sem redesign. Qualquer mudança visual nova quebra este hash de
+// propósito — recalcule só para mudança intencional e documente aqui.
+const EXPECTED_CSS_MAP_HASH = 'a75efc366cd76ff02005c553153d644a14828345ce7493c297ee37e0c10dfec5';
 
 describe('app.css consolidado (QA redundâncias)', () => {
   const css = readFileSync(`${process.cwd()}/src/styles/app.css`, 'utf8');
   const rules = parseCss(css);
 
-  test('mapa final seletor→declarações idêntico ao pré-consolidação', () => {
+  test('mapa final seletor→declarações idêntico ao baseline PR #24 + invisíveis + fluidez 2A + bugs visuais', () => {
     const map = finalMap(rules);
-    assert.equal(map.size, 1122);
-    assert.equal([...map.values()].reduce((n, v) => n + v.size, 0), 4165);
+    assert.equal(map.size, 1188);
+    assert.equal([...map.values()].reduce((n, v) => n + v.size, 0), 4300);
     assert.equal(mapHash(map), EXPECTED_CSS_MAP_HASH);
+  });
+
+  test('fluidez 2A: microinterações presentes e reduced-motion respeitado', () => {
+    // Troca de tela com fade só de opacity (transform quebraria sticky).
+    assert.ok(css.includes('@keyframes fluidez-view-in'));
+    assert.ok(css.includes('.page-wrap > :not(.error-banner)'));
+    // Toast com delay não pisca antes de animar.
+    assert.ok(css.includes('animation: toastSlideIn 0.22s ease-out both'));
+    // Toque responde onde só havia hover; sem flash cinza.
+    assert.ok(css.includes('.option-btn:active:not(:disabled):not(.selected)'));
+    assert.ok(css.includes('-webkit-tap-highlight-color: transparent'));
+    assert.ok(css.includes('scroll-padding-top: calc(72px'));
+    // Reduced-motion reafirmado para as animações novas.
+    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    assert.ok(reduced.includes('dialog.nav-drawer:modal[open]'));
+    // App não força rolagem suave para quem pediu reduced-motion.
+    const app = readFileSync(`${process.cwd()}/src/App.tsx`, 'utf8');
+    assert.ok(!app.includes("behavior: 'smooth'"), 'smooth fixo no App');
+    assert.ok(app.includes('behavior: scrollBehavior()'));
   });
 
   test('nenhuma declaração morta removível restou; sem regras vazias', () => {

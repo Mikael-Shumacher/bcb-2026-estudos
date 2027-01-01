@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 import { CheckCircle2, RefreshCw, Save, X } from 'lucide-react';
 import type { SubjectId } from '../types';
 import {
@@ -48,32 +48,47 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
     [questions, validTopicIds, allSubjects, pending]
   );
 
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+
   const handleSelectSubject = useCallback(
-    (questionId: string, subjectId: SubjectId) => {
+    (questionId: string, suggestion: ClassificationSuggestion, subjectId: SubjectId) => {
       setPending((prev) => {
-        const cur = prev[questionId];
-        const next = { ...cur, subjectId };
-        return { ...prev, [questionId]: next };
+        const cur = prev[questionId] ?? {
+          questionId,
+          subjectId: suggestion.subjectId,
+          topicId: suggestion.topicId,
+        };
+        // Tópico da disciplina antiga não vale na nova: volta ao 1º dela
+        // (ou ao sugerido, se voltou para a disciplina da sugestão).
+        const topicId =
+          subjectId === suggestion.subjectId
+            ? suggestion.topicId
+            : (allSubjects.find((subj) => subj.id === subjectId)?.topics[0]?.id ?? cur.topicId);
+        return { ...prev, [questionId]: { ...cur, subjectId, topicId } };
       });
     },
-    []
+    [allSubjects]
   );
 
   const handleSelectTopic = useCallback(
-    (questionId: string, topicId: string) => {
+    (questionId: string, suggestion: ClassificationSuggestion, topicId: string) => {
       setPending((prev) => {
-        const cur = prev[questionId];
-        const next = { ...cur, topicId };
-        return { ...prev, [questionId]: next };
+        const cur = prev[questionId] ?? {
+          questionId,
+          subjectId: suggestion.subjectId,
+          topicId: suggestion.topicId,
+        };
+        return { ...prev, [questionId]: { ...cur, topicId } };
       });
     },
     []
   );
 
   const handleSave = useCallback(
-    (questionId: string) => {
-      const cur = pending[questionId];
-      if (!cur) return;
+    (questionId: string, current: PendingCharacterization) => {
+      // Salva também a sugestão da IA sem edição (antes o botão nascia
+      // desabilitado e "Usar sugestão" não destravava nada).
+      const cur = pending[questionId] ?? current;
       onSaveCharacterization(cur.questionId, cur.subjectId, cur.topicId);
       setPending((prev) => {
         const next = { ...prev };
@@ -109,11 +124,11 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
 
   if (uncharacterized.length === 0) {
     return (
-      <div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>
-        <CheckCircle2 size={32} strokeWidth={2.5} style={{ color: 'var(--success)', marginBottom: 10 }} />
-        <h3 style={{ marginBottom: 6, color: 'var(--text)' }}>Todas as questoes estao caracterizadas</h3>
+      <div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }} role="status">
+        <CheckCircle2 size={32} strokeWidth={2.5} style={{ color: 'var(--success)', marginBottom: 10 }} aria-hidden />
+        <h3 style={{ marginBottom: 6, color: 'var(--text)' }}>Todas as questões estão caracterizadas</h3>
         <p style={{ margin: 0, fontSize: '0.9rem' }}>
-          Nenhuma questao pendente de classificacao de disciplina/topico.
+          Nenhuma questão pendente de classificação de disciplina/tópico.
         </p>
       </div>
     );
@@ -124,12 +139,12 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="header-top-row">
           <div>
-            <h2 className="section-h2">Classificar Questoes Nao Caracterizadas</h2>
-            <p className="page-sub">
-              {uncharacterized.length} questao(oes) sem disciplina/topico definidos. Revise e salve a sugerencia da IA.
+            <h2 className="section-h2">Classificar Questões Não Caracterizadas</h2>
+            <p className="page-sub tabular">
+              {uncharacterized.length} questão(ões) sem disciplina/tópico definidos. Revise e salve a sugestão da IA.
             </p>
           </div>
-          <span className="pill" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent-ink)' }}>
+          <span className="pill tabular" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent-ink)' }}>
             {savedCount} salvas
           </span>
         </div>
@@ -137,7 +152,11 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
         <div style={{ display: 'grid', gap: 8 }}>
           {uncharacterized.map((item) => {
             const { question, suggestion } = item;
-            const cur = pending[question.id] ?? suggestion;
+            const cur = pending[question.id] ?? {
+              questionId: question.id,
+              subjectId: suggestion.subjectId,
+              topicId: suggestion.topicId,
+            };
             const subjectOptions = allSubjects.map((s) => ({ id: s.id, name: s.name }));
             const topicOptions = allSubjects.find((s) => s.id === cur.subjectId)?.topics ?? [];
 
@@ -147,8 +166,8 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                 className="card"
                 style={{ padding: 14, gap: 10, borderLeft: `4px solid color-mix(in srgb, var(--brand) 40%, transparent)` }}
               >
-                <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Questao {question.id}
+                <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', overflowWrap: 'anywhere' }}>
+                  Questão {question.id}
                 </div>
 
                 <div style={{ fontSize: '0.9rem', lineHeight: 1.5, color: 'var(--text)', marginBottom: 6 }}>
@@ -157,19 +176,20 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
 
                 {question.explanation && (
                   <div style={{ fontSize: '0.78rem', color: 'var(--muted)', fontStyle: 'italic', marginBottom: 8 }}>
-                    {question.explanation.slice(0, 200)}...
+                    {question.explanation.slice(0, 200)}{question.explanation.length > 200 ? '…' : ''}
                   </div>
                 )}
 
                 <div style={{ display: 'grid', gap: 6 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                    <label htmlFor={`${uid}-subj-${question.id}`} style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
                       Disciplina:
                     </label>
                     <select
+                      id={`${uid}-subj-${question.id}`}
                       className="select"
                       value={cur.subjectId}
-                      onChange={(e) => handleSelectSubject(question.id, e.target.value as SubjectId)}
+                      onChange={(e) => handleSelectSubject(question.id, suggestion, e.target.value as SubjectId)}
                       style={{ width: '100%', maxWidth: 320, flex: '1 1 220px', minHeight: 36, fontSize: '0.85rem' }}
                     >
                       {subjectOptions.map((s) => (
@@ -179,7 +199,7 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                       ))}
                     </select>
                     <span
-                      className="tag"
+                      className="tag tabular"
                       style={{
                         background: 'color-mix(in srgb, var(--brand) 12%, transparent)',
                         color: 'var(--brand)',
@@ -192,13 +212,14 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-                      Topico:
+                    <label htmlFor={`${uid}-topic-${question.id}`} style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                      Tópico:
                     </label>
                     <select
+                      id={`${uid}-topic-${question.id}`}
                       className="select"
                       value={cur.topicId}
-                      onChange={(e) => handleSelectTopic(question.id, e.target.value)}
+                      onChange={(e) => handleSelectTopic(question.id, suggestion, e.target.value)}
                       style={{ width: '100%', maxWidth: 380, flex: '1 1 260px', minHeight: 36, fontSize: '0.85rem' }}
                     >
                       {topicOptions.map((t) => (
@@ -213,17 +234,16 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => handleSave(question.id)}
-                      disabled={cur.subjectId === suggestion.subjectId && cur.topicId === suggestion.topicId}
+                      onClick={() => handleSave(question.id, cur)}
                     >
-                      <Save size={14} /> Salvar classificacao
+                      <Save size={14} /> Salvar classificação
                     </button>
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
                       onClick={() => handleAcceptSuggestion(question.id, suggestion)}
                     >
-                      <RefreshCw size={14} /> Usar sugere da IA
+                      <RefreshCw size={14} /> Usar sugestão da IA
                     </button>
                     <button
                       type="button"

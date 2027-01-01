@@ -106,8 +106,9 @@ a {
 
 /* Native Modal Dialog & Slide-Over Drawer */
 dialog:modal {
-  max-width: min(540px, calc(100vw - 24px));
+  max-width: min(540px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   width: 100%;
+  max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -120,7 +121,9 @@ dialog:modal {
 
 dialog.nav-drawer:modal {
   margin: 0 auto 0 0;
+  height: 100vh;
   height: 100dvh;
+  max-height: 100vh;
   max-height: 100dvh;
   max-width: min(300px, 85vw);
   border-radius: 0 18px 18px 0;
@@ -160,6 +163,7 @@ dialog::backdrop {
 .app-shell {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
+  min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
   /* Raw contest color is injected inline on this element (--contest-color);
@@ -171,6 +175,7 @@ dialog::backdrop {
 .sidebar {
   position: sticky;
   top: 0;
+  height: 100vh;
   height: 100dvh;
   overflow-y: auto;
   border-right: 1px solid var(--border);
@@ -212,9 +217,11 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
-.nav-btn:hover {
-  background: var(--surface-2);
-  color: var(--text);
+@media (hover: hover) {
+  .nav-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 
 .sidebar-footer {
@@ -365,8 +372,10 @@ dialog::backdrop {
   background: #f7d16c;
 }
 
-.hero-card .hero-cta:hover {
-  background: #fbe092;
+@media (hover: hover) {
+  .hero-card .hero-cta:hover {
+    background: #fbe092;
+  }
 }
 
 .hero-card .hero-ghost {
@@ -375,8 +384,10 @@ dialog::backdrop {
   border-color: rgb(255 255 255 / 0.32);
 }
 
-.hero-card .hero-ghost:hover {
-  background: rgb(255 255 255 / 0.24);
+@media (hover: hover) {
+  .hero-card .hero-ghost:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 
 /* Grids */
@@ -465,7 +476,8 @@ dialog::backdrop {
   height: 100%;
   border-radius: 999px;
   background: var(--brand);
-  transition: width 0.25s ease;
+  /* background-color junto: troca de tom (success/warning/danger) sem salto */
+  transition: width 0.25s ease, background-color 0.25s ease;
 }
 
 .pomo-display {
@@ -516,8 +528,10 @@ dialog::backdrop {
   touch-action: manipulation;
 }
 
-.btn:hover:not(:disabled) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
 }
 
 .btn:disabled {
@@ -530,8 +544,10 @@ dialog::backdrop {
   color: var(--brand-contrast);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--brand);
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--brand);
+  }
 }
 
 .btn-success {
@@ -680,9 +696,11 @@ input[type='search']::-webkit-search-results-decoration {
   touch-action: manipulation;
 }
 
-.option-btn:hover:not(:disabled) {
-  border-color: var(--brand);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .option-btn:hover:not(:disabled) {
+    border-color: var(--brand);
+    background: var(--surface-2);
+  }
 }
 
 .option-letter {
@@ -717,8 +735,10 @@ input[type='search']::-webkit-search-results-decoration {
   color: inherit;
 }
 
-.accordion-trigger:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .accordion-trigger:hover {
+    background: var(--surface-2);
+  }
 }
 
 .accordion-body {
@@ -1376,15 +1396,18 @@ input[type='search']::-webkit-search-results-decoration {
   padding: 0;
 }
 
-.pomo-pill-btn:hover {
-  background: color-mix(in srgb, currentColor 24%, transparent);
+@media (hover: hover) {
+  .pomo-pill-btn:hover {
+    background: color-mix(in srgb, currentColor 24%, transparent);
+  }
 }
 
 /* ========== COMMAND PALETTE (CTRL+K) ========== */
 dialog.cmd-palette-dialog:modal {
-  max-width: min(620px, calc(100vw - 24px));
+  max-width: min(620px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   width: 100%;
   margin: min(12vh, 90px) auto auto;
+  margin-top: min(12dvh, 90px);
   padding: 0;
   border-radius: 16px;
   border: 1px solid var(--border);
@@ -1575,8 +1598,10 @@ dialog.cmd-palette-dialog:modal {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.reason-chip:hover {
-  border-color: var(--brand);
+@media (hover: hover) {
+  .reason-chip:hover {
+    border-color: var(--brand);
+  }
 }
 
 .reason-chip.active {
@@ -1697,10 +1722,12 @@ code {
   line-height: 1.25;
 }
 
-/* Missing button variants used across components */
+@media (hover: hover) {
+  /* Missing button variants used across components */
 
-.btn-outline:hover:not(:disabled) {
-  border-color: var(--brand);
+  .btn-outline:hover:not(:disabled) {
+    border-color: var(--brand);
+  }
 }
 
 /* Sidebar refinement + contest identity */
@@ -1742,9 +1769,11 @@ code {
   color: var(--muted);
 }
 
-.tab-item:hover:not([aria-selected="true"]) {
-  color: var(--text);
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+@media (hover: hover) {
+  .tab-item:hover:not([aria-selected="true"]) {
+    color: var(--text);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+  }
 }
 
 .tab-item[aria-selected="true"] {
@@ -1778,13 +1807,15 @@ code {
   border: 1px solid rgb(255 255 255 / 0.16);
 }
 
-/* Progress bars with subtle sheen */
+@media (hover: hover) {
+  /* Progress bars with subtle sheen */
 
-/* Question options & letter badges */
+  /* Question options & letter badges */
 
-.option-btn:hover:not(:disabled) {
-  transform: translateX(2px);
-  box-shadow: var(--shadow-sm);
+  .option-btn:hover:not(:disabled) {
+    transform: translateX(2px);
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 .option-letter {
@@ -1809,22 +1840,26 @@ code {
   border-color: var(--danger);
 }
 
-/* Elevated Flashcards */
+@media (hover: hover) {
+  /* Elevated Flashcards */
 
-/* Interactive chart bars & heatmap cells */
-.chart-bar:hover {
-  filter: brightness(1.12);
-  transform: scaleY(1.03);
-  transform-origin: bottom;
+  /* Interactive chart bars & heatmap cells */
+  .chart-bar:hover {
+    filter: brightness(1.12);
+    transform: scaleY(1.03);
+    transform-origin: bottom;
+  }
 }
 
 .heatmap-cell {
   transition: transform 0.12s ease, filter 0.12s ease;
 }
 
-.heatmap-cell:hover {
-  transform: scale(1.22);
-  filter: brightness(1.1);
+@media (hover: hover) {
+  .heatmap-cell:hover {
+    transform: scale(1.22);
+    filter: brightness(1.1);
+  }
 }
 
 /* Dialog entrance animation */
@@ -1845,7 +1880,9 @@ dialog:modal[open] {
 }
 
 dialog.nav-drawer:modal[open] {
-  animation: none;
+  /* Drawer entra deslizando curto (antes surgia seco); keyframes na
+     seção FLUIDEZ 2A no fim do arquivo. */
+  animation: fluidez-drawer-in 0.18s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1954,9 +1991,11 @@ body {
   color: var(--sidebar-muted);
 }
 
-.sidebar .nav-btn:hover {
-  background: var(--sidebar-hover);
-  color: var(--sidebar-text);
+@media (hover: hover) {
+  .sidebar .nav-btn:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-text);
+  }
 }
 
 .sidebar .nav-btn[aria-current="page"] {
@@ -1975,8 +2014,10 @@ body {
   color: var(--sidebar-btn-text);
 }
 
-.sidebar .sidebar-footer .btn:hover {
-  background: var(--sidebar-hover);
+@media (hover: hover) {
+  .sidebar .sidebar-footer .btn:hover {
+    background: var(--sidebar-hover);
+  }
 }
 
 /* Seletor de concurso no topo da sidebar, recolhido até ser acionado. */
@@ -2008,10 +2049,17 @@ body {
   cursor: pointer;
 }
 
-.contest-switcher-trigger:hover,
 .contest-switcher.is-open .contest-switcher-trigger {
   background: color-mix(in srgb, var(--brand) 9%, var(--surface));
   border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
+}
+
+
+@media (hover: hover) {
+  .contest-switcher-trigger:hover {
+    background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+    border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
+  }
 }
 
 .question-bank-note {
@@ -2064,6 +2112,7 @@ body {
   left: 0;
   width: min(340px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   padding: 8px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -2082,6 +2131,7 @@ body {
   display: grid;
   gap: 3px;
   max-height: min(52vh, 380px);
+  max-height: min(52dvh, 380px);
   overflow: auto;
 }
 
@@ -2089,9 +2139,15 @@ body {
   padding: 8px;
 }
 
-.contest-switcher-option:hover,
 .contest-switcher-option.is-active {
   background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+}
+
+
+@media (hover: hover) {
+  .contest-switcher-option:hover {
+    background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  }
 }
 
 .contest-switcher-option.is-active {
@@ -2113,8 +2169,10 @@ body {
   font-weight: 700;
 }
 
-.contest-switcher-manage:hover {
-  background: color-mix(in srgb, var(--brand) 8%, transparent);
+@media (hover: hover) {
+  .contest-switcher-manage:hover {
+    background: color-mix(in srgb, var(--brand) 8%, transparent);
+  }
 }
 
 .contest-switcher :focus-visible {
@@ -2717,7 +2775,8 @@ body {
 /* 9. Trânsito (DETRAN-MA) — Azul Rodoviário & Âmbar Sinalização */
 :root[data-contest="transito"] {
   --bg: #f0f6fb;
-  --brand: #0284c7;
+  /* #0284c7 dava 4.1:1 sobre branco (link/botão) — AA pede 4.5:1 */
+  --brand: #0369a1;
   --accent: #f59e0b;
   --card-radius: 14px;
   --sidebar-bg: linear-gradient(180deg, #073854 0%, #0c4a6e 100%);
@@ -2817,7 +2876,8 @@ body {
   --brand: #047857;
   --accent: #0d9488;
   --card-radius: 16px;
-  --sidebar-bg: linear-gradient(180deg, #064e3b 0%, #047857 100%);
+  /* fim do gradiente escurecido: --sidebar-muted sobre #047857 era 4.28:1 */
+  --sidebar-bg: linear-gradient(180deg, #064e3b 0%, #065f46 100%);
   --sidebar-text: #ecfdf5;
   --sidebar-muted: #a7f3d0;
   --sidebar-border: rgb(45 212 191 / 0.24);
@@ -2864,8 +2924,8 @@ body {
    ========================================================================== */
 .toast-container {
   position: fixed;
-  top: 104px;
-  right: 16px;
+  top: calc(104px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
   z-index: 1000;
   display: flex;
   flex-direction: column;
@@ -2875,9 +2935,9 @@ body {
 
 @media (max-width: 768px) {
   .toast-container {
-    top: 80px;
-    right: 10px;
-    left: 10px;
+    top: calc(80px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
     align-items: center;
   }
 }
@@ -2895,7 +2955,9 @@ body {
   pointer-events: auto;
   min-width: 280px;
   max-width: min(420px, 92vw);
-  animation: toastSlideIn 0.22s ease-out forwards;
+  /* both (não forwards): com animationDelay por índice, o toast ficava
+     visível parado antes de a animação começar e então saltava. */
+  animation: toastSlideIn 0.22s ease-out both;
   font-size: 0.86rem;
 }
 
@@ -2929,13 +2991,13 @@ body {
 .toast-title {
   font-weight: 700;
   font-size: 0.88rem;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .toast-message {
   font-size: 0.78rem;
   color: var(--muted);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .toast-dismiss {
@@ -2948,9 +3010,11 @@ body {
   flex-shrink: 0;
 }
 
-.toast-dismiss:hover {
-  background: var(--surface-2);
-  color: var(--text);
+@media (hover: hover) {
+  .toast-dismiss:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 
 .toast--success { border-color: color-mix(in srgb, var(--success) 40%, transparent); }
@@ -3007,11 +3071,13 @@ a {
   transition: color 0.15s ease;
 }
 
-a:hover {
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  a:hover {
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
 }
 
 /* Navegação mobile — pílula ativa mais destacada */
@@ -3156,8 +3222,10 @@ dialog:modal {
   border-radius: 999px;
 }
 
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--muted);
+@media (hover: hover) {
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+  }
 }
 
 .view-stack h1,
@@ -3273,10 +3341,12 @@ dialog:modal {
   transition: border-color .15s ease, background .15s ease, transform .15s ease;
 }
 
-.video-summary-chip:hover {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 8%, var(--surface-2));
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .video-summary-chip:hover {
+    border-color: var(--brand);
+    background: color-mix(in srgb, var(--brand) 8%, var(--surface-2));
+    transform: translateY(-1px);
+  }
 }
 
 .video-summary-chip span {
@@ -3305,6 +3375,7 @@ dialog:modal {
 
 .video-playlist-items {
   max-height: min(68vh, 720px);
+  max-height: min(68dvh, 720px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -3652,6 +3723,7 @@ summary:focus-visible,
 }
 .contest-switcher-menu.is-inline .contest-switcher-options {
   max-height: min(46vh, 340px);
+  max-height: min(46dvh, 340px);
 }
 
 /* Pista visual de rolagem horizontal nas abas (fade à direita) */
@@ -3843,23 +3915,33 @@ summary:focus-visible,
   width: 32px; height: 32px; border: 0; border-radius: 8px;
   background: transparent; color: var(--muted); cursor: pointer;
 }
-.search-field-clear:hover { background: var(--surface-2); color: var(--text); }
+@media (hover: hover) {
+  .search-field-clear:hover { background: var(--surface-2); color: var(--text); }
+}
 .input::placeholder, .textarea::placeholder { color: var(--muted); opacity: 0.85; }
 .select { text-overflow: ellipsis; }
 
-/* --- Hierarquia de botões: hover/active que faltavam --- */
-.btn-success:hover:not(:disabled) { filter: brightness(1.07); background: var(--success); }
-.btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 20%, transparent); }
+@media (hover: hover) {
+  /* --- Hierarquia de botões: hover/active que faltavam --- */
+  .btn-success:hover:not(:disabled) { filter: brightness(1.07); background: var(--success); }
+}
+@media (hover: hover) {
+  .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 20%, transparent); }
+}
 .btn-outline:active:not(:disabled) { background: color-mix(in srgb, var(--brand) 16%, transparent); }
 button.tag { cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease; }
-button.tag:hover { border-color: var(--brand); color: var(--brand); }
+@media (hover: hover) {
+  button.tag:hover { border-color: var(--brand); color: var(--brand); }
+}
 
 /* --- Checklist do edital: estado marcado visível no chip inteiro --- */
 .check-chip {
   border: 1px solid transparent;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-.check-chip:hover { border-color: var(--border); }
+@media (hover: hover) {
+  .check-chip:hover { border-color: var(--border); }
+}
 .check-chip:has(input:checked) {
   background: color-mix(in srgb, var(--success) 14%, var(--surface));
   border-color: color-mix(in srgb, var(--success) 45%, transparent);
@@ -3885,11 +3967,15 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .accordion-chevron.is-open { transform: rotate(180deg); }
 .subject-progress { margin-top: 7px; }
 .topic-item-card { transition: border-color 0.15s ease; }
-.topic-item-card:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
+@media (hover: hover) {
+  .topic-item-card:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
+}
 .topic-item-card.is-mastered { border-left: 4px solid var(--success); }
 .topic-title, .trail-topic-title { overflow-wrap: break-word; min-width: 0; }
 .clean-details summary { transition: color 0.15s ease; }
-.clean-details summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) {
+  .clean-details summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
 .clean-details li { overflow-wrap: break-word; }
 
 /* --- Trilha de hoje (identidade do concurso) x preâmbulo (dourado oficial) --- */
@@ -3942,7 +4028,11 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.85;
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
-.reader-video-thumb:hover img, .reader-video-thumb:focus-visible img { opacity: 1; transform: scale(1.02); }
+.reader-video-thumb:focus-visible img { opacity: 1; transform: scale(1.02); }
+
+@media (hover: hover) {
+  .reader-video-thumb:hover img { opacity: 1; transform: scale(1.02); }
+}
 .reader-video-thumb:focus-visible { outline-offset: -3px; }
 .reader-video-play {
   position: absolute; inset: 0; display: grid; place-items: center;
@@ -3953,7 +4043,9 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   font-weight: 700; font-size: 0.92rem;
   transition: background 0.15s ease, transform 0.15s ease;
 }
-.reader-video-thumb:hover .reader-video-play > span { background: rgb(0 0 0 / 0.82); transform: scale(1.04); }
+@media (hover: hover) {
+  .reader-video-thumb:hover .reader-video-play > span { background: rgb(0 0 0 / 0.82); transform: scale(1.04); }
+}
 .reader-video-meta {
   display: flex; justify-content: space-between; gap: 8px;
   flex-wrap: wrap; align-items: center;
@@ -3974,8 +4066,10 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   border: 1.5px solid var(--border); background: var(--surface);
   color: var(--text); cursor: pointer; min-height: 52px;
 }
-.video-playlist-item:hover {
-   border-color: var(--brand);
+@media (hover: hover) {
+  .video-playlist-item:hover {
+     border-color: var(--brand);
+  }
 }
 .video-playlist-item:active { transform: translateY(0); }
 .video-playlist-item.is-current {
@@ -4366,8 +4460,8 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .u-ink-warning { color: var(--warning); }
 .u-ink-muted { color: var(--muted); }
 .u-ink-accent { color: var(--accent-ink); }
-.u-ink-emerald { color: #10b981; }
-.u-ink-amber { color: #f59e0b; }
+.u-ink-emerald { color: var(--success); }
+.u-ink-amber { color: var(--warning); }
 .u-brand-800-88 { color: var(--brand); font-weight: 800; font-size: 0.88rem; }
 .u-fs-82 { font-size: 0.82rem; }
 .u-fs-84 { font-size: 0.84rem; }
@@ -4420,7 +4514,7 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .check-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 .check-label-84 { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
 .check-label-88 { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
-.check-row-88 { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.88rem; }
+.check-row-88 { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 0.88rem; }
 .check-label input[type="checkbox"], .check-label-84 input[type="checkbox"],
 .check-label-88 input[type="checkbox"], .check-row-88 input[type="checkbox"] {
   width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: var(--brand);
@@ -4451,13 +4545,17 @@ label:has(> .file-input-hidden:focus-visible) {
   outline-offset: 2px;
 }
 .file-drop-card { padding: 10px; cursor: pointer; font-size: 0.82rem; transition: border-color 0.15s ease, background 0.15s ease; }
-.file-drop-card:hover { border-color: var(--brand); background: var(--surface-2); }
+@media (hover: hover) {
+  .file-drop-card:hover { border-color: var(--brand); background: var(--surface-2); }
+}
 
 /* --- Questões: foco na questão, alternativas, veredito, navegação --- */
 .option-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
 .option-flex { flex: 1; min-width: 0; }
 .option-btn.is-eliminated { opacity: 0.42; text-decoration: line-through; }
-.option-btn.is-eliminated:hover { opacity: 0.65; }
+@media (hover: hover) {
+  .option-btn.is-eliminated:hover { opacity: 0.65; }
+}
 .option-eliminate-btn { padding-inline: 8px; align-self: center; }
 @media (pointer: coarse) {
   .option-eliminate-btn { min-width: 40px; min-height: 40px; }
@@ -4490,8 +4588,10 @@ label:has(> .file-input-hidden:focus-visible) {
 .vade-article-text { margin: 0; line-height: 1.65; font-size: 0.94rem; overflow-wrap: break-word; }
 .vade-pdf-links { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border); }
 a.tag { transition: border-color 0.15s ease, color 0.15s ease; }
-a.tag:hover { border-color: var(--brand); color: var(--brand); }
-.pdf-frame { width: 100%; height: 72vh; border: 1px solid var(--border); border-radius: 10px; }
+@media (hover: hover) {
+  a.tag:hover { border-color: var(--brand); color: var(--brand); }
+}
+.pdf-frame { width: 100%; height: 72vh; height: 72dvh; border: 1px solid var(--border); border-radius: 10px; }
 
 /* --- Redação --- */
 .essay-textarea { line-height: 1.7; font-size: 0.94rem; }
@@ -4501,7 +4601,9 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-.essay-saved-item:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border)); background: var(--surface-2); }
+@media (hover: hover) {
+  .essay-saved-item:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border)); background: var(--surface-2); }
+}
 .essay-saved-open { border: 0; background: transparent; text-align: left; cursor: pointer; flex: 1; min-width: 0; padding: 0; min-height: 40px; }
 .essay-empty { padding: 18px 12px; }
 
@@ -4512,7 +4614,9 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
   transition: border-color 0.15s ease;
 }
-.review-agenda-item:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
+@media (hover: hover) {
+  .review-agenda-item:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--border)); }
+}
 .review-upcoming-item {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
   padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 0.86rem;
@@ -4538,7 +4642,9 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   font-size: 0.9rem; line-height: 1.4; overflow-wrap: break-word;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
-.lab-quiz-option:hover { border-color: var(--brand); background: var(--surface-2); }
+@media (hover: hover) {
+  .lab-quiz-option:hover { border-color: var(--brand); background: var(--surface-2); }
+}
 .lab-quiz-option[aria-pressed="true"] { border-color: var(--brand); }
 .lab-subject-row { justify-content: space-between; padding: 8px 10px; font-size: 0.82rem; min-height: 44px; }
 
@@ -4724,8 +4830,10 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   animation: none;
 }
 
-.card:hover {
-  border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
+@media (hover: hover) {
+  .card:hover {
+    border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
+  }
 }
 
 .hero-card {
@@ -4770,19 +4878,23 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 .video-playlist-item {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-.book-card:hover,
-.subject-row-card:hover,
-.kanban-task:hover,
-.flashcard-box:hover,
-.video-playlist-item:hover {
-  transform: none;
-  box-shadow: none;
-  border-color: color-mix(in srgb, var(--brand) 36%, var(--border));
+@media (hover: hover) {
+  .book-card:hover,
+  .subject-row-card:hover,
+  .kanban-task:hover,
+  .flashcard-box:hover,
+  .video-playlist-item:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: color-mix(in srgb, var(--brand) 36%, var(--border));
+  }
 }
 
-/* O filete em gradiente que acendia no hover da matéria sai de cena. */
-.subject-row-card:hover::after {
-  opacity: 0;
+@media (hover: hover) {
+  /* O filete em gradiente que acendia no hover da matéria sai de cena. */
+  .subject-row-card:hover::after {
+    opacity: 0;
+  }
 }
 
 .topic-item-card {
@@ -4870,10 +4982,12 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   box-shadow: none;
 }
 
-.hero-card .hero-cta:hover,
-.hero-card .hero-ghost:hover {
-  transform: none;
-  box-shadow: none;
+@media (hover: hover) {
+  .hero-card .hero-cta:hover,
+  .hero-card .hero-ghost:hover {
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 .hero-card .hero-ghost {
@@ -4902,10 +5016,12 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   box-shadow: none;
 }
 
-.btn-primary:hover:not(:disabled) {
-  transform: none;
-  box-shadow: none;
-  filter: brightness(1.05);
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    filter: brightness(1.05);
+  }
 }
 
 .btn-success {
@@ -4929,9 +5045,11 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   color: var(--brand);
 }
 
-.btn-outline:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--brand) 7%, transparent);
-  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+@media (hover: hover) {
+  .btn-outline:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--brand) 7%, transparent);
+    border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  }
 }
 
 .btn-ghost {
@@ -4940,15 +5058,23 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   color: var(--muted);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-  color: var(--text);
+@media (hover: hover) {
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
 }
 
 /* Utilitária de cor continua mandando sobre o ghost (ex.: excluir). */
-.btn-ghost.u-ink-danger,
-.btn-ghost.u-ink-danger:hover:not(:disabled) {
+.btn-ghost.u-ink-danger {
   color: var(--danger);
+}
+
+
+@media (hover: hover) {
+  .btn-ghost.u-ink-danger:hover:not(:disabled) {
+    color: var(--danger);
+  }
 }
 
 /* Botões só de ícone mantêm o respiro compacto que já tinham. */
@@ -5056,13 +5182,15 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-/* Sem :disabled real no gabarito revelado (é aria-disabled): excluir os
-   estados para o hover não apagar selected/correct/wrong. */
-.option-btn:hover:not(:disabled):not(.selected):not(.correct):not(.wrong) {
-  transform: none;
-  box-shadow: none;
-  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
-  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+@media (hover: hover) {
+  /* Sem :disabled real no gabarito revelado (é aria-disabled): excluir os
+     estados para o hover não apagar selected/correct/wrong. */
+  .option-btn:hover:not(:disabled):not(.selected):not(.correct):not(.wrong) {
+    transform: none;
+    box-shadow: none;
+    border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+    background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  }
 }
 
 .option-btn.selected {
@@ -5208,10 +5336,17 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   color: var(--sidebar-text);
 }
 
-.sidebar .contest-switcher-trigger:hover,
 .sidebar .contest-switcher.is-open .contest-switcher-trigger {
   background: var(--sidebar-hover);
   border-color: var(--sidebar-border);
+}
+
+
+@media (hover: hover) {
+  .sidebar .contest-switcher-trigger:hover {
+    background: var(--sidebar-hover);
+    border-color: var(--sidebar-border);
+  }
 }
 
 .sidebar .contest-switcher-current strong {
@@ -5565,8 +5700,10 @@ dialog:modal {
   font-weight: 650;
   cursor: pointer;
 }
-.filter-chip:hover {
-  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+@media (hover: hover) {
+  .filter-chip:hover {
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  }
 }
 .filter-chip-label {
   overflow: hidden;
@@ -6090,7 +6227,9 @@ dialog:modal {
   border-radius: var(--radius-sm);
 }
 .dashc-day-row:first-child { border-top: 0; }
-.dashc-day-row:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+@media (hover: hover) {
+  .dashc-day-row:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+}
 .dashc-day-row > svg { color: var(--muted); }
 .dashc-day-icon {
   display: flex;
@@ -6308,4 +6447,400 @@ dialog:modal {
   .qt-item { padding-left: 2.2em; text-indent: -2.2em; }
   .qt-marker { min-width: 2.2em; }
   .qt-quote { padding: 0.65em 0.75em; }
+}
+
+/* ==========================================================================
+   Correções invisíveis mantidas da rodada de design (sem mudança visual
+   perceptível): hover só onde há hover (regras envolvidas no lugar),
+   contraste AA (.u-ink-emerald/.u-ink-amber e --brand do Trânsito),
+   safe-area em dialogs/toast e fallback vh→dvh acima. Abaixo, só o
+   restante comportamental: números tabulares, foco, mídia e overflow.
+   ========================================================================== */
+
+/* Contadores/timers/valores não dançam de largura ao trocar o dígito. */
+.stat-value,
+.dash-stat-value,
+.dashc-day-value,
+.pomo-display,
+.pomo-topbar-pill,
+.prog-hero-xp,
+.prog-rule-xp,
+.filter-chips-count,
+.simulado-sticky-meta {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Disabled consistente fora do .btn (cursor; sem esmaecer o gabarito
+   revelado, que é aria-disabled e fica de fora de propósito). */
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+}
+
+/* Foco visível também em elementos com role interativo que não são
+   button/a (o bloco global já cobre os nativos). */
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
+  outline-offset: 2px;
+}
+
+/* Mídia sem distorção: height:auto preserva a proporção quando a
+   largura é fluida. Thumbnails de vídeo já têm 16/9 próprio. */
+img,
+video {
+  height: auto;
+}
+
+/* Filhos de grade encolhem de verdade (min-width:auto do grid é a
+   causa clássica de overflow-x em 320–430px com texto longo). */
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > *,
+.glossary-grid > *,
+.dash-strip-grid > *,
+.dashc-strip-grid > * {
+  min-width: 0;
+}
+
+.flashcard-text { overflow-wrap: anywhere; }
+
+/* Busca da paleta sem zoom automático do iOS ao focar (fonte < 16px). */
+@media (pointer: coarse) {
+  .cmd-search-input { font-size: 16px; }
+}
+
+/* ==========================================================================
+   FLUIDEZ 2A — detalhes sutis de transição/microinteração (sem nova cor,
+   seção, geometria ou hierarquia; só variáveis existentes). Tudo curto
+   (≤0,18s), só opacity/background onde há troca de conteúdo, sem
+   layout shift. O bloco global de prefers-reduced-motion já zera as
+   durações; o fim desta seção reafirma os casos novos.
+   ========================================================================== */
+
+/* Troca de tela: fade curto do conteúdo que monta. Só opacity de
+   propósito — transform no ancestral quebraria sticky/fixed internos
+   (barra do simulado) e deslocaria o layout. O banner de erro fica de
+   fora (não remonta na troca de tela; ganha o mesmo fade ao surgir). */
+@keyframes fluidez-view-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.page-wrap > :not(.error-banner),
+.error-banner,
+.explanation-box,
+.verdict-row {
+  animation: fluidez-view-in 0.16s ease-out;
+}
+
+/* Backdrop do dialog acompanha a entrada do dialog (antes: fundo
+   escurecia seco enquanto o dialog deslizava). */
+@keyframes fluidez-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+dialog:modal::backdrop {
+  animation: fluidez-backdrop-in 0.16s ease-out;
+}
+@keyframes fluidez-drawer-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Feedback imediato de toque onde só havia hover (no celular o hover
+   não existe e o toque parecia sem resposta). Mesmo tom do hover de
+   cada peça; estados selecionado/correto/errado ficam intocados. */
+.nav-btn:active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.mobile-nav-btn:active:not([aria-current="page"]) {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  color: var(--text);
+}
+.tab-item:active:not([aria-selected="true"]) {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.option-btn:active:not(:disabled):not(.selected):not(.correct):not(.wrong) {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+.dashc-day-row {
+  transition: background-color 0.15s ease;
+}
+.dashc-day-row:active {
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+}
+.flashcard-box:active {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+button.tag:active {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.accordion-trigger:active {
+  background: var(--surface-2);
+}
+
+/* Sem o flash cinza do toque (o :active acima já responde) e sem o
+   atraso de double-tap-zoom nos controles — pinch-zoom segue valendo. */
+button,
+a,
+summary,
+[role="button"],
+[role="tab"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Âncora/deep-link (scrollIntoView block:start do leitor) para abaixo
+   da topbar sticky (~61px + safe-area), não escondido atrás dela.
+   Sem scroll-behavior global de propósito: ele tornaria suave também
+   a rolagem por teclado da paleta de comandos; os pontos certos já
+   pedem smooth respeitando prefers-reduced-motion no JS. */
+html {
+  scroll-padding-top: calc(72px + env(safe-area-inset-top, 0px));
+}
+
+/* Rolagem contida nas listas internas: chegar ao fim não arrasta a
+   página atrás (modais e playlist já tinham). */
+.sidebar,
+.cmd-results,
+.contest-switcher-options {
+  overscroll-behavior: contain;
+}
+.tablist-row,
+.heatmap-scroll {
+  overscroll-behavior-x: contain;
+}
+
+/* Seleção e caret na cor da marca, discretos nos dois temas. */
+::selection {
+  background: color-mix(in srgb, var(--brand) 28%, transparent);
+}
+input,
+textarea {
+  caret-color: var(--brand);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-wrap > :not(.error-banner),
+  .error-banner,
+  .explanation-box,
+  .verdict-row,
+  dialog:modal::backdrop,
+  dialog.nav-drawer:modal[open] {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   AUDITORIA VISUAL ESTUDOS (append-only): estados que faltavam.
+   - Chip de disciplina das Videoaulas: aria-pressed sem nenhum estilo de
+     selecionado (o filtro ativo era invisível no chip).
+   - Atividade de fixação já respondida: alternativas não escolhidas
+     mantinham hover/cursor de clicável, mas o clique é no-op
+     (aria-disabled). Escopado em .activity-card p/ não mexer nas
+     questões do treino/simulado.
+   ========================================================================== */
+.video-summary-chip[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.activity-card .option-btn[aria-disabled="true"] {
+  cursor: default;
+}
+@media (hover: hover) {
+  .activity-card .option-btn[aria-disabled="true"]:hover:not(.correct):not(.wrong) {
+    border-color: color-mix(in srgb, var(--border) 80%, transparent);
+    background: var(--surface);
+  }
+}
+
+/* ==========================================================================
+   AUDITORIA VISUAL RESTANTE (append-only): estados que faltavam.
+   - Feedback de ERRO das Configurações usava o verde de sucesso
+     (.settings-feedback é sempre success; o kind só trocava o ícone).
+   - Mini-quiz do Lab Visual travado após o gabarito: sem hover/cursor de
+     clicável nas alternativas desabilitadas.
+   - Checkbox das Configurações alinhado à 1ª linha do rótulo (antes
+     centralizado no bloco de 2 linhas).
+   ========================================================================== */
+.settings-feedback.is-error {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+}
+.lab-quiz-option:disabled {
+  cursor: default;
+}
+@media (hover: hover) {
+  .lab-quiz-option:disabled:hover {
+    border-color: var(--border);
+    background: var(--surface);
+  }
+}
+.check-row-88 input[type="checkbox"] {
+  margin-top: 3px;
+}
+
+/* ==========================================================================
+   QA visual dashboard+navegação (append-only, sem redesign):
+   - fade da tablist só onde há rolagem: nas abas em grade do Dashboard e
+     nas abas da Semana ele apagava a última aba ("Plano") no desktop;
+   - topbar 320–430px com Pomodoro: título truncava p/ "Q…"; sync (e tema
+     em ≤360px) cedem lugar só enquanto o pill está presente — ambos
+     seguem acessíveis pelo drawer "Mais"/Configurações;
+   - safe-area lateral (landscape com notch) em topbar, bottom-nav e drawer;
+   - loading gira de verdade (toast + sync), respeitando reduced-motion;
+   - toast quebra token longo sem estourar; swatch de cor com toque ≥40px
+     sem crescer o círculo; botão de fechar do dialog não encolhe.
+   ========================================================================== */
+.dashboard-header .tablist-row,
+.dash-week-tabs {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+@media (max-width: 430px) {
+  .topbar:has(.pomo-topbar-pill) .topbar-sync-btn {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .topbar:has(.pomo-topbar-pill) .topbar-theme-btn {
+    display: none;
+  }
+}
+@media (max-width: 768px) {
+  .topbar {
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
+  .mobile-nav {
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+}
+dialog.nav-drawer:modal .dialog-head {
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+}
+@keyframes qa-spin {
+  to { transform: rotate(360deg); }
+}
+.spin-icon,
+.toast--loading .toast-icon svg {
+  animation: qa-spin 0.9s linear infinite;
+}
+.contest-color-swatch {
+  position: relative;
+  flex: none;
+}
+.contest-color-swatch::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.dialog-head > .btn {
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin-icon,
+  .toast--loading .toast-icon svg,
+  dialog.nav-drawer:modal[open] {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   AUDITORIA VISUAL QUESTÕES+SIMULADO+REVISÃO (append-only, sem redesign;
+   referência = PR #24). Só bug claro/detalhe sutil:
+   - barra sticky do simulado estourava em 320–360px (Questão n/n nowrap +
+     pill do timer flex-shrink:0 + Finalizar somam ~325px p/ 288px úteis):
+     compacta só nessa faixa, sem esconder nada;
+   - alternativa com gabarito revelado (aria-disabled) mantinha hover/cursor
+     de clicável nas não escolhidas;
+   - botão de riscar alternativa centralizava na linha inteira (com figura
+     da alternativa, descia p/ o meio da figura);
+   - folha de filtros: safe-area lateral (notch em landscape) e cabeçalho/
+     rodapé sticky cortando handle/botão ao rolar (padding+margin se
+     cancelam em repouso: geometria idêntica);
+   - chip de filtro removível com alvo de 32px no toque;
+   - summary flex dos details do simulado apagava o marcador (sem chevron);
+   - navegação da questão quebrando p/ 2ª linha alinhada à esquerda.
+   ========================================================================== */
+@media (max-width: 480px) {
+  .simulado-sticky-bar {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .simulado-sticky-q {
+    font-size: 0.85rem;
+  }
+  .simulado-sticky-bar .pill {
+    padding-inline: 8px;
+    font-size: 0.72rem;
+  }
+  .simulado-sticky-bar .btn-sm {
+    padding-inline: 8px;
+    font-size: 0.78rem;
+  }
+}
+.option-btn[aria-disabled="true"] {
+  cursor: default;
+}
+@media (hover: hover) {
+  .option-btn[aria-disabled="true"]:hover:not(.correct):not(.wrong) {
+    border-color: color-mix(in srgb, var(--border) 80%, transparent);
+    background: var(--surface);
+  }
+}
+.option-row:has(> .option-flex > div) .option-eliminate-btn {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+@media (max-width: 768px) {
+  .filter-panel {
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: calc(16px + env(safe-area-inset-right, 0px));
+  }
+  .filter-sheet-head {
+    margin-top: -8px;
+    padding-top: 14px;
+  }
+  .filter-sheet-foot {
+    margin-bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (pointer: coarse) {
+  .filter-chip {
+    min-height: 40px;
+  }
+}
+.sim-details-summary::after {
+  content: "▾";
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+details[open] > .sim-details-summary::after {
+  transform: rotate(180deg);
+}
+.question-nav-row > .btn:last-child {
+  margin-left: auto;
+}
+@media (max-width: 360px) {
+  /* Ícones do timer/Finalizar cedem: o texto continua inteiro. */
+  .simulado-sticky-bar .pill svg,
+  .simulado-sticky-bar .btn-sm svg {
+    display: none;
+  }
+  .simulado-sticky-q {
+    font-size: 0.8rem;
+  }
 }

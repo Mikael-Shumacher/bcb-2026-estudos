@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +33,12 @@ const STAGES: { id: KanbanTaskStage; label: string; color: string }[] = [
   { id: 'done', label: 'Concluído', color: 'var(--success)' },
 ];
 
+/** Estágio vindo de sync/import fora da lista: a tarefa sumia de todas as
+ *  colunas mas continuava contada no total. Cai em "Pendente". */
+export function normalizeKanbanStage(stage: unknown): KanbanTaskStage {
+  return STAGES.some((s) => s.id === stage) ? (stage as KanbanTaskStage) : 'todo';
+}
+
 const PRIORITY_META: Record<KanbanTaskItem['priority'], { label: string; color: string }> = {
   high: { label: 'Alta', color: 'var(--danger)' },
   medium: { label: 'Média', color: 'var(--warning)' },
@@ -53,6 +59,19 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
   const [subj, setSubj] = useState<SubjectId | 'redacao' | 'geral'>(contestConfig.subjects[0]?.id ?? 'geral');
   const [onlyThisContest, setOnlyThisContest] = useState(true);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  // Trocar de concurso com disciplina do anterior selecionada: o select
+  // mostrava a 1ª opção, mas a tarefa nascia na disciplina errada.
+  useEffect(() => {
+    if (
+      subj !== 'geral' &&
+      subj !== 'redacao' &&
+      !contestConfig.subjects.some((s) => s.id === subj)
+    ) {
+      setSubj(contestConfig.subjects[0]?.id ?? 'geral');
+    }
+  }, [contestConfig.subjects, subj]);
   const [dropStage, setDropStage] = useState<KanbanTaskStage | null>(null);
 
   const allTasks = state.kanbanTasks ?? [];
@@ -65,7 +84,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
     [allTasks, onlyThisContest, contestId]
   );
 
-  const doneCount = tasks.filter((t) => t.stage === 'done').length;
+  const doneCount = tasks.filter((t) => normalizeKanbanStage(t.stage) === 'done').length;
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +126,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
           <button
             type="button"
             className={`btn btn-sm ${onlyThisContest ? '' : 'btn-primary'}`}
-            aria-pressed={!onlyThisContest}
+            aria-pressed={onlyThisContest}
             onClick={() => setOnlyThisContest((v) => !v)}
           >
             {onlyThisContest ? 'Só este concurso' : 'Todos concursos'}
@@ -121,6 +140,9 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
           className="input u-flex-220"
           aria-label="Título da nova tarefa"
           placeholder="Nova tarefa (ex: Resolver 15 questões de Trigonometria ITA)..."
+          required
+          enterKeyHint="done"
+          autoCapitalize="sentences"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
@@ -154,13 +176,17 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
       </form>
 
       {/* Container com scroll horizontal isolado para nunca quebrar 375px */}
-      <div className="kanban-scroll"
+      <div
+        className="kanban-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Quadro Kanban: role horizontalmente para ver as colunas"
       >
         <div className="kanban-board"
         >
           {STAGES.map((stage, stageIdx) => {
             const colTasks = tasks
-              .filter((t) => t.stage === stage.id)
+              .filter((t) => normalizeKanbanStage(t.stage) === stage.id)
               .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority) || b.updatedAt - a.updatedAt);
             const isOver = dropStage === stage.id;
             return (
@@ -204,13 +230,17 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                   </div>
                 ) : (
                   colTasks.map((task) => {
-                    const pMeta = PRIORITY_META[task.priority];
+                    const pMeta = PRIORITY_META[task.priority] ?? PRIORITY_META.medium;
                     const subjLabel =
                       task.subjectId && task.subjectId !== 'geral' && task.subjectId !== 'redacao'
-                        ? SUBJECT_MAP[task.subjectId]?.shortName
+                        ? (SUBJECT_MAP[task.subjectId]?.shortName ?? task.subjectId)
                         : task.subjectId === 'redacao'
                           ? 'Redação'
                           : 'Geral';
+                    const taskTitle =
+                      typeof task.title === 'string' && task.title.trim()
+                        ? task.title
+                        : 'Tarefa sem título';
                     return (
                       <div
                         key={task.id}
@@ -232,8 +262,8 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                             {subjLabel}
                           </span>
                         </div>
-                        <div className="kanban-task-title">
-                          {task.title}
+                        <div className="kanban-task-title" style={{ overflowWrap: 'anywhere' }}>
+                          {taskTitle}
                         </div>
                         <div className="u-between-gap4">
                           <div className="u-flex-4">
@@ -242,7 +272,11 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                               className="btn btn-sm kanban-move-btn"
                               disabled={stageIdx === 0}
                               onClick={() => onMoveKanbanTask?.(task.id, STAGES[stageIdx - 1].id)}
-                              aria-label={`Mover "${task.title}" para estágio anterior`}
+                              aria-label={
+                                stageIdx > 0
+                                  ? `Mover "${taskTitle}" para ${STAGES[stageIdx - 1].label}`
+                                  : `Mover "${taskTitle}" para estágio anterior`
+                              }
                             >
                               <ArrowLeft size={12} />
                             </button>
@@ -251,7 +285,11 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                               className="btn btn-sm kanban-move-btn"
                               disabled={stageIdx === STAGES.length - 1}
                               onClick={() => onMoveKanbanTask?.(task.id, STAGES[stageIdx + 1].id)}
-                              aria-label={`Avançar "${task.title}" para próximo estágio`}
+                              aria-label={
+                                stageIdx < STAGES.length - 1
+                                  ? `Avançar "${taskTitle}" para ${STAGES[stageIdx + 1].label}`
+                                  : `Avançar "${taskTitle}" para próximo estágio`
+                              }
                             >
                               <ArrowRight size={12} />
                             </button>
@@ -259,10 +297,25 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                           <button
                             type="button"
                             className="btn btn-sm kanban-move-btn u-ink-danger"
-                            onClick={() => onDeleteKanbanTask?.(task.id)}
-                            aria-label={`Excluir tarefa "${task.title}"`}
+                            onClick={() => {
+                              if (pendingDeleteId !== task.id) {
+                                setPendingDeleteId(task.id);
+                                return;
+                              }
+                              setPendingDeleteId(null);
+                              onDeleteKanbanTask?.(task.id);
+                            }}
+                            onBlur={() =>
+                              setPendingDeleteId((cur) => (cur === task.id ? null : cur))
+                            }
+                            aria-label={
+                              pendingDeleteId === task.id
+                                ? `Confirmar exclusão da tarefa "${taskTitle}"`
+                                : `Excluir tarefa "${taskTitle}"`
+                            }
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={12} aria-hidden="true" />
+                            {pendingDeleteId === task.id ? ' Excluir?' : ''}
                           </button>
                         </div>
                       </div>

@@ -837,3 +837,15 @@ registrarTestesQa2Concorrencia();
 import './testes-qa2-escala';
 import './testes-qa2-fuzz';
 import './testes-qa2-redundancia';
+// QA+Design (foco design): dashboard/diálogos, questões/simulado,
+// estudos e CSS/tokens.
+import './testes-qa-design-dashboard';
+import './testes-qa-design-questoes';
+import './testes-qa-design-estudos';
+import './testes-qa-design-css';
+// Estudo profundo — bugs visuais (Dashboard/nav, Questões/Simulado/Revisão,
+// Estudos, Redação/Kanban/Lab/diálogos): só regressões de bug claro.
+import './testes-qa-visual-dashboard-nav';
+import './testes-qa-visual-questoes';
+import './testes-qa-visual-estudos2';
+import './testes-visual-restante';

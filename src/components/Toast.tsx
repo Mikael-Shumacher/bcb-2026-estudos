@@ -33,14 +33,15 @@ const KIND_COLOR: Record<ToastKind, string> = {
 export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   return (
     <div className="toast-container">
-      {toasts.map((t) => (
+      {toasts.map((t, idx) => (
         <div
           key={t.id}
           className={`toast toast--${t.kind}`}
           role={t.kind === 'error' ? 'alert' : 'status'}
-          style={{ animationDelay: `${toasts.indexOf(t) * 120}ms` }}
+          aria-busy={t.kind === 'loading' || undefined}
+          style={{ animationDelay: `${idx * 120}ms` }}
         >
-          <div className="toast-icon" style={{ color: KIND_COLOR[t.kind] }}>
+          <div className="toast-icon" style={{ color: KIND_COLOR[t.kind] }} aria-hidden="true">
             {KIND_ICON[t.kind]}
           </div>
           <div className="toast-body">
@@ -53,7 +54,7 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
             onClick={() => onDismiss(t.id)}
             aria-label="Fechar notificação"
           >
-            <X size={14} strokeWidth={2} />
+            <X size={14} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       ))}

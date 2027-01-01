@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookMarked,
@@ -132,9 +132,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [activeIdx, setActiveIdx] = useState(0);
   const [library, setLibrary] = useState<PaletteLibrary | null>(null);
   const [libraryStatus, setLibraryStatus] = useState<LibraryStatus>('idle');
+  // Só a navegação por teclado rola a lista: com o mouse, o hover num item
+  // parcialmente visível disparava scrollIntoView e a lista "fugia" do cursor.
+  const keyboardNavRef = useRef(false);
 
   useEffect(() => {
     const dlg = dialogRef.current;
@@ -271,14 +275,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     })();
     for (const c of contests) {
-      const examPast = c.examDate < todayIso;
+      const examValid = /^\d{4}-\d{2}-\d{2}$/.test(c.examDate);
+      const examPast = examValid && c.examDate < todayIso;
       push({
         id: `contest-${c.id}`,
         category: 'Concursos',
         title: c.name,
-        subtitle: examPast
-          ? `${c.banca} • Aguardando novo edital (última prova ${c.examDate.split('-').reverse().join('/')})${c.id === activeContestId ? ' • Ativo' : ''}`
-          : `${c.banca} • Prova em ${c.examDate.split('-').reverse().join('/')}${c.id === activeContestId ? ' • Ativo' : ''}`,
+        subtitle: !examValid
+          ? `${c.banca} • Sem data de prova válida${c.id === activeContestId ? ' • Ativo' : ''}`
+          : examPast
+            ? `${c.banca} • Aguardando novo edital (última prova ${c.examDate.split('-').reverse().join('/')})${c.id === activeContestId ? ' • Ativo' : ''}`
+            : `${c.banca} • Prova em ${c.examDate.split('-').reverse().join('/')}${c.id === activeContestId ? ' • Ativo' : ''}`,
         keywords: `${c.name} ${c.orgao} ${c.cargo} ${c.banca}`,
         icon: <Award size={16} />,
         run: () => onSelectContest(c.id),
@@ -399,15 +406,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     pomoRunning,
   ]);
 
-  const filtered = useMemo(() => {
-    const tokens = searchTokens(query);
+  const { filtered, totalMatches } = useMemo(() => {
+    const tokens = searchTokens(deferredQuery);
     if (tokens.length === 0) {
-      return allItems.slice(0, 26);
+      return { filtered: allItems.slice(0, 26), totalMatches: allItems.length };
     }
-    return allItems
-      .filter((it) => matchesSearchTokens(it.searchText, tokens))
-      .slice(0, 35);
-  }, [allItems, query]);
+    const matches = allItems.filter((it) => matchesSearchTokens(it.searchText, tokens));
+    return { filtered: matches.slice(0, 35), totalMatches: matches.length };
+  }, [allItems, deferredQuery]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -421,6 +427,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [filtered.length]);
 
   useEffect(() => {
+    if (!keyboardNavRef.current) return;
+    keyboardNavRef.current = false;
     const el = listRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${activeIdx}"]`);
     el?.scrollIntoView({ block: 'nearest' });
   }, [activeIdx]);
@@ -432,17 +440,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp') {
       e.preventDefault();
-      setActiveIdx((i) => (filtered.length > 0 ? (i + 1) % filtered.length : 0));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIdx((i) => (filtered.length > 0 ? (i - 1 + filtered.length) % filtered.length : 0));
+      keyboardNavRef.current = true;
+      const step = e.key === 'PageDown' ? 8 : e.key === 'PageUp' ? -8 : e.key === 'ArrowDown' ? 1 : -1;
+      setActiveIdx((i) =>
+        filtered.length > 0 ? (i + step + filtered.length) % filtered.length : 0
+      );
     } else if (e.key === 'Home') {
       e.preventDefault();
+      keyboardNavRef.current = true;
       setActiveIdx(0);
     } else if (e.key === 'End') {
       e.preventDefault();
+      keyboardNavRef.current = true;
       setActiveIdx(Math.max(0, filtered.length - 1));
     } else if (e.key === 'Enter' && filtered[activeIdx]) {
       e.preventDefault();
@@ -476,7 +487,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }}
     >
       <div className="cmd-input-row" onKeyDown={handleKeyDown}>
-        <Search size={18} className="u-ink-muted" />
+        <Search size={18} className="u-ink-muted" aria-hidden="true" />
         <input
           ref={inputRef}
           type="text"
@@ -487,13 +498,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           aria-label="Buscar ação, concurso, matéria, apostila ou lei"
           maxLength={200}
           autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
           className="cmd-search-input"
           placeholder="Buscar ação, concurso, matéria, apostila ou lei (Ctrl+K)..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Fechar busca">
-          <X size={15} />
+          <X size={15} aria-hidden="true" />
         </button>
       </div>
 
@@ -535,10 +549,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   data-idx={flatIdx}
                   data-active={flatIdx === activeIdx ? 'true' : 'false'}
                   className="cmd-item"
+                  title={item.subtitle ? `${item.title} — ${item.subtitle}` : item.title}
                   onMouseEnter={() => setActiveIdx(flatIdx)}
                   onClick={() => execute(item)}
                 >
-                  <span className="cmd-item-icon">{item.icon}</span>
+                  <span className="cmd-item-icon" aria-hidden="true">{item.icon}</span>
                   <span className="cmd-item-copy">
                     <span className="cmd-item-title">{item.title}</span>
                     {item.subtitle && <span className="cmd-item-sub">{item.subtitle}</span>}
@@ -554,13 +569,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {query
           ? filtered.length === 0
             ? 'Nenhum resultado para a busca.'
-            : `${filtered.length} resultado${filtered.length === 1 ? '' : 's'} para a busca.`
+            : `${totalMatches} resultado${totalMatches === 1 ? '' : 's'} para a busca${totalMatches > filtered.length ? `, mostrando ${filtered.length}` : ''}.`
           : ''}
       </span>
       <div className="cmd-footer">
         <span><code>↑</code> <code>↓</code> navegar</span>
         <span><code>Enter</code> abrir</span>
         <span><code>Esc</code> fechar</span>
+        {query && totalMatches > filtered.length && (
+          <span role="status">Mostrando {filtered.length} de {totalMatches} — refine a busca</span>
+        )}
         {libraryStatus === 'loading' && (
           <span role="status">Carregando apostilas, livros, vídeos e leis&hellip;</span>
         )}

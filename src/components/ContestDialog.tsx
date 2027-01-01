@@ -32,6 +32,18 @@ interface ContestDialogProps {
   onAddContestTopic: (contestId: string, subject: string, title: string) => void;
 }
 
+/** Rótulo da data da prova tolerante a registro corrompido (antes uma
+ *  data inválida virava texto embaralhado via split/reverse). */
+export function contestExamDateLabel(examDate: unknown, todayISO: string): string {
+  if (typeof examDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+    return 'Data da prova a definir';
+  }
+  const br = examDate.split('-').reverse().join('/');
+  return examDate < todayISO
+    ? `Aguardando novo edital (última prova ${br})`
+    : `Prova: ${br}`;
+}
+
 const COLOR_SWATCHES = ['#0b4f8a', '#0d9488', '#ca8a04', '#7c3aed', '#dc2626', '#0284c7'];
 
 export const ContestDialog: React.FC<ContestDialogProps> = ({
@@ -61,6 +73,8 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
 
   // Adicionar tópico rápido em concurso customizado
   const [quickSubject, setQuickSubject] = useState('');
+  // Remover concurso era 1 toque sem volta, ao lado de "Ativar Concurso".
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState('');
 
   const activeContest = contests.find((c) => c.id === activeContestId) ?? contests[0];
@@ -161,11 +175,11 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
     >
       <div className="dialog-head">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Award size={20} color="var(--brand)" />
+          <Award size={20} color="var(--brand)" aria-hidden="true" />
           <h1 id="contest-dialog-title">Meus Concursos (Plataforma Multi-Editais)</h1>
         </div>
         <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Fechar janela de concursos">
-          <X size={16} />
+          <X size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -196,8 +210,9 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
           <div style={{ display: 'grid', gap: 12 }}>
             {contests.map((c) => {
               const isActive = c.id === activeContestId;
-              const doneCount = c.customTopics.filter((t) => t.done).length;
-              const totalCount = c.customTopics.length;
+              const topics = Array.isArray(c.customTopics) ? c.customTopics : [];
+              const doneCount = topics.filter((t) => t.done).length;
+              const totalCount = topics.length;
               return (
                 <div
                   key={c.id}
@@ -238,10 +253,25 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                         <button
                           type="button"
                           className="btn btn-danger btn-sm"
-                          onClick={() => onDeleteContest(c.id)}
-                          aria-label={`Remover ${c.name}`}
+                          onClick={() => {
+                            if (pendingDeleteId !== c.id) {
+                              setPendingDeleteId(c.id);
+                              return;
+                            }
+                            setPendingDeleteId(null);
+                            onDeleteContest(c.id);
+                          }}
+                          onBlur={() =>
+                            setPendingDeleteId((cur) => (cur === c.id ? null : cur))
+                          }
+                          aria-label={
+                            pendingDeleteId === c.id
+                              ? `Confirmar remoção de ${c.name}`
+                              : `Remover ${c.name}`
+                          }
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={14} aria-hidden="true" />
+                          {pendingDeleteId === c.id ? ' Remover?' : ''}
                         </button>
                       )}
                     </div>
@@ -250,10 +280,8 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                     <span>{c.orgao} • {c.cargo}</span>
                     <span>Banca: <strong>{c.banca}</strong></span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Calendar size={12} />{' '}
-                      {c.examDate < localTodayISO()
-                        ? `Aguardando novo edital (última prova ${c.examDate.split('-').reverse().join('/')})`
-                        : `Prova: ${c.examDate.split('-').reverse().join('/')}`}
+                      <Calendar size={12} aria-hidden="true" />{' '}
+                      {contestExamDateLabel(c.examDate, localTodayISO())}
                     </span>
                   </div>
 
@@ -262,7 +290,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                       <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
                         Checklist Próprio deste Concurso ({doneCount}/{totalCount} concluídos)
                       </div>
-                      {c.customTopics.map((tp) => (
+                      {topics.map((tp) => (
                         <label
                           key={tp.id}
                           style={{
@@ -271,6 +299,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                             gap: 8,
                             fontSize: '0.84rem',
                             cursor: 'pointer',
+                            overflowWrap: 'anywhere',
                             textDecoration: tp.done ? 'line-through' : 'none',
                             color: tp.done ? 'var(--muted)' : 'var(--text)',
                           }}
@@ -280,26 +309,31 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                             checked={tp.done}
                             onChange={() => onToggleContestTopic(c.id, tp.id)}
                           />
-                          <span className="tag">{tp.subject}</span>
-                          <span>{tp.title}</span>
+                          <span className="tag" style={{ flexShrink: 0 }}>{tp.subject}</span>
+                          <span style={{ minWidth: 0 }}>{tp.title}</span>
                         </label>
                       ))}
                       <form onSubmit={handleQuickAddTopic} className="filter-bar" style={{ marginTop: 4 }}>
                         <input
                           className="input"
+                          aria-label="Matéria do novo tópico"
+                          autoComplete="off"
                           placeholder="Matéria (ex.: Direito Tributário)"
                           value={quickSubject}
                           onChange={(e) => setQuickSubject(e.target.value)}
                         />
                         <input
                           className="input"
+                          aria-label="Título do novo tópico"
+                          autoComplete="off"
+                          enterKeyHint="done"
                           placeholder="Novo tópico do edital..."
                           value={quickTitle}
                           onChange={(e) => setQuickTitle(e.target.value)}
                           required
                         />
                         <button type="submit" className="btn btn-primary btn-sm" style={{ flex: '0 0 auto' }}>
-                          <Plus size={14} /> Adicionar Tópico
+                          <Plus size={14} aria-hidden="true" /> Adicionar Tópico
                         </button>
                       </form>
                     </div>
@@ -338,7 +372,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                     {tpl.description}
                   </p>
                   <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
-                    Inclui {tpl.topics.length} blocos iniciais prontos no checklist.
+                    Inclui {tpl.topics.length} {tpl.topics.length === 1 ? 'bloco inicial pronto' : 'blocos iniciais prontos'} no checklist.
                   </div>
                   <button
                     type="button"
@@ -346,7 +380,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                     style={{ marginTop: 'auto' }}
                     onClick={() => handleCloneTemplate(tpl)}
                   >
-                    <CheckCircle2 size={14} /> {alreadyAdded ? 'Ativar este Concurso' : 'Adicionar e Ativar Modo'}
+                    <CheckCircle2 size={14} aria-hidden="true" /> {alreadyAdded ? 'Ativar este Concurso' : 'Adicionar e Ativar Modo'}
                   </button>
                 </div>
               );
@@ -362,7 +396,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                 Nome do Concurso *
                 <input
                   className="input"
-                  placeholder="Ex.: Caixa 2027 ou TJ-SP Escrevente"
+                  autoComplete="off" autoCapitalize="words" enterKeyHint="next" placeholder="Ex.: Caixa 2027 ou TJ-SP Escrevente"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -372,7 +406,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                 Órgão / Instituição
                 <input
                   className="input"
-                  placeholder="Ex.: Tribunal de Justiça / Banco do Brasil"
+                  autoComplete="off" autoCapitalize="words" enterKeyHint="next" placeholder="Ex.: Tribunal de Justiça / Banco do Brasil"
                   value={orgao}
                   onChange={(e) => setOrgao(e.target.value)}
                 />
@@ -383,7 +417,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                 Cargo
                 <input
                   className="input"
-                  placeholder="Ex.: Técnico / Analista"
+                  autoComplete="off" autoCapitalize="words" enterKeyHint="next" placeholder="Ex.: Técnico / Analista"
                   value={cargo}
                   onChange={(e) => setCargo(e.target.value)}
                 />
@@ -392,7 +426,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                 Banca
                 <input
                   className="input"
-                  placeholder="FGV, Cebraspe, FCC..."
+                  autoComplete="off" autoCapitalize="words" enterKeyHint="next" placeholder="FGV, Cebraspe, FCC..."
                   value={banca}
                   onChange={(e) => setBanca(e.target.value)}
                 />
@@ -402,6 +436,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                 <input
                   type="date"
                   className="input"
+                  min={localTodayISO()}
                   value={examDate}
                   onChange={(e) => setExamDate(e.target.value)}
                 />
@@ -415,10 +450,13 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                   key={sw}
                   type="button"
                   onClick={() => setColor(sw)}
-                  aria-label={`Cor ${sw}`}
+                  aria-label={`Cor do perfil ${sw}`}
+                  aria-pressed={color === sw}
+                  className="contest-color-swatch"
+                  title={sw}
                   style={{
-                    width: 24,
-                    height: 24,
+                    width: 32,
+                    height: 32,
                     borderRadius: 999,
                     background: sw,
                     border: color === sw ? '3px solid var(--text)' : '2px solid transparent',
@@ -464,7 +502,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
 
             <div>
               <button type="submit" className="btn btn-primary">
-                <Plus size={15} /> Criar Concurso e Ativar Agora
+                <Plus size={15} aria-hidden="true" /> Criar Concurso e Ativar Agora
               </button>
             </div>
           </form>
@@ -521,7 +559,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                     </button>
                     {cfg.portalUrl && (
                       <a href={cfg.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                        <ExternalLink size={13} /> Edital / Banca
+                        <ExternalLink size={13} aria-hidden="true" /> Edital / Banca
                       </a>
                     )}
                   </div>
