@@ -32,12 +32,12 @@ const KIND_COLOR: Record<ToastKind, string> = {
 
 export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   return (
-    <div className="toast-container" aria-live="polite" aria-atomic="true">
+    <div className="toast-container">
       {toasts.map((t) => (
         <div
           key={t.id}
           className={`toast toast--${t.kind}`}
-          role="alert"
+          role={t.kind === 'error' ? 'alert' : 'status'}
           style={{ animationDelay: `${toasts.indexOf(t) * 120}ms` }}
         >
           <div className="toast-icon" style={{ color: KIND_COLOR[t.kind] }}>

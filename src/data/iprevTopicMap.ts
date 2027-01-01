@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { normalizeSearch as normalize } from '../services/shared';
 
 /**
  * Mapeamento das questões genéricas do banco IPREV-MA (topicId antigo
@@ -92,12 +93,6 @@ export function isIprevTopicId(topicId: string): boolean {
   return IPREV_TOPIC_ID_SET.has(topicId);
 }
 
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
-}
 
 type Rule = readonly [topicId: string, pattern: RegExp];
 type Exclusion = readonly [detail: string, pattern: RegExp];

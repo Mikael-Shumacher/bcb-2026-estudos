@@ -8,7 +8,9 @@ import type {
 } from '../types';
 import {
   aggregateAnswersByTopic,
+  answerTopicIdInContest,
   computeTopicMastery,
+  isTopicSeen,
   type AnswerTopicRef,
   type TopicMastery,
 } from './topicMastery';
@@ -359,28 +361,27 @@ function deriveTrail(
 
 /**
  * Fallback enquanto a fila de revisão não é ligada pelo coordenador:
- * mesma regra do analyticsEngine (tópico iniciado e nextReviewAt vencido;
- * sem nextReviewAt, vence 1 dia após a última atualização).
+ * mesma regra do analyticsEngine (tópico visto e vencimento até hoje,
+ * por dia local como a fila unificada; sem nextReviewAt, vence 1 dia
+ * após a última atualização).
  */
 function deriveDueReviews(
   input: RecommendationInput,
   contestTopicIds: ReadonlySet<string>,
   today: Date
 ): { count: number; overdue: number } {
-  const now = today.getTime();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
   let count = 0;
   let overdue = 0;
   for (const topicId of contestTopicIds) {
     const progress = input.topicProgress[topicId];
-    if (!progress) continue;
-    const started =
-      progress.theoryDone || progress.videoDone || progress.reviewDone || progress.practiceDone;
-    if (!started) continue;
+    if (!progress || !isTopicSeen(progress)) continue;
     const dueAt = progress.nextReviewAt ?? progress.updatedAt + DAY_MS;
-    if (dueAt <= now) {
+    if (Number.isFinite(dueAt) && dueAt > 0 && dueAt < startOfTomorrow.getTime()) {
       count += 1;
-      if (dueAt < startOfToday) overdue += 1;
+      if (dueAt < startOfToday.getTime()) overdue += 1;
     }
   }
   return { count, overdue };
@@ -445,7 +446,26 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
     }
   }
   const byTopicId = new Map(topics.map((t) => [t.topic.id, t]));
-  const answeredInContest = topics.reduce((acc, t) => acc + t.answered, 0);
+  // Mesmo escopo do totalAnswered do analyticsEngine: disciplina do
+  // concurso OU tópico do edital. Só tópico fazia 100 respostas
+  // genéricas antigas (pt-* sem resolvedTopicId) virarem "só 0 questões
+  // registradas neste edital" no diagnóstico, contra as 100q do Painel.
+  const contestSubjectIds = new Set(contest.subjects.map((s) => s.id));
+  let answeredInContest = 0;
+  const answerList = Array.isArray(input.answers)
+    ? input.answers
+    : Object.keys(input.answers ?? {}).map(
+        (key) => (input.answers as Record<string, AnswerTopicRef>)[key]
+      );
+  for (const ans of answerList) {
+    if (!ans) continue;
+    if (
+      (ans.subjectId !== undefined && contestSubjectIds.has(ans.subjectId as SubjectId)) ||
+      answerTopicIdInContest(ans, contestTopicIds) !== null
+    ) {
+      answeredInContest += 1;
+    }
+  }
   const topicsSeen = topics.filter((t) => t.mastery.level > 0).length;
   const totalTopics = topics.length;
 

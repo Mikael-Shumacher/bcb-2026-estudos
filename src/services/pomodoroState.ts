@@ -12,6 +12,7 @@
 //   data do dia em que terminou — sem minuto fantasma nem duplicado);
 // - pausado: volta pausado com o restante salvo.
 import type { SubjectId } from '../types';
+import { finiteOr } from './shared';
 
 export const POMODORO_STORAGE_KEY = 'bcb2026_pomodoro_v1';
 
@@ -59,10 +60,6 @@ export const DEFAULT_POMODORO: PersistedPomodoro = {
   pendingCredit: null,
   savedAt: 0,
 };
-
-function finiteOr(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));

@@ -830,3 +830,10 @@ import './testes-qa-questoes';
 import './testes-qa-dashboard';
 import './testes-qa-extras';
 import './testes-refinos';
+// QA profunda 2 (ângulos novos): concorrência/PWA, escala/consistência,
+// fuzzing/acessibilidade e redundâncias.
+import { registrarTestesQa2Concorrencia } from './testes-qa2-concorrencia';
+registrarTestesQa2Concorrencia();
+import './testes-qa2-escala';
+import './testes-qa2-fuzz';
+import './testes-qa2-redundancia';

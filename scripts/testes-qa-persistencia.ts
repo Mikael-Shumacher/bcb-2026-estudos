@@ -397,15 +397,14 @@ describe('githubSync: não sobrescrever remoto ilegível', () => {
 
   test('gist sem content mas com raw_url/size baixa o remoto', async () => {
     const calls: string[] = [];
+    const remoteBody = (() => { const r = base(NOW - 1000); r.favorites = ['do-outro-aparelho']; return JSON.stringify(r); })();
     (globalThis as any).fetch = async (url: string, init?: any) => {
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (url.includes('/gists/g1') && !init?.method) {
         return { ok: true, status: 200, json: async () => ({ id: 'g1', files: { 'bcb-2026-estudos-sync.json': { filename: 'bcb-2026-estudos-sync.json', size: 5000, raw_url: 'https://raw.example/x' } } }) };
       }
       if (url.includes('raw.example')) {
-        const remote = base(NOW - 1000);
-        remote.favorites = ['do-outro-aparelho'];
-        return { ok: true, status: 200, text: async () => JSON.stringify(remote) };
+        return { ok: true, status: 200, text: async () => remoteBody };
       }
       return { ok: true, status: 200, json: async () => ({}) };
     };
@@ -482,21 +481,21 @@ describe('githubSync: não sobrescrever remoto ilegível', () => {
 describe('importação de questões e YouTube', () => {
   test('ids importados são strings únicas e enunciado vazio é descartado', () => {
     const qs = parseImportedQuestions(JSON.stringify([
-      { id: 123, statement: 'A?', options: ['a', 'b'], correctIndex: 0 },
-      { id: 'DUP', statement: 'B?', options: ['a', 'b'], correctIndex: 1 },
-      { id: 'DUP', statement: 'C?', options: ['a', 'b'], correctIndex: 0 },
-      { statement: '   ', options: ['a', 'b'], correctIndex: 0 },
+      { id: 123, statement: 'A?', options: ['a', 'b', 'c', 'd'], correctIndex: 0 },
+      { id: 'DUP', statement: 'B?', options: ['a', 'b', 'c', 'd'], correctIndex: 1 },
+      { id: 'DUP', statement: 'C?', options: ['a', 'b', 'c', 'd'], correctIndex: 0 },
+      { statement: '   ', options: ['a', 'b', 'c', 'd'], correctIndex: 0 },
     ]));
     assert.equal(qs.length, 3);
     assert.ok(qs.every((q) => typeof q.id === 'string'));
     assert.equal(new Set(qs.map((q) => q.id)).size, 3);
   });
 
-  test('gabarito fora das opções reais é limitado a elas', () => {
-    const [q] = parseImportedQuestions(JSON.stringify([
-      { statement: 'A?', options: ['a', 'b'], correctIndex: 4 },
+  test('gabarito fora das opções reais descarta o item (sem clamp inventado)', () => {
+    const qs = parseImportedQuestions(JSON.stringify([
+      { statement: 'A?', options: ['a', 'b', 'c', 'd'], correctIndex: 4 },
     ]));
-    assert.equal(q.correctIndex, 1);
+    assert.equal(qs.length, 0);
   });
 
   test('extractYouTubeId rejeita host parecido e aceita nocookie', () => {

@@ -21,7 +21,22 @@ import type { AnswerRecord, TopicProgress } from '../types';
  */
 
 /** Forma mínima de resposta aceita pelos helpers (tolera estado externo). */
-export type AnswerTopicRef = Pick<AnswerRecord, 'topicId' | 'resolvedTopicId' | 'isCorrect'>;
+export type AnswerTopicRef = Pick<AnswerRecord, 'topicId' | 'resolvedTopicId' | 'isCorrect'> & {
+  /** Disciplina da resposta, quando conhecida (escopo do concurso). */
+  subjectId?: string;
+};
+
+/**
+ * Tópico "visto" do edital — fonte única (Dashboard/analytics, Edital e
+ * recomendação contavam diferente: o Edital ignorava tópico só com
+ * Revisão marcada, o analytics contava). Qualquer etapa marcada conta.
+ */
+export function isTopicSeen(progress: Partial<TopicProgress> | undefined | null): boolean {
+  return Boolean(
+    progress &&
+      (progress.theoryDone || progress.videoDone || progress.reviewDone || progress.practiceDone)
+  );
+}
 
 function validTopicId(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
@@ -59,12 +74,30 @@ export function answerTopicIdInContest(
  * quando original e resolvido coexistem no mesmo edital, e sem perder o
  * crédito ao trocar de concurso.
  */
+/**
+ * Memo por referência do mapa de respostas: Dashboard (plano da semana +
+ * recomendação) e Edital agregam o MESMO state.answers no mesmo render;
+ * com anos de histórico (50 mil respostas) cada agregação varria tudo de
+ * novo. O estado do app é imutável (updaters criam objeto novo a cada
+ * resposta), então referência igual = conteúdo igual. A chave inclui o
+ * conjunto de tópicos; devolve cópia rasa p/ o chamador não mutar o cache.
+ */
+const aggregateCache = new WeakMap<object, Map<string, Map<string, { total: number; correct: number }>>>();
+
 export function aggregateAnswersByTopic(
   answers: Record<string, AnswerTopicRef> | AnswerTopicRef[],
   contestTopicIds: ReadonlySet<string>
 ): Map<string, { total: number; correct: number }> {
+  const cacheable = answers !== null && typeof answers === 'object';
+  const cacheKey = cacheable ? [...contestTopicIds].sort().join('\u0000') : null;
+  if (cacheable && cacheKey !== null) {
+    const hit = aggregateCache.get(answers as object)?.get(cacheKey);
+    if (hit) return new Map([...hit].map(([id, agg]) => [id, { ...agg }]));
+  }
   const map = new Map<string, { total: number; correct: number }>();
-  const list = Array.isArray(answers) ? answers : Object.values(answers ?? {});
+  const list = Array.isArray(answers)
+    ? answers
+    : Object.keys(answers ?? {}).map((key) => (answers as Record<string, AnswerTopicRef>)[key]);
   for (const ans of list) {
     if (!ans) continue;
     const topicId = answerTopicIdInContest(ans, contestTopicIds);
@@ -73,6 +106,12 @@ export function aggregateAnswersByTopic(
     entry.total += 1;
     if (ans.isCorrect) entry.correct += 1;
     map.set(topicId, entry);
+  }
+  if (cacheable && cacheKey !== null) {
+    let byTopics = aggregateCache.get(answers as object);
+    if (!byTopics) aggregateCache.set(answers as object, (byTopics = new Map()));
+    byTopics.set(cacheKey, map);
+    return new Map([...map].map(([id, agg]) => [id, { ...agg }]));
   }
   return map;
 }

@@ -11,6 +11,7 @@ import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
 import { BUILTIN_CONTEST_CONFIGS, getContestConfig } from '../data/contestEngine';
 import { mergeQuestionReview, normalizeQuestionReview } from './reviewQueue';
 import { readStoredCutoff } from './cutoff';
+import { ERROR_REASONS, finiteOr } from './shared';
 import {
   BUILTIN_BCB_CONTEST,
   BUILTIN_ENEM_CONTEST,
@@ -330,6 +331,9 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * valor viraria o protótipo do objeto e sumiria do JSON salvo/sincronizado).
  */
 function assignOwn<T>(out: Record<string, T>, key: string, value: T): void {
+  // Loops de dezenas de milhares de registros fazem a atribuição
+  // inline com o mesmo desvio p/ '__proto__' (chamada por registro
+  // custava ~8% da normalização em estado grande).
   if (key === '__proto__') {
     Object.defineProperty(out, key, { value, writable: true, enumerable: true, configurable: true });
   } else {
@@ -337,19 +341,20 @@ function assignOwn<T>(out: Record<string, T>, key: string, value: T): void {
   }
 }
 
-function asRecord<T>(value: unknown): Record<string, T> {
-  if (!isPlainRecord(value)) return {};
-  const out: Record<string, T> = {};
-  for (const [k, v] of Object.entries(value)) {
-    // Array também é objeto: sem excluir, topicProgress: { t: [] } e
-    // answers: { q: [] } atravessavam como "registro".
-    if (isPlainRecord(v)) assignOwn(out, k, v as T);
-  }
-  return out;
+/**
+ * Chaves de um mapa vindo de fora ([] se não for registro). Iterar por
+ * chaves + lookup é bem mais barato que Object.entries/generator em
+ * mapas de dezenas de milhares de registros (normalização na abertura).
+ * O chamador confere isPlainRecord no valor: array também é objeto e
+ * sem excluir, topicProgress: { t: [] } atravessava como "registro".
+ */
+function recordKeys(value: unknown): string[] {
+  return isPlainRecord(value) ? Object.keys(value) : [];
 }
 
-function finiteOr(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+function recordValue<T>(value: unknown, key: string): T | undefined {
+  const raw = (value as Record<string, unknown>)[key];
+  return isPlainRecord(raw) ? (raw as T) : undefined;
 }
 
 /**
@@ -362,18 +367,27 @@ function finiteOr(value: unknown, fallback: number): number {
  * legítimos (nextReviewAt) NÃO passam por aqui.
  */
 const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
-function pastStamp(value: unknown, fallback = 0): number {
+function pastStamp(value: unknown, fallback = 0, nowMs: number = Date.now()): number {
   const stamp = finiteOr(value, fallback);
   if (stamp <= 0) return 0;
-  const now = Date.now();
-  return stamp > now + CLOCK_SKEW_TOLERANCE_MS ? now : stamp;
+  return stamp > nowMs + CLOCK_SKEW_TOLERANCE_MS ? nowMs : stamp;
+}
+
+/** pastStamp(value) === value: registro já saneado pode ser reusado. */
+function isSanePastStamp(value: unknown, nowMs: number = Date.now()): boolean {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= nowMs + CLOCK_SKEW_TOLERANCE_MS
+  );
 }
 
 function nonNegativeInt(value: unknown, fallback = 0): number {
   return Math.max(0, Math.floor(finiteOr(value, fallback)));
 }
 
-const ERROR_REASONS: ReadonlySet<string> = new Set(['teoria', 'pegadinha', 'desatencao', 'lei_formula']);
+const ERROR_REASON_IDS: ReadonlySet<string> = new Set(ERROR_REASONS.map((r) => r.id));
 const DIFFICULTIES: ReadonlySet<string> = new Set(['facil', 'medio', 'dificil']);
 
 /**
@@ -384,9 +398,45 @@ const DIFFICULTIES: ReadonlySet<string> = new Set(['facil', 'medio', 'dificil'])
  * domínio — ausente, a resposta conta pelo topicId, como no histórico
  * antigo.
  */
-function normalizeAnswers(value: unknown): UserStudyState['answers'] {
+function normalizeAnswers(value: unknown, nowMs: number = Date.now()): UserStudyState['answers'] {
   const answers: UserStudyState['answers'] = {};
-  for (const [qid, raw] of Object.entries(asRecord<Record<string, unknown>>(value))) {
+  for (const qid of recordKeys(value)) {
+    const raw = recordValue<Record<string, unknown>>(value, qid);
+    if (!raw) continue;
+    // Registro já saneado (estado gravado pela versão atual, o caso
+    // comum na abertura) é reusado sem spread: normalizar 50 mil
+    // respostas copiando cada uma era custo dominante da abertura.
+    // Registros são tratados como imutáveis no app (updaters criam
+    // objeto novo ao mudar), então compartilhar a referência é seguro.
+    if (
+      raw.questionId === qid &&
+      typeof raw.subjectId === 'string' &&
+      raw.subjectId.length > 0 &&
+      typeof raw.topicId === 'string' &&
+      typeof raw.selectedIndex === 'number' &&
+      Number.isInteger(raw.selectedIndex) &&
+      raw.selectedIndex >= 0 &&
+      typeof raw.isCorrect === 'boolean' &&
+      isSanePastStamp(raw.answeredAt, nowMs) &&
+      typeof raw.timeSpentSec === 'number' &&
+      Number.isFinite(raw.timeSpentSec) &&
+      raw.timeSpentSec >= 0 &&
+      (raw.attempts === undefined ||
+        (typeof raw.attempts === 'number' &&
+          Number.isInteger(raw.attempts) &&
+          raw.attempts >= 1)) &&
+      (raw.everCorrect === undefined || raw.everCorrect === true) &&
+      (raw.errorReason === undefined ||
+        (typeof raw.errorReason === 'string' && ERROR_REASON_IDS.has(raw.errorReason))) &&
+      (raw.difficulty === undefined ||
+        (typeof raw.difficulty === 'string' && DIFFICULTIES.has(raw.difficulty))) &&
+      (raw.resolvedTopicId === undefined ||
+        (typeof raw.resolvedTopicId === 'string' && raw.resolvedTopicId.length > 0))
+    ) {
+      if (qid === '__proto__') assignOwn(answers, qid, raw as unknown as UserStudyState['answers'][string]);
+      else answers[qid] = raw as unknown as UserStudyState['answers'][string];
+      continue;
+    }
     const rec = { ...raw } as unknown as UserStudyState['answers'][string] &
       Record<string, unknown>;
     rec.questionId = qid;
@@ -394,7 +444,7 @@ function normalizeAnswers(value: unknown): UserStudyState['answers'] {
     if (typeof rec.topicId !== 'string') rec.topicId = '';
     rec.selectedIndex = nonNegativeInt(rec.selectedIndex);
     rec.isCorrect = rec.isCorrect === true;
-    rec.answeredAt = pastStamp(rec.answeredAt);
+    rec.answeredAt = pastStamp(rec.answeredAt, 0, nowMs);
     rec.timeSpentSec = Math.max(0, finiteOr(rec.timeSpentSec, 0));
     if (rec.attempts !== undefined) {
       if (typeof rec.attempts === 'number' && Number.isFinite(rec.attempts) && rec.attempts >= 1) {
@@ -404,7 +454,7 @@ function normalizeAnswers(value: unknown): UserStudyState['answers'] {
       }
     }
     if (rec.everCorrect !== true) delete rec.everCorrect;
-    if (typeof rec.errorReason !== 'string' || !ERROR_REASONS.has(rec.errorReason)) {
+    if (typeof rec.errorReason !== 'string' || !ERROR_REASON_IDS.has(rec.errorReason)) {
       delete rec.errorReason;
     }
     if (typeof rec.difficulty !== 'string' || !DIFFICULTIES.has(rec.difficulty)) {
@@ -416,14 +466,39 @@ function normalizeAnswers(value: unknown): UserStudyState['answers'] {
     ) {
       delete rec.resolvedTopicId;
     }
-    assignOwn(answers, qid, rec);
+    if (qid === '__proto__') assignOwn(answers, qid, rec);
+    else answers[qid] = rec;
   }
   return answers;
 }
 
-function normalizeTopicProgress(value: unknown): UserStudyState['topicProgress'] {
+function normalizeTopicProgress(value: unknown, nowMs: number = Date.now()): UserStudyState['topicProgress'] {
   const out: UserStudyState['topicProgress'] = {};
-  for (const [tid, raw] of Object.entries(asRecord<Record<string, unknown>>(value))) {
+  for (const tid of recordKeys(value)) {
+    const raw = recordValue<Record<string, unknown>>(value, tid);
+    if (!raw) continue;
+    if (
+      typeof raw.theoryDone === 'boolean' &&
+      typeof raw.reviewDone === 'boolean' &&
+      typeof raw.practiceDone === 'boolean' &&
+      (raw.videoDone === undefined || typeof raw.videoDone === 'boolean') &&
+      typeof raw.notes === 'string' &&
+      (raw.reviewCount === undefined ||
+        (typeof raw.reviewCount === 'number' &&
+          Number.isInteger(raw.reviewCount) &&
+          raw.reviewCount >= 0)) &&
+      (raw.lastReviewedAt === undefined ||
+        (isSanePastStamp(raw.lastReviewedAt, nowMs) && (raw.lastReviewedAt as number) > 0)) &&
+      (raw.nextReviewAt === undefined ||
+        (typeof raw.nextReviewAt === 'number' &&
+          Number.isFinite(raw.nextReviewAt) &&
+          raw.nextReviewAt > 0)) &&
+      isSanePastStamp(raw.updatedAt, nowMs)
+    ) {
+      if (tid === '__proto__') assignOwn(out, tid, raw as unknown as UserStudyState['topicProgress'][string]);
+      else out[tid] = raw as unknown as UserStudyState['topicProgress'][string];
+      continue;
+    }
     const rec = { ...raw } as unknown as UserStudyState['topicProgress'][string] &
       Record<string, unknown>;
     rec.theoryDone = rec.theoryDone === true;
@@ -433,7 +508,7 @@ function normalizeTopicProgress(value: unknown): UserStudyState['topicProgress']
     if (typeof rec.notes !== 'string') rec.notes = '';
     if (rec.reviewCount !== undefined) rec.reviewCount = nonNegativeInt(rec.reviewCount);
     if (rec.lastReviewedAt !== undefined) {
-      const stamp = pastStamp(rec.lastReviewedAt);
+      const stamp = pastStamp(rec.lastReviewedAt, 0, nowMs);
       if (stamp > 0) rec.lastReviewedAt = stamp;
       else delete rec.lastReviewedAt;
     }
@@ -442,21 +517,49 @@ function normalizeTopicProgress(value: unknown): UserStudyState['topicProgress']
       if (due > 0) rec.nextReviewAt = due;
       else delete rec.nextReviewAt;
     }
-    rec.updatedAt = pastStamp(rec.updatedAt);
+    rec.updatedAt = pastStamp(rec.updatedAt, 0, nowMs);
     assignOwn(out, tid, rec);
   }
   return out;
 }
 
-function normalizeFlashcardProgress(value: unknown): UserStudyState['flashcardProgress'] {
+function normalizeFlashcardProgress(value: unknown, nowMs: number = Date.now()): UserStudyState['flashcardProgress'] {
   const out: UserStudyState['flashcardProgress'] = {};
-  for (const [cid, raw] of Object.entries(asRecord<Record<string, unknown>>(value))) {
+  for (const cid of recordKeys(value)) {
+    const raw = recordValue<Record<string, unknown>>(value, cid);
+    if (!raw) continue;
+    if (
+      raw.cardId === cid &&
+      typeof raw.level === 'number' &&
+      Number.isInteger(raw.level) &&
+      raw.level >= 0 &&
+      raw.level <= 4 &&
+      typeof raw.nextReviewAt === 'number' &&
+      Number.isFinite(raw.nextReviewAt) &&
+      raw.nextReviewAt >= 0 &&
+      isSanePastStamp(raw.lastReviewedAt, nowMs) &&
+      typeof raw.reviewsCount === 'number' &&
+      Number.isInteger(raw.reviewsCount) &&
+      raw.reviewsCount >= 0 &&
+      (raw.easeFactor === undefined ||
+        (typeof raw.easeFactor === 'number' &&
+          Number.isFinite(raw.easeFactor) &&
+          raw.easeFactor > 0)) &&
+      (raw.intervalDays === undefined ||
+        (typeof raw.intervalDays === 'number' &&
+          Number.isFinite(raw.intervalDays) &&
+          raw.intervalDays >= 0))
+    ) {
+      if (cid === '__proto__') assignOwn(out, cid, raw as unknown as UserStudyState['flashcardProgress'][string]);
+      else out[cid] = raw as unknown as UserStudyState['flashcardProgress'][string];
+      continue;
+    }
     const rec = { ...raw } as unknown as UserStudyState['flashcardProgress'][string] &
       Record<string, unknown>;
     rec.cardId = cid;
     rec.level = Math.min(4, nonNegativeInt(rec.level));
     rec.nextReviewAt = Math.max(0, finiteOr(rec.nextReviewAt, 0));
-    rec.lastReviewedAt = pastStamp(rec.lastReviewedAt);
+    rec.lastReviewedAt = pastStamp(rec.lastReviewedAt, 0, nowMs);
     rec.reviewsCount = nonNegativeInt(rec.reviewsCount);
     if (rec.easeFactor !== undefined && !(typeof rec.easeFactor === 'number' && Number.isFinite(rec.easeFactor) && rec.easeFactor > 0)) {
       delete rec.easeFactor;
@@ -518,13 +621,21 @@ function itemStamp(item: Record<string, unknown>): number {
  */
 function asObjectArray<T extends { id: string }>(value: unknown): T[] {
   if (!Array.isArray(value)) return [];
+  const nowMs = Date.now();
   const byId = new Map<string, T>();
   const order: string[] = [];
   for (const raw of value) {
     if (!isPlainRecord(raw) || typeof raw.id !== 'string' || !raw.id) continue;
-    const item = { ...raw } as Record<string, unknown>;
-    for (const field of ['updatedAt', 'createdAt', 'timestamp'] as const) {
-      if (item[field] !== undefined) item[field] = pastStamp(item[field]);
+    // Item com carimbos já saneados é reusado sem spread (10 mil
+    // customQuestions/Flashcards na abertura); só clona p/ clampar.
+    const stampsSane = (['updatedAt', 'createdAt', 'timestamp'] as const).every(
+      (field) => raw[field] === undefined || isSanePastStamp(raw[field], nowMs)
+    );
+    const item = (stampsSane ? raw : { ...raw }) as Record<string, unknown>;
+    if (!stampsSane) {
+      for (const field of ['updatedAt', 'createdAt', 'timestamp'] as const) {
+        if (item[field] !== undefined) item[field] = pastStamp(item[field], 0, nowMs);
+      }
     }
     const existing = byId.get(raw.id);
     if (!existing) {
@@ -733,8 +844,9 @@ function isValidDayKey(date: string): boolean {
 
 function normalizeDailyActivity(saved: unknown): UserStudyState['dailyActivity'] {
   const dailyActivity: UserStudyState['dailyActivity'] = {};
-  for (const [date, act] of Object.entries(asRecord<UserStudyState['dailyActivity'][string]>(saved))) {
-    if (!isValidDayKey(date)) continue;
+  for (const date of recordKeys(saved)) {
+    const act = recordValue<UserStudyState['dailyActivity'][string]>(saved, date);
+    if (!act || !isValidDayKey(date)) continue;
     const stored = normalizeDailyCounters(act);
     const byDevice: Record<string, DailyActivityCounters> = {};
     if (isPlainRecord(act?.byDevice)) {
@@ -796,9 +908,17 @@ export function recordSyncMeta(
   deviceId: string,
   now: number = Date.now()
 ): UserStudyState {
-  const presence: Record<string, number> = { ...(next.syncPresenceAt ?? prev.syncPresenceAt ?? {}) };
+  // Cópia preguiçosa: mutação sem mudança de presença não copia o mapa
+  // de tombstones (até 2.500 chaves) à toa. Coleção com a MESMA
+  // referência nos dois estados = intocada pelo updater (o App atualiza
+  // imutavelmente): pular o diff dela é o que mantém responder uma
+  // questão barato com anos de histórico — antes cada mutação montava
+  // Sets/Maps de favoritos, notas, customQuestions/Flashcards e
+  // varria as 50 mil respostas mesmo sem tocar em nada disso.
+  let presence: Record<string, number> | null = null;
   let presenceDirty = false;
   const stamp = (collection: string, id: string) => {
+    if (!presence) presence = { ...(next.syncPresenceAt ?? prev.syncPresenceAt ?? {}) };
     presence[presenceKey(collection, id)] = now;
     presenceDirty = true;
   };
@@ -808,6 +928,7 @@ export function recordSyncMeta(
   };
 
   for (const collection of ID_ARRAY_COLLECTIONS) {
+    if (prev[collection] === next[collection]) continue;
     diffIdSets(collection, idSetOf(prev[collection]), idSetOf(next[collection]));
   }
   const chapterIds = (state: UserStudyState): Set<string> => {
@@ -819,17 +940,24 @@ export function recordSyncMeta(
     }
     return ids;
   };
-  diffIdSets('bookReadChapters', chapterIds(prev), chapterIds(next));
+  if (prev.bookReadChapters !== next.bookReadChapters) {
+    diffIdSets('bookReadChapters', chapterIds(prev), chapterIds(next));
+  }
 
   for (const collection of NOTE_RECORD_COLLECTIONS) {
+    if (prev[collection] === next[collection]) continue;
     const before = (prev[collection] ?? {}) as Record<string, string>;
     const after = (next[collection] ?? {}) as Record<string, string>;
-    for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    for (const id of Object.keys(after)) {
       if (before[id] !== after[id]) stamp(collection, id);
+    }
+    for (const id of Object.keys(before)) {
+      if (!(id in after)) stamp(collection, id);
     }
   }
 
   for (const collection of OBJECT_ARRAY_COLLECTIONS) {
+    if (prev[collection] === next[collection]) continue;
     const beforeItems = new Map<string, unknown>();
     for (const item of prev[collection] ?? []) {
       if (item && typeof item.id === 'string') beforeItems.set(item.id, item);
@@ -854,17 +982,22 @@ export function recordSyncMeta(
 
   // answers: só carimba mudança sem answeredAt novo (ex.: tirar o
   // errorReason); responder já atualiza answeredAt e o merge usa ele.
-  for (const [qid, rec] of Object.entries(next.answers ?? {})) {
-    const before = prev.answers?.[qid];
-    if (before && before !== rec && before.answeredAt === rec.answeredAt) {
-      stamp('answers', qid);
+  if (prev.answers !== next.answers) {
+    for (const qid of Object.keys(next.answers ?? {})) {
+      const rec = next.answers[qid];
+      const before = prev.answers?.[qid];
+      if (before && before !== rec && before.answeredAt === rec.answeredAt) {
+        stamp('answers', qid);
+      }
     }
   }
 
   // dailyActivity: o delta positivo de cada dia é atividade DESTE aparelho.
   let dailyActivity = next.dailyActivity;
   let dailyDirty = false;
-  for (const [date, act] of Object.entries(next.dailyActivity ?? {})) {
+  for (const [date, act] of Object.entries(
+    prev.dailyActivity === next.dailyActivity ? {} : (next.dailyActivity ?? {})
+  )) {
     const prevAct = prev.dailyActivity?.[date];
     const delta = zeroDailyCounters();
     let hasDelta = false;
@@ -900,7 +1033,8 @@ export function recordSyncMeta(
   return {
     ...next,
     dailyActivity,
-    syncPresenceAt: presenceDirty ? pruneSyncPresenceAt(presence) : next.syncPresenceAt,
+    syncPresenceAt:
+      presenceDirty && presence ? pruneSyncPresenceAt(presence) : next.syncPresenceAt,
   };
 }
 
@@ -1119,10 +1253,13 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     }
   }
   contests = syncBuiltinContestMetadata(contests);
+  const nowMs = Date.now();
   const dailyActivity = normalizeDailyActivity(saved.dailyActivity);
-  const answers = normalizeAnswers(saved.answers);
+  const answers = normalizeAnswers(saved.answers, nowMs);
   const devices: UserStudyState['devices'] = {};
-  for (const [deviceId, raw] of Object.entries(asRecord<Record<string, unknown>>(saved.devices))) {
+  for (const deviceId of recordKeys(saved.devices)) {
+    const raw = recordValue<Record<string, unknown>>(saved.devices, deviceId);
+    if (!raw) continue;
     assignOwn(devices, deviceId, {
       ...raw,
       deviceId,
@@ -1137,10 +1274,27 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
   // relógio adiantado venceria qualquer erro/reabertura posterior.
   // nextReviewAt é vencimento futuro legítimo e fica como está.
   const questionReview = normalizeQuestionReview(answers, saved.questionReview);
-  for (const rec of Object.values(questionReview)) {
-    rec.updatedAt = pastStamp(rec.updatedAt);
-    rec.lastReviewedAt = pastStamp(rec.lastReviewedAt);
-    if (rec.masteredAt !== undefined) rec.masteredAt = pastStamp(rec.masteredAt);
+  for (const qid of Object.keys(questionReview)) {
+    const rec = questionReview[qid];
+    const updatedAt = pastStamp(rec.updatedAt);
+    const lastReviewedAt = pastStamp(rec.lastReviewedAt);
+    const masteredAt = rec.masteredAt !== undefined ? pastStamp(rec.masteredAt) : undefined;
+    // Só clona quando o clamp muda algo: registro já saneado pode ser
+    // a própria referência vinda de fora (reuso na normalização) e não
+    // deve ser mutado.
+    if (
+      updatedAt !== rec.updatedAt ||
+      lastReviewedAt !== rec.lastReviewedAt ||
+      masteredAt !== rec.masteredAt
+    ) {
+      questionReview[qid] = {
+        ...rec,
+        updatedAt,
+        lastReviewedAt,
+        ...(masteredAt !== undefined ? { masteredAt } : {}),
+      };
+      if (masteredAt === undefined) delete questionReview[qid].masteredAt;
+    }
   }
   const vadeHighlights: NonNullable<UserStudyState['vadeHighlights']> = {};
   for (const [id, color] of Object.entries(asStringRecord(saved.vadeHighlights))) {
@@ -1163,7 +1317,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     contests,
     answers,
     favorites: asIdArray(saved.favorites),
-    topicProgress: normalizeTopicProgress(saved.topicProgress),
+    topicProgress: normalizeTopicProgress(saved.topicProgress, nowMs),
     readArticles: asIdArray(saved.readArticles),
     articleNotes: asStringRecord(saved.articleNotes),
     questionNotes: asStringRecord(saved.questionNotes),
@@ -1180,7 +1334,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     customVideos: asObjectArray(saved.customVideos),
     customQuestions: asObjectArray(saved.customQuestions),
     customFlashcards: asObjectArray(saved.customFlashcards),
-    flashcardProgress: normalizeFlashcardProgress(saved.flashcardProgress),
+    flashcardProgress: normalizeFlashcardProgress(saved.flashcardProgress, nowMs),
     // Fila "Revisar hoje": sanitiza o salvo e materializa a entrada das
     // questões erradas de estado antigo (vencimento answeredAt + 1 dia).
     questionReview,
@@ -1327,7 +1481,36 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   // determinístico pelo conteúdo, igual nos dois sentidos do merge.
   // Sem isso cada aparelho mantinha o seu valor (local vencia) e o sync
   // oscilava sem convergir quando os relógios empatavam.
+  // Conteúdo idêntico (o caso comum do sync: mesmo estado dos dois
+  // lados) sai por igualdade profunda com early-exit — serializar os
+  // dois registros com JSON.stringify p/ cada uma das 50 mil respostas
+  // empatadas era o custo dominante do merge em estado grande. Só
+  // empate com conteúdo DIFERENTE paga a serialização do desempate.
+  const deepEqual = (a: unknown, b: unknown): boolean => {
+    if (Object.is(a, b)) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const aRec = a as Record<string, unknown>;
+    const bRec = b as Record<string, unknown>;
+    let count = 0;
+    for (const key of Object.keys(aRec)) {
+      count += 1;
+      if (!Object.prototype.hasOwnProperty.call(bRec, key)) return false;
+      const aValue = aRec[key];
+      const bValue = bRec[key];
+      // Primitivo igual não paga chamada recursiva (registro plano de
+      // resposta tem ~10 campos × 50 mil registros).
+      if (!Object.is(aValue, bValue) && !deepEqual(aValue, bValue)) return false;
+    }
+    // Mesmo nº de chaves próprias sem alocar Object.keys(b).
+    let bCount = 0;
+    for (const key in bRec) {
+      if (Object.prototype.hasOwnProperty.call(bRec, key)) bCount += 1;
+    }
+    return count === bCount;
+  };
   const localWinsTie = (localValue: unknown, remoteValue: unknown): boolean =>
+    deepEqual(localValue, remoteValue) ||
     JSON.stringify(localValue) >= JSON.stringify(remoteValue);
   /**
    * Decide a presença de cada id pelo carimbo mais novo (tombstone).
@@ -1341,6 +1524,13 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     remoteIds: Set<string>,
     aliveStamp?: (id: string, side: 'local' | 'remote') => number
   ): Set<string> => {
+    // Sem nenhum tombstone da coleção, o resultado é sempre a união
+    // (score sem presença nunca exclui item presente de um lado só, e
+    // item dos dois lados está presente de qualquer forma) — pula o
+    // laço com presenceKey por id nas coleções grandes sem carimbo.
+    if (presenceIdsOf(collection).size === 0) {
+      return new Set([...localIds, ...remoteIds]);
+    }
     const present = new Set<string>();
     const allIds = new Set([...localIds, ...remoteIds, ...presenceIdsOf(collection)]);
     for (const id of allIds) {
@@ -1383,8 +1573,20 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   };
 
   const answers = { ...remote.answers };
-  for (const [qid, rec] of Object.entries(local.answers)) {
+  for (const qid of Object.keys(local.answers)) {
+    const rec = local.answers[qid];
     const existing = answers[qid];
+    // Lados idênticos e já com attempts/everCorrect finais: o merge
+    // devolveria o próprio registro — reusar evita 50 mil spreads no
+    // sync do mesmo estado (o caso comum).
+    if (
+      existing &&
+      (rec.attempts ?? 0) >= 1 &&
+      (existing.everCorrect === true || !existing.isCorrect) &&
+      deepEqual(rec, existing)
+    ) {
+      continue;
+    }
     // Carimbo de presença cobre mudança sem answeredAt novo (errorReason);
     // attempts continua sempre o maior dos dois lados (XP não regride).
     const key = presenceKey('answers', qid);
@@ -1480,7 +1682,8 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   // desconhecido do perdedor sobrevive sob o vencedor — aparelho em
   // versão antiga sincronizando não apaga o que não conhece.
   const topicProgress = { ...remote.topicProgress };
-  for (const [tid, tp] of Object.entries(local.topicProgress)) {
+  for (const tid of Object.keys(local.topicProgress)) {
+    const tp = local.topicProgress[tid];
     const existing = topicProgress[tid];
     if (!existing) {
       assignOwn(topicProgress, tid, tp);
@@ -1501,12 +1704,14 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   }
 
   const flashcardProgress = { ...(remote.flashcardProgress ?? {}) };
-  for (const [cid, fp] of Object.entries(local.flashcardProgress ?? {})) {
+  for (const cid of Object.keys(local.flashcardProgress ?? {})) {
+    const fp = local.flashcardProgress[cid];
     const existing = flashcardProgress[cid];
     if (!existing) {
       assignOwn(flashcardProgress, cid, fp);
       continue;
     }
+    if (deepEqual(fp, existing)) continue;
     const winner =
       fp.lastReviewedAt > existing.lastReviewedAt ||
       (fp.lastReviewedAt === existing.lastReviewedAt && localWinsTie(fp, existing))
@@ -1684,15 +1889,17 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     // sem updatedAt próprio — customQuestions/Books/Videos/Flashcards).
     const sideScore = (item: T, presence: Record<string, number>): number =>
       Math.max(stampOf(item), presence[presenceKey(collection, item.id)] ?? 0);
+    // Score calculado uma vez por item (presenceKey + stampOf eram
+    // refeitos na deduplicação e de novo na escolha final).
     const byId = (items: T[], presence: Record<string, number>) => {
-      const map = new Map<string, T>();
+      const map = new Map<string, { item: T; score: number }>();
       for (const item of items ?? []) {
         if (!item || typeof item.id !== 'string') continue;
         const existing = map.get(item.id);
-        map.set(
-          item.id,
-          pickItem(item, sideScore(item, presence), existing, existing ? sideScore(existing, presence) : 0)
-        );
+        const score = sideScore(item, presence);
+        if (!existing || pickItem(item, score, existing.item, existing.score) === item) {
+          map.set(item.id, { item, score });
+        }
       }
       return map;
     };
@@ -1703,22 +1910,26 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
       new Set(localById.keys()),
       new Set(remoteById.keys()),
       (id, side) => {
-        const item = side === 'local' ? localById.get(id) : remoteById.get(id);
-        return item ? stampOf(item) : 0;
+        const entry = side === 'local' ? localById.get(id) : remoteById.get(id);
+        return entry ? stampOf(entry.item) : 0;
       }
     );
     const merged: T[] = [];
-    for (const id of new Set([...remoteById.keys(), ...localById.keys()])) {
-      if (!present.has(id)) continue;
-      const localItem = localById.get(id);
-      const remoteItem = remoteById.get(id);
-      if (localItem && remoteItem) {
+    const pushMerged = (id: string) => {
+      if (!present.has(id)) return;
+      const localEntry = localById.get(id);
+      const remoteEntry = remoteById.get(id);
+      if (localEntry && remoteEntry) {
         merged.push(
-          pickItem(localItem, sideScore(localItem, localPresence), remoteItem, sideScore(remoteItem, remotePresence))
+          pickItem(localEntry.item, localEntry.score, remoteEntry.item, remoteEntry.score)
         );
-      } else if (localItem ?? remoteItem) {
-        merged.push((localItem ?? remoteItem)!);
+      } else if (localEntry ?? remoteEntry) {
+        merged.push((localEntry ?? remoteEntry)!.item);
       }
+    };
+    for (const id of remoteById.keys()) pushMerged(id);
+    for (const id of localById.keys()) {
+      if (!remoteById.has(id)) pushMerged(id);
     }
     return merged;
   };

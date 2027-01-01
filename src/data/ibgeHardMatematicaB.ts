@@ -1,4 +1,7 @@
-import { Question } from '../types';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, MAT8, MAT9, MAT10, MAT11, MAT12, MAT13, MAT14
+} from './ibgeSeedShared';
 
 /**
  * Questões autorais DIFÍCEIS de Matemática (MAT 8–MAT 14), estilo Cesgranrio,
@@ -7,23 +10,6 @@ import { Question } from '../types';
  * área/volume, área × perímetro, eixo truncado, escala invertida etc.).
  * Gabarito rotaciona por index % 5.
  */
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const MAT8 = 'Equações do 1º grau e problemas';
-const MAT9 = 'Medidas e conversões no sistema métrico decimal';
-const MAT10 = 'Áreas e perímetros';
-const MAT11 = 'Volumes';
-const MAT12 = 'Leitura de tabelas e quadros informativos';
-const MAT13 = 'Leitura e interpretação de gráficos';
-const MAT14 = 'Mapas, croquis, esquemas e representações gráficas';
 
 const SEEDS: Seed[] = [
   // ---------------- MAT 8 — Equações do 1º grau ----------------
@@ -245,33 +231,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-const SEQ_BY_TOPIC = new Map<string, number>();
-
-export const IBGE_HARD_MATEMATICA_B: Question[] = SEEDS.map((seed, index) => {
-  const topicNumber = seed.topicId.slice(-2);
-  const seq = (SEQ_BY_TOPIC.get(seed.topicId) ?? 0) + 1;
-  SEQ_BY_TOPIC.set(seed.topicId, seq);
-  const correctPosition = index % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-hard-mat${topicNumber}-${String(seq).padStart(2, '0')}`,
-    subjectId: 'rlm',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_HARD_MATEMATICA_B: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-hard-mat', subjectId: 'rlm' });

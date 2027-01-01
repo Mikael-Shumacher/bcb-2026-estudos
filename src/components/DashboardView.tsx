@@ -36,7 +36,7 @@ import {
   UserStudyState,
 } from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
-import { effectiveAnswerTopicId } from '../services/topicMastery';
+import { aggregateAnswersByTopic, isTopicSeen } from '../services/topicMastery';
 import { getContestTheme } from '../data/contestThemes';
 import { ContestEmblem } from './ContestEmblem';
 import {
@@ -262,18 +262,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       ['Segunda', 'portugues'], ['Terça', 'rlm'], ['Quarta', 'ibge_tecnicos'],
       ['Quinta', 'portugues'], ['Sexta', 'rlm'], ['Sábado', 'ibge_tecnicos'],
     ] as const;
-    const answers = Object.values(state.answers);
+    // Agregação única por tópico (memoizada por referência, compartilhada
+    // com a recomendação): antes eram 88 filters sobre todas as
+    // respostas (6 dias × tópicos) a cada render — ~900ms com 50 mil
+    // respostas. Também alinha a contagem ao mastery/Edital: resposta
+    // com resolvedTopicId de outro concurso volta a contar pelo tópico
+    // original deste edital (effectiveAnswerTopicId a perdia).
+    const answersByTopic = aggregateAnswersByTopic(
+      state.answers,
+      new Set(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id)))
+    );
     const used = new Set<string>();
     return schedule.map(([day, subjectId]) => {
       const subject = contestConfig.subjects.find((item) => item.id === subjectId) ?? contestConfig.subjects[0];
       const ranked = subject.topics.map((topic) => {
-        const records = answers.filter((answer) => effectiveAnswerTopicId(answer) === topic.id);
-        const correct = records.filter((answer) => answer.isCorrect).length;
+        const agg = answersByTopic.get(topic.id);
+        const records = agg?.total ?? 0;
+        const correct = agg?.correct ?? 0;
         const progress = state.topicProgress[topic.id];
-        const due = Boolean(progress?.nextReviewAt && progress.nextReviewAt <= Date.now());
-        const accuracy = records.length ? Math.round((correct / records.length) * 100) : null;
-        const score = (due ? 10000 : 0) + (records.length === 0 ? 5000 : 0) + (!progress?.theoryDone ? 1500 : 0) + (accuracy === null ? 0 : (100 - accuracy) * 20) - records.length;
-        return { topic, records: records.length, accuracy, due, score };
+        // Mesmo vencimento do analytics: tópico visto, fallback
+        // updatedAt + 1 dia sem nextReviewAt.
+        const due = Boolean(
+          isTopicSeen(progress) &&
+            (progress?.nextReviewAt ?? (progress?.updatedAt ?? 0) + DAY_MS) <= Date.now()
+        );
+        const accuracy = records ? Math.round((correct / records) * 100) : null;
+        const score = (due ? 10000 : 0) + (records === 0 ? 5000 : 0) + (!progress?.theoryDone ? 1500 : 0) + (accuracy === null ? 0 : (100 - accuracy) * 20) - records;
+        return { topic, records, accuracy, due, score };
       }).filter((item) => !used.has(item.topic.id)).sort((a, b) => b.score - a.score);
       const focus = ranked[0];
       if (focus) used.add(focus.topic.id);

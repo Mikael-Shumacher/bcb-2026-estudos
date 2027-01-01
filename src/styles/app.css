@@ -6,10 +6,6 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --surface-2: #edf2f8;
-  --border: #d6e1ee;
   --text: #0d1f33;
   --muted: #52677f;
   --brand: #0b3b60;
@@ -17,25 +13,19 @@
   --accent: #c4840d;
   /* Accent escurecido/clareado em direção ao texto: legível como TEXTO
      (tags, hover) em qualquer tema; o accent puro fica p/ bordas/fundos. */
-  --accent-ink: color-mix(in srgb, var(--accent) 62%, var(--text));
-  --success: #047857;
+  --accent-ink: color-mix(in srgb, var(--accent) 50%, var(--text));
+  --success: #065f46;
   --danger: #b91c1c;
-  --warning: #b45309;
+  --warning: #92400e;
   /* Foreground tokens for filled success/danger surfaces (theme-aware) */
   --on-success: #ffffff;
   --on-danger: #ffffff;
   --radius: 14px;
-  --radius-sm: 10px;
-  --shadow: 0 6px 20px -12px rgb(6 25 48 / 0.16);
   accent-color: var(--brand);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #07111d;
-    --surface: #0e1c2d;
-    --surface-2: #152942;
-    --border: #203754;
     --text: #eef4fb;
     --muted: #93acc7;
     --brand: #38bdf8;
@@ -55,10 +45,6 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #07111d;
-  --surface: #0e1c2d;
-  --surface-2: #152942;
-  --border: #203754;
   --text: #eef4fb;
   --muted: #93acc7;
   --brand: #38bdf8;
@@ -187,7 +173,6 @@ dialog::backdrop {
   top: 0;
   height: 100dvh;
   overflow-y: auto;
-  background: var(--surface);
   border-right: 1px solid var(--border);
   padding: 16px 10px;
   display: flex;
@@ -198,7 +183,6 @@ dialog::backdrop {
 .brand-box {
   align-items: center;
   gap: 10px;
-  padding: 4px 8px;
 }
 
 .nav-list {
@@ -212,15 +196,11 @@ dialog::backdrop {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
   border: none;
   background: transparent;
   padding: 10px 12px;
-  border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: left;
-  font-weight: 600;
-  font-size: 0.9rem;
   color: var(--muted);
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -235,10 +215,6 @@ dialog::backdrop {
 .nav-btn:hover {
   background: var(--surface-2);
   color: var(--text);
-}
-
-.nav-btn[aria-current="page"] {
-  background: color-mix(in srgb, var(--brand) 14%, transparent);
 }
 
 .sidebar-footer {
@@ -267,8 +243,6 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 20px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  border-bottom: 1px solid var(--border);
 }
 
 .topbar-left {
@@ -318,7 +292,6 @@ dialog::backdrop {
 .page-h1 {
   margin: 0;
   font-size: clamp(1.15rem, 2.5vw, 1.38rem);
-  line-height: 1.25;
 }
 
 .page-sub {
@@ -327,7 +300,6 @@ dialog::backdrop {
 
 .section-h2 {
   margin: 0;
-  font-size: 1rem;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -352,7 +324,6 @@ dialog::backdrop {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
   padding: clamp(14px, 2vw, 20px);
   min-width: 0;
   overflow-wrap: break-word;
@@ -361,11 +332,6 @@ dialog::backdrop {
 .compact-header {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.compact-subnav {
-  padding: 6px 14px;
 }
 
 .hero-card {
@@ -373,7 +339,6 @@ dialog::backdrop {
   overflow: hidden;
   background: linear-gradient(135deg, #0b3b60 0%, #071f36 62%, #0e3b55 100%);
   color: #f4f8fc;
-  border: 1px solid rgb(255 255 255 / 0.14);
 }
 
 .hero-content {
@@ -381,19 +346,15 @@ dialog::backdrop {
   z-index: 1;
   background: linear-gradient(90deg, rgb(7 31 54 / 0.78) 0%, rgb(7 31 54 / 0.45) 65%, transparent 100%);
   margin: calc(clamp(14px, 2vw, 20px) * -1);
-  padding: clamp(16px, 2.5vw, 24px);
 }
 
 .hero-card .hero-tag {
   background: rgb(255 255 255 / 0.16);
   color: #f7d16c;
-  backdrop-filter: blur(6px);
 }
 
 .hero-title {
   margin: 8px 0 4px;
-  font-size: clamp(1.08rem, 2.6vw, 1.32rem);
-  line-height: 1.3;
 }
 
 .muted-on-hero {
@@ -412,7 +373,6 @@ dialog::backdrop {
   background: rgb(255 255 255 / 0.14);
   color: #ffffff;
   border-color: rgb(255 255 255 / 0.32);
-  backdrop-filter: blur(6px);
 }
 
 .hero-card .hero-ghost:hover {
@@ -450,16 +410,7 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.78rem;
   color: var(--muted);
-  font-weight: 600;
-}
-
-.stat-value {
-  font-size: clamp(1.35rem, 2.6vw, 1.65rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
 }
 
 .stat-unit {
@@ -469,7 +420,6 @@ dialog::backdrop {
 }
 
 .kpi-sub {
-  font-size: 0.8rem;
   color: var(--muted);
 }
 
@@ -507,9 +457,7 @@ dialog::backdrop {
 
 .progress-track {
   width: 100%;
-  height: 8px;
   border-radius: 999px;
-  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -524,7 +472,6 @@ dialog::backdrop {
   text-align: center;
   font-size: clamp(2rem, 6vw, 2.7rem);
   font-weight: 800;
-  letter-spacing: 0.04em;
   padding: 4px 0;
 }
 
@@ -560,16 +507,11 @@ dialog::backdrop {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
   padding: 8px 14px;
-  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-weight: 600;
-  font-size: 0.86rem;
   cursor: pointer;
-  transition: transform 0.08s ease, background 0.15s ease;
   text-decoration: none;
   touch-action: manipulation;
 }
@@ -577,7 +519,6 @@ dialog::backdrop {
 .btn:hover:not(:disabled) {
   background: var(--surface-2);
 }
-
 
 .btn:disabled {
   opacity: 0.52;
@@ -587,30 +528,24 @@ dialog::backdrop {
 .btn-primary {
   background: var(--brand);
   color: var(--brand-contrast);
-  border-color: var(--brand);
 }
 
 .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
   background: var(--brand);
 }
 
 .btn-success {
   background: var(--success);
   color: var(--on-success);
-  border-color: var(--success);
 }
 
 .btn-danger {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
 }
 
 .btn-sm {
-  min-height: 36px;
   padding: 6px 10px;
-  font-size: 0.8rem;
 }
 
 /* Inputs & Filters */
@@ -625,23 +560,15 @@ dialog::backdrop {
 .select,
 .textarea {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-size: 0.9rem;
 }
 
-.textarea {
-  min-height: auto;
-}
-
 .input:focus,
 .select:focus,
 .textarea:focus {
-  outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--brand) 80%, transparent);
   border-color: var(--brand);
 }
 
@@ -689,7 +616,6 @@ input[type='search']::-webkit-search-results-decoration {
 /* Accessible Single-Row Scrollable Tabs */
 .tablist-row {
   display: flex;
-  gap: 4px;
   overflow-x: auto;
   border-bottom: 1px solid var(--border);
   scroll-snap-type: inline proximity;
@@ -706,13 +632,9 @@ input[type='search']::-webkit-search-results-decoration {
   scroll-snap-align: start;
   border: none;
   background: transparent;
-  padding: 9px 13px;
-  font-weight: 600;
-  font-size: 0.86rem;
   cursor: pointer;
   white-space: nowrap;
 }
-
 
 .tab-item[aria-selected="true"]::after {
   position: absolute;
@@ -729,9 +651,6 @@ input[type='search']::-webkit-search-results-decoration {
 
 .question-statement {
   margin: 0;
-  font-size: clamp(0.95rem, 2.2vw, 1.04rem);
-  line-height: 1.65;
-  font-weight: 500;
   /* Preserva os parágrafos do enunciado (contextualização e comando
      separados, no padrão Cesgranrio das questões ibge-ces-*). */
   white-space: pre-line;
@@ -740,7 +659,6 @@ input[type='search']::-webkit-search-results-decoration {
 .options-stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .question-footer-actions {
@@ -752,17 +670,13 @@ input[type='search']::-webkit-search-results-decoration {
 
 .option-btn {
   width: 100%;
-  min-height: 48px;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   text-align: left;
   padding: 12px 14px;
-  border-radius: 12px;
   border: 1.5px solid var(--border);
-  background: var(--surface);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
   touch-action: manipulation;
 }
 
@@ -771,41 +685,17 @@ input[type='search']::-webkit-search-results-decoration {
   background: var(--surface-2);
 }
 
-.option-btn.selected {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 10%, transparent);
-}
-
-.option-btn.correct {
-  border-color: var(--success);
-  background: color-mix(in srgb, var(--success) 12%, transparent);
-}
-
-.option-btn.wrong {
-  border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-}
-
 .option-letter {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 0.82rem;
   background: var(--surface-2);
   flex-shrink: 0;
 }
 
 .explanation-box {
   padding: 14px 16px;
-  border-radius: 12px;
-  border-left: 4px solid var(--brand);
   background: var(--surface-2);
-  font-size: 0.9rem;
-  line-height: 1.6;
 }
 
 /* Accordion Syllabus */
@@ -879,7 +769,6 @@ input[type='search']::-webkit-search-results-decoration {
 .reader-article {
   display: flex;
   flex-direction: column;
-  gap: 16px;
   padding: clamp(16px, 3vw, 30px);
   max-width: 840px;
   width: 100%;
@@ -894,10 +783,8 @@ input[type='search']::-webkit-search-results-decoration {
 
 .flashcard-box {
   width: 100%;
-  min-height: 210px;
   border: 2px dashed var(--border);
   border-radius: 16px;
-  background: var(--surface-2);
   padding: clamp(18px, 4vw, 32px);
   display: flex;
   flex-direction: column;
@@ -909,15 +796,12 @@ input[type='search']::-webkit-search-results-decoration {
 }
 
 .flashcard-box.is-flipped {
-  border-style: solid;
   border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
 }
 
 .flashcard-text {
   font-size: clamp(0.98rem, 2.3vw, 1.16rem);
   font-weight: 700;
-  line-height: 1.55;
   max-width: 640px;
 }
 
@@ -1127,7 +1011,6 @@ input[type='search']::-webkit-search-results-decoration {
   font-weight: 700;
   color: var(--text);
   text-align: left;
-  cursor: pointer;
 }
 
 .visual-lab-legend {
@@ -1198,10 +1081,12 @@ input[type='search']::-webkit-search-results-decoration {
   --brand: #7c4a12;
   --brand-contrast: #fff8ec;
   --accent: #b45309;
-  --accent-ink: color-mix(in srgb, var(--accent) 62%, var(--text));
+  --accent-ink: color-mix(in srgb, var(--accent) 50%, var(--text));
   --success: #166534;
   --danger: #991b1b;
   --warning: #92400e;
+  --on-success: #ffffff;
+  --on-danger: #ffffff;
   background: var(--surface) !important;
   color: var(--text) !important;
   border-color: var(--border) !important;
@@ -1224,10 +1109,12 @@ input[type='search']::-webkit-search-results-decoration {
   --brand: #38bdf8;
   --brand-contrast: #04121f;
   --accent: #fbbf24;
-  --accent-ink: color-mix(in srgb, var(--accent) 62%, var(--text));
+  --accent-ink: color-mix(in srgb, var(--accent) 50%, var(--text));
   --success: #34d399;
   --danger: #f87171;
   --warning: #fbbf24;
+  --on-success: #022c22;
+  --on-danger: #450a0a;
   background: var(--surface) !important;
   color: var(--text) !important;
   border-color: var(--border) !important;
@@ -1322,7 +1209,6 @@ input[type='search']::-webkit-search-results-decoration {
 
   .nav-btn {
     justify-content: center;
-    padding: 10px;
   }
 
   .grid-4 {
@@ -1411,17 +1297,8 @@ input[type='search']::-webkit-search-results-decoration {
     display: none;
   }
 
-  .page-wrap {
-    padding: 10px;
-  }
-
-  .card {
-    padding: 13px;
-  }
-
   .grid-4 {
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
   }
 
   .filter-bar > * {
@@ -1445,10 +1322,6 @@ input[type='search']::-webkit-search-results-decoration {
 .cmd-item:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
-}
-
-.card {
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 /* ========== GLOBAL POMODORO TOPBAR PILL ========== */
@@ -1754,17 +1627,11 @@ dialog.cmd-palette-dialog:modal {
 
 :root {
   --contest-color: var(--brand);
-  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --bg: #f3f6fb;
   --bg-soft: #eef3f9;
   --surface: #ffffff;
   --surface-2: #edf2f8;
   --border: #d8e2ee;
-  --glass-bg: rgb(255 255 255 / 0.82);
-  --shadow-sm: 0 1px 2px rgb(13 31 51 / 0.04), 0 4px 12px -6px rgb(13 31 51 / 0.08);
-  --shadow-md: 0 2px 6px rgb(13 31 51 / 0.05), 0 12px 28px -14px rgb(13 31 51 / 0.14);
-  --shadow-lg: 0 24px 64px -18px rgb(5 15 28 / 0.28);
-  --shadow: var(--shadow-sm);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1774,11 +1641,6 @@ dialog.cmd-palette-dialog:modal {
     --surface: #0d1b2d;
     --surface-2: #14263f;
     --border: #203755;
-    --glass-bg: rgb(11 23 39 / 0.82);
-    --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 20px -12px rgb(0 0 0 / 0.55);
-    --shadow-md: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 34px -16px rgb(0 0 0 / 0.65);
-    --shadow-lg: 0 26px 70px -18px rgb(0 0 0 / 0.72);
-    --shadow: var(--shadow-sm);
   }
 }
 
@@ -1788,13 +1650,7 @@ dialog.cmd-palette-dialog:modal {
   --surface: #0d1b2d;
   --surface-2: #14263f;
   --border: #203755;
-  --glass-bg: rgb(11 23 39 / 0.82);
-  --shadow-sm: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 20px -12px rgb(0 0 0 / 0.55);
-  --shadow-md: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 16px 34px -16px rgb(0 0 0 / 0.65);
-  --shadow-lg: 0 26px 70px -18px rgb(0 0 0 / 0.72);
-  --shadow: var(--shadow-sm);
 }
-
 
 /* Clean custom scrollbars */
 * {
@@ -1841,66 +1697,20 @@ code {
   line-height: 1.25;
 }
 
-.search-trigger-btn {
-  padding-inline: 10px;
-}
-
 /* Missing button variants used across components */
-.btn-outline {
-  background: transparent;
-  border-color: color-mix(in srgb, var(--brand) 42%, var(--border));
-  color: var(--brand);
-}
 
 .btn-outline:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--brand) 9%, transparent);
   border-color: var(--brand);
 }
 
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
-}
-
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.btn {
-  transition: transform 0.1s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
-}
-
-.btn-primary {
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--brand) 80%, transparent);
-}
-
-.btn-primary:hover:not(:disabled) {
-  box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--brand) 90%, transparent);
-}
-
 /* Sidebar refinement + contest identity */
-.sidebar {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(12px);
-}
 
 .brand-box {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--contest-color) 9%, var(--surface)) 0%,
-    var(--surface-2) 100%
-  );
-  border: 1px solid color-mix(in srgb, var(--contest-color) 22%, var(--border));
   border-radius: 14px;
-  padding: 10px;
-  box-shadow: var(--shadow-sm);
 }
 
 .nav-btn {
   position: relative;
-  border-radius: 11px;
 }
 
 .nav-btn[aria-current="page"] {
@@ -1918,29 +1728,18 @@ code {
 }
 
 /* Frosted glass topbar */
-.topbar {
-  background: var(--glass-bg);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
-}
 
 /* Segmented Pill Tabs */
 .tablist-row {
   background: var(--surface-2);
   padding: 4px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   gap: 4px;
 }
 
 .tab-item {
-  border-radius: 9px;
-  min-height: 36px;
   padding: 7px 14px;
   color: var(--muted);
-  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .tab-item:hover:not([aria-selected="true"]) {
@@ -1949,8 +1748,6 @@ code {
 }
 
 .tab-item[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--brand);
   box-shadow: 0 1px 3px rgb(10 25 45 / 0.1), 0 4px 10px -6px rgb(10 25 45 / 0.12);
 }
 
@@ -1961,7 +1758,6 @@ code {
 /* Cards & interactive hover depth */
 .card {
   border-radius: 16px;
-  box-shadow: var(--shadow-sm);
 }
 
 .compact-header {
@@ -1975,49 +1771,16 @@ code {
 
 .subject-row-card {
   background: var(--surface);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
-}
-
-.subject-row-card:hover {
-  border-color: color-mix(in srgb, var(--brand) 34%, var(--border));
-  box-shadow: var(--shadow-sm);
 }
 
 /* Hero Card with contest-reactive mesh gradient */
 .hero-card {
-  background:
-    radial-gradient(ellipse 65% 85% at 88% 18%, color-mix(in srgb, var(--contest-color) 46%, transparent), transparent 65%),
-    radial-gradient(ellipse 55% 60% at 15% 95%, color-mix(in srgb, #f7d16c 18%, transparent), transparent 68%),
-    linear-gradient(135deg, #0a2d4c 0%, #071b2f 58%, #0d324d 100%);
   border: 1px solid rgb(255 255 255 / 0.16);
 }
 
-.hero-card .hero-cta {
-  box-shadow: 0 8px 22px -10px rgb(247 209 108 / 0.7);
-}
-
-.hero-card .hero-cta:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 26px -10px rgb(247 209 108 / 0.85);
-}
-
-.hero-card .hero-ghost:hover {
-  transform: translateY(-1px);
-}
-
 /* Progress bars with subtle sheen */
-.progress-track {
-  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-}
-
-.progress-fill {
-  background-image: linear-gradient(90deg, rgb(255 255 255 / 0.14), transparent);
-}
 
 /* Question options & letter badges */
-.option-btn {
-  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
 
 .option-btn:hover:not(:disabled) {
   transform: translateX(2px);
@@ -2026,7 +1789,6 @@ code {
 
 .option-letter {
   transition: background 0.15s ease, color 0.15s ease;
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
 }
 
 .option-btn.selected .option-letter {
@@ -2048,25 +1810,6 @@ code {
 }
 
 /* Elevated Flashcards */
-.flashcard-box {
-  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
-  box-shadow: var(--shadow-md);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-}
-
-.flashcard-box:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
-}
-
-.flashcard-box.is-flipped {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--brand) 9%, var(--surface)) 0%,
-    var(--surface) 100%
-  );
-  box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--brand) 42%, transparent);
-}
 
 /* Interactive chart bars & heatmap cells */
 .chart-bar:hover {
@@ -2139,7 +1882,6 @@ dialog.nav-drawer:modal[open] {
   }
 }
 
-
 /* ==========================================================================
    Contest-Specific Complete Visual Design Systems ([data-contest])
    Cada concurso transforma paleta light/dark, atmosfera de fundo, tipografia,
@@ -2185,7 +1927,6 @@ body {
 }
 
 .card {
-  border-radius: var(--card-radius);
   transition: background-color 0.22s ease, border-color 0.22s ease, border-radius 0.22s ease;
 }
 
@@ -2193,7 +1934,6 @@ body {
   background: var(--hero-gradient);
   border: 1px solid var(--hero-border);
   box-shadow: var(--hero-shadow);
-  border-radius: calc(var(--card-radius) + 2px);
 }
 
 .hero-card .hero-cta {
@@ -2203,9 +1943,7 @@ body {
 }
 
 .sidebar {
-  background: var(--sidebar-bg);
   color: var(--sidebar-text);
-  border-right-color: var(--sidebar-border);
 }
 
 .sidebar .brand-box {
@@ -2264,8 +2002,6 @@ body {
   width: 100%;
   min-width: 0;
   border: 1px solid transparent;
-  border-radius: 10px;
-  padding: 8px;
   background: transparent;
   color: var(--text);
   text-align: left;
@@ -2280,10 +2016,7 @@ body {
 
 .question-bank-note {
   margin: -2px 0 0;
-  padding: 8px 11px;
   border-left: 3px solid var(--brand);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--brand) 7%, var(--surface));
   line-height: 1.4;
 }
 
@@ -2333,7 +2066,6 @@ body {
   max-height: calc(100vh - 16px);
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 12px;
   background: var(--surface);
 }
 
@@ -2518,7 +2250,7 @@ body {
   --brand: #0f766e;
   --brand-contrast: #ffffff;
   --accent: #d97706;
-  --warning: #b45309;
+  --warning: #92400e;
   --radius: 18px;
   --radius-sm: 12px;
   --card-radius: 18px;
@@ -2589,7 +2321,7 @@ body {
   --brand: #0369a1;
   --brand-contrast: #ffffff;
   --accent: #ea580c;
-  --warning: #c2410c;
+  --warning: #9a3412;
   --radius: 10px;
   --radius-sm: 7px;
   --card-radius: 10px;
@@ -2662,7 +2394,7 @@ body {
   --brand: #4338ca;
   --brand-contrast: #ffffff;
   --accent: #f59e0b;
-  --warning: #b45309;
+  --warning: #92400e;
   --radius: 20px;
   --radius-sm: 14px;
   --card-radius: 20px;
@@ -2743,7 +2475,7 @@ body {
   --brand: #1e3a8a;
   --brand-contrast: #ffffff;
   --accent: #06b6d4;
-  --warning: #0284c7;
+  --warning: #0369a1;
   --radius: 6px;
   --radius-sm: 4px;
   --card-radius: 6px;
@@ -3248,9 +2980,6 @@ body {
    ========================================================================== */
 
 /* Cards com destaque de interação */
-.card:hover {
-  border-color: color-mix(in srgb, var(--brand) 28%, var(--border));
-}
 
 /* Botões com estado ativo mais claro */
 .btn:active:not(:disabled) {
@@ -3269,7 +2998,7 @@ body {
 .input:focus-visible,
 .select:focus-visible,
 .textarea:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand) 50%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
   outline-offset: 2px;
 }
 
@@ -3286,13 +3015,9 @@ a:hover {
 }
 
 /* Navegação mobile — pílula ativa mais destacada */
-.mobile-nav-btn[aria-current="page"] {
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--brand) 40%, transparent);
-}
 
 /* Sidebar — indicador de página ativa mais elegante */
 .nav-btn[aria-current="page"]::before {
-  width: 4px;
   top: 10px;
   bottom: 10px;
 }
@@ -3300,14 +3025,11 @@ a:hover {
 /* Títulos de seção com gradiente sutil por concurso */
 .section-h2 {
   color: var(--text);
-  font-weight: 700;
 }
 
 /* Subtítulos com contraste adequado */
 .page-sub {
-  font-size: 0.82rem;
   color: var(--muted);
-  font-weight: 500;
 }
 
 /* Tags com borda sutil */
@@ -3334,10 +3056,6 @@ a:hover {
   transition: opacity 0.2s ease;
 }
 
-.subject-row-card:hover::after {
-  opacity: 1;
-}
-
 /* Barra de progresso com brilho */
 .progress-fill {
   position: relative;
@@ -3345,7 +3063,6 @@ a:hover {
 }
 
 .progress-fill::after {
-  content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -3384,7 +3101,6 @@ dialog:modal {
 
 /* Animação suave de entrada para cards */
 .view-stack > .card {
-  animation: cardFadeIn 0.3s ease-out backwards;
   animation-delay: 0.05s;
 }
 
@@ -3417,7 +3133,6 @@ dialog:modal {
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 16px;
-  padding-right: 34px;
 }
 
 /* Input de busca: sem lupa via background (os componentes já renderizam
@@ -3443,10 +3158,6 @@ dialog:modal {
 
 *::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
-}
-.view-stack > .card {
-  border-color: color-mix(in srgb, var(--border) 82%, transparent);
-  box-shadow: 0 6px 22px rgb(15 23 42 / 0.045);
 }
 
 .view-stack h1,
@@ -3789,10 +3500,6 @@ dialog:modal {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .tab-item {
-    min-height: 44px;
-  }
-
   .dashboard-header .tab-item,
   .compact-subnav .tab-item {
     display: flex;
@@ -3828,7 +3535,6 @@ dialog:modal {
     justify-content: center;
   }
 
-
   /* Pomodoro card pause/reset buttons (DashboardView) */
   .pomo-action-btn {
     min-width: 44px;
@@ -3853,9 +3559,6 @@ dialog:modal {
     max-width: 1180px;
   }
 
-  .view-stack {
-    gap: 16px;
-  }
 }
 
 /* ==========================================================================
@@ -3873,7 +3576,7 @@ select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
   outline-offset: 2px;
 }
 
@@ -3884,22 +3587,38 @@ summary:focus-visible,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }
 
+/* Texto só p/ leitor de tela (contagem de resultados da busca rápida) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Foco sobre fundos escuros fixos (sidebar/hero dos concursos): o outline
+   em --brand sumia sobre o gradiente escuro. */
+.sidebar :focus-visible {
+  outline-color: var(--sidebar-active-text, var(--brand));
+}
+.hero-card :focus-visible {
+  outline-color: #ffffff;
+}
+
 /* Alvos de toque confortáveis no celular (WCAG 2.5.8: mínimo 24px;
    usamos 40px nos controles principais sem apertar o layout). */
-@media (pointer: coarse) {
-  .btn:not(.btn-sm),
-  .nav-btn,
-  .tab-item,
-  .option-btn {
-    min-height: 40px;
-  }
-}
 
 /* ==========================================================================
    ETAPA 3 — Correções de design (contraste, mobile, alvos de toque)
@@ -3943,12 +3662,9 @@ summary:focus-visible,
 
 /* Estado vazio padrão (Edital, Vade Mecum, Livros, Questões) */
 .empty-state {
-  text-align: center;
   padding: 28px;
-  color: var(--muted);
   display: grid;
   gap: 12px;
-  justify-items: center;
 }
 
 /* Simulado ativo: barra compacta sticky abaixo da topbar */
@@ -3966,12 +3682,6 @@ summary:focus-visible,
   gap: 8px;
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--glass-bg);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  box-shadow: var(--shadow-md);
 }
 .simulado-sticky-q {
   font-weight: 800;
@@ -3979,7 +3689,6 @@ summary:focus-visible,
 }
 .simulado-sticky-meta {
   color: var(--muted);
-  font-size: 0.8rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3989,7 +3698,6 @@ summary:focus-visible,
 }
 .simulado-sticky .callout-box {
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  box-shadow: var(--shadow-md);
 }
 
 /* Cartão-resposta recolhível */
@@ -4158,7 +3866,7 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   color: color-mix(in srgb, var(--success) 82%, var(--text));
 }
 .check-chip:has(input:focus-visible) {
-  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
   outline-offset: 2px;
 }
 .check-chip input[type="checkbox"],
@@ -4265,11 +3973,9 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   text-align: left; padding: 10px 12px; border-radius: 10px;
   border: 1.5px solid var(--border); background: var(--surface);
   color: var(--text); cursor: pointer; min-height: 52px;
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
 .video-playlist-item:hover {
-  transform: translateY(-1px); border-color: var(--brand);
-  box-shadow: 0 5px 16px -12px color-mix(in srgb, var(--brand) 65%, transparent);
+   border-color: var(--brand);
 }
 .video-playlist-item:active { transform: translateY(0); }
 .video-playlist-item.is-current {
@@ -4346,7 +4052,7 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .u-fs-94 { font-size: 0.94rem; }
 
 /* --- Simulados: uma ação primária (prova completa oficial), resto recuado --- */
-.btn-lg { min-height: 48px; padding: 10px 18px; font-size: 0.95rem; }
+.btn-lg { padding: 10px 18px; }
 .sim-primary-card {
   border-left: 4px solid var(--accent);
   background: linear-gradient(135deg,
@@ -4388,7 +4094,6 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   background:
     radial-gradient(ellipse 60% 90% at 90% 0%, rgb(247 209 108 / 0.22), transparent 60%),
     linear-gradient(135deg, #0a2d4c 0%, #071b2f 60%, #0d324d 100%);
-  border-color: rgb(247 209 108 / 0.35);
   color: #f4f8fc;
 }
 .prog-hero-top {
@@ -4409,11 +4114,9 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 }
 .prog-hero-name { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; }
 .prog-hero .progress-track {
-  height: 10px;
   background: rgb(255 255 255 / 0.16);
   border-color: rgb(255 255 255 / 0.28);
 }
-.prog-hero .progress-fill { background: linear-gradient(90deg, #e8b93e, #f7d16c); }
 .prog-hero-next { margin: 0; font-size: 0.92rem; color: rgb(224 238 250 / 0.92); }
 .prog-hero-next strong { color: #ffffff; }
 .prog-hero-legacy { margin: 0; font-size: 0.8rem; color: rgb(224 238 250 / 0.75); }
@@ -4711,7 +4414,7 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .tag-success { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
 .tag-accent-soft { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .empty-state-pad32 { padding: 32px; }
-.empty-state-pad36 { text-align: center; padding: 36px; color: var(--muted); }
+.empty-state-pad36 { text-align: center; padding: 36px; }
 
 /* --- Checkboxes/ranges rotulados: alvo de toque e estado visível --- */
 .check-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
@@ -4724,7 +4427,7 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 }
 .check-label:has(input:focus-visible), .check-label-84:has(input:focus-visible),
 .check-label-88:has(input:focus-visible), .check-row-88:has(input:focus-visible) {
-  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
   outline-offset: 2px; border-radius: 8px;
 }
 .range-label { display: grid; gap: 4px; font-size: 0.84rem; }
@@ -4744,14 +4447,13 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 label:has(> .file-input-hidden:focus-visible) {
-  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
   outline-offset: 2px;
 }
 .file-drop-card { padding: 10px; cursor: pointer; font-size: 0.82rem; transition: border-color 0.15s ease, background 0.15s ease; }
 .file-drop-card:hover { border-color: var(--brand); background: var(--surface-2); }
 
 /* --- Questões: foco na questão, alternativas, veredito, navegação --- */
-.focus-question-card { border-top: 3px solid color-mix(in srgb, var(--accent) 65%, var(--border)); }
 .option-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
 .option-flex { flex: 1; min-width: 0; }
 .option-btn.is-eliminated { opacity: 0.42; text-decoration: line-through; }
@@ -4761,12 +4463,12 @@ label:has(> .file-input-hidden:focus-visible) {
   .option-eliminate-btn { min-width: 40px; min-height: 40px; }
 }
 .verdict-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; }
-.verdict-success { display: inline-flex; align-items: center; gap: 6px; color: var(--success); font-weight: 700; font-size: 1rem; }
-.verdict-danger { display: inline-flex; align-items: center; gap: 6px; color: var(--danger); font-weight: 700; font-size: 1rem; }
+.verdict-success { display: inline-flex; align-items: center; gap: 6px; color: var(--success);   }
+.verdict-danger { display: inline-flex; align-items: center; gap: 6px; color: var(--danger);   }
 .explanation-actions { margin-top: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .question-note-box { margin-bottom: 10px; padding: 10px; border-radius: 10px; background: var(--bg-soft); border: 1px solid var(--border); }
 .question-nav-row { padding-top: 10px; border-top: 1px solid var(--border); }
-.question-goto-input { width: 78px; min-height: 40px; padding: 4px 8px; text-align: center; }
+.question-goto-input { width: 78px; padding: 4px 8px; text-align: center; }
 .reason-chip[aria-pressed="true"] { font-weight: 700; }
 
 /* --- Filtros das telas desta rodada: 2 colunas no celular (não empilha tudo) --- */
@@ -4784,8 +4486,6 @@ label:has(> .file-input-hidden:focus-visible) {
 }
 
 /* --- Biblioteca / Vade Mecum / PDFs --- */
-.book-card { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
-.book-card:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border)); box-shadow: var(--shadow); }
 .book-card-actions { margin-top: auto; padding-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
 .vade-article-text { margin: 0; line-height: 1.65; font-size: 0.94rem; overflow-wrap: break-word; }
 .vade-pdf-links { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -4871,14 +4571,12 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 .kanban-board { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 10px; min-width: 890px; }
 .kanban-empty {
   font-size: 0.76rem; color: var(--muted); padding: 14px 4px; text-align: center;
-  border: 1px dashed var(--border); border-radius: 10px;
+  border: 1px dashed var(--border); 
 }
 .kanban-task {
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 9px 10px; display: grid; gap: 6px; cursor: grab;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.kanban-task:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border)); box-shadow: var(--shadow); }
 .kanban-task:active { cursor: grabbing; }
 .kanban-task-title { font-size: 0.82rem; font-weight: 600; line-height: 1.35; word-break: break-word; }
 .kanban-tag { font-size: 0.68rem; }
@@ -5057,10 +4755,6 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 /* Variantes de card com padding próprio que a regra geral atropelaria. */
 .card.accordion-card {
   padding: 0;
-}
-
-.card.compact-subnav {
-  padding: var(--space-2);
 }
 
 .settings-section {
@@ -5683,7 +5377,7 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 .nav-btn:focus-visible,
 .mobile-nav-btn:focus-visible,
 .flashcard-box:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand) 80%, transparent);
   outline-offset: 2px;
 }
 

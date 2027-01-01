@@ -281,8 +281,10 @@ export function classifyQuestion(
   explanation?: string,
   allSubjects?: { id: SubjectId; name: string; topics: { id: string; title: string }[] }[]
 ): ClassificationSuggestion | null {
+  // Teto de varredura: enunciado importado de 2MB levava ~2,6s rodando
+  // ~700 regex sobre o texto inteiro. 20 mil caracteres bastam p/ classificar.
   const text = normalizeSearch(
-    `${typeof statement === 'string' ? statement : ''} ${typeof explanation === 'string' ? explanation : ''}`
+    `${typeof statement === 'string' ? statement.slice(0, 20000) : ''} ${typeof explanation === 'string' ? explanation.slice(0, 5000) : ''}`
   );
   if (!text.trim()) return null;
 
@@ -292,12 +294,19 @@ export function classifyQuestion(
     const matched = terms.filter((t) => t.pattern.test(text)).map((t) => t.label);
     if (matched.length === 0) continue;
 
-    const subject = allSubjects?.find((s) => s.id === subjectId);
-    const topic = subject?.topics?.[0] ?? { id: `${subjectId}-1`, title: 'Geral' };
+    const subject = Array.isArray(allSubjects)
+      ? allSubjects.find((s) => s && typeof s === 'object' && s.id === subjectId)
+      : undefined;
+    // topics lixo (string/objeto) gerava topicId undefined na sugestão.
+    const rawTopic = Array.isArray(subject?.topics) ? subject.topics[0] : undefined;
+    const topic =
+      rawTopic && typeof rawTopic.id === 'string' && rawTopic.id && typeof rawTopic.title === 'string'
+        ? rawTopic
+        : { id: `${subjectId}-1`, title: 'Geral' };
 
     const candidate: ClassificationSuggestion = {
       subjectId,
-      subjectName: subject?.name ?? subjectId,
+      subjectName: typeof subject?.name === 'string' && subject.name ? subject.name : subjectId,
       topicId: topic.id,
       topicTitle: topic.title,
       confidence: Math.min(0.95, 0.4 + matched.length * 0.08),

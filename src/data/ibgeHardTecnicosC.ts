@@ -1,4 +1,7 @@
-import { Question } from '../types';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, CT14, CT15, CT16, CT17, CT18, CT19
+} from './ibgeSeedShared';
 
 /**
  * Questões difíceis autorais estilo Cesgranrio — IBGE Recenseador,
@@ -7,22 +10,6 @@ import { Question } from '../types';
  * fiéis ao conteúdo de ibgeDeepTecnicos.ts, sem inventar limiares,
  * prazos ou critérios detalhados não previstos no material.
  */
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const CT14 = 'Estabelecimento recenseável e produção de subsistência';
-const CT15 = 'Atividades e unidades não recenseáveis';
-const CT16 = 'Produtor sem área';
-const CT17 = 'Situações especiais e formas de exploração';
-const CT18 = 'Sigilo estatístico e proteção de dados';
-const CT19 = 'Crítica e consistência do questionário';
 
 const SEEDS: Seed[] = [
   // ---------------- CT14 (4) ----------------
@@ -278,33 +265,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-const counters = new Map<string, number>();
-
-export const IBGE_HARD_TECNICOS_C: Question[] = SEEDS.map((seed, index) => {
-  const seq = (counters.get(seed.topicId) ?? 0) + 1;
-  counters.set(seed.topicId, seq);
-  const nn = seed.topicId.slice(-2);
-  const correctPosition = index % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-hard-ct${nn}-${String(seq).padStart(2, '0')}`,
-    subjectId: 'ibge_tecnicos',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_HARD_TECNICOS_C: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-hard-ct', subjectId: 'ibge_tecnicos' });

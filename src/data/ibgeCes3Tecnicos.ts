@@ -1,4 +1,8 @@
-import { Question } from '../types';
+import type { Question } from '../types';
+import {
+  buildIbgeSeedQuestions, type IbgeSeed as Seed, CT1, CT2, CT3, CT4, CT5, CT6, CT7, CT8, CT9, CT10,
+  CT11, CT12, CT13, CT14, CT15, CT16, CT17, CT18, CT19
+} from './ibgeSeedShared';
 
 /**
  * Lote 3 Cesgranrio — Conhecimentos Técnicos CT1–CT19 do IBGE
@@ -13,35 +17,6 @@ import { Question } from '../types';
  * concursos. Arquivo ainda não integrado ao engine (integração a cargo
  * do coordenador).
  */
-
-type Seed = {
-  topicId: string;
-  topicTitle: string;
-  statement: string;
-  correct: string;
-  distractors: [string, string, string, string];
-  explanation: string;
-};
-
-const CT1 = 'O IBGE e a produção de informações';
-const CT2 = 'Objetivo, abrangência e referência do 12º Censo Agro';
-const CT3 = 'Estrutura censitária e funções de campo';
-const CT4 = 'Setor, área de trabalho e posto censitário';
-const CT5 = 'Instrumentos: mapa, descritivo, MME, DMC e manual';
-const CT6 = 'Lista prévia e atualização de endereços';
-const CT7 = 'Navegação, legenda, escala e imagem de satélite';
-const CT8 = 'Descritivo do setor e cobertura territorial';
-const CT9 = 'Divisão político-administrativa e geocódigo';
-const CT10 = 'Situação e tipo dos setores censitários';
-const CT11 = 'Povos e Comunidades Tradicionais e AIO';
-const CT12 = 'Endereço segundo o CNEFE';
-const CT13 = 'Coordenadas geográficas e ponto de acesso';
-const CT14 = 'Estabelecimento recenseável e produção de subsistência';
-const CT15 = 'Atividades e unidades não recenseáveis';
-const CT16 = 'Produtor sem área';
-const CT17 = 'Situações especiais e formas de exploração';
-const CT18 = 'Sigilo estatístico e proteção de dados';
-const CT19 = 'Crítica e consistência do questionário';
 
 const SEEDS: Seed[] = [
   // ---------------- CT1 — O IBGE e a produção de informações ----------------
@@ -767,33 +742,4 @@ const SEEDS: Seed[] = [
   },
 ];
 
-const counters = new Map<string, number>();
-
-export const IBGE_CES3_TECNICOS: Question[] = SEEDS.map((seed, index) => {
-  const next = (counters.get(seed.topicId) ?? 0) + 1;
-  counters.set(seed.topicId, next);
-  const topicNumber = seed.topicId.slice(-2);
-  const correctPosition = index % 5;
-  const options = [...seed.distractors];
-  options.splice(correctPosition, 0, seed.correct);
-  return {
-    id: `ibge-ces3-ct${topicNumber}-${String(next).padStart(2, '0')}`,
-    subjectId: 'ibge_tecnicos',
-    topicId: seed.topicId,
-    topicTitle: seed.topicTitle,
-    difficulty: 'dificil',
-    source: 'curada',
-    banca: 'Estilo Cesgranrio • IBGE Recenseador',
-    statement: seed.statement,
-    options,
-    correctIndex: correctPosition,
-    explanation: seed.explanation,
-    examInfo: {
-      banca: 'Cesgranrio',
-      orgao: 'IBGE',
-      ano: 2027,
-      cargo: 'Recenseador',
-      contestId: 'ibge-apm-2026',
-    },
-  };
-});
+export const IBGE_CES3_TECNICOS: Question[] = buildIbgeSeedQuestions(SEEDS, { idPrefix: 'ibge-ces3-ct', subjectId: 'ibge_tecnicos' });

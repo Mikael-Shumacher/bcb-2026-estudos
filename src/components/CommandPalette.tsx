@@ -485,6 +485,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           aria-controls="cmd-results-list"
           aria-activedescendant={filtered[activeIdx] ? `cmd-option-${filtered[activeIdx].id}` : undefined}
           aria-label="Buscar ação, concurso, matéria, apostila ou lei"
+          maxLength={200}
+          autoComplete="off"
           className="cmd-search-input"
           placeholder="Buscar ação, concurso, matéria, apostila ou lei (Ctrl+K)..."
           value={query}
@@ -520,14 +522,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           </div>
         ) : (
           grouped.map(([category, entries]) => (
-            <div key={category} className="cmd-group">
-              <div className="cmd-group-label">{category}</div>
+            <div key={category} className="cmd-group" role="group" aria-label={category}>
+              <div className="cmd-group-label" aria-hidden="true">{category}</div>
               {entries.map(({ item, flatIdx }) => (
                 <button
                   key={item.id}
                   id={`cmd-option-${item.id}`}
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={flatIdx === activeIdx}
                   data-idx={flatIdx}
                   data-active={flatIdx === activeIdx ? 'true' : 'false'}
@@ -547,6 +550,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         )}
       </div>
 
+      <span className="sr-only" role="status">
+        {query
+          ? filtered.length === 0
+            ? 'Nenhum resultado para a busca.'
+            : `${filtered.length} resultado${filtered.length === 1 ? '' : 's'} para a busca.`
+          : ''}
+      </span>
       <div className="cmd-footer">
         <span><code>↑</code> <code>↓</code> navegar</span>
         <span><code>Enter</code> abrir</span>
