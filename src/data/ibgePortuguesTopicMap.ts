@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { resolveIprevTopicId } from './iprevTopicMap';
 
 /**
  * Mapeamento das questões genéricas de Português (topicId antigo pt-1..pt-5,
@@ -203,11 +204,17 @@ export function resolveIbgePortuguesTopicId(question: Question): string | null {
 /**
  * topicId efetivo da questão no contexto de um concurso: no IBGE, Português
  * genérico resolve para o LP mapeado (ou mantém o pt-* se ficar fora do
- * filtro); nos demais concursos, é sempre o topicId original.
+ * filtro); no IPREV-MA, qualquer disciplina genérica resolve para o tópico
+ * iprev-* mapeado em iprevTopicMap.ts (ou mantém o topicId original se o
+ * tema estiver fora do edital/sem sinal); nos demais concursos, é sempre o
+ * topicId original.
  */
 export function resolveQuestionTopicIdForContest(question: Question, contestId?: string): string {
   if (contestId === 'ibge-apm-2026' && question.subjectId === 'portugues') {
     return resolveIbgePortuguesTopicId(question) ?? question.topicId;
+  }
+  if (contestId === 'iprev-ma-2026') {
+    return resolveIprevTopicId(question) ?? question.topicId;
   }
   return question.topicId;
 }

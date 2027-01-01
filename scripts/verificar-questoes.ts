@@ -6,6 +6,9 @@ import {
   getUniqueGeneratedIndices,
   isQuestionCompatibleWithContest,
   mapIbgePortuguesQuestion,
+  mapIprevQuestion,
+  MAX_GENERATED_VARIANTS_PER_MODEL,
+  questionModelKey,
   queryQuestionPage,
 } from '../src/data/questionEngine';
 import type { QuestionFilter } from '../src/data/questionEngine';
@@ -23,6 +26,9 @@ import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
 import { IBGE_EXCLUSIVE_SIMULADOS } from '../src/data/ibgeExclusiveSimulados';
 import { FOCUSED_PRACTICE_QUESTIONS, FOCUSED_VIDEO_LESSONS } from '../src/data/focusedStudyAdditions';
+import { BCB_TARGETED_QUESTIONS } from '../src/data/bcbTargetedQuestions';
+import { IPREV_TARGETED_QUESTIONS } from '../src/data/iprevTargetedQuestions';
+import { IPREV_VERTICALIZED_QUESTIONS } from '../src/data/iprevVerticalizedQuestions';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../src/data/studyLibrary';
 import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../src/data/materialsIndex';
 import type { ContestConfig, Question } from '../src/types';
@@ -72,6 +78,9 @@ const staticGroups: [string, Question[]][] = [
   ['IBGE bulk', IBGE_BULK_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
   ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
+  ['BCB direcionadas', BCB_TARGETED_QUESTIONS],
+  ['IPREV direcionadas', IPREV_TARGETED_QUESTIONS],
+  ['IPREV verticalizadas', IPREV_VERTICALIZED_QUESTIONS],
 ];
 for (const [group, questions] of staticGroups) {
   for (const question of questions) validateQuestion(question, `${group}/${question.id}`);
@@ -387,11 +396,162 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     erros.push(`IBGE Português: soma LP ${lpSum} + não mapeadas ${unmappedCount} difere do total ${ibgePt.totalMatched}`);
   }
   // Regressão nos outros concursos: o filtro pelos tópicos antigos continua.
-  for (const contestId of ['bcb-2026', 'iprev-ma-2026', 'enem-2026']) {
+  for (const contestId of ['bcb-2026', 'enem-2026']) {
     const contest = BUILTIN_CONTEST_CONFIGS[contestId];
     const legacy = runQuery(contest, { subjectId: 'portugues', topicId: 'pt-3', pageSize: 1 });
     if (legacy.totalMatched < 700) {
       erros.push(`${contestId}: filtro legado pt-3 caiu para ${legacy.totalMatched} questões`);
+    }
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// BCB e IPREV-MA: mesmo padrão aplicado ao IBGE. Guias profundos por tópico
+// (45 BCB + 87 IPREV), banco sem inundação de variantes do mesmo modelo,
+// mapeamento IPREV sem questão genérica órfã e cobertura mínima por tópico.
+// ---------------------------------------------------------------------------
+{
+  const metaActivity = /primeiro procedimento ajuda a dominar|aplicação correta deste tópico|memorizar o nome do tópico|passo mais seguro antes de comparar|aplique o método deste capítulo/i;
+  const seenBodies = new Map<string, string>();
+  for (const contestId of ['bcb-2026', 'iprev-ma-2026']) {
+    const contest = BUILTIN_CONTEST_CONFIGS[contestId];
+    const topicIds = contest.subjects.flatMap((subject) => subject.topics.map((topic) => topic.id));
+    const guides = STUDY_ARTICLES.filter(
+      (a) => a.topicId && topicIds.includes(a.topicId) && a.id === `guide-${a.topicId}`
+    );
+    if (guides.length !== topicIds.length) {
+      erros.push(`${contestId} guias: ${guides.length} artigos para ${topicIds.length} tópicos`);
+    }
+    for (const guide of guides) {
+      const label = `${contestId} guia/${guide.id}`;
+      if (guide.sections.length < 5) erros.push(`${label}: só ${guide.sections.length} seções`);
+      const bodyChars = guide.sections.reduce((sum, section) => sum + section.body.length, 0);
+      if (bodyChars < 2800) erros.push(`${label}: conteúdo raso (${bodyChars} caracteres de corpo)`);
+      for (const section of guide.sections) {
+        const key = section.body.trim().toLowerCase().replace(/\s+/g, ' ');
+        const previous = seenBodies.get(key);
+        if (previous) erros.push(`${label}: seção repetida de ${previous} (template genérico)`);
+        else seenBodies.set(key, guide.id);
+      }
+      const activities = guide.activities ?? [];
+      if (activities.length < 4) erros.push(`${label}: só ${activities.length} atividades de fixação`);
+      for (const act of activities) {
+        if (metaActivity.test(act.prompt)) erros.push(`${label}/${act.id}: atividade meta genérica`);
+        if (act.options.length !== 4) erros.push(`${label}/${act.id}: esperado 4 alternativas`);
+        if (new Set(act.options.map((o) => o.trim().toLowerCase())).size !== act.options.length) {
+          erros.push(`${label}/${act.id}: alternativas repetidas`);
+        }
+        if (act.correctIndex < 0 || act.correctIndex >= act.options.length) {
+          erros.push(`${label}/${act.id}: gabarito fora do intervalo`);
+        }
+        if (act.feedback.trim().length < 60) erros.push(`${label}/${act.id}: feedback curto demais`);
+      }
+    }
+
+    // Banco: teto de variantes geradas por modelo e cobertura por tópico.
+    const bank = runQuery(contest, { pageSize: 100000 });
+    const modelCounts = new Map<string, number>();
+    for (const q of bank.items) {
+      if (q.source !== 'gerada') continue;
+      const key = questionModelKey(q);
+      modelCounts.set(key, (modelCounts.get(key) ?? 0) + 1);
+    }
+    for (const [key, count] of modelCounts) {
+      if (count > MAX_GENERATED_VARIANTS_PER_MODEL) {
+        erros.push(`${contestId}: modelo gerado com ${count} variantes no banco (${key.slice(0, 80)}...)`);
+      }
+    }
+    for (const subject of contest.subjects) {
+      for (const topic of subject.topics) {
+        const filtered = runQuery(contest, { subjectId: subject.id, topicId: topic.id, pageSize: 1 });
+        const minimum = contestId === 'iprev-ma-2026' ? 2 : 1;
+        if (filtered.totalMatched < minimum) {
+          erros.push(`${contestId} ${topic.code} (${topic.id}): só ${filtered.totalMatched} questões no filtro por tópico`);
+        }
+      }
+    }
+    // Simulado completo: tamanho oficial, 5 alternativas, sem modelo repetido.
+    const meta = {
+      id: contest.id,
+      name: contest.name,
+      banca: contest.banca,
+      totalQuestions: contest.totalQuestions,
+      generalQuestions: contest.generalQuestions,
+      specificQuestions: contest.specificQuestions,
+    };
+    const simulado = buildSimuladoQuestions('completo_80', [], undefined, contest.subjects, meta);
+    if (simulado.length !== contest.totalQuestions) {
+      erros.push(`${contestId} simulado: ${simulado.length} questões, esperado ${contest.totalQuestions}`);
+    }
+    if (simulado.some((q) => q.options.length !== 5)) {
+      erros.push(`${contestId} simulado: questão sem 5 alternativas (prova é de 5)`);
+    }
+    const simModels = new Map<string, number>();
+    for (const q of simulado) simModels.set(questionModelKey(q), (simModels.get(questionModelKey(q)) ?? 0) + 1);
+    for (const count of simModels.values()) {
+      if (count > 1) erros.push(`${contestId} simulado: modelo repetido ${count}x no mesmo simulado`);
+    }
+  }
+
+  // Questões direcionadas autorais: tópico do edital, 5 alternativas,
+  // explicação que ensina.
+  const targetedGroups: [string, string, Question[]][] = [
+    ['BCB direcionadas', 'bcb-2026', BCB_TARGETED_QUESTIONS],
+    ['IPREV direcionadas', 'iprev-ma-2026', IPREV_TARGETED_QUESTIONS],
+  ];
+  for (const [group, contestId, questions] of targetedGroups) {
+    const topicIds = new Set(
+      BUILTIN_CONTEST_CONFIGS[contestId].subjects.flatMap((subject) => subject.topics.map((topic) => topic.id))
+    );
+    for (const q of questions) {
+      const label = `${group}/${q.id}`;
+      if (!topicIds.has(q.topicId)) erros.push(`${label}: tópico fora do edital (${q.topicId})`);
+      if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas, tem ${q.options.length}`);
+      if (q.statement.trim().length < 20) erros.push(`${label}: enunciado curto demais`);
+      if (q.explanation.trim().length < 80) erros.push(`${label}: explicação curta demais (não ensina)`);
+    }
+  }
+
+  // Mapeamento IPREV: nenhuma questão genérica órfã — destino no edital ou
+  // exclusão explícita; soma dos filtros por tópico + excluídas = banco.
+  const iprevConfig = BUILTIN_CONTEST_CONFIGS['iprev-ma-2026'];
+  const iprevTopicIds = new Set(
+    iprevConfig.subjects.flatMap((subject) => subject.topics.map((topic) => topic.id))
+  );
+  const iprevBank = runQuery(iprevConfig, { pageSize: 100000 });
+  let excludedCount = 0;
+  for (const q of iprevBank.items) {
+    if (iprevTopicIds.has(q.topicId)) continue;
+    const mapping = mapIprevQuestion(q);
+    if (mapping.via === 'sem-sinal-suficiente') {
+      erros.push(`IPREV/${q.id}: sem destino no edital nem exclusão explícita (topicId ${q.topicId})`);
+    }
+    if (mapping.topicId && !iprevTopicIds.has(mapping.topicId)) {
+      erros.push(`IPREV/${q.id}: destino fora dos tópicos do edital (${mapping.topicId})`);
+    }
+    if (!mapping.topicId) excludedCount += 1;
+  }
+  let topicSum = 0;
+  for (const subject of iprevConfig.subjects) {
+    for (const topic of subject.topics) {
+      topicSum += runQuery(iprevConfig, { subjectId: subject.id, topicId: topic.id, pageSize: 1 }).totalMatched;
+    }
+  }
+  if (topicSum + excludedCount !== iprevBank.totalMatched) {
+    erros.push(
+      `IPREV: soma dos tópicos ${topicSum} + excluídas ${excludedCount} difere do banco ${iprevBank.totalMatched}`
+    );
+  }
+  // BCB: nenhum vazamento de tópico de outro edital (ex.: dir-6 do MA).
+  const bcbConfig2 = BUILTIN_CONTEST_CONFIGS['bcb-2026'];
+  const bcbTopicIds = new Set(
+    bcbConfig2.subjects.flatMap((subject) => subject.topics.map((topic) => topic.id))
+  );
+  const bcbBank = runQuery(bcbConfig2, { pageSize: 100000 });
+  for (const q of bcbBank.items) {
+    if (!bcbTopicIds.has(q.topicId)) {
+      erros.push(`BCB/${q.id}: tópico fora do edital (${q.topicId})`);
     }
   }
 }

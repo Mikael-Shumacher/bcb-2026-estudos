@@ -4,11 +4,13 @@ import { PORTUGUES_QUESTIONS } from './portuguesQuestions';
 import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
 import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
 import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
+import { BCB_TARGETED_QUESTIONS } from './bcbTargetedQuestions';
 import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
 import { IBGE_BULK_QUESTIONS } from './ibgeBulkQuestions';
 import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
 import { IPREV_VERTICALIZED_QUESTIONS } from './iprevVerticalizedQuestions';
+import { IPREV_TARGETED_QUESTIONS } from './iprevTargetedQuestions';
 import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
 import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
 import { REAL_EXAM_QUESTIONS } from './realExams';
@@ -20,6 +22,7 @@ import { generateExtraSubjectQuestion } from './extraQuestions';
 import { resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
 
 export { mapIbgePortuguesQuestion, resolveIbgePortuguesTopicId, resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
+export { mapIprevQuestion, resolveIprevTopicId } from './iprevTopicMap';
 
 function permuteQuestionOptions(q: Question, seed: number): Question {
   const indices = q.options.map((_, i) => i);
@@ -44,6 +47,7 @@ function shuffleCuratedDeterministic(q: Question, idx: number): Question {
 const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
 const ALL_CURATED_QUESTIONS = [
   ...PDF_BOOK_QUESTIONS,
+  ...BCB_TARGETED_QUESTIONS,
   ...CONTEST_TARGETED_QUESTIONS,
   ...ADDITIONAL_TARGETED_QUESTIONS,
   ...FOCUSED_PRACTICE_QUESTIONS,
@@ -51,6 +55,7 @@ const ALL_CURATED_QUESTIONS = [
   ...IBGE_CHALLENGE_QUESTIONS,
   ...IBGE_BULK_QUESTIONS,
   ...IPREV_VERTICALIZED_QUESTIONS,
+  ...IPREV_TARGETED_QUESTIONS,
   ...CURATED_QUESTIONS,
   ...PORTUGUES_QUESTIONS,
   ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
@@ -93,6 +98,18 @@ const HISTORICAL_CONTEST_ALIASES: Record<string, string> = {
 
 const CONTESTS_WITH_BCB_GENERATED_ISOLATION = new Set(['iprev-ma-2026', 'ibge-apm-2026']);
 
+// O tópico dir-6 (Estatuto dos Servidores do Maranhão, Lei nº 6.107/1994) só
+// consta dos editais maranhenses. As questões VADE-MA-* não têm contestId nem
+// marcador de banca detectável, e vazavam para o BCB (4 questões fora do
+// Edital 02/2026) e demais concursos nacionais.
+const CONTESTS_WITH_MA_STATUTE = new Set([
+  'iprev-ma-2026',
+  'tj-ma-tecnico',
+  'mp-ma-tecnico',
+  'tce-ma-tecnico',
+  'detran-ma-assistente',
+]);
+
 function isContestOwnerMatch(owner: string, contestId: string): boolean {
   return owner === contestId || HISTORICAL_CONTEST_ALIASES[owner] === contestId;
 }
@@ -104,6 +121,7 @@ function isContestOwnerMatch(owner: string, contestId: string): boolean {
 export function isQuestionCompatibleWithContest(q: Question, contestId?: string): boolean {
   if (!contestId) return true;
   if ((q.source === 'propria' || q.source === 'importada') && !q.examInfo?.contestId) return true;
+  if (q.topicId === 'dir-6' && !CONTESTS_WITH_MA_STATUTE.has(contestId)) return false;
   // IBGE Recenseador: Matemática e Conhecimentos Técnicos só aceitam questões
   // dos tópicos do edital verticalizado (ibge-rec-*). O banco genérico de
   // "rlm" é lógica proposicional/combinatória/matemática financeira do BCB —
@@ -166,9 +184,16 @@ function matchesContestBanca(q: Question, contestBanca?: string): boolean {
   if (!contestBanca) return false;
   const tokens = contestBanca
     .toLowerCase()
-    .split(/[/(,•]+/)
+    // Sem dividir por espaços, "FGV Conhecimento" virava um token único que
+    // nunca casava com banca "FGV" das questões — a camada "mesma banca"
+    // ficava praticamente vazia.
+    .split(/[\s/(,•]+/)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 3 && !['fundação', 'carlos', 'chagas', 'conhecimento', 'exame', 'unificado', 'mec'].includes(s));
+    .filter(
+      (s) =>
+        s.length >= 3 &&
+        !['fundação', 'carlos', 'chagas', 'conhecimento', 'exame', 'unificado', 'mec', 'instituto'].includes(s)
+    );
   const qBanca = q.banca.toLowerCase();
   return tokens.some((tok) => qBanca.includes(tok));
 }
@@ -266,6 +291,22 @@ function intRange(rng: () => number, min: number, max: number): number {
   return min + Math.floor(rng() * (max - min + 1));
 }
 
+/**
+ * Monta 4 distratores distintos do gabarito e entre si. Questões paramétricas
+ * DEVEM passar `fallbacks`: sem eles, uma colisão numérica entre distratores
+ * (ex.: média+1 == mediana+2) fazia o shuffleWithCorrect completar as
+ * alternativas com o filler "Nenhuma das afirmações anteriores (n)" — lixo
+ * que aparecia em 184 variantes únicas das disciplinas do BCB.
+ */
+function uniqueDistractors(correct: string, candidates: string[], fallbacks: string[] = []): string[] {
+  const out: string[] = [];
+  for (const candidate of [...candidates, ...fallbacks]) {
+    if (candidate !== correct && !out.includes(candidate)) out.push(candidate);
+    if (out.length === 4) break;
+  }
+  return out;
+}
+
 function shuffleWithCorrect(
   rng: () => number,
   correct: string,
@@ -278,6 +319,8 @@ function shuffleWithCorrect(
     }
     if (uniqueDistractors.length === 4) break;
   }
+  // Rede de segurança apenas: os geradores do BCB passam fallbacks via
+  // uniqueDistractors e não devem mais cair aqui.
   while (uniqueDistractors.length < 4) {
     uniqueDistractors.push(`Nenhuma das afirmações anteriores (${uniqueDistractors.length + 1}).`);
   }
@@ -336,9 +379,14 @@ function genRLM(index: number, rng: () => number): Question {
     const M = C + J;
     const askMontante = index % 20 < 10;
     const correct = askMontante ? fmtBRL(M) : fmtBRL(J);
-    const distractors = askMontante
-      ? [fmtBRL(M + C * (rate / 100)), fmtBRL(M - C * (rate / 100)), fmtBRL(C * Math.pow(1 + rate / 100, months)), fmtBRL(J)]
-      : [fmtBRL(J + C * (rate / 100)), fmtBRL(J - C * (rate / 100)), fmtBRL(M), fmtBRL(J * 1.1)];
+    const correctValue = askMontante ? M : J;
+    const distractors = uniqueDistractors(
+      correct,
+      askMontante
+        ? [fmtBRL(M + C * (rate / 100)), fmtBRL(M - C * (rate / 100)), fmtBRL(C * Math.pow(1 + rate / 100, months)), fmtBRL(J)]
+        : [fmtBRL(J + C * (rate / 100)), fmtBRL(J - C * (rate / 100)), fmtBRL(M), fmtBRL(J * 1.1)],
+      [fmtBRL(correctValue * 1.2), fmtBRL(correctValue * 0.8), fmtBRL(C)]
+    );
     const { options, correctIndex } = shuffleWithCorrect(rng, correct, distractors);
     return {
       id,
@@ -363,12 +411,20 @@ function genRLM(index: number, rng: () => number): Question {
     const M = Math.round(C * Math.pow(1 + rate / 100, t) * 100) / 100;
     const simpleM = C * (1 + (rate / 100) * t);
     const correct = fmtBRL(M);
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      fmtBRL(simpleM),
-      fmtBRL(Math.round(M * 1.02 * 100) / 100),
-      fmtBRL(Math.round(M * 0.98 * 100) / 100),
-      fmtBRL(Math.round((M - C) * 100) / 100),
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [
+          fmtBRL(simpleM),
+          fmtBRL(Math.round(M * 1.02 * 100) / 100),
+          fmtBRL(Math.round(M * 0.98 * 100) / 100),
+          fmtBRL(Math.round((M - C) * 100) / 100),
+        ],
+        [fmtBRL(Math.round(M * 1.05 * 100) / 100), fmtBRL(C)]
+      )
+    );
     return {
       id,
       subjectId: 'rlm',
@@ -395,12 +451,17 @@ function genRLM(index: number, rng: () => number): Question {
     const jurosK = Math.round(sdAntes * (i / 100) * 100) / 100;
     const prestK = Math.round((A + jurosK) * 100) / 100;
     const correct = fmtBRL(prestK);
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      fmtBRL(prestK + A * (i / 100)),
-      fmtBRL(prestK - A * (i / 100)),
-      fmtBRL(A + PV * (i / 100)),
-      fmtBRL(jurosK),
-    ]);
+    // A + PV*i (1ª prestação) colidia com prestK + A*i quando k = 2; a
+    // amortização isolada (A) é distrator sempre distinto dos demais.
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [fmtBRL(prestK + A * (i / 100)), fmtBRL(prestK - A * (i / 100)), fmtBRL(A), fmtBRL(jurosK)],
+        [fmtBRL(prestK + 2 * A * (i / 100)), fmtBRL(A + PV * (i / 100))]
+      )
+    );
     return {
       id,
       subjectId: 'rlm',
@@ -425,12 +486,15 @@ function genRLM(index: number, rng: () => number): Question {
     const A = Math.round((N - D) * 100) / 100;
     const correct = fmtBRL(A);
     const rationalA = Math.round((N / (1 + (d / 100) * t)) * 100) / 100;
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      fmtBRL(D),
-      fmtBRL(rationalA),
-      fmtBRL(A + N * (d / 100)),
-      fmtBRL(A - N * (d / 100)),
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [fmtBRL(D), fmtBRL(rationalA), fmtBRL(A + N * (d / 100)), fmtBRL(A - N * (d / 100))],
+        [fmtBRL(A * 1.05), fmtBRL(N)]
+      )
+    );
     return {
       id,
       subjectId: 'rlm',
@@ -452,11 +516,13 @@ function genRLM(index: number, rng: () => number): Question {
     const real = pick(rng, [5, 6, 8, 10, 12, 15]);
     const aparente = Math.round(((1 + real / 100) * (1 + inflacao / 100) - 1) * 10000) / 100;
     const correct = fmtPct(real);
+    // aparente − inflação = real + real×inflação/100 (até real+1,5 nos
+    // parâmetros usados); real±2 e a própria aparente nunca colidem com ele.
     const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
       fmtPct(Math.round((aparente - inflacao) * 100) / 100),
-      fmtPct(real + 1),
-      fmtPct(real - 1),
-      fmtPct(real + 0.5),
+      fmtPct(real + 2),
+      fmtPct(real - 2),
+      fmtPct(aparente),
     ]);
     return {
       id,
@@ -559,12 +625,15 @@ function genRLM(index: number, rng: () => number): Question {
     const comb = Math.round(fact(n) / (fact(k) * fact(n - k)));
     const arr = Math.round(fact(n) / fact(n - k));
     const correct = `${comb} maneiras`;
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      `${arr} maneiras`,
-      `${comb + n} maneiras`,
-      `${Math.max(1, comb - k)} maneiras`,
-      `${n * k} maneiras`,
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [`${arr} maneiras`, `${comb + n} maneiras`, `${Math.max(1, comb - k)} maneiras`, `${n * k} maneiras`],
+        [`${comb + 2 * k} maneiras`, `${comb * 2} maneiras`, `${n + k} maneiras`]
+      )
+    );
     return {
       id,
       subjectId: 'rlm',
@@ -590,12 +659,20 @@ function genRLM(index: number, rng: () => number): Question {
     const A = onlyA + both;
     const B = onlyB + both;
     const correct = `${both} servidores`;
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      `${both + none} servidores`,
-      `${Math.max(1, both - 4)} servidores`,
-      `${onlyA} servidores`,
-      `${onlyB} servidores`,
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [
+          `${both + none} servidores`,
+          `${Math.max(1, both - 4)} servidores`,
+          `${onlyA} servidores`,
+          `${onlyB} servidores`,
+        ],
+        [`${both + 5} servidores`, `${both + 10} servidores`, `${total} servidores`]
+      )
+    );
     return {
       id,
       subjectId: 'rlm',
@@ -620,11 +697,14 @@ function genRLM(index: number, rng: () => number): Question {
     const median = nums[2];
     const askMean = Math.floor(index / 10) % 2 === 0;
     const correct = askMean ? `${mean.toLocaleString('pt-BR')}` : `${median.toLocaleString('pt-BR')}`;
+    // mean = base+6 e median = base+5: os distratores antigos (mean+1 e
+    // median+2) eram sempre iguais. A outra medida de tendência central e
+    // valores da própria série são distratores plausíveis e distintos.
     const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      `${(mean + 1).toLocaleString('pt-BR')}`,
-      `${(median - 1).toLocaleString('pt-BR')}`,
-      `${(median + 2).toLocaleString('pt-BR')}`,
       `${(askMean ? median : mean).toLocaleString('pt-BR')}`,
+      `${nums[3].toLocaleString('pt-BR')}`,
+      `${nums[1].toLocaleString('pt-BR')}`,
+      `${nums[4].toLocaleString('pt-BR')}`,
     ]);
     return {
       id,
@@ -647,10 +727,15 @@ function genRLM(index: number, rng: () => number): Question {
   const offset = intRange(rng, 25, 250);
   const endIdx = (startIdx + offset) % 7;
   const correct = days[endIdx][0].toUpperCase() + days[endIdx].slice(1);
+  // Distratores rotacionados a partir do dia correto (antes eram sempre os
+  // 4 primeiros dias da semana, padrão explorável e sem sábado/domingo).
   const { options, correctIndex } = shuffleWithCorrect(
     rng,
     correct,
-    days.filter((_, idx) => idx !== endIdx).slice(0, 4).map((d) => d[0].toUpperCase() + d.slice(1))
+    [1, 2, 3, 5].map((step) => {
+      const d = days[(endIdx + step) % 7];
+      return d[0].toUpperCase() + d.slice(1);
+    })
   );
   return {
     id,
@@ -668,17 +753,82 @@ function genRLM(index: number, rng: () => number): Question {
 }
 
 // ---------- 2. LÍNGUA PORTUGUESA ----------
-const PT_CONNECTORS: { conn: string; type: string; syn: string; wrong: string[] }[] = [
-  { conn: 'embora', type: 'concessão', syn: 'conquanto', wrong: ['portanto', 'visto que', 'caso', 'conforme'] },
-  { conn: 'porquanto', type: 'causa/explicação', syn: 'visto que', wrong: ['todavia', 'embora', 'a fim de que', 'ainda que'] },
-  { conn: 'todavia', type: 'adversidade/oposição', syn: 'entretanto', wrong: ['portanto', 'porque', 'consoante', 'para que'] },
-  { conn: 'portanto', type: 'conclusão', syn: 'logo', wrong: ['contudo', 'embora', 'enquanto', 'salvo se'] },
-  { conn: 'a fim de que', type: 'finalidade', syn: 'para que', wrong: ['posto que', 'visto que', 'entretanto', 'destarte'] },
-  { conn: 'consoante', type: 'conformidade', syn: 'conforme', wrong: ['malgrado', 'porquanto', 'contudo', 'logo'] },
-  { conn: 'malgrado', type: 'concessão', syn: 'ainda que', wrong: ['por conseguinte', 'porquanto', 'caso', 'segundo'] },
-  { conn: 'destarte', type: 'conclusão', syn: 'por conseguinte', wrong: ['conquanto', 'todavia', 'à medida que', 'já que'] },
-  { conn: 'à medida que', type: 'proporção', syn: 'à proporção que', wrong: ['ainda que', 'portanto', 'todavia', 'visto que'] },
-  { conn: 'caso', type: 'condição', syn: 'desde que', wrong: ['embora', 'porquanto', 'entretanto', 'logo'] },
+// Frases autorais por conector: a versão anterior combinava qualquer conector
+// com qualquer par de orações e gerava períodos sem sentido ou agramaticais
+// (ex.: "A fim de que os servidores passassem por capacitação, o índice
+// cairia"; "Consoante os controles foram aprimorados, ...", pois consoante é
+// preposição; "Malgrado os controles fossem aprimorados, ...").
+const PT_CONNECTORS: { conn: string; type: string; syn: string; wrong: string[]; sentences: [string, string] }[] = [
+  {
+    conn: 'embora', type: 'concessão', syn: 'conquanto', wrong: ['portanto', 'visto que', 'caso', 'conforme'],
+    sentences: [
+      'Embora o orçamento tenha sido contingenciado, os serviços essenciais permaneceram ativos',
+      'Embora a demanda por atendimento tenha crescido, o prazo médio de resposta foi reduzido',
+    ],
+  },
+  {
+    conn: 'porquanto', type: 'causa/explicação', syn: 'visto que', wrong: ['todavia', 'embora', 'a fim de que', 'ainda que'],
+    sentences: [
+      'Os serviços essenciais permaneceram ativos, porquanto a unidade priorizou as despesas indispensáveis',
+      'O prazo médio de resposta foi reduzido, porquanto as escalas de atendimento foram reorganizadas',
+    ],
+  },
+  {
+    conn: 'todavia', type: 'adversidade/oposição', syn: 'entretanto', wrong: ['portanto', 'porque', 'consoante', 'para que'],
+    sentences: [
+      'O orçamento foi contingenciado; todavia, os serviços essenciais permaneceram ativos',
+      'A demanda cresceu no trimestre; todavia, o prazo médio de resposta foi reduzido',
+    ],
+  },
+  {
+    conn: 'portanto', type: 'conclusão', syn: 'logo', wrong: ['contudo', 'embora', 'enquanto', 'salvo se'],
+    sentences: [
+      'Os controles foram aprimorados e os prazos passaram a ser monitorados; portanto, o índice de inconformidades caiu',
+      'Houve contingenciamento e priorização das despesas essenciais; portanto, os serviços indispensáveis foram preservados',
+    ],
+  },
+  {
+    conn: 'a fim de que', type: 'finalidade', syn: 'para que', wrong: ['posto que', 'visto que', 'entretanto', 'destarte'],
+    sentences: [
+      'A unidade reorganizou as escalas a fim de que o atendimento ao público não fosse interrompido',
+      'Os dados foram anonimizados a fim de que o relatório pudesse ser publicado em conformidade com a LGPD',
+    ],
+  },
+  {
+    conn: 'consoante', type: 'conformidade', syn: 'conforme', wrong: ['malgrado', 'porquanto', 'contudo', 'logo'],
+    sentences: [
+      'Consoante o plano de continuidade, os serviços essenciais permaneceram ativos durante o contingenciamento',
+      'Consoante as orientações da chefia, os prazos de resposta passaram a ser monitorados diariamente',
+    ],
+  },
+  {
+    conn: 'malgrado', type: 'concessão', syn: 'não obstante', wrong: ['por conseguinte', 'porquanto', 'caso', 'segundo'],
+    sentences: [
+      'Malgrado o contingenciamento orçamentário, os serviços essenciais permaneceram ativos',
+      'Malgrado o crescimento da demanda, o prazo médio de resposta foi reduzido',
+    ],
+  },
+  {
+    conn: 'destarte', type: 'conclusão', syn: 'por conseguinte', wrong: ['conquanto', 'todavia', 'à medida que', 'já que'],
+    sentences: [
+      'Os controles foram aprimorados e os prazos monitorados; destarte, reduziu-se o índice de inconformidades',
+      'A unidade priorizou as despesas essenciais; destarte, os serviços indispensáveis foram preservados',
+    ],
+  },
+  {
+    conn: 'à medida que', type: 'proporção', syn: 'à proporção que', wrong: ['ainda que', 'portanto', 'todavia', 'visto que'],
+    sentences: [
+      'À medida que os controles internos foram aprimorados, o índice de inconformidades caiu',
+      'À medida que a demanda por atendimento crescia, a unidade ampliava as escalas de serviço',
+    ],
+  },
+  {
+    conn: 'caso', type: 'condição', syn: 'desde que', wrong: ['embora', 'porquanto', 'entretanto', 'logo'],
+    sentences: [
+      'Caso o contingenciamento persista, a unidade reduzirá as despesas administrativas não essenciais',
+      'Caso a demanda continue a crescer, novas escalas de atendimento serão organizadas',
+    ],
+  },
 ];
 
 const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] = [
@@ -686,7 +836,7 @@ const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] 
     fraseCorreta: 'O técnico assistiu à apresentação do relatório orçamentário com atenção.',
     regra: '"Assistir" no sentido de presenciar/ver é verbo transitivo indireto e exige preposição "a".',
     erradas: [
-      'O técnico assistiu a apresentação do relatório orçamentário sem crase.',
+      'O técnico assistiu a apresentação do relatório orçamentário com atenção.',
       'O técnico obedeceu as normas de segurança institucional.',
       'O servidor preferiu o trabalho presencial do que o híbrido.',
       'A chefia procedeu o arquivamento imediato do processo.',
@@ -696,7 +846,7 @@ const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] 
     fraseCorreta: 'O projeto visa à modernização dos controles internos da autarquia.',
     regra: '"Visar" no sentido de objetivar/almejar é transitivo indireto e exige preposição "a" (com crase antes de substantivo feminino definido).',
     erradas: [
-      'O projeto visa a modernização sem acento grave obrigatório.',
+      'O projeto visa a modernização dos controles internos da autarquia.',
       'Os candidatos aspiram o cargo público federal com dedicação.',
       'O departamento implicou em atrasos na liquidação da despesa.',
       'O diretor simpatizou a proposta da equipe técnica.',
@@ -708,7 +858,7 @@ const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] 
     erradas: [
       'O edital implicou em mudanças relevantes no conteúdo programático.',
       'O servidor chegou no prédio da sede antes das oito horas.',
-      'O gestor lembrou do prazo de prestação de contas ontem.',
+      'O servidor obedeceu o regulamento interno de segurança da informação.',
       'A comissão namorou com a ideia de ampliar o prazo.',
     ],
   },
@@ -719,7 +869,7 @@ const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] 
       'A equipe preferiu mais a análise preventiva do que a emergencial.',
       'Os auditores foram no arquivo permanente consultar o documento.',
       'O servidor esqueceu do protocolo exigido pela portaria.',
-      'O comitê informou os servidores de que a reunião foi adiada.',
+      'Os técnicos aspiraram os cargos de chefia sem processo seletivo interno.',
     ],
   },
   {
@@ -729,7 +879,7 @@ const PT_REGENCIA: { fraseCorreta: string; regra: string; erradas: string[] }[] 
       'O servidor esqueceu de anexar o termo de referência ao processo.',
       'O servidor esqueceu-se o termo de referência na mesa.',
       'A equipe procedeu o levantamento patrimonial anual.',
-      'O setor pagou o fornecedor em dia (VTI para pessoa exige "ao").',
+      'A equipe assistiu o treinamento de segurança sem registrar a presença.',
     ],
   },
 ];
@@ -785,35 +935,24 @@ function genPortugues(index: number, rng: () => number): Question {
 
   if (kind === 0) {
     const item = pick(rng, PT_CONNECTORS);
-    const clauses = [
-      ['os controles internos foram aprimorados', 'a unidade manteve a meta de eficiência', 'os controles internos fossem aprimorados', 'a unidade manteria a meta de eficiência'],
-      ['a demanda por atendimento cresceu', 'o prazo médio de resposta foi reduzido', 'a demanda por atendimento crescesse', 'o prazo médio de resposta seria reduzido'],
-      ['o orçamento foi contingenciado', 'os serviços essenciais permaneceram ativos', 'o orçamento fosse contingenciado', 'os serviços essenciais permaneceriam ativos'],
-      ['os dados foram anonimizados', 'o relatório cumpriu integralmente a LGPD', 'os dados fossem anonimizados', 'o relatório cumpriria integralmente a LGPD'],
-      ['os servidores passaram por capacitação', 'o índice de inconformidades caiu', 'os servidores passassem por capacitação', 'o índice de inconformidades cairia'],
-    ];
-    const [ind1, ind2, sub1, cond2] = pick(rng, clauses);
-    const needsSubj = ['embora', 'a fim de que', 'malgrado', 'caso'].includes(item.conn);
-    const needsConditional = ['a fim de que', 'caso'].includes(item.conn);
-    const c1 = needsSubj ? sub1 : ind1;
-    const c2 = needsConditional ? cond2 : ind2;
-    const commaAfterConnector = ['todavia', 'portanto', 'destarte'].includes(item.conn);
-    const clauseSeparator = commaAfterConnector ? '; ' : ', ';
-    const period = `${item.conn[0].toUpperCase() + item.conn.slice(1)}${commaAfterConnector ? ',' : ''} ${c1}${clauseSeparator}${c2}`;
+    const period = pick(rng, item.sentences);
     const askType = index % 2 === 0;
     const correct = askType
       ? `Expressa relação semântica de ${item.type} e pode ser substituído por "${item.syn}".`
       : item.syn[0].toUpperCase() + item.syn.slice(1);
+    const allTypes = [
+      'concessão', 'conclusão', 'causa/explicação', 'adversidade/oposição',
+      'finalidade', 'condição', 'proporção', 'conformidade',
+    ].filter((type) => type !== item.type);
+    const wrongTypes = [0, 1, 2, 3].map((step) => allTypes[(index + step * 2) % allTypes.length]);
     const { options, correctIndex } = shuffleWithCorrect(
       rng,
       correct,
       askType
-        ? [
-            `Expressa relação de ${item.type === 'concessão' ? 'conclusão' : 'concessão'} e equivale a "${item.wrong[0]}".`,
-            `Introduz explicação causal obrigatória equivalente a "${item.wrong[1]}".`,
-            `Tem valor meramente expletivo e pode ser substituído por "${item.wrong[2]}".`,
-            `Indica restrição temporal substituível por "${item.wrong[3]}".`,
-          ]
+        ? item.wrong.map(
+            (wrong, i) =>
+              `Expressa relação semântica de ${wrongTypes[i]} e pode ser substituído por "${wrong}".`
+          )
         : item.wrong.map((w) => w[0].toUpperCase() + w.slice(1))
     );
     return {
@@ -875,7 +1014,7 @@ function genPortugues(index: number, rng: () => number): Question {
     const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
       `"${w1}" significa ${d2}, enquanto "${w2}" significa ${d1}.`,
       `"${w1}" e "${w2}" são sinônimos perfeitos na norma culta oficial.`,
-      `"${w1}" é forma arcaica em desuso após o Acordo Ortográfico.`,
+      `"${w1}" deve ser empregado apenas em textos jurídicos, e "${w2}", apenas na linguagem coloquial.`,
       `Ambas as formas significam ${d1}, variando apenas na regência.`,
     ]);
     return {
@@ -901,7 +1040,7 @@ function genPortugues(index: number, rng: () => number): Question {
       erradas: [
         'Não observaram-se inconsistências na auditoria dos contratos.',
         'Me encaminhe o relatório de gestão até as 18h.',
-        'Todos servidores que inscreveram-se receberam confirmação.',
+        'Todos os servidores que inscreveram-se receberam confirmação.',
         'Jamais aplicou-se tal penalidade sem ampla defesa.',
       ],
     },
@@ -968,12 +1107,20 @@ function genTecnologia(index: number, rng: () => number): Question {
       ? `SELECT SUM(valor) FROM despesas WHERE setor = '${targetSetor}' AND ativo = 1;`
       : `SELECT SUM(valor) FROM despesas WHERE setor = '${targetSetor}';`;
     const correct = `${sumVal}`;
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      `${totalAll}`,
-      `${onlyActive ? totalSetor : sumVal + 200}`,
-      `${filtered.length}`,
-      `${sumVal + 100}`,
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [
+          `${totalAll}`,
+          `${onlyActive ? totalSetor : sumVal + 200}`,
+          `${filtered.length}`,
+          `${sumVal + 100}`,
+        ],
+        [`${sumVal + 300}`, `${totalAll + 100}`, `${sumVal + 500}`]
+      )
+    );
     return {
       id,
       subjectId: 'tecnologia',
@@ -1032,7 +1179,7 @@ function genTecnologia(index: number, rng: () => number): Question {
       diff: 'facil',
       q: 'Um ataque de negação de serviço distribuído (DDoS) que torna o portal de atendimento do órgão inacessível aos cidadãos viola diretamente qual pilar da Tríade CID?',
       a: 'Disponibilidade.',
-      w: ['Confidencialidade.', 'Não repúdio.', 'Criptografia simétrica.', 'Normalização referencial.'],
+      w: ['Confidencialidade.', 'Integridade.', 'Autenticidade.', 'Não repúdio.'],
       e: 'A Disponibilidade garante que sistemas e informações estejam acessíveis e utilizáveis quando demandados por usuários autorizados. Ataques DDoS comprometem diretamente esse pilar.',
     },
     {
@@ -1055,7 +1202,7 @@ function genTecnologia(index: number, rng: () => number): Question {
       diff: 'medio',
       q: 'Um malware que criptografa os arquivos de uma estação de trabalho e exibe mensagem exigindo pagamento em criptomoedas para devolução da chave de decifragem é classificado como:',
       a: 'Ransomware.',
-      w: ['Adware.', 'Firewall.', 'Keylogger passivo.', 'Rootkit de backup.'],
+      w: ['Spyware.', 'Adware.', 'Worm.', 'Trojan (cavalo de Troia).'],
       e: 'Ransomware sequestra dados/sistemas mediante criptografia (ou bloqueio) e exige resgate ("ransom"). Backups isolados/imutáveis e atualizações são medidas essenciais de mitigação.',
     },
     {
@@ -1064,7 +1211,7 @@ function genTecnologia(index: number, rng: () => number): Question {
       diff: 'medio',
       q: 'Segundo a LGPD (Lei nº 13.709/2018), a pessoa natural ou jurídica, de direito público ou privado, a quem competem as decisões referentes ao tratamento de dados pessoais é o:',
       a: 'Controlador.',
-      w: ['Operador.', 'Titular.', 'Auditor externo.', 'Fornecedor de nuvem anônimo.'],
+      w: ['Operador.', 'Titular.', 'Encarregado (DPO).', 'Autoridade Nacional de Proteção de Dados (ANPD).'],
       e: 'Art. 5º, VI da LGPD: Controlador toma as decisões sobre o tratamento; Operador realiza o tratamento em nome do controlador; Encarregado (DPO) atua como canal de comunicação entre controlador, titulares e ANPD.',
     },
     {
@@ -1073,7 +1220,7 @@ function genTecnologia(index: number, rng: () => number): Question {
       diff: 'medio',
       q: 'Em Machine Learning, um algoritmo treinado com dados NÃO rotulados com o objetivo de agrupar registros semelhantes em segmentos (clusterização) emprega aprendizado:',
       a: 'Não supervisionado.',
-      w: ['Supervisionado de regressão.', 'Por reforço determinístico.', 'Simbólico baseado em regras fixas.', 'De compilação estática.'],
+      w: ['Supervisionado (classificação).', 'Supervisionado (regressão).', 'Por reforço.', 'Semissupervisionado.'],
       e: 'No aprendizado não supervisionado não existem rótulos de saída prévios; o modelo descobre padrões e agrupamentos (clusters) diretamente na estrutura dos dados.',
     },
     {
@@ -1082,7 +1229,7 @@ function genTecnologia(index: number, rng: () => number): Question {
       diff: 'dificil',
       q: 'No desenvolvimento de modelos de Machine Learning, quando um modelo memoriza ruídos do conjunto de treinamento atingindo altíssima acurácia no treino, mas desempenho ruim em dados inéditos de teste, ocorre:',
       a: 'Overfitting (sobreajuste).',
-      w: ['Underfitting (subajuste).', 'Integridade referencial.', 'Autenticação multifator.', 'Normalização de banco NoSQL.'],
+      w: ['Underfitting (subajuste).', 'Vazamento de dados de teste para o treino (data leakage).', 'Regularização do modelo.', 'Validação cruzada.'],
       e: 'Overfitting ocorre quando o modelo se ajusta excessivamente aos dados de treinamento (incluindo ruídos), perdendo capacidade de generalização em dados novos (conjunto de teste).',
     },
     {
@@ -1353,15 +1500,15 @@ function genDireito(index: number, rng: () => number): Question {
       topicId: 'dir-4',
       topicTitle: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens',
       diff: 'medio',
-      q: `De acordo com o art. 33 da Lei nº 8.112/1990, são formas de VACÂNCIA de cargo público que NÃO geram simultaneamente novo provimento:`,
-      a: 'Exoneração, demissão, aposentadoria e falecimento.',
+      q: 'De acordo com o art. 33 da Lei nº 8.112/1990, as formas de vacância que são, simultaneamente, formas de provimento em outro cargo são:',
+      a: 'Promoção e readaptação.',
       w: [
-        'Promoção, readaptação e posse em outro cargo inacumulável.',
-        'Nomeação, reversão e aproveitamento.',
-        'Reintegração, recondução e transferência.',
-        'Remoção, redistribuição e substituição.',
+        'Exoneração e demissão.',
+        'Nomeação e reversão.',
+        'Reintegração e recondução.',
+        'Remoção e redistribuição.',
       ],
-      e: 'Art. 33 da Lei 8.112/1990: Vacância = exoneração, demissão, promoção, readaptação, aposentadoria, posse em outro cargo inacumulável e falecimento. Promoção e readaptação são simultaneamente provimento e vacância.',
+      e: 'Art. 33 da Lei 8.112/1990: Vacância = exoneração, demissão, promoção, readaptação, aposentadoria, posse em outro cargo inacumulável e falecimento. Promoção e readaptação geram vacância do cargo anterior e provimento do novo cargo; remoção e redistribuição não são vacância nem provimento.',
       law: 'Lei nº 8.112/1990, art. 33',
     },
     {
@@ -1390,8 +1537,10 @@ function genDireito(index: number, rng: () => number): Question {
       law: 'Lei nº 8.112/1990, art. 51',
     },
     {
-      topicId: 'dir-5',
-      topicTitle: 'Lei nº 8.112/1990: Regime Disciplinar e Seguridade Social',
+      // Art. 97 está no Título III (Direitos e Vantagens, arts. 40–115),
+      // ou seja, dir-4 do edital — não no regime disciplinar (dir-5).
+      topicId: 'dir-4',
+      topicTitle: 'Lei nº 8.112/1990: Provimento, Vacância, Direitos e Vantagens',
       diff: 'medio',
       q: `Nos termos do art. 97 da Lei nº 8.112/1990, sem qualquer prejuízo, poderá o servidor ${name} ausentar-se do serviço por:`,
       a: '1 dia para doação de sangue; até 2 dias para alistamento/recadastramento eleitoral; e 8 dias consecutivos em razão de casamento ou falecimento de cônjuge/pais/filhos.',
@@ -1416,7 +1565,7 @@ function genDireito(index: number, rng: () => number): Question {
         'Mínimo de 1 ano e máximo de 5 anos.',
         'Até 2 anos, prorrogável duas vezes por períodos sucessivos.',
       ],
-      e: 'Art. 37, III, CF/88: até 2 anos, prorrogável uma vez, por igual período. No Edital BCB 02/2026 (item 1.2), fixou-se validade de 6 meses, prorrogável uma única vez por igual período (dentro do limite constitucional de até 2 anos).',
+      e: 'Art. 37, III, CF/88: o prazo de validade do concurso público é de até 2 anos, prorrogável uma única vez, por igual período. O edital fixa o prazo concreto dentro desse limite constitucional.',
       law: 'CF/88, art. 37, III',
     },
   ];
@@ -1678,12 +1827,15 @@ function genLogistica(index: number, rng: () => number): Question {
     const es = intRange(rng, 20, 200);
     const pp = c * tr + es;
     const correct = `${pp} unidades`;
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      `${c * tr} unidades`,
-      `${pp + es} unidades`,
-      `${Math.max(1, c * tr - es)} unidades`,
-      `${pp + c} unidades`,
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [`${c * tr} unidades`, `${pp + es} unidades`, `${Math.max(1, c * tr - es)} unidades`, `${pp + c} unidades`],
+        [`${pp + 150} unidades`, `${pp + 250} unidades`]
+      )
+    );
     return {
       id,
       subjectId: 'logistica_patrimonial',
@@ -1708,12 +1860,20 @@ function genLogistica(index: number, rng: () => number): Question {
     const anosUso = intRange(rng, 2, vida - 1);
     const vcl = valorBruto - depAnual * anosUso;
     const correct = fmtBRL(vcl);
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      fmtBRL(depAnual * anosUso),
-      fmtBRL(vcl - residual),
-      fmtBRL(vcl + depAnual),
-      fmtBRL(valorBruto - (valorBruto / vida) * anosUso),
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [
+          fmtBRL(depAnual * anosUso),
+          fmtBRL(vcl - residual),
+          fmtBRL(vcl + depAnual),
+          fmtBRL(valorBruto - (valorBruto / vida) * anosUso),
+        ],
+        [fmtBRL(vcl + residual), fmtBRL(vcl + 2 * depAnual)]
+      )
+    );
     return {
       id,
       subjectId: 'logistica_patrimonial',
@@ -1742,12 +1902,20 @@ function genLogistica(index: number, rng: () => number): Question {
     const estFinalMedio = (q1 + q2 - saida) * precoMedio;
     const askPeps = Math.floor(index / 6) % 2 === 0;
     const correct = fmtBRL(askPeps ? estFinalPeps : estFinalMedio);
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      fmtBRL(askPeps ? estFinalMedio : estFinalPeps),
-      fmtBRL(cmvPeps),
-      fmtBRL((q1 + q2 - saida) * p1),
-      fmtBRL(q1 * p1 + q2 * p2),
-    ]);
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        [
+          fmtBRL(askPeps ? estFinalMedio : estFinalPeps),
+          fmtBRL(cmvPeps),
+          fmtBRL((q1 + q2 - saida) * p1),
+          fmtBRL(q1 * p1 + q2 * p2),
+        ],
+        [fmtBRL((askPeps ? estFinalPeps : estFinalMedio) + q1 * p1), fmtBRL(saida * p2)]
+      )
+    );
     return {
       id,
       subjectId: 'logistica_patrimonial',
@@ -1982,12 +2150,26 @@ function genSeguranca(index: number, rng: () => number): Question {
     const scoreB = pB * iB;
     const nivel = scoreA >= 15 ? 'Crítico / Extremo' : scoreA >= 9 ? 'Alto' : scoreA >= 5 ? 'Médio / Moderado' : 'Baixo';
     const correct = `Nível de risco igual a ${scoreA} (${nivel}), ${scoreA > scoreB ? 'prioritário em relação' : scoreA < scoreB ? 'inferior em prioridade' : 'equivalente em pontuação'} ao Cenário B (${scoreB}).`;
-    const { options, correctIndex } = shuffleWithCorrect(rng, correct, [
-      `Nível de risco igual a ${pA + iA}, obtido pela soma simples de probabilidade e impacto.`,
-      `Nível de risco nulo, pois a matriz de risco dispensa avaliação de impacto.`,
-      `Nível de risco igual a ${scoreA * 2}, exigindo abandono imediato da atividade institucional.`,
-      `Nível de risco igual a ${Math.abs(scoreA - scoreB)}, independentemente da criticidade do ativo.`,
-    ]);
+    // Distratores com valor numérico igual ao gabarito (ex.: soma 2+2 = produto
+    // 2×2) criariam segunda alternativa defensável; são filtrados pelo valor.
+    const numericCandidates: [number, string][] = [
+      [pA + iA, `Nível de risco igual a ${pA + iA}, obtido pela soma simples de probabilidade e impacto.`],
+      [Math.abs(scoreA - scoreB), `Nível de risco igual a ${Math.abs(scoreA - scoreB)}, obtido pela diferença entre os cenários A e B.`],
+      [scoreB, `Nível de risco igual a ${scoreB}, pois apenas o Cenário B deve orientar a priorização.`],
+      [scoreA * 2, `Nível de risco igual a ${scoreA * 2}, obtido pela duplicação do Cenário A em razão da existência do Cenário B.`],
+    ];
+    const { options, correctIndex } = shuffleWithCorrect(
+      rng,
+      correct,
+      uniqueDistractors(
+        correct,
+        numericCandidates.filter(([value]) => value !== scoreA).map(([, text]) => text),
+        [
+          `Nível de risco igual a ${scoreA + 3}, obtido pelo acréscimo de três pontos à matriz 5×5.`,
+          `Nível de risco igual a ${scoreA + 6}, sem necessidade de avaliar probabilidade e impacto separadamente.`,
+        ]
+      )
+    );
     return {
       id,
       subjectId: 'seguranca_institucional',
@@ -2221,6 +2403,55 @@ function questionCanonicalKey(q: Question): string {
   return questionVariantKey(q);
 }
 
+// Prefixos cosméticos que o gerador de Tecnologia sorteia antes do enunciado;
+// não mudam o modelo da questão.
+const COSMETIC_STATEMENT_PREFIXES = [
+  'no contexto das atividades de suporte técnico no banco central: ',
+  'considerando o conteúdo de letramento em tecnologia do edital bcb 02/2026: ',
+  'em avaliação técnica sobre sistemas institucionais: ',
+];
+
+/**
+ * Normalização de MODELO: além dos elementos cosméticos de normalizeDedupText
+ * (nomes, cidades, unidades), ignora todos os números/valores. Duas variantes
+ * paramétricas que só mudam os números (ex.: ponto de pedido com consumo e
+ * prazo diferentes) têm a mesma chave de modelo.
+ */
+function normalizeModelText(text: string): string {
+  let t = normalizeDedupText(text);
+  for (const unit of BCB_UNITS) t = t.split(unit.toLowerCase()).join('<unidade>');
+  for (const city of MA_CITIES_FOR_DEDUP) t = t.split(city.toLowerCase()).join('<cidade>');
+  for (const prefix of COSMETIC_STATEMENT_PREFIXES) {
+    if (t.startsWith(prefix)) t = t.slice(prefix.length);
+  }
+  // Palavras derivadas dos parâmetros numéricos também não criam modelo novo:
+  // dia da semana de partida/chegada (RLM) e nível/comparação da matriz de
+  // risco (Segurança) mudam só porque os números mudaram. Sem isto, esses
+  // dois modelos escapavam do teto (78 variantes em seg-1, 117 em rlm-2).
+  t = t
+    .replace(/\b(segunda|terça|quarta|quinta|sexta)-feira\b/g, '<dia>')
+    .replace(/\b(sábado|domingo)\b/g, '<dia>')
+    .replace(/\((crítico \/ extremo|médio \/ moderado|alto|baixo)\)/g, '(<nivel>)')
+    .replace(/(prioritário em relação|inferior em prioridade|equivalente em pontuação)/g, '<comparacao>');
+  return t.replace(/\d(?:[\d.,]*\d)?/g, '#');
+}
+
+/**
+ * Chave de modelo da questão: disciplina + tópico + enunciado e alternativas
+ * ignorando números, nomes, cidades e unidades. Usada para limitar variantes
+ * por modelo no banco visível e para garantir no máximo 1 questão por modelo
+ * em cada simulado.
+ */
+export function questionModelKey(q: Question): string {
+  return JSON.stringify([
+    q.subjectId,
+    q.topicId,
+    normalizeModelText(q.statement),
+    q.options.map(normalizeModelText).sort(),
+    normalizeModelText(q.options[q.correctIndex] ?? ''),
+  ]);
+}
+
 const uniqueIndexCache = new Map<SubjectId, number[]>();
 
 /** Índices do motor que produzem variantes realmente distintas. */
@@ -2238,6 +2469,53 @@ export function getUniqueGeneratedIndices(subjectId: SubjectId): number[] {
       }
     }
     uniqueIndexCache.set(subjectId, indices);
+  }
+  return indices;
+}
+
+/**
+ * Teto de variantes paramétricas por modelo no banco visível. Antes, modelos
+ * como ponto de pedido (log-1) exibiam 200 variantes que só mudavam os
+ * números, inundando disciplinas como logística (587 geradas de 16 modelos)
+ * e RLM (788 de 84). Seis variantes preservam treino de cálculo com
+ * parâmetros diversos sem fingir que o banco é maior do que é. O teto vale
+ * só para o motor paramétrico (generateQuestionAt); questões estáticas —
+ * inclusive as marcadas source='gerada' de outros concursos — não são
+ * cortadas, para não quebrar IBGE/IPREV/ENEM/ITA/OAB.
+ */
+export const MAX_GENERATED_VARIANTS_PER_MODEL = 6;
+
+const cappedIndexCache = new Map<SubjectId, number[]>();
+
+/**
+ * Índices gerados visíveis no banco: variantes únicas com no máximo
+ * MAX_GENERATED_VARIANTS_PER_MODEL por modelo, escolhidas de forma espaçada
+ * ao longo dos índices do modelo (diversidade de parâmetros, primeira e
+ * última variantes incluídas).
+ */
+export function getCappedGeneratedIndices(subjectId: SubjectId): number[] {
+  let indices = cappedIndexCache.get(subjectId);
+  if (!indices) {
+    const byModel = new Map<string, number[]>();
+    for (const index of getUniqueGeneratedIndices(subjectId)) {
+      const key = questionModelKey(generateQuestionAt(subjectId, index));
+      const group = byModel.get(key);
+      if (group) group.push(index);
+      else byModel.set(key, [index]);
+    }
+    const allowed = new Set<number>();
+    for (const group of byModel.values()) {
+      if (group.length <= MAX_GENERATED_VARIANTS_PER_MODEL) {
+        group.forEach((index) => allowed.add(index));
+      } else {
+        for (let i = 0; i < MAX_GENERATED_VARIANTS_PER_MODEL; i++) {
+          const position = Math.floor((i * (group.length - 1)) / (MAX_GENERATED_VARIANTS_PER_MODEL - 1));
+          allowed.add(group[position]);
+        }
+      }
+    }
+    indices = getUniqueGeneratedIndices(subjectId).filter((index) => allowed.has(index));
+    cappedIndexCache.set(subjectId, indices);
   }
   return indices;
 }
@@ -2262,7 +2540,7 @@ function getBankQuestions(
 
   [...customQuestions, ...REAL_EXAM_QUESTIONS, ...VADE_LAW_QUESTIONS, ...ALL_CURATED_QUESTIONS].forEach(add);
   for (const subject of activeSubjects) {
-    for (const index of getUniqueGeneratedIndices(subject.id)) {
+    for (const index of getCappedGeneratedIndices(subject.id)) {
       add(generateQuestionAt(subject.id, index));
     }
   }
@@ -2490,7 +2768,9 @@ export function queryQuestionPage(
 
   if (!filter.onlyRealAndLaw && !filter.onlyTargetedForContest && (filter.source === 'all' || filter.source === 'gerada')) {
     for (const sId of subjectsToScan) {
-      for (const localIdx of getUniqueGeneratedIndices(sId)) {
+      // Mesmo teto por modelo do banco visível (getBankQuestions), para a
+      // consulta e os contadores enxergarem exatamente o mesmo banco.
+      for (const localIdx of getCappedGeneratedIndices(sId)) {
         const q = ctx(generateQuestionAt(sId, localIdx));
         if (matches(q)) pushUnique(q);
       }
@@ -2583,6 +2863,18 @@ function allocateSimuladoSlots(
   return allocated === targetTotal ? slots : allocateEvenly(subjects.length, targetTotal);
 }
 
+// Concursos cuja prova objetiva é de 5 alternativas: o simulado não deve
+// misturar itens Certo/Errado (2 alternativas, estilo Cebraspe vindos dos
+// PDFs) nem de 4 alternativas. Eles continuam no banco como treino; só não
+// entram no simulado que imita a prova. Concursos Cebraspe (INSS, TCE-MA)
+// ficam sem essa restrição, pois lá Certo/Errado é o formato real.
+const CONTESTS_WITH_FIVE_OPTION_EXAM = new Set(['bcb-2026', 'iprev-ma-2026', 'ibge-apm-2026']);
+
+/** Fração das vagas de cada disciplina preenchida primeiro com questões
+ * curadas/reais direcionadas (ou da mesma banca), quando há acervo. O
+ * restante vem do motor paramétrico, para variedade entre simulados. */
+const SIMULADO_CURATED_SHARE = 0.7;
+
 export function buildSimuladoQuestions(
   mode: 'completo_80' | 'meio_40' | 'rapido_20' | 'materia',
   customQuestions: Question[],
@@ -2595,48 +2887,122 @@ export function buildSimuladoQuestions(
   const result: Question[] = [];
   const usedIds = new Set<string>();
   const usedStems = new Set<string>();
+  const usedModels = new Set<string>();
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const ctx = (q: Question) =>
     contextualizeGeneratedQuestion(q, contestMeta?.id, contestMeta?.name, contestMeta?.banca);
   const randomSeed = () => Math.floor(rng() * 0xffffffff);
+  const requiredOptions =
+    contestMeta?.id && CONTESTS_WITH_FIVE_OPTION_EXAM.has(contestMeta.id) ? 5 : undefined;
 
-  const tryAdd = (q: Question): boolean => {
+  // No máximo 1 questão por modelo (ignorando números) por simulado: antes o
+  // mesmo modelo paramétrico caía várias vezes mudando só os valores
+  // (modelo repetido em 27/30 simulados BCB amostrados, até 4x o mesmo).
+  // As relaxações só existem como último recurso para nunca entregar
+  // simulado incompleto em concursos com acervo pequeno por disciplina.
+  const tryAdd = (
+    q: Question,
+    relax: { allowModelRepeat?: boolean; allowOptionMismatch?: boolean } = {}
+  ): boolean => {
     if (q.simuladoOnly || !isQuestionCompatibleWithContest(q, contestMeta?.id)) return false;
+    if (requiredOptions && q.options.length !== requiredOptions && !relax.allowOptionMismatch) return false;
     const canonicalKey = questionCanonicalKey(q);
     if (usedIds.has(q.id) || usedStems.has(canonicalKey)) return false;
+    const modelKey = questionModelKey(q);
+    if (!relax.allowModelRepeat && usedModels.has(modelKey)) return false;
     usedIds.add(q.id);
     usedStems.add(canonicalKey);
+    usedModels.add(modelKey);
     result.push(q);
     return true;
   };
 
-  const prioritizeForContest = (list: Question[]): Question[] => {
-    const compat = list.filter((q) => !q.simuladoOnly && isQuestionCompatibleWithContest(q, contestMeta?.id));
-    if (!contestMeta?.id) return compat;
-    const direct = compat.filter((q) => isQuestionDirectlyTargeted(q, contestMeta.id));
-    const rest = compat.filter((q) => !isQuestionDirectlyTargeted(q, contestMeta.id));
-    return [...direct, ...rest];
+  const generatedInOrder = (subjectId: SubjectId) =>
+    shuffleWithSeed(getCappedGeneratedIndices(subjectId), randomSeed());
+
+  /**
+   * Pool estático da disciplina em camadas de relevância, embaralhado dentro
+   * de cada camada (antes a ordem era a da lista, e o simulado repetia
+   * sempre as mesmas primeiras questões curadas):
+   * 1) próprias do usuário + direcionadas ao concurso (difíceis primeiro em
+   *    uma fração de desafio), 2) mesma banca, 3) demais compatíveis.
+   * Retorna também quantas são "preferenciais" (camadas 1+2).
+   */
+  const staticPoolFor = (subjectId: SubjectId, count = 0): { ordered: Question[]; preferredCount: number } => {
+    const custom = customQuestions.filter((q) => q.subjectId === subjectId);
+    const compat = [
+      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subjectId),
+      ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subjectId),
+      ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subjectId),
+    ].filter((q) => !q.simuladoOnly && isQuestionCompatibleWithContest(q, contestMeta?.id));
+    const direct = compat.filter((q) => isQuestionDirectlyTargeted(q, contestMeta?.id));
+    const sameBanca = compat.filter(
+      (q) => !isQuestionDirectlyTargeted(q, contestMeta?.id) && matchesContestBanca(q, contestMeta?.banca)
+    );
+    const rest = compat.filter(
+      (q) => !isQuestionDirectlyTargeted(q, contestMeta?.id) && !matchesContestBanca(q, contestMeta?.banca)
+    );
+    const shuffledDirect = shuffleWithSeed(direct, randomSeed());
+    // Fração de desafio: algumas direcionadas difíceis na frente, sem
+    // transformar o simulado inteiro em prova só de itens difíceis.
+    const hardDirect = shuffledDirect.filter((q) => q.difficulty === 'dificil');
+    const challengeCount = Math.min(hardDirect.length, Math.max(1, Math.ceil(count * 0.2)));
+    const challenge = hardDirect.slice(0, challengeCount);
+    const orderedDirect = [
+      ...challenge,
+      ...shuffledDirect.filter((q) => !challenge.includes(q)),
+    ];
+    const ordered = [
+      ...custom,
+      ...orderedDirect,
+      ...shuffleWithSeed(sameBanca, randomSeed()),
+      ...shuffleWithSeed(rest, randomSeed()),
+    ];
+    return { ordered, preferredCount: custom.length + direct.length + sameBanca.length };
   };
 
-  const generatedInOrder = (subjectId: SubjectId) =>
-    shuffleWithSeed(getUniqueGeneratedIndices(subjectId), randomSeed());
+  /** Preenche `count` vagas de uma disciplina respeitando modelo único. */
+  const fillSubject = (subjectId: SubjectId, count: number): number => {
+    const { ordered, preferredCount } = staticPoolFor(subjectId, count);
+    let added = 0;
+    // 1) Curadas/reais preferenciais até a fração-alvo (se houver acervo).
+    const curatedTarget = Math.min(preferredCount, Math.ceil(count * SIMULADO_CURATED_SHARE), count);
+    for (const q of ordered.slice(0, preferredCount)) {
+      if (added >= curatedTarget) break;
+      if (tryAdd(ctx(q))) added++;
+    }
+    // 2) Motor paramétrico (1 por modelo) para o restante.
+    for (const index of generatedInOrder(subjectId)) {
+      if (added >= count) break;
+      if (tryAdd(ctx(generateQuestionAt(subjectId, index)))) added++;
+    }
+    // 3) Restante do acervo estático compatível.
+    for (const q of ordered) {
+      if (added >= count) break;
+      if (tryAdd(ctx(q))) added++;
+    }
+    // 4) Último recurso dentro da disciplina (preserva a distribuição):
+    // variantes além do teto do banco, admitindo repetir modelo e, só
+    // depois, formato de alternativas diverso do da prova.
+    for (const relax of [
+      { allowModelRepeat: true },
+      { allowModelRepeat: true, allowOptionMismatch: true },
+    ]) {
+      if (added >= count) break;
+      for (const q of ordered) {
+        if (added >= count) break;
+        if (tryAdd(ctx(q), relax)) added++;
+      }
+      for (const index of shuffleWithSeed(getUniqueGeneratedIndices(subjectId), randomSeed())) {
+        if (added >= count) break;
+        if (tryAdd(ctx(generateQuestionAt(subjectId, index)), relax)) added++;
+      }
+    }
+    return added;
+  };
 
   if (mode === 'materia' && focusSubject) {
-    const custom = customQuestions.filter((q) => q.subjectId === focusSubject);
-    const pool = prioritizeForContest([
-      ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === focusSubject),
-      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === focusSubject),
-      ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === focusSubject),
-    ]);
-    const hardPool = shuffleWithSeed(pool.filter((q) => q.difficulty === 'dificil'), randomSeed());
-    for (const q of [...custom, ...hardPool, ...pool]) {
-      if (result.length >= 20) break;
-      tryAdd(ctx(q));
-    }
-    for (const index of generatedInOrder(focusSubject)) {
-      if (result.length >= 20) break;
-      tryAdd(ctx(generateQuestionAt(focusSubject, index)));
-    }
+    fillSubject(focusSubject, 20);
     return result;
   }
 
@@ -2649,57 +3015,27 @@ export function buildSimuladoQuestions(
 
   for (const [subjectIndex, subj] of activeSubjects.entries()) {
     const count = slotCounts[subjectIndex] ?? 0;
-    if (count <= 0) continue;
-    const custom = customQuestions.filter((q) => q.subjectId === subj.id);
-    const pool = prioritizeForContest([
-      ...custom,
-      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
-      ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
-      ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id),
-    ]);
-    let added = 0;
-
-    // Prioriza questões direcionadas, sem impedir o preenchimento com o restante do acervo.
-    const directCap = Math.min(Math.max(4, Math.ceil(count * 0.6)), 6, count);
-    const hardDirect = shuffleWithSeed(
-      pool.filter((q) => q.difficulty === 'dificil' && isQuestionDirectlyTargeted(q, contestMeta?.id)),
-      randomSeed()
-    );
-    const challengeTarget = Math.min(hardDirect.length, directCap, Math.max(1, Math.ceil(count * 0.2)));
-    for (const cq of hardDirect.slice(0, challengeTarget)) {
-      if (added >= directCap) break;
-      if (tryAdd(ctx(cq))) added++;
-    }
-    for (const cq of pool) {
-      if (added >= directCap) break;
-      if (tryAdd(ctx(cq))) added++;
-    }
-    for (const index of generatedInOrder(subj.id)) {
-      if (added >= count) break;
-      if (tryAdd(ctx(generateQuestionAt(subj.id, index)))) added++;
-    }
-    for (const cq of pool) {
-      if (added >= count) break;
-      if (tryAdd(ctx(cq))) added++;
-    }
+    if (count > 0) fillSubject(subj.id, count);
   }
 
-  // Último recurso: aproveita itens válidos de outras disciplinas se a distribuição
-  // individual não tiver acervo suficiente para fechar o total anunciado.
+  // Último recurso: aproveita itens válidos de outras disciplinas se a
+  // distribuição individual não tiver acervo suficiente para fechar o total.
   if (result.length < targetTotal) {
     const fallback: Question[] = [];
     for (const subj of activeSubjects) {
-      fallback.push(
-        ...customQuestions.filter((q) => q.subjectId === subj.id),
-        ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subj.id),
-        ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subj.id),
-        ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subj.id)
-      );
-      for (const index of getUniqueGeneratedIndices(subj.id)) fallback.push(generateQuestionAt(subj.id, index));
+      fallback.push(...staticPoolFor(subj.id).ordered);
+      for (const index of getCappedGeneratedIndices(subj.id)) fallback.push(generateQuestionAt(subj.id, index));
     }
-    for (const q of fallback) {
+    for (const relax of [
+      {},
+      { allowModelRepeat: true },
+      { allowModelRepeat: true, allowOptionMismatch: true },
+    ]) {
+      for (const q of fallback) {
+        if (result.length >= targetTotal) break;
+        tryAdd(ctx(q), relax);
+      }
       if (result.length >= targetTotal) break;
-      tryAdd(ctx(q));
     }
   }
   return result;

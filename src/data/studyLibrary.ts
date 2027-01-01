@@ -6,6 +6,50 @@ import { EXTRA_DETAILED_GUIDES_PART2 } from './extraGuidesPart2';
 import { EXTRA_DETAILED_GUIDES_PART3 } from './extraGuidesPart3';
 import { IBGE_RECENSEADOR_GUIDES } from './ibgeRecenseadorGuides';
 import { IPREV_VERTICALIZED_GUIDES } from './iprevVerticalizedProgram';
+import { BCB_DEEP_PORTUGUES_RLM } from './bcbDeepPortuguesRlm';
+import { BCB_DEEP_TECNOLOGIA_CIDADANIA } from './bcbDeepTecnologiaCidadania';
+import { BCB_DEEP_DIREITO_GESTAO } from './bcbDeepDireitoGestao';
+import { BCB_DEEP_LOGISTICA_ORC_SEG } from './bcbDeepLogisticaOrcSeg';
+import { IPREV_DEEP_PORTUGUES } from './iprevDeepPortugues';
+import { IPREV_DEEP_MATEMATICA } from './iprevDeepMatematica';
+import { IPREV_DEEP_MARANHAO } from './iprevDeepMaranhao';
+import { IPREV_DEEP_TECNOLOGIA } from './iprevDeepTecnologia';
+import { IPREV_DEEP_ESPECIFICOS } from './iprevDeepEspecificos';
+import type { IbgeDeepContentMap } from './ibgeDeepTypes';
+
+/**
+ * Conteúdo aprofundado por tópico do BCB (45 tópicos) e do IPREV-MA
+ * (87 tópicos), no mesmo padrão do IBGE: seções específicas, glossário,
+ * exemplo estilo prova resolvido, pegadinha da banca e 4 atividades de
+ * fixação com gabarito comentado. Fica neste módulo (chunk preguiçoso da
+ * biblioteca) para não pesar o bundle inicial.
+ */
+const DEEP_CONTENT_BY_TOPIC: IbgeDeepContentMap = {
+  ...BCB_DEEP_PORTUGUES_RLM,
+  ...BCB_DEEP_TECNOLOGIA_CIDADANIA,
+  ...BCB_DEEP_DIREITO_GESTAO,
+  ...BCB_DEEP_LOGISTICA_ORC_SEG,
+  ...IPREV_DEEP_PORTUGUES,
+  ...IPREV_DEEP_MATEMATICA,
+  ...IPREV_DEEP_MARANHAO,
+  ...IPREV_DEEP_TECNOLOGIA,
+  ...IPREV_DEEP_ESPECIFICOS,
+};
+
+function withDeepContent(article: StudyArticle): StudyArticle {
+  const deep = article.topicId ? DEEP_CONTENT_BY_TOPIC[article.topicId] : undefined;
+  if (!deep || article.id !== `guide-${article.topicId}`) return article;
+  return {
+    ...article,
+    readTimeMin: deep.readTimeMin,
+    tags: [...article.tags, 'Conteúdo aprofundado', 'Atividades de fixação'],
+    sections: deep.sections,
+    glossary: deep.glossary,
+    concreteExample: deep.concreteExample,
+    fgvTrap: deep.trap,
+    activities: deep.activities,
+  };
+}
 
 /**
  * 102 Apostilas Detalhadas Tópico-a-Tópico (Cobertura 100% dos Editais BCB 2026,
@@ -21,7 +65,7 @@ export const STUDY_ARTICLES: StudyArticle[] = [
   ...EXTRA_DETAILED_GUIDES_PART3,
   ...IBGE_RECENSEADOR_GUIDES,
   ...IPREV_VERTICALIZED_GUIDES,
-];
+].map(withDeepContent);
 
 export const BOOK_RESOURCES: BookResource[] = [
   {
