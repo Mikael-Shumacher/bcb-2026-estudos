@@ -123,6 +123,12 @@ const OFFLINE_STUDY_SCREENS = [
   'ContestDialog',
   'SettingsDialog',
   'SyncDialog',
+  // Serviços que o App carrega via dynamic import (fora do chunk inicial):
+  // sem entrar aqui, o fechamento (só imports estáticos) os deixaria fora do
+  // pacote offline e o primeiro sync/reparo sem rede falharia ao buscar o
+  // chunk. São pequenos e preservam o comportamento anterior ao lazy.
+  'githubSync',
+  'publicExamApi',
 ] as const;
 
 const OFFLINE_STUDY_SCREEN_PATTERN = new RegExp(
