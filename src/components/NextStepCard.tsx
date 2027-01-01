@@ -36,17 +36,9 @@ const BUDGET_LABEL: Record<TimeBudgetMin, string> = {
   180: '3h',
 };
 
-function daysPhrase(daysToExam: number): string {
-  if (daysToExam < 0) return 'prova já aplicada';
-  if (daysToExam === 0) return 'prova hoje';
-  if (daysToExam === 1) return 'prova amanhã';
-  return `faltam ${daysToExam} dias`;
-}
-
-function metaLine(rec: Recommendation, daysToExam: number): string {
+function metaLine(rec: Recommendation): string {
   const parts = [`~${rec.minutosEstimados} min`];
   if (rec.questoesSugeridas) parts.push(`${rec.questoesSugeridas} questões`);
-  parts.push(daysPhrase(daysToExam));
   return parts.join(' • ');
 }
 
@@ -58,7 +50,7 @@ export const NextStepCard: React.FC<NextStepCardProps> = ({
   onNavigate,
   secondaryAction,
 }) => {
-  const { principal, alternativas, daysToExam } = result;
+  const { principal, alternativas } = result;
   const go = (rec: Recommendation) =>
     onNavigate(rec.destino.section, rec.destino.subjectId, rec.destino.topicId);
 
@@ -96,7 +88,7 @@ export const NextStepCard: React.FC<NextStepCardProps> = ({
                   key={minutes}
                   type="button"
                   className={`btn btn-sm ${selected ? 'hero-cta' : 'hero-ghost'} next-step-time-btn`}
-                  style={{ minHeight: 40, paddingInline: 12 }}
+                  style={{ minHeight: 44, paddingInline: 12 }}
                   aria-pressed={selected}
                   aria-label={`Sessão de ${BUDGET_LABEL[minutes]}`}
                   onClick={() => onTimeBudgetChange(minutes)}
@@ -118,10 +110,10 @@ export const NextStepCard: React.FC<NextStepCardProps> = ({
           className="muted-on-hero tabular next-step-meta"
           style={{ margin: '8px 0 0', fontSize: '0.78rem', fontWeight: 600 }}
         >
-          {metaLine(principal, daysToExam)}
+          {metaLine(principal)}
         </p>
 
-        <div className="btn-row" style={{ marginTop: 14 }}>
+        <div className="btn-row" style={{ marginTop: 12 }}>
           <button type="button" className="btn hero-cta" onClick={() => go(principal)}>
             {principal.ctaLabel} <ArrowRight size={16} aria-hidden="true" />
           </button>
@@ -177,12 +169,12 @@ export const NextStepCard: React.FC<NextStepCardProps> = ({
                     }}
                   >
                     <span className="muted-on-hero tabular" style={{ fontSize: '0.76rem', fontWeight: 600 }}>
-                      {metaLine(alt, daysToExam)}
+                      {metaLine(alt)}
                     </span>
                     <button
                       type="button"
                       className="btn btn-sm hero-ghost"
-                      style={{ minHeight: 40 }}
+                      style={{ minHeight: 44 }}
                       onClick={() => go(alt)}
                     >
                       {alt.ctaLabel} <ArrowRight size={14} aria-hidden="true" />

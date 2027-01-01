@@ -58,7 +58,9 @@ import {
   saveStudyState,
   saveThemePref,
 } from './services/storage';
-import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
+// githubSync e publicExamApi entram via dynamic import nos handlers/effects
+// que os usam: sync e reparo de imagens só rodam online e fora da primeira
+// tela, então não precisam pesar no chunk inicial do Dashboard (Hoje).
 import {
   dateISOOf,
   loadPersistedPomodoro,
@@ -75,10 +77,13 @@ import {
   type ReviewResultInput,
 } from './services/reviewQueue';
 import { resolveQuestionTopicIdForContest } from './data/ibgePortuguesTopicMap';
-import { repairExistingEnemImages } from './services/publicExamApi';
-// Índice leve de metadados: o conteúdo completo das apostilas/livros/vídeos
-// só é baixado nas telas de estudo (lazy), não no bundle inicial.
-import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from './data/materialsIndex';
+// Índice de metadados (apostilas/livros/vídeos) via dynamic import nos
+// handlers de toggle/kanban: ele só é consultado ao marcar leitura/vídeo ou
+// gerar tarefas, nunca para pintar o Dashboard (Hoje). As telas de estudo
+// já o importam estaticamente nos seus chunks lazy, então na prática o
+// módulo já estará carregado quando um handler rodar. (Hoje ele ainda entra
+// no chunk inicial pelo analyticsEngine estático do DashboardView; quando
+// esse virar lazy, este lado já está pronto e o índice sai da 1ª tela.)
 import { SUBJECT_MAP } from './data/syllabus';
 import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
 import { getContestConfig } from './data/contestEngine';
@@ -334,6 +339,7 @@ export const App: React.FC = () => {
     setIsSyncing(true);
     setSyncError(null);
     try {
+      const { syncWithCloudBackend } = await import('./services/githubSync');
       const { mergedState, updatedAuth } = await syncWithCloudBackend(activeAuth, activeState);
       if (requestId !== syncSequenceRef.current) return;
       setAuth(updatedAuth);
@@ -463,15 +469,21 @@ export const App: React.FC = () => {
     );
     if (!hasMissing) return;
     enemRepairDoneRef.current = true;
-    void repairExistingEnemImages(stateRef.current.customQuestions).then(({ updated, fixedCount }) => {
-      if (fixedCount > 0) {
-        const next = { ...stateRef.current, customQuestions: updated, updatedAt: Date.now() };
-        stateMutationRef.current += 1;
-        stateRef.current = next;
-        setState(next);
-        void saveStudyState(next);
-      }
-    });
+    void import('./services/publicExamApi')
+      .then(({ repairExistingEnemImages }) => repairExistingEnemImages(stateRef.current.customQuestions))
+      .then(({ updated, fixedCount }) => {
+        if (fixedCount > 0) {
+          const next = { ...stateRef.current, customQuestions: updated, updatedAt: Date.now() };
+          stateMutationRef.current += 1;
+          stateRef.current = next;
+          setState(next);
+          void saveStudyState(next);
+        }
+      })
+      .catch(() => {
+        // Reparo de imagens é best-effort: sem rede/chunk, tenta no próximo boot.
+        enemRepairDoneRef.current = false;
+      });
   }, [loaded, isOnline]);
 
   // Flush sync when user switches tab / closes app on mobile
@@ -829,7 +841,8 @@ export const App: React.FC = () => {
   );
 
   const handleToggleReadArticle = useCallback(
-    (articleId: string) => {
+    async (articleId: string) => {
+      const { ARTICLE_INDEX } = await import('./data/materialsIndex');
       const art = ARTICLE_INDEX.find((a) => a.id === articleId);
       mutateState(
         (prev) => {
@@ -894,10 +907,11 @@ export const App: React.FC = () => {
   );
 
   const handleToggleReadBook = useCallback(
-    (bookId: string) => {
+    async (bookId: string) => {
+      const { BOOK_INDEX } = await import('./data/materialsIndex');
+      const builtinBook = BOOK_INDEX.find((item) => item.id === bookId);
       mutateState(
         (prev) => {
-          const builtinBook = BOOK_INDEX.find((item) => item.id === bookId);
           const customBook = (prev.customBooks ?? []).find((item) => item.id === bookId);
           const chapterCount = builtinBook?.chapterCount ?? customBook?.offlineChapters?.length ?? 0;
           const wasRead = prev.readBooks.includes(bookId) ||
@@ -931,13 +945,14 @@ export const App: React.FC = () => {
   );
 
   const handleToggleBookChapter = useCallback(
-    (bookId: string, chapterIdx: number) => {
+    async (bookId: string, chapterIdx: number) => {
+      const { BOOK_INDEX } = await import('./data/materialsIndex');
+      const builtinBook = BOOK_INDEX.find((item) => item.id === bookId);
       mutateState((prev) => {
         const cur = prev.bookReadChapters?.[bookId] ?? [];
         const next = cur.includes(chapterIdx)
           ? cur.filter((i) => i !== chapterIdx)
           : [...cur, chapterIdx].sort((a, b) => a - b);
-        const builtinBook = BOOK_INDEX.find((item) => item.id === bookId);
         const customBook = (prev.customBooks ?? []).find((item) => item.id === bookId);
         const chapterCount = builtinBook?.chapterCount ?? customBook?.offlineChapters?.length ?? 0;
         const allChaptersRead = chapterCount > 0 && next.length === chapterCount;
@@ -984,11 +999,13 @@ export const App: React.FC = () => {
   );
 
   const handleToggleWatchedVideo = useCallback(
-    (videoId: string) => {
+    async (videoId: string) => {
+      const { VIDEO_INDEX, FOCUSED_VIDEO_INDEX } = await import('./data/materialsIndex');
+      const builtinVideo = [...VIDEO_INDEX, ...FOCUSED_VIDEO_INDEX].find((item) => item.id === videoId);
       mutateState(
         (prev) => {
           const wasWatched = prev.watchedVideos.includes(videoId);
-          const video = [...VIDEO_INDEX, ...FOCUSED_VIDEO_INDEX, ...(prev.customVideos ?? [])].find((item) => item.id === videoId);
+          const video = builtinVideo ?? (prev.customVideos ?? []).find((item) => item.id === videoId);
           const topicId = video?.topicId;
           const currentTopic = topicId ? prev.topicProgress[topicId] : undefined;
           const nextTopic = topicId ? {
@@ -1588,7 +1605,8 @@ export const App: React.FC = () => {
     [mutateState]
   );
 
-  const handleGenerateWeaknessKanbanTasks = useCallback(() => {
+  const handleGenerateWeaknessKanbanTasks = useCallback(async () => {
+    const { ARTICLE_INDEX } = await import('./data/materialsIndex');
     mutateState((prev) => {
       const contestList = prev.contests?.length ? prev.contests : [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST];
       const active = contestList.find((c) => c.id === prev.activeContestId) ?? contestList[0];
@@ -1685,6 +1703,7 @@ export const App: React.FC = () => {
     repoFullName?: string;
     apiBaseUrl?: string;
   }) => {
+    const { connectCloudBackend } = await import('./services/githubSync');
     const newAuth = await connectCloudBackend(params);
     setAuth(newAuth);
     await saveCloudAuth(newAuth);

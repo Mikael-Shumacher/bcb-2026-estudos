@@ -922,7 +922,21 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               <Play size={16} /> Iniciar Simulado Completo{hasExclusive ? ' inédito' : ''} ({contestConfig.totalQuestions}q)
             </button>
           </div>
+        </div>
 
+        {/* Modos secundários recolhidos: a tela abre no caminho principal
+            (caderno inédito / prova completa); o resto fica a 1 toque. */}
+        <details className="card u-stack-10">
+          <summary style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 44, cursor: 'pointer' }}>
+            <strong className="u-h-105">Outros modos de treino</strong>
+            <span className="u-note-78">
+              Provas reais • meio simulado • focado por disciplina
+              {wrongQuestionPool.length > 0
+                ? ` • ${wrongQuestionPool.length} erro(s) para treinar`
+                : ' • simulado de erros'}
+            </span>
+          </summary>
+          <div className="grid-2">
           <div className="card u-stack-10">
             <span className="tag u-tag-accent">★ Questões Oficiais Anteriores</span>
             <h2 className="u-h-110">
@@ -986,11 +1000,16 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               <Play size={16} /> {wrongQuestionPool.length > 0 ? `Treinar Erros (${Math.min(30, wrongQuestionPool.length)}q)` : 'Nenhum erro pendente ainda'}
             </button>
           </div>
-        </div>
+          </div>
+        </details>
 
-        {/* Cadernos Oficiais de Provas Reais (PDF + Gabarito) */}
-        <div className="card u-stack-10">
-          <h2 className="u-h-105">Provas Reais Anteriores em PDF (Bancas Oficiais)</h2>
+        {/* Cadernos Oficiais de Provas Reais (PDF + Gabarito) — recolhido:
+            é material de apoio/download, não o caminho de começar a prova. */}
+        <details className="card u-stack-10">
+          <summary style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 44, cursor: 'pointer' }}>
+            <strong className="u-h-105">Provas Reais Anteriores em PDF (Bancas Oficiais)</strong>
+            <span className="u-note-78">{displayPapers.length} caderno(s) para baixar</span>
+          </summary>
           <p className="u-p-82">
             Baixe os cadernos originais e gabaritos oficiais e, se quiser, importe o PDF na aba <strong>Estudar → PDFs Offline</strong> para ler sem internet.
           </p>
@@ -1010,11 +1029,14 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               </div>
             ))}
           </div>
-        </div>
+        </details>
 
         {state.simulados.length > 0 && (
-          <div className="card u-stack-10">
-            <h2 className="u-h-105">Seus Simulados Anteriores ({state.simulados.length})</h2>
+          <details className="card u-stack-10">
+            <summary style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 44, cursor: 'pointer' }}>
+              <strong className="u-h-105">Seus Simulados Anteriores ({state.simulados.length})</strong>
+              <span className="u-note-78">toque para ver notas e análises</span>
+            </summary>
             <div className="u-grid-8">
               {[...state.simulados].sort((a, b) => b.createdAt - a.createdAt).slice(0, 10).map((s) => (
                 <div
@@ -1064,7 +1086,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 </div>
               ))}
             </div>
-          </div>
+          </details>
         )}
       </div>
     );
