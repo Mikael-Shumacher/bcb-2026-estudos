@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   BookMarked,
   CheckCircle2,
@@ -207,12 +208,12 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
           </span>
         </div>
 
-        <div className="tablist-row" role="tablist" aria-label="Acervos do Google Drive">
+        <div className="tablist-row" role="tablist" aria-label="Acervos do Google Drive" onKeyDown={handleTablistKeyDown}>
           <button
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subView === 'meu-drive'}
+            aria-selected={subView === 'meu-drive'} tabIndex={subView === 'meu-drive' ? 0 : -1}
             onClick={() => setSubView('meu-drive')}
           >
             Meu Drive ({PERSONAL_DRIVE_ITEMS.length})
@@ -221,7 +222,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subView === 'compartilhados'}
+            aria-selected={subView === 'compartilhados'} tabIndex={subView === 'compartilhados' ? 0 : -1}
             onClick={() => setSubView('compartilhados')}
           >
             Cursos GDC ({GDC_STUDY_COURSES.length})
@@ -230,7 +231,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subView === 'cronograma-enem'}
+            aria-selected={subView === 'cronograma-enem'} tabIndex={subView === 'cronograma-enem' ? 0 : -1}
             onClick={() => setSubView('cronograma-enem')}
           >
             Cronograma ENEM ({enemDoneCount}/{TOTAL_ENEM_UNIT_ITEMS})

@@ -161,7 +161,7 @@ export default defineConfig({
           )
             return 'data-questions-comum';
           if (/\/src\/data\/focusedStudyAdditions\.ts$/.test(id)) return 'data-questions-focado';
-          if (/\/src\/data\/(bcbTargetedQuestions|curatedQuestions|bcbSimCadernoA|bcbSimCadernoB|bcbSimExclusiveSimulados)\.ts$/.test(id))
+          if (/\/src\/data\/(bcbTargetedQuestions|curatedQuestions|bcbSimCadernoA|bcbSimCadernoB|bcbSimCadernoC|bcbSimExclusiveSimulados)\.ts$/.test(id))
             return 'data-questions-bcb';
           if (
             /\/src\/data\/(ibgeVerticalizedQuestions|ibgeChallengeQuestions|ibgeBulkQuestions|ibgeHardQuestions|ibgeHardTecnicosA|ibgeHardTecnicosB|ibgeHardTecnicosC|ibgeHardMatematicaA|ibgeHardMatematicaB|ibgeHardPortugues|ibgeCesQuestions|ibgeCesTecnicosA|ibgeCesTecnicosB|ibgeCesMatematica|ibgeCesPortugues|ibgeCes2Questions|ibgeCes2Tecnicos|ibgeCes2Matematica|ibgeCes2Portugues|ibgeCes3Questions|ibgeCes3Tecnicos|ibgeCes3Matematica|ibgeCes3Portugues|ibgeExclusiveSimulados|ibgeSimTecnicos|ibgeSimMatematica|ibgeSimPortugues)\.ts$/.test(
@@ -169,7 +169,7 @@ export default defineConfig({
             )
           )
             return 'data-questions-ibge';
-          if (/\/src\/data\/(iprevVerticalizedQuestions|iprevTargetedQuestions|iprevSimTypes|iprevSimPortugues|iprevSimMatematica|iprevSimMaranhao|iprevSimInformatica|iprevSimEspecificos|iprevSimCadernos)\.ts$/.test(id))
+          if (/\/src\/data\/(iprevVerticalizedQuestions|iprevTargetedQuestions|iprevSimTypes|iprevSimPortugues|iprevSimMatematica|iprevSimMaranhao|iprevSimInformatica|iprevSimEspecificos|iprevSimCadernos|iprevSimCadernoC)\.ts$/.test(id))
             return 'data-questions-iprev';
           if (/\/src\/data\/(realExams|importedPdfExams|enemItaOabQuestions)\.ts$/.test(id))
             return 'data-provas-reais';
@@ -177,6 +177,8 @@ export default defineConfig({
           if (/\/src\/data\/pdfBookRlm\.json$/.test(id)) return 'data-pdf-rlm';
           if (/\/src\/data\/(vadeMecum|lawQuestionGenerator)\.ts$/.test(id)) return 'data-vade-mecum';
           if (/\/src\/data\/extraQuestions\.ts$/.test(id)) return 'data-geradores-extras';
+          if (/\/src\/data\/(enemAutoraisHumanasGeo|enemItaAutoraisNaturezaIngles|oabAutorais)\.ts$/.test(id))
+            return 'data-questions-secundarios';
           if (/\/src\/data\/driveCatalog\.ts$/.test(id)) return 'data-drive';
           return undefined;
         },

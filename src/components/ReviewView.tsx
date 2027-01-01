@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Brain,
   CalendarClock,
@@ -747,12 +748,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           </div>
         </div>
 
-        <div className="tablist-row" role="tablist" aria-label="Modos de revisão">
+        <div className="tablist-row" role="tablist" aria-label="Modos de revisão" onKeyDown={handleTablistKeyDown}>
           <button
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subTab === 'hoje'}
+            aria-selected={subTab === 'hoje'} tabIndex={subTab === 'hoje' ? 0 : -1}
             onClick={() => setSubTab('hoje')}
           >
             <ListChecks size={14} className="u-tab-icon" />
@@ -762,7 +763,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subTab === 'flashcards'}
+            aria-selected={subTab === 'flashcards'} tabIndex={subTab === 'flashcards' ? 0 : -1}
             onClick={() => setSubTab('flashcards')}
           >
             <Layers size={14} className="u-tab-icon" />
@@ -772,7 +773,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subTab === 'agenda'}
+            aria-selected={subTab === 'agenda'} tabIndex={subTab === 'agenda' ? 0 : -1}
             onClick={() => setSubTab('agenda')}
           >
             <CalendarClock size={14} className="u-tab-icon" />
@@ -782,7 +783,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={subTab === 'decorebas'}
+            aria-selected={subTab === 'decorebas'} tabIndex={subTab === 'decorebas' ? 0 : -1}
             onClick={() => setSubTab('decorebas')}
           >
             <TableProperties size={14} className="u-tab-icon" />

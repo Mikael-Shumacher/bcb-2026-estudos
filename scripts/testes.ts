@@ -829,3 +829,4 @@ import './testes-qa-persistencia';
 import './testes-qa-questoes';
 import './testes-qa-dashboard';
 import './testes-qa-extras';
+import './testes-refinos';

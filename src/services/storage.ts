@@ -249,6 +249,33 @@ async function idbGet<T>(key: string): Promise<T | null> {
   return freshnessOf(fromLs) > freshnessOf(fromIdb) ? fromLs : fromIdb;
 }
 
+/**
+ * Aviso de salvamento para a UI: `failed=true` só quando IndexedDB E
+ * localStorage falham juntos (quota/modo privado) — antes isso ia só
+ * para o console e o aluno achava que o progresso estava salvo.
+ * `failed=false` avisa que uma gravação posterior voltou a funcionar,
+ * para o banner sumir sozinho. Retorna a função de cancelar a escuta.
+ */
+export type PersistStatusListener = (status: { failed: boolean; key: string }) => void;
+const persistStatusListeners = new Set<PersistStatusListener>();
+
+export function subscribePersistStatus(listener: PersistStatusListener): () => void {
+  persistStatusListeners.add(listener);
+  return () => {
+    persistStatusListeners.delete(listener);
+  };
+}
+
+function notifyPersistStatus(failed: boolean, key: string): void {
+  for (const listener of persistStatusListeners) {
+    try {
+      listener({ failed, key });
+    } catch {
+      // Ouvinte quebrado não pode impedir o salvamento nem os demais.
+    }
+  }
+}
+
 async function idbSet<T>(key: string, value: T): Promise<void> {
   let idbOk = false;
   try {
@@ -285,8 +312,12 @@ async function idbSet<T>(key: string, value: T): Promise<void> {
     }
   }
   if (!idbOk && !lsOk) {
-    // As duas cópias falharam (quota/privado): não fingir que salvou.
+    // As duas cópias falharam (quota/privado): não fingir que salvou —
+    // console para diagnóstico e aviso visível na UI (banner no App).
     console.error('[storage] não foi possível persistir', key, 'nem no IndexedDB nem no localStorage');
+    notifyPersistStatus(true, key);
+  } else {
+    notifyPersistStatus(false, key);
   }
 }
 

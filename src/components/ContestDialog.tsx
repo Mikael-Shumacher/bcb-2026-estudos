@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Award,
   Calendar,
@@ -173,18 +174,18 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
           Cada concurso selecionado adapta <strong>toda a plataforma</strong>: disciplinas, apostilas, livros, videoaulas, banco de questões, simulado oficial, flashcards e laboratório visual. Foco regional no <strong>Maranhão (IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA)</strong> e carreiras Nível Médio / Direito.
         </p>
 
-        <div className="tablist-row" role="tablist" aria-label="Seções de concursos">
-          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'meus'} onClick={() => setTab('meus')}>
+        <div className="tablist-row" role="tablist" aria-label="Seções de concursos" onKeyDown={handleTablistKeyDown}>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'meus'} tabIndex={tab === 'meus' ? 0 : -1} onClick={() => setTab('meus')}>
             Meus Concursos ({contests.length})
           </button>
-          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'modelos'} onClick={() => setTab('modelos')}>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'modelos'} tabIndex={tab === 'modelos' ? 0 : -1} onClick={() => setTab('modelos')}>
             <Sparkles size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
             Modelos ({FUTURE_CONTEST_TEMPLATES.length})
           </button>
-          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'radar'} onClick={() => setTab('radar')}>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'radar'} tabIndex={tab === 'radar' ? 0 : -1} onClick={() => setTab('radar')}>
             Radar MA &amp; Brasil
           </button>
-          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'novo'} onClick={() => setTab('novo')}>
+          <button type="button" role="tab" className="tab-item" aria-selected={tab === 'novo'} tabIndex={tab === 'novo' ? 0 : -1} onClick={() => setTab('novo')}>
             <FolderPlus size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
             Importar Edital
           </button>

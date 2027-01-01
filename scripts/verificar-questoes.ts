@@ -39,6 +39,9 @@ import { EXPANDED_CURATED_PART2 } from '../src/data/expandedCuratedPart2';
 import { CONTEST_TARGETED_QUESTIONS } from '../src/data/contestTargetedQuestions';
 import { ADDITIONAL_TARGETED_QUESTIONS } from '../src/data/additionalTargetedQuestions';
 import { BCB_TARGETED_QUESTIONS } from '../src/data/bcbTargetedQuestions';
+import { ENEM_AUTORAIS_HUMANAS_GEO } from '../src/data/enemAutoraisHumanasGeo';
+import { ENEM_ITA_AUTORAIS_NATUREZA_INGLES } from '../src/data/enemItaAutoraisNaturezaIngles';
+import { OAB_AUTORAIS } from '../src/data/oabAutorais';
 import { IPREV_TARGETED_QUESTIONS } from '../src/data/iprevTargetedQuestions';
 import { IPREV_VERTICALIZED_QUESTIONS } from '../src/data/iprevVerticalizedQuestions';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../src/data/studyLibrary';
@@ -192,6 +195,9 @@ const formattingGroups: [string, Question[]][] = [
   ['expandidas 2', EXPANDED_CURATED_PART2],
   ['direcionadas por concurso', CONTEST_TARGETED_QUESTIONS],
   ['direcionadas adicionais', ADDITIONAL_TARGETED_QUESTIONS],
+  ['ENEM autorais Humanas/Geo', ENEM_AUTORAIS_HUMANAS_GEO],
+  ['ENEM/ITA autorais Natureza/Inglês', ENEM_ITA_AUTORAIS_NATUREZA_INGLES],
+  ['OAB autorais', OAB_AUTORAIS],
   ['IBGE verticalizadas', IBGE_VERTICALIZED_QUESTIONS],
   ['IBGE desafio', IBGE_CHALLENGE_QUESTIONS],
   ['cadernos exclusivos BCB', BCB_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
@@ -787,6 +793,7 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     config: ContestConfig;
     exams: { id: string; title: string; questions: Question[] }[];
     expected: Record<string, number>;
+    minExams: number;
   }[] = [
     {
       label: 'BCB',
@@ -795,6 +802,8 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
       expected: Object.fromEntries(
         bcbConfig.subjects.filter((sub) => sub.examQuestions > 0).map((sub) => [sub.id, sub.examQuestions])
       ),
+      // Cadernos A, B e C: o pool BCB não pode regredir abaixo de 3 (240 questões).
+      minExams: 3,
     },
     {
       label: 'IPREV',
@@ -806,13 +815,15 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
         portugues: 5, rlm: 5, historia_geo_ma: 5, tecnologia: 5,
         direito: 8, previdenciario: 8, orcamentaria_financeira: 7, gestao_pessoas: 7,
       },
+      // Cadernos A, B e C: o pool IPREV não pode regredir abaixo de 3.
+      minExams: 3,
     },
   ];
-  for (const { label, config, exams, expected } of pools) {
+  for (const { label, config, exams, expected, minExams } of pools) {
     const pool = exams.flatMap((exam) => exam.questions);
     const poolIds = new Set(pool.map((q) => q.id));
     if (poolIds.size !== pool.length) erros.push(`${label} inéditos: IDs duplicados no pool`);
-    if (exams.length < 2) erros.push(`${label} inéditos: só ${exams.length} cadernos (mínimo 2)`);
+    if (exams.length < minExams) erros.push(`${label} inéditos: só ${exams.length} cadernos (mínimo ${minExams})`);
     const bank = runQuery(config, { pageSize: 100000 }).items;
     const bankIds = new Set(bank.map((q) => q.id));
     const bankNorms = bank.map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
@@ -1230,6 +1241,107 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   }
   if (!legacyProg.breakdown.some((item) => item.id === 'legado-preservado' && item.xp === 1000)) {
     erros.push('XP: diferença legada não itemizada como XP preservado do sistema antigo');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lotes autorais dos secundários finos (ENEM Humanas/Geografia/Natureza/
+// Inglês, Matemática ITA e OAB): cobertura mínima por disciplina que fecha
+// as vagas do simulado, 5 alternativas (padrão atual dos três bancos),
+// comando em parágrafo próprio, explicação substantiva, gabaritos
+// distribuídos e anti-repetição (normalizado, números mascarados,
+// similaridade >= 0,8 falha) contra os bancos ENEM/ITA/OAB e dentro do lote.
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const t of a) if (b.has(t)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const secundarios = [
+    ...ENEM_AUTORAIS_HUMANAS_GEO,
+    ...ENEM_ITA_AUTORAIS_NATUREZA_INGLES,
+    ...OAB_AUTORAIS,
+  ];
+  const secundariosIds = new Set(secundarios.map((q) => q.id));
+  if (secundariosIds.size !== secundarios.length) erros.push('Secundários autorais: IDs duplicados nos lotes');
+  const minPorDisciplina: Record<string, number> = {
+    humanas_filosofia: 21,
+    geografia_geral: 15,
+    fisica: 5,
+    quimica: 7,
+    biologia: 8,
+    ingles: 7,
+    matematica_ita: 3,
+    oab_privado: 14,
+    oab_trabalho_trib: 5,
+    penal_processual: 3,
+  };
+  const porDisciplina = new Map<string, number>();
+  const gabaritos = [0, 0, 0, 0, 0];
+  const topicosValidos = new Map<string, Set<string>>();
+  for (const contestId of ['enem-2026', 'ita-2027', 'oab-exame-ordem']) {
+    for (const subj of BUILTIN_CONTEST_CONFIGS[contestId].subjects) {
+      const set = topicosValidos.get(subj.id) ?? new Set<string>();
+      subj.topics.forEach((t) => set.add(t.id));
+      topicosValidos.set(subj.id, set);
+    }
+  }
+  const bankById = new Map<string, Question>();
+  for (const contestId of ['enem-2026', 'ita-2027', 'oab-exame-ordem']) {
+    for (const q of runQuery(BUILTIN_CONTEST_CONFIGS[contestId], { pageSize: 100000 }).items) {
+      if (!secundariosIds.has(q.id)) bankById.set(q.id, q);
+    }
+  }
+  const others = [...bankById.values()].map((q) => ({
+    id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement),
+  }));
+  const seenSecundarios: { id: string; norm: string; tokens: Set<string> }[] = [];
+  for (const q of secundarios) {
+    const label = `Secundários autorais/${q.id}`;
+    if (!/^(enem-aut|enem-ita-aut|oab-aut)-/.test(q.id)) erros.push(`${label}: id fora do padrão dos lotes`);
+    if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas, tem ${q.options.length}`);
+    if (!q.statement.includes('\n\n')) erros.push(`${label}: comando deveria vir em parágrafo próprio (\\n\\n)`);
+    if (q.statement.trim().length < 120) erros.push(`${label}: contextualização curta demais`);
+    if (q.explanation.trim().length < 200) erros.push(`${label}: explicação curta demais`);
+    if (!topicosValidos.get(q.subjectId)?.has(q.topicId)) {
+      erros.push(`${label}: tópico ${q.topicId} inexistente na disciplina ${q.subjectId} dos secundários`);
+    }
+    // Compartilhadas ENEM/ITA (Física/Química/Inglês) não têm contestId e
+    // trazem as duas bancas; as demais são isoladas no seu concurso.
+    const compartilhada = ['fisica', 'quimica', 'ingles'].includes(q.subjectId);
+    if (compartilhada && (q.examInfo?.contestId || !q.banca.includes('ENEM') || !q.banca.includes('ITA'))) {
+      erros.push(`${label}: questão compartilhada deveria ter banca ENEM / ITA e nenhum contestId`);
+    }
+    if (!compartilhada && !q.examInfo?.contestId) erros.push(`${label}: sem examInfo.contestId de isolamento`);
+    porDisciplina.set(q.subjectId, (porDisciplina.get(q.subjectId) ?? 0) + 1);
+    gabaritos[q.correctIndex] += 1;
+    const norm = normalize(q.statement);
+    const tokens = tokensOf(q.statement);
+    for (const other of [...others, ...seenSecundarios]) {
+      if (other.norm === norm) {
+        erros.push(`${label}: enunciado repetido (idêntico normalizado a ${other.id})`);
+        break;
+      }
+      if (jaccard(tokens, other.tokens) >= 0.8) {
+        erros.push(`${label}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+        break;
+      }
+    }
+    seenSecundarios.push({ id: q.id, norm, tokens });
+  }
+  for (const [subjectId, min] of Object.entries(minPorDisciplina)) {
+    if ((porDisciplina.get(subjectId) ?? 0) < min) {
+      erros.push(`Secundários autorais ${subjectId}: só ${porDisciplina.get(subjectId) ?? 0} questões (mínimo ${min})`);
+    }
+  }
+  if (gabaritos.some((count) => count < 10)) {
+    erros.push(`Secundários autorais: gabaritos mal distribuídos (${gabaritos.join('/')})`);
   }
 }
 
