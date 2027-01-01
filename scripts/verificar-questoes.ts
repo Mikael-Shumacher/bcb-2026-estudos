@@ -22,6 +22,7 @@ import { CURATED_QUESTIONS } from '../src/data/curatedQuestions';
 import { PORTUGUES_QUESTIONS } from '../src/data/portuguesQuestions';
 import { IBGE_BULK_QUESTIONS } from '../src/data/ibgeBulkQuestions';
 import { IBGE_HARD_QUESTIONS } from '../src/data/ibgeHardQuestions';
+import { IBGE_CES_QUESTIONS } from '../src/data/ibgeCesQuestions';
 import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
@@ -78,6 +79,7 @@ const staticGroups: [string, Question[]][] = [
   ['vade mecum', getAllVadeMecumQuestions()],
   ['IBGE bulk', IBGE_BULK_QUESTIONS],
   ['IBGE difíceis', IBGE_HARD_QUESTIONS],
+  ['IBGE Cesgranrio', IBGE_CES_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
   ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
   ['BCB direcionadas', BCB_TARGETED_QUESTIONS],
@@ -420,6 +422,69 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   }
   for (const topic of [...IBGE_RECENSEADOR_TOPICS.rlm, ...IBGE_RECENSEADOR_TOPICS.portugues]) {
     if ((perHardTopic.get(topic.id) ?? 0) < 2) erros.push(`IBGE difíceis ${topic.code}: só ${perHardTopic.get(topic.id) ?? 0} questões (mínimo 2)`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lote Cesgranrio "anatomia da banca" (ibge-ces-*): contextualização
+// detalhada + comando separado em parágrafo próprio + 5 alternativas.
+// Mesma trava anti-repetição do lote ibge-hard-* (normalizado, números
+// mascarados, similaridade >= 0,8 falha), cobertura mínima de 2 por
+// tópico nos 44 tópicos, enunciado longo de verdade (>= 250 caracteres,
+// com quebra de parágrafo entre contextualização e comando) e
+// explicação substantiva (>= 400 caracteres).
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const t of a) if (b.has(t)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const cesIds = new Set(IBGE_CES_QUESTIONS.map((q) => q.id));
+  if (cesIds.size !== IBGE_CES_QUESTIONS.length) erros.push('IBGE Cesgranrio: IDs duplicados no lote');
+  const bank = runQuery(ibgeConfig, { pageSize: 100000 }).items
+    .filter((q) => !cesIds.has(q.id));
+  const others = [
+    ...bank,
+    ...IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions),
+  ].map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
+  const seenCes: { id: string; norm: string; tokens: Set<string> }[] = [];
+  const perCesTopic = new Map<string, number>();
+  for (const q of IBGE_CES_QUESTIONS) {
+    const label = `IBGE Cesgranrio/${q.id}`;
+    if (!/^ibge-ces-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-ces-*`);
+    if (q.difficulty !== 'dificil') erros.push(`${label}: dificuldade deveria ser 'dificil'`);
+    if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas`);
+    if (q.statement.trim().length < 250) erros.push(`${label}: contextualização curta demais para o padrão Cesgranrio`);
+    if (!q.statement.includes('\n\n')) erros.push(`${label}: comando deveria vir em parágrafo próprio (\\n\\n)`);
+    if (q.explanation.trim().length < 400) erros.push(`${label}: explicação curta demais para questão difícil`);
+    if (q.examInfo?.contestId !== 'ibge-apm-2026') erros.push(`${label}: sem examInfo.contestId do IBGE`);
+    perCesTopic.set(q.topicId, (perCesTopic.get(q.topicId) ?? 0) + 1);
+    const norm = normalize(q.statement);
+    const tokens = tokensOf(q.statement);
+    for (const other of [...others, ...seenCes]) {
+      if (other.norm === norm) {
+        erros.push(`${label}: enunciado repetido (idêntico normalizado a ${other.id})`);
+        break;
+      }
+      if (jaccard(tokens, other.tokens) >= 0.8) {
+        erros.push(`${label}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+        break;
+      }
+    }
+    seenCes.push({ id: q.id, norm, tokens });
+  }
+  for (const topic of [
+    ...IBGE_RECENSEADOR_TOPICS.ibge_tecnicos,
+    ...IBGE_RECENSEADOR_TOPICS.rlm,
+    ...IBGE_RECENSEADOR_TOPICS.portugues,
+  ]) {
+    if ((perCesTopic.get(topic.id) ?? 0) < 2) erros.push(`IBGE Cesgranrio ${topic.code}: só ${perCesTopic.get(topic.id) ?? 0} questões (mínimo 2)`);
   }
 }
 
