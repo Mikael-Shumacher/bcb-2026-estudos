@@ -9,7 +9,7 @@ import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../
 import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
 import { trailDayFor } from '../data/studyTrail';
 import { VIDEO_TOPIC_ASSIGNMENTS } from '../data/videoTopicMap';
-import { aggregateAnswersByTopic, computeTopicMastery, MASTERY_LEVELS, type MasteryLevel } from '../services/topicMastery';
+import { aggregateAnswersByTopic, computeTopicMastery, isTopicSeen, MASTERY_LEVELS, type MasteryLevel } from '../services/topicMastery';
 import { normalizeSearch } from '../services/shared';
 import { ProgressBar } from './ProgressBar';
 import { SearchInput } from './SearchInput';
@@ -432,10 +432,11 @@ export const EditalView: React.FC<EditalViewProps> = ({
 
           if (visibleTopics.length === 0) return null;
 
-          const doneInSubj = subj.topics.filter((t) => {
-            const p = state.topicProgress[t.id];
-            return p && (p.theoryDone || p.videoDone || p.practiceDone);
-          }).length;
+          // isTopicSeen: mesma definição do "Edital visto" do Dashboard
+          // (tópico só com Revisão marcada conta nos dois).
+          const doneInSubj = subj.topics.filter((t) =>
+            isTopicSeen(state.topicProgress[t.id])
+          ).length;
           const pctSubj = Math.round((doneInSubj / subj.topics.length) * 100);
           const masteredInSubj = subj.topics.filter(
             (t) => computeTopicMastery(state.topicProgress[t.id], answersByTopic.get(t.id)).level === 4

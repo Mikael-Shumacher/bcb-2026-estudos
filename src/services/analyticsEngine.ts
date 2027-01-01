@@ -4,7 +4,8 @@ import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { ARTICLE_INDEX, BOOK_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { effectivePassedCutoffForRecord, getTodayISO } from './storage';
-import { answerTopicIdInContest } from './topicMastery';
+import { answerTopicIdInContest, isTopicSeen } from './topicMastery';
+import { computeStreakDays } from './xpEngine';
 import { evaluateCutoff } from './cutoff';
 import { DAY_MS } from './shared';
 
@@ -106,39 +107,96 @@ export function computeStudyAnalytics(
   const activeSubjects = cfg.subjects;
   const activeSubjectIds = new Set<string>(activeSubjects.map((s) => s.id));
   const now = Date.now();
-  const allAnswers = Object.values(state.answers);
-  const contestAnswers = allAnswers.filter((a) => activeSubjectIds.has(a.subjectId));
-  const totalAnswered = contestAnswers.length;
-  const totalCorrect = contestAnswers.filter((a) => a.isCorrect).length;
+  const todayDate = new Date(now);
+  // Vencimento por DIA local (mesma regra da fila unificada): item que
+  // vence hoje conta o dia todo, não só depois da hora gravada.
+  const startOfTomorrow = new Date(todayDate);
+  startOfTomorrow.setHours(0, 0, 0, 0);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+  const dueByToday = (dueAt: number) =>
+    Number.isFinite(dueAt) && dueAt > 0 && dueAt < startOfTomorrow.getTime();
+
+  // Passada única sobre as respostas (antes: um filter por disciplina,
+  // um por tópico p/ o mais fraco, três por dificuldade... — com 50 mil
+  // respostas eram ~800 mil comparações a cada render do Dashboard).
+  // Escopo do concurso, fonte única com a recomendação: conta a resposta
+  // cuja disciplina é do concurso OU cujo tópico (resolvido/original)
+  // pertence ao edital — antes o total daqui (só disciplina) divergia
+  // do answeredInContest da recomendação (só tópico) nos dois sentidos.
+  // Atribuição: disciplina da resposta se for do concurso; senão, a
+  // disciplina dona do tópico do edital.
+  const contestTopicIds = new Set<string>();
+  const subjectOfTopic = new Map<string, SubjectId>();
+  for (const subj of activeSubjects) {
+    for (const t of subj.topics) {
+      contestTopicIds.add(t.id);
+      subjectOfTopic.set(t.id, subj.id);
+    }
+  }
+  interface Agg {
+    answered: number;
+    correct: number;
+    timeSum: number;
+    timeCount: number;
+  }
+  const newAgg = (): Agg => ({ answered: 0, correct: 0, timeSum: 0, timeCount: 0 });
+  const totalAgg = newAgg();
+  const bySubjectAgg = new Map<SubjectId, Agg>();
+  const byTopicAgg = new Map<string, { total: number; correct: number }>();
+  const byDifficultyAgg = new Map<string, { answered: number; correct: number }>();
+  const errorReasonCounts = new Map<string, number>();
+  let wrongWithReasonCount = 0;
+  for (const answerKey of Object.keys(state.answers)) {
+    const a = state.answers[answerKey];
+    if (!a) continue;
+    const topicId = answerTopicIdInContest(a, contestTopicIds);
+    const subjectId = activeSubjectIds.has(a.subjectId)
+      ? a.subjectId
+      : topicId
+        ? subjectOfTopic.get(topicId)
+        : undefined;
+    if (!subjectId) continue;
+    const correct = a.isCorrect ? 1 : 0;
+    // Tempo médio só das medições reais (> 0 e finitas): tempo zero ou
+    // ausente virava 35s fabricado por questão (média sem medição).
+    const timed =
+      typeof a.timeSpentSec === 'number' && Number.isFinite(a.timeSpentSec) && a.timeSpentSec > 0
+        ? a.timeSpentSec
+        : 0;
+    for (const agg of [totalAgg, bySubjectAgg.get(subjectId) ?? bySubjectAgg.set(subjectId, newAgg()).get(subjectId)!]) {
+      agg.answered += 1;
+      agg.correct += correct;
+      if (timed > 0) {
+        agg.timeSum += timed;
+        agg.timeCount += 1;
+      }
+    }
+    if (topicId) {
+      const entry = byTopicAgg.get(topicId) ?? { total: 0, correct: 0 };
+      entry.total += 1;
+      entry.correct += correct;
+      byTopicAgg.set(topicId, entry);
+    }
+    const difficulty = a.difficulty ?? 'medio';
+    const diffEntry = byDifficultyAgg.get(difficulty) ?? { answered: 0, correct: 0 };
+    diffEntry.answered += 1;
+    diffEntry.correct += correct;
+    byDifficultyAgg.set(difficulty, diffEntry);
+    if (!a.isCorrect && a.errorReason) {
+      wrongWithReasonCount += 1;
+      errorReasonCounts.set(a.errorReason, (errorReasonCounts.get(a.errorReason) ?? 0) + 1);
+    }
+  }
+  const totalAnswered = totalAgg.answered;
+  const totalCorrect = totalAgg.correct;
   const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
-  // Tempo médio só das medições reais (> 0 e finitas): tempo zero ou
-  // ausente virava 35s fabricado por questão (média exibida sem medição).
-  const avgTimeOf = (answers: typeof contestAnswers): number => {
-    const timed = answers.filter(
-      (a) => typeof a.timeSpentSec === 'number' && Number.isFinite(a.timeSpentSec) && a.timeSpentSec > 0
-    );
-    return timed.length > 0
-      ? Math.round(timed.reduce((acc, a) => acc + a.timeSpentSec, 0) / timed.length)
-      : 0;
-  };
-  const avgTimeSec = avgTimeOf(contestAnswers);
+  const avgTimeSec = totalAgg.timeCount > 0 ? Math.round(totalAgg.timeSum / totalAgg.timeCount) : 0;
 
   const totalStudyMinutes = state.studySessions.reduce((acc, s) => acc + s.minutes, 0);
 
-  // Streak
-  let streak = 0;
-  const todayDate = new Date();
-  for (let d = 0; d < 365; d++) {
-    const dt = new Date(todayDate);
-    dt.setDate(todayDate.getDate() - d);
-    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-    const act = state.dailyActivity[iso];
-    if (act && (act.questionsAnswered > 0 || act.studyMinutes > 0 || (act.flashcardsReviewed ?? 0) > 0)) {
-      streak++;
-    } else if (d > 0) {
-      break;
-    }
-  }
+  // Streak: fonte única do xpEngine (dia só de flashcards conta; sem
+  // teto de 365) — Dashboard e Progressão mostram o mesmo número.
+  const streak = computeStreakDays(state.dailyActivity, now);
 
   // Last 14 days
   const last14Days = [];
@@ -187,14 +245,13 @@ export function computeStudyAnalytics(
     { difficulty: 'dificil', label: 'Difícil' },
   ];
   const accuracyByDifficulty = diffMeta.map(({ difficulty, label }) => {
-    const subset = contestAnswers.filter((a) => (a.difficulty ?? 'medio') === difficulty);
-    const ok = subset.filter((a) => a.isCorrect).length;
+    const subset = byDifficultyAgg.get(difficulty) ?? { answered: 0, correct: 0 };
     return {
       difficulty,
       label,
-      answered: subset.length,
-      correct: ok,
-      accuracy: subset.length > 0 ? Math.round((ok / subset.length) * 100) : null,
+      answered: subset.answered,
+      correct: subset.correct,
+      accuracy: subset.answered > 0 ? Math.round((subset.correct / subset.answered) * 100) : null,
     };
   });
 
@@ -205,10 +262,9 @@ export function computeStudyAnalytics(
     { reason: 'desatencao', label: 'Desatenção' },
     { reason: 'lei_formula', label: 'Esqueci Lei/Fórmula' },
   ];
-  const wrongWithReason = contestAnswers.filter((a) => !a.isCorrect && a.errorReason);
   const errorReasonStats = reasonLabels.map(({ reason, label }) => {
-    const count = wrongWithReason.filter((a) => a.errorReason === reason).length;
-    const pct = wrongWithReason.length > 0 ? Math.round((count / wrongWithReason.length) * 100) : 0;
+    const count = errorReasonCounts.get(reason) ?? 0;
+    const pct = wrongWithReasonCount > 0 ? Math.round((count / wrongWithReasonCount) * 100) : 0;
     return { reason, label, count, pct };
   });
 
@@ -253,52 +309,57 @@ export function computeStudyAnalytics(
   // por bloco (IPREV: examQuestions = 0 em todas) distribui o bloco
   // igualmente entre as disciplinas do módulo — sem isso a projeção
   // do IPREV era sempre 0 acertos/0 pontos, com qualquer desempenho.
+  const blockSubjectCounts = {
+    gerais: activeSubjects.filter((s) => s.module === 'gerais').length,
+    especificos: activeSubjects.filter((s) => s.module === 'especificos').length,
+  };
   const effectiveExamQuestions = (subj: (typeof activeSubjects)[number]): number => {
     if (subj.examQuestions > 0) return subj.examQuestions;
     const blockTotal =
       subj.module === 'gerais' ? (cfg.generalQuestions ?? 0) : (cfg.specificQuestions ?? 0);
-    const blockSubjects = activeSubjects.filter((s) => s.module === subj.module).length;
+    const blockSubjects = blockSubjectCounts[subj.module];
     return blockTotal > 0 && blockSubjects > 0 ? blockTotal / blockSubjects : 0;
   };
 
   const bySubject: SubjectAnalytics[] = activeSubjects.map((subj) => {
-    const ans = allAnswers.filter((a) => a.subjectId === subj.id);
-    const ok = ans.filter((a) => a.isCorrect).length;
-    const acc = ans.length > 0 ? Math.round((ok / ans.length) * 100) : null;
-    const subAvgSec = avgTimeOf(ans);
+    const agg = bySubjectAgg.get(subj.id) ?? newAgg();
+    const ok = agg.correct;
+    const acc = agg.answered > 0 ? Math.round((ok / agg.answered) * 100) : null;
+    const subAvgSec = agg.timeCount > 0 ? Math.round(agg.timeSum / agg.timeCount) : 0;
 
     let topicsSeen = 0;
     for (const t of subj.topics) {
       editalTotalTopics++;
       const tp = state.topicProgress[t.id];
-      if (tp && (tp.theoryDone || tp.videoDone || tp.reviewDone || tp.practiceDone)) {
+      if (isTopicSeen(tp)) {
         topicsSeen++;
         editalSeenTopics++;
         // Mesmo fallback da Agenda (ReviewView): sem nextReviewAt, vence
         // 1 dia após a última atualização — senão os contadores divergem.
+        // Vencimento por dia local, como a fila unificada.
         const nextReviewAt = tp.nextReviewAt ?? tp.updatedAt + DAY_MS;
-        if (nextReviewAt <= now) dueReviewsCount++;
+        if (dueByToday(nextReviewAt)) dueReviewsCount++;
       }
     }
 
-    // Weakest topic inside this subject. Conta pelo tópico do edital
-    // (resolvido se for deste concurso, senão o original — mesma regra
-    // do mastery): responder no IBGE (resolvido LP) e olhar no BCB
-    // (original pt-*) perdia a resposta do tópico fraco.
-    const subjectTopicIds = new Set(subj.topics.map((t) => t.id));
+    // Weakest topic inside this subject, da agregação por tópico da
+    // passada única (mesma regra do mastery: resolvido se for deste
+    // concurso, senão o original).
     let weakestTopic: SubjectAnalytics['weakestTopic'] = null;
     for (const t of subj.topics) {
-      const tAns = ans.filter((a) => answerTopicIdInContest(a, subjectTopicIds) === t.id);
-      if (tAns.length > 0) {
-        const tAcc = Math.round((tAns.filter((a) => a.isCorrect).length / tAns.length) * 100);
+      const tAgg = byTopicAgg.get(t.id);
+      if (tAgg && tAgg.total > 0) {
+        const tAcc = Math.round((tAgg.correct / tAgg.total) * 100);
         if (!weakestTopic || tAcc < weakestTopic.accuracy) {
-          weakestTopic = { title: t.title, accuracy: tAcc, answered: tAns.length };
+          weakestTopic = { title: t.title, accuracy: tAcc, answered: tAgg.total };
         }
       }
     }
 
     const examQuestions = effectiveExamQuestions(subj);
-    const effectiveRate = acc !== null ? acc / 100 : 0;
+    // Taxa exata (não o % arredondado da exibição): 2/3 projetava com
+    // 67% e inflava a prontidão em 0,1 pt por disciplina.
+    const effectiveRate = agg.answered > 0 ? ok / agg.answered : 0;
     const expectedHits = examQuestions * effectiveRate;
     projectedBySubject[subj.id] = { correct: expectedHits, total: examQuestions };
     const projPts = Math.round(expectedHits * subj.weight * 10) / 10;
@@ -320,7 +381,7 @@ export function computeStudyAnalytics(
       examQuestions,
       maxPoints: subj.maxPoints > 0 ? subj.maxPoints : Math.round(examQuestions * subj.weight * 10) / 10,
       color: subj.color,
-      answered: ans.length,
+      answered: agg.answered,
       correct: ok,
       accuracy: acc,
       avgTimeSec: subAvgSec,
@@ -362,9 +423,11 @@ export function computeStudyAnalytics(
   let masteredFlashcardsCount = 0;
   for (const fc of allFlashcards) {
     const p = state.flashcardProgress[fc.id];
-    // Só cartão já iniciado e vencido (mesma regra da fila unificada):
-    // cartão nunca visto inflava o contador com o catálogo inteiro.
-    if (p && Number.isFinite(p.nextReviewAt) && p.nextReviewAt <= now) dueFlashcardsCount++;
+    // Só cartão já iniciado e vencido (mesma regra da fila unificada,
+    // inclusive vencimento por dia local = dueFlashcardsCount igual ao
+    // flashcardCount do getDueReviews no mesmo escopo): cartão nunca
+    // visto inflava o contador com o catálogo inteiro.
+    if (p && dueByToday(p.nextReviewAt)) dueFlashcardsCount++;
     if (p && p.level >= 3) masteredFlashcardsCount++;
   }
 

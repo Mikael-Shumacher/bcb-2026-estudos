@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { normalizeSearch as normalize } from '../services/shared';
 import { resolveIprevTopicId } from './iprevTopicMap';
 
 /**
@@ -25,12 +26,6 @@ import { resolveIprevTopicId } from './iprevTopicMap';
 
 const LP = (n: number) => `ibge-rec-pt-${String(n).padStart(2, '0')}`;
 
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
-}
 
 const EXCLUDED_THEME =
   /figura de linguagem|figuras de linguagem|linguagem figurada|metafora|metonimia|hiperbole|eufemismo|prosopopeia|antitese|paradoxo|catacrese|sinestesia|onomatopeia|funca[ao] (da|de) linguagem|funcoes da linguagem|formacao de palavras|formacao (dos|das|de) (vocabulos|palavras)|acrescimo (do|de) sufixo|processo de formacao|derivacao|parassintetic|elementos morficos|morfema|prefixo e sufixo|sufixo (nominal|verbal)|radical da palavra|etimolog|estrangeirismo|neologismo|arcaismo|variacao linguistica|registro coloquial|linguagem coloquial|formalidade|redacao oficial|pronome de tratamento|manual de redacao/;

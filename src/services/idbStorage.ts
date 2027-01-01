@@ -36,7 +36,19 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_STATE, { keyPath: 'key' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Outra aba pedindo upgrade de versão: fechar esta conexão em vez
+      // de segurar o banco e travar o upgrade (onblocked) na outra aba.
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {
+          // Conexão já fechada: nada a fazer.
+        }
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error ?? new Error('Erro ao abrir IndexedDB'));
     // Sem onblocked, outra aba segurando o banco travava a promise para sempre.
     req.onblocked = () => reject(new Error('IndexedDB bloqueado por outra aba'));
@@ -63,13 +75,24 @@ export async function saveLocalPdf(file: File, contestId: string): Promise<Store
     };
     tx.onerror = () => {
       db.close?.();
-      reject(tx.error);
+      reject(pdfSaveError(tx.error));
     };
     tx.onabort = () => {
       db.close?.();
-      reject(tx.error ?? new Error('Transação abortada'));
+      reject(pdfSaveError(tx.error));
     };
   });
+}
+
+/** Quota estourada vira orientação acionável, não o DOMException cru. */
+function pdfSaveError(error: unknown): Error {
+  const name = error instanceof Error ? error.name : '';
+  if (name === 'QuotaExceededError' || /quota/i.test(String(error))) {
+    return new Error(
+      'Sem espaço de armazenamento neste aparelho para salvar o PDF. Apague PDFs offline antigos ou libere espaço e tente de novo.'
+    );
+  }
+  return error instanceof Error ? error : new Error('Não foi possível salvar o PDF offline.');
 }
 
 export async function listLocalPdfs(): Promise<StoredPdfMeta[]> {

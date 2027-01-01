@@ -158,7 +158,7 @@ describe('API externa', () => {
     mockFetch([
       { id: 'dup', statement: 'Um?', options: ['a', 'b', 'c', 'd'], gabarito: 'A' },
       { id: 'dup', statement: 'Dois?', options: ['a', 'b', 'c', 'd'], gabarito: 'B' },
-      { id: '', statement: 'Tres?', options: ['a', 'b', 'c', 'd'] },
+      { id: '', statement: 'Tres?', options: ['a', 'b', 'c', 'd'], gabarito: 'A' },
       { statement: { foo: 1 }, options: ['a', 'b', 'c', 'd'] },
     ]);
     const ids = (await call()).map((q) => q.id);

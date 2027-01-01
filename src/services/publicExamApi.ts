@@ -1,5 +1,5 @@
 import { Question, SubjectId } from '../types';
-import { LETTERS } from './shared';
+import { LETTERS, stripUnsafeTextControls } from './shared';
 
 export interface EnemApiAlternative {
   letter: string;
@@ -116,6 +116,33 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+// Tetos anti-lixo p/ payload externo: nada de questão de MBs, milhares de
+// itens ou "[object Object]" gravados silenciosamente no banco local.
+const MAX_STATEMENT_CHARS = 30_000;
+const MAX_OPTION_CHARS = 5_000;
+const MAX_EXTERNAL_ITEMS = 1_000;
+const MAX_IMAGES = 8;
+
+/** Texto limpo de campo externo: só string, sem controles/bidi, com teto. */
+function cleanExternalText(value: unknown, maxChars: number): string {
+  return stripUnsafeTextControls(asString(value)).trim().slice(0, maxChars);
+}
+
+/**
+ * URL de imagem aceitável: https/http ou data:image raster (sem SVG, que
+ * pode carregar script) com teto de tamanho. javascript:/data:text/html
+ * e base64 de MBs são descartados.
+ */
+function safeImageUrl(value: unknown): string | null {
+  const url = asString(value).trim();
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url.length <= 2048 ? url : null;
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(url)) {
+    return url.length <= 700_000 ? url : null;
+  }
+  return null;
+}
+
 function mapRawEnemItem(item: EnemApiQuestion): Question | null {
   // Resposta inesperada da API (null, string, número onde devia ser
   // texto/array) descarta o item — nunca derruba a importação inteira.
@@ -126,16 +153,26 @@ function mapRawEnemItem(item: EnemApiQuestion): Question | null {
   if (item.alternatives.length < 4 || item.alternatives.length > 5) return null;
   if (item.alternatives.some((a) => !a || typeof a !== 'object')) return null;
 
-  const hasAnyAltImg = item.alternatives.some((a) => Boolean(asString(a.file).trim()));
+  // Letras têm de ser exatamente A-D/A-E (em qualquer ordem vinda da API):
+  // fora de ordem, o gabarito por letra apontava p/ posição exibida com
+  // outra letra; duplicada/ausente torna o gabarito ambíguo. Ordena por letra.
+  const letters = item.alternatives.map((a) => asString(a.letter).trim().toUpperCase());
+  const expectedLetters = LETTERS.slice(0, item.alternatives.length);
+  if ([...letters].sort().join('') !== expectedLetters.join('')) return null;
+  const alternatives = [...item.alternatives].sort(
+    (a, b) => letters[item.alternatives.indexOf(a)].localeCompare(letters[item.alternatives.indexOf(b)])
+  );
+
+  const hasAnyAltImg = alternatives.some((a) => Boolean(safeImageUrl(a.file)));
   const optionImages = hasAnyAltImg
-    ? item.alternatives.map((a) => asString(a.file).trim() || null)
+    ? alternatives.map((a) => safeImageUrl(a.file))
     : undefined;
 
-  const opts = item.alternatives.map((a, idx) => {
-    const cleaned = asString(a.text) ? cleanMarkdown(asString(a.text)) : '';
-    if (cleaned) return cleaned;
-    if (asString(a.file).trim()) {
-      return `Figura da alternativa ${asString(a.letter) || LETTERS[idx] || String(idx + 1)}`;
+  const opts = alternatives.map((a, idx) => {
+    const cleaned = asString(a.text) ? cleanMarkdown(stripUnsafeTextControls(asString(a.text))) : '';
+    if (cleaned) return cleaned.slice(0, MAX_OPTION_CHARS);
+    if (safeImageUrl(a.file)) {
+      return `Figura da alternativa ${LETTERS[idx] || String(idx + 1)}`;
     }
     return '';
   });
@@ -145,10 +182,10 @@ function mapRawEnemItem(item: EnemApiQuestion): Question | null {
   // letra não casar com nenhuma alternativa. Divergência entre os dois
   // marcava a alternativa errada como correta.
   const correctLetter = asString(item.correctAlternative).trim().toUpperCase();
-  let correctIdx = item.alternatives.findIndex(
+  let correctIdx = alternatives.findIndex(
     (a) => asString(a.letter).trim().toUpperCase() === correctLetter && correctLetter !== ''
   );
-  if (correctIdx < 0) correctIdx = item.alternatives.findIndex((a) => a.isCorrect === true);
+  if (correctIdx < 0) correctIdx = alternatives.findIndex((a) => a.isCorrect === true);
   if (correctIdx < 0) return null;
 
   const images = Array.from(
@@ -158,16 +195,18 @@ function mapRawEnemItem(item: EnemApiQuestion): Question | null {
         ...extractMarkdownImages(asString(item.context)),
         ...extractMarkdownImages(asString(item.alternativesIntroduction)),
       ]
-        .map((u) => (typeof u === 'string' ? u.trim() : ''))
-        .filter((u) => /^https?:\/\//i.test(u))
+        .map((u) => safeImageUrl(u))
+        .filter((u): u is string => Boolean(u))
     )
-  );
+  ).slice(0, MAX_IMAGES);
 
-  const ctx = asString(item.context) ? cleanMarkdown(asString(item.context)) : '';
-  const intro = asString(item.alternativesIntroduction)
-    ? cleanMarkdown(asString(item.alternativesIntroduction))
+  const ctx = asString(item.context)
+    ? cleanMarkdown(stripUnsafeTextControls(asString(item.context)))
     : '';
-  const combinedStmt = [ctx, intro].filter(Boolean).join('\n\n');
+  const intro = asString(item.alternativesIntroduction)
+    ? cleanMarkdown(stripUnsafeTextControls(asString(item.alternativesIntroduction)))
+    : '';
+  const combinedStmt = [ctx, intro].filter(Boolean).join('\n\n').slice(0, MAX_STATEMENT_CHARS);
   const minLen = images.length > 0 || hasAnyAltImg ? 10 : 25;
   if (combinedStmt.length < minLen) return null;
 
@@ -211,9 +250,18 @@ export async function fetchEnemPublicQuestions(params: {
   limit: number;
   offset?: number;
 }): Promise<Question[]> {
-  const { year, discipline } = params;
-  const limit = Number.isFinite(params.limit) ? Math.max(0, Math.floor(params.limit)) : 0;
-  const offset = Number.isFinite(params.offset) ? Math.max(0, Math.floor(params.offset ?? 0)) : 0;
+  const { discipline } = params;
+  // Ano NaN/Infinity/1e308 ia direto p/ a URL ("exams/NaN/...").
+  if (!Number.isInteger(params.year) || params.year < 1998 || params.year > 2100) {
+    throw new Error('Ano da prova do ENEM inválido.');
+  }
+  const year = params.year;
+  const limit = Number.isFinite(params.limit)
+    ? Math.min(500, Math.max(0, Math.floor(params.limit)))
+    : 0;
+  const offset = Number.isFinite(params.offset)
+    ? Math.min(10_000, Math.max(0, Math.floor(params.offset ?? 0)))
+    : 0;
   const fetchLimit = Math.min(50, Math.max(limit * 2, 20));
   const out: Question[] = [];
   const seenIds = new Set<string>();
@@ -260,6 +308,7 @@ export async function repairExistingEnemImages(
   if (!Array.isArray(questions)) return { updated: questions, fixedCount: 0 };
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
+    if (!q || typeof q !== 'object' || typeof q.id !== 'string') continue;
     const hasImg = (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean));
     if (hasImg) continue;
     const match = /^ENEM-(\d{4})-Q(\d+)$/.exec(q.id);
@@ -317,11 +366,22 @@ export async function fetchExternalQuestionsApi(params: {
   targetSubjectId: SubjectId;
   defaultBanca?: string;
 }): Promise<Question[]> {
-  const url = params.endpointUrl.trim();
+  const url = typeof params?.endpointUrl === 'string' ? params.endpointUrl.trim() : '';
   if (!url) throw new Error('Informe a URL do endpoint da API ou JSON.');
+  // Só http(s): javascript:/data:/file: não são endpoint e a chave de API
+  // não pode ir p/ esquema estranho.
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new Error('URL do endpoint inválida. Confira o endereço e tente de novo.');
+  }
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+    throw new Error('URL do endpoint inválida: use um endereço http:// ou https://.');
+  }
 
   const headers: Record<string, string> = { Accept: 'application/json' };
-  const key = params.apiKey?.trim();
+  const key = typeof params.apiKey === 'string' ? params.apiKey.trim() : '';
   if (key) {
     headers['Authorization'] = `Bearer ${key}`;
     headers['x-api-key'] = key;
@@ -345,10 +405,10 @@ export async function fetchExternalQuestionsApi(params: {
   const out: Question[] = [];
   const stamp = Date.now().toString(36);
   const usedIds = new Set<string>();
-  rawArr.forEach((item, idx) => {
+  rawArr.slice(0, MAX_EXTERNAL_ITEMS).forEach((item, idx) => {
     if (!item || typeof item !== 'object') return;
     const rawStmt = item.statement ?? item.enunciado ?? item.pergunta ?? item.text;
-    const stmt = typeof rawStmt === 'string' ? rawStmt.trim() : '';
+    const stmt = cleanExternalText(rawStmt, MAX_STATEMENT_CHARS);
     const rawOpts = item.options ?? item.alternativas ?? item.choices;
     // Opção vazia/ausente NÃO pode ser filtrada: as letras seguintes
     // deslocariam e o gabarito passaria a apontar para outra alternativa.
@@ -357,12 +417,11 @@ export async function fetchExternalQuestionsApi(params: {
     if (Array.isArray(rawOpts)) {
       const mapped = rawOpts.map((o) =>
         typeof o === 'string'
-          ? o.trim()
-          : typeof (o as Record<string, unknown>)?.text === 'string'
-            ? ((o as Record<string, unknown>).text as string).trim()
-            : typeof (o as Record<string, unknown>)?.texto === 'string'
-              ? ((o as Record<string, unknown>).texto as string).trim()
-              : ''
+          ? cleanExternalText(o, MAX_OPTION_CHARS)
+          : cleanExternalText(
+              (o as Record<string, unknown>)?.text ?? (o as Record<string, unknown>)?.texto,
+              MAX_OPTION_CHARS
+            )
       );
       if (mapped.some((o) => !o)) return;
       opts = mapped;
@@ -374,42 +433,46 @@ export async function fetchExternalQuestionsApi(params: {
       const present = keys.filter((k) => k in record);
       // Sequência tem de ser a-d (e opcional): buraco no meio desloca o gabarito.
       if (present.join('') !== keys.slice(0, present.length).join('')) return;
-      const mapped = present.map((k) =>
-        typeof record[k] === 'string' ? (record[k] as string).trim() : ''
-      );
+      const mapped = present.map((k) => cleanExternalText(record[k], MAX_OPTION_CHARS));
       if (mapped.some((o) => !o)) return;
       opts = mapped;
     }
     if (!stmt || opts.length < 4 || opts.length > 5) return;
 
     const rawImages = item.images ?? item.files ?? item.image ?? item.imagem;
-    const images: string[] = Array.isArray(rawImages)
-      ? rawImages.filter((u): u is string => typeof u === 'string' && /^(https?:|data:image\/)/i.test(u.trim()))
-      : typeof rawImages === 'string' && /^(https?:|data:image\/)/i.test(rawImages.trim())
-        ? [rawImages.trim()]
-        : [];
+    const images: string[] = (Array.isArray(rawImages) ? rawImages : [rawImages])
+      .map((u) => safeImageUrl(u))
+      .filter((u): u is string => Boolean(u))
+      .slice(0, MAX_IMAGES);
 
-    let correctIndex = 0;
+    // Gabarito ausente/inválido ("Z", 99, NaN) NÃO vira "A" silencioso:
+    // a questão era gravada com gabarito inventado e explicação falsa.
     const rawGab = item.correctIndex ?? item.gabarito ?? item.resposta ?? item.correctAlternative;
+    let correctIndex = -1;
     if (typeof rawGab === 'number' && Number.isInteger(rawGab) && rawGab >= 0 && rawGab < opts.length) {
       correctIndex = rawGab;
     } else if (typeof rawGab === 'string') {
       const letterIdx = (LETTERS as readonly string[]).indexOf(rawGab.trim().toUpperCase());
       if (letterIdx >= 0 && letterIdx < opts.length) correctIndex = letterIdx;
     }
+    if (correctIndex < 0) return;
 
-    const banca = String(item.banca ?? params.defaultBanca ?? 'API Concursos').trim() || 'API Concursos';
+    const banca =
+      cleanExternalText(item.banca, 120) ||
+      cleanExternalText(params.defaultBanca, 120) ||
+      'API Concursos';
     const anoRaw = Number(item.ano ?? item.year ?? 2025);
     const ano = Number.isInteger(anoRaw) && anoRaw >= 1900 && anoRaw <= 2100 ? anoRaw : 2025;
     // Id vazio/duplicado quebra dedupe e progresso por questão: regenera.
-    let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `EXT-${stamp}-${idx + 1}`;
+    let id = cleanExternalText(item.id, 120) || `EXT-${stamp}-${idx + 1}`;
     if (usedIds.has(id)) id = `${id}-${idx + 1}`;
     usedIds.add(id);
     out.push({
       id,
       subjectId: params.targetSubjectId,
       topicId: `${params.targetSubjectId}-api`,
-      topicTitle: String(item.topicTitle ?? item.assunto ?? item.materia ?? `${banca} (${ano})`),
+      topicTitle:
+        cleanExternalText(item.topicTitle ?? item.assunto ?? item.materia, 200) || `${banca} (${ano})`,
       difficulty: 'medio',
       source: 'importada',
       banca: `${banca} (${ano})`,
@@ -417,12 +480,10 @@ export async function fetchExternalQuestionsApi(params: {
       options: opts,
       ...(images.length > 0 ? { images } : {}),
       correctIndex,
-      explanation: String(
-        item.explanation ??
-          item.comentario ??
-          `Questão importada via API (${banca} • ${ano}). Gabarito: ${LETTERS[correctIndex]}.`
-      ),
-      lawRef: String(item.lawRef ?? `${banca} • ${ano}`),
+      explanation:
+        cleanExternalText(item.explanation ?? item.comentario, MAX_STATEMENT_CHARS) ||
+        `Questão importada via API (${banca} • ${ano}). Gabarito: ${LETTERS[correctIndex]}.`,
+      lawRef: cleanExternalText(item.lawRef, 200) || `${banca} • ${ano}`,
     });
   });
   return out;

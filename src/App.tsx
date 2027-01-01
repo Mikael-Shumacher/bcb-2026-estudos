@@ -371,6 +371,29 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Deploy com a aba aberta: o SW novo assume (skipWaiting+claim) e o
+  // chunk lazy da versão velha pode dar 404 (asset apagado no servidor,
+  // cache antigo limpo no activate) — sem isto, tela branca. Recarrega
+  // uma vez para pegar index+chunks do mesmo build; a trava em
+  // sessionStorage evita loop se continuar quebrando (ex.: offline sem
+  // o chunk em cache).
+  useEffect(() => {
+    const onPreloadError = (event: Event) => {
+      try {
+        const key = 'bcb-chunk-reload-at';
+        const last = Number(sessionStorage.getItem(key) ?? 0);
+        if (Date.now() - last < 60_000) return;
+        sessionStorage.setItem(key, String(Date.now()));
+      } catch {
+        return;
+      }
+      event.preventDefault();
+      window.location.reload();
+    };
+    window.addEventListener('vite:preloadError', onPreloadError);
+    return () => window.removeEventListener('vite:preloadError', onPreloadError);
+  }, []);
+
   const performSync = useCallback(async (overrideAuth?: CloudBackendConfig, overrideState?: UserStudyState) => {
     const activeAuth = overrideAuth ?? authRef.current;
     const activeState = overrideState ?? stateRef.current;
@@ -619,6 +642,41 @@ export const App: React.FC = () => {
     },
     [performSync]
   );
+
+  // Duas abas abertas: sem escutar o storage, esta aba ficava com o
+  // estado velho e a próxima edição dela sobrescrevia (IndexedDB +
+  // localStorage) tudo o que a outra aba tinha feito. O evento storage
+  // só dispara nas OUTRAS abas; mescla o estado que chegou (mesmo merge
+  // do sync) e ignora o eco quando o conteúdo já é o mesmo, para as
+  // abas não ficarem se re-salvando em pingue-pongue. Auth idem:
+  // conectar/desconectar numa aba vale para a outra.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'github_sync_auth_v1') {
+        void loadCloudAuth().then((cfg) => setAuth(cfg));
+        return;
+      }
+      if (event.key !== 'user_study_state_v1' || !event.newValue) return;
+      let incoming: UserStudyState;
+      try {
+        incoming = JSON.parse(event.newValue) as UserStudyState;
+      } catch {
+        return;
+      }
+      if (!incoming || typeof incoming !== 'object') return;
+      mutateState(
+        (prev) => {
+          const merged = mergeStudyStates(prev, incoming);
+          const strip = (s: UserStudyState) => JSON.stringify({ ...s, updatedAt: 0 });
+          return strip(merged) === strip(prev) ? prev : merged;
+        },
+        undefined,
+        { skipSyncMeta: true }
+      );
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [mutateState]);
 
   // Captura automática de tempo ativo de estudo (coalesce por dia + matéria e adia sync para 5 min)
   const autoMinuteCtxRef = useRef({ section, studyTab, questionSubjectFilter, pomoRunning, pomoMode });
@@ -2438,6 +2496,7 @@ export const App: React.FC = () => {
         {/* Question Characterization Review */}
         <dialog
           ref={characterizationRef}
+          aria-labelledby="characterization-dialog-title"
           onClose={() => setCharacterizationOpen(false)}
           onCancel={(e) => {
             e.preventDefault();
@@ -2447,7 +2506,7 @@ export const App: React.FC = () => {
           style={{ maxWidth: 'min(700px, 92vw)' }}
         >
           <div className="dialog-head">
-            <h1>Classificar Questões Não Caracterizadas</h1>
+            <h1 id="characterization-dialog-title">Classificar Questões Não Caracterizadas</h1>
             <button type="button" className="btn btn-sm" onClick={() => setCharacterizationOpen(false)} aria-label="Fechar">
               <X size={16} />
             </button>

@@ -15,27 +15,39 @@ const CORE_ASSETS = [
   './apple-touch-icon.png',
 ];
 
+// Pré-cacheia furando o HTTP cache: cache.add puro pode gravar o
+// index.html/manifest VELHO servido do cache HTTP do navegador junto
+// dos assets novos — versão mista (index velho apontando para chunk
+// que o deploy apagou) justamente na instalação da versão nova.
+async function precacheFresh(cache, url) {
+  try {
+    const response = await fetch(url, { cache: 'reload' });
+    if (response && response.ok) {
+      await cache.put(url, response);
+    }
+  } catch {
+    // Um asset que falhar não pode impedir a instalação do SW.
+  }
+}
+
 // Extrai os assets iniciais (JS/CSS com hash) do index.html para
 // pré-cachear na instalação: assim o app abre offline já na primeira
 // visita, sem depender de o usuário ter navegado antes.
 async function precacheInitialAssets(cache) {
   try {
-    const response = await fetch('./index.html', { cache: 'no-cache' });
+    const response = await fetch('./index.html', { cache: 'reload' });
     if (!response.ok) return;
-    const html = await response.text();
+    const html = await response.clone().text();
+    // O mesmo index fresco que gerou a lista de assets é o que fica em
+    // cache: index e chunks sempre do mesmo build.
+    await cache.put('./index.html', response).catch(() => {});
     const urls = new Set();
     const pattern = /(?:src|href)="(\.\/assets\/[^"]+)"/g;
     let match;
     while ((match = pattern.exec(html)) !== null) {
       urls.add(match[1]);
     }
-    await Promise.all(
-      [...urls].map((url) =>
-        cache.add(url).catch(() => {
-          // Um asset que falhar não pode impedir a instalação do SW.
-        })
-      )
-    );
+    await Promise.all([...urls].map((url) => precacheFresh(cache, url)));
   } catch {
     // Offline durante a instalação: o cache em runtime cobre depois.
   }
@@ -48,7 +60,7 @@ self.addEventListener('install', (event) => {
       .then(async (cache) => {
         // addAll é tudo-ou-nada: um ícone 404 impedia o SW novo de instalar
         // e o app ficava preso na versão antiga.
-        await Promise.all(CORE_ASSETS.map((asset) => cache.add(asset).catch(() => {})));
+        await Promise.all(CORE_ASSETS.map((asset) => precacheFresh(cache, asset)));
         await precacheInitialAssets(cache);
       })
       .then(() => self.skipWaiting())

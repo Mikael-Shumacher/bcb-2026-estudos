@@ -30,15 +30,8 @@ import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
-import { LETTERS } from '../services/shared';
+import { ERROR_REASONS, LETTERS } from '../services/shared';
 import { SearchInput } from './SearchInput';
-
-const ERROR_REASONS: { id: ErrorReason; label: string }[] = [
-  { id: 'teoria', label: 'Falta de Teoria' },
-  { id: 'pegadinha', label: 'Pegadinha da Banca' },
-  { id: 'desatencao', label: 'Desatenção' },
-  { id: 'lei_formula', label: 'Esqueci Lei/Fórmula' },
-];
 
 interface QuestionsViewProps {
   state: UserStudyState;
