@@ -7,7 +7,7 @@ import { effectivePassedCutoffForRecord, getTodayISO } from './storage';
 import { answerTopicIdInContest, isTopicSeen } from './topicMastery';
 import { computeStreakDays } from './xpEngine';
 import { evaluateCutoff } from './cutoff';
-import { DAY_MS } from './shared';
+import { DAY_MS, MAX_PLAUSIBLE_EXAM_DISTANCE_DAYS } from './shared';
 
 
 export interface SubjectAnalytics {
@@ -502,16 +502,22 @@ export function computeStudyAnalytics(
   // fazia "faltam 0 dias" já na véspera à noite (UTC-3).
   const examIso = cfg.examDate || EXAM_METADATA.dataProva;
   const examMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(examIso);
-  const daysToExam = examMatch
-    ? Math.max(
-        0,
+  // Teto de plausibilidade: relógio anos atrasado gerava "faltam 2.587
+  // dias" no painel. Acima do teto o número é só "muito longe" — a
+  // recomendação explica o relógio suspeito (recommendation.ts).
+  const daysToExam = Math.min(
+    MAX_PLAUSIBLE_EXAM_DISTANCE_DAYS,
+    examMatch
+      ? Math.max(
+          0,
         Math.round(
           (Date.UTC(Number(examMatch[1]), Number(examMatch[2]) - 1, Number(examMatch[3])) -
             Date.UTC(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate())) /
             DAY_MS
         )
       )
-    : Math.max(0, Math.ceil((new Date(examIso).getTime() - now) / DAY_MS));
+      : Math.max(0, Math.ceil((new Date(examIso).getTime() - now) / DAY_MS))
+  );
 
   // Smart next step
   let nextRecommendedAction: StudyAnalyticsSummary['nextRecommendedAction'];

@@ -528,6 +528,13 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
   const barColor = (pct: number, total: number) =>
     total === 0 ? '#94a3b8' : pct >= 70 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444';
 
+  // Uma legenda só: quando o palco já mostra os blocos da legenda
+  // (tocáveis), a lista ao lado repetia título+detalhe dos mesmos itens
+  // (e o detalhe do selecionado aparecia pela 3ª vez). Nesse caso a
+  // lista some e o detalhe vem do bloco tocado; ela só fica na cena de
+  // progresso, em que o palco mostra barras de disciplina, não blocos.
+  const stageShowsLegendBlocks = !(sceneId === 'memory_palace' && subjectStats.length > 0);
+
   return (
     <div className="view-stack">
       <div className="card u-stack-12">
@@ -576,7 +583,7 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               <span className="visual-lab-stage-icon">{activeMeta.icon}</span>
               <strong>{activeMeta.shortLabel}</strong>
             </div>
-            {sceneId === 'memory_palace' && subjectStats.length > 0 ? (
+            {!stageShowsLegendBlocks ? (
               <div className="u-grid-10">
                 {subjectStats.map((st) => (
                   <div key={st.id} className="u-grid-4">
@@ -647,23 +654,31 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               </div>
             )}
 
-            <div className="u-grid-8">
-              {activeMeta.legend.map((item, idx) => (
-                <button
-                  key={item.title}
-                  type="button"
-                  className="legend-item-row legend-item-btn"
-                  aria-pressed={selectedLegendIdx === idx}
-                  onClick={() => setSelectedLegendIdx(selectedLegendIdx === idx ? null : idx)}
-                >
-                  <span className="legend-dot" style={{ background: item.color }} />
-                  <span>
-                    <span className="u-block-700-84">{item.title}</span>
-                    <span className="u-block-note79">{item.detail}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
+            {stageShowsLegendBlocks ? (
+              !selectedLegend && (
+                <p className="u-note-78">
+                  Toque em um bloco do diagrama para ver o detalhe dele aqui.
+                </p>
+              )
+            ) : (
+              <div className="u-grid-8">
+                {activeMeta.legend.map((item, idx) => (
+                  <button
+                    key={item.title}
+                    type="button"
+                    className="legend-item-row legend-item-btn"
+                    aria-pressed={selectedLegendIdx === idx}
+                    onClick={() => setSelectedLegendIdx(selectedLegendIdx === idx ? null : idx)}
+                  >
+                    <span className="legend-dot" style={{ background: item.color }} />
+                    <span>
+                      <span className="u-block-700-84">{item.title}</span>
+                      <span className="u-block-note79">{item.detail}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="callout-box lab-tip-box">
               <span><strong>Como cai na prova:</strong> {activeMeta.fgvTip}</span>

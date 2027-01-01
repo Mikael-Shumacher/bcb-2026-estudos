@@ -849,3 +849,8 @@ import './testes-qa-visual-dashboard-nav';
 import './testes-qa-visual-questoes';
 import './testes-qa-visual-estudos2';
 import './testes-visual-restante';
+// QA 3 — pendências e sistemas (vídeos, diálogos/offline, kanban/lab, sistemas).
+import './testes-qa3-videos';
+import './testes-qa3-dialogos';
+import './testes-qa3-kanban-lab';
+import './testes-qa3-sistemas';

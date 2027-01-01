@@ -110,7 +110,8 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
         <div>
           <h2 className="section-h2">Quadro Kanban de Estudos (Evolução do EstudaComigo)</h2>
           <p className="page-sub">
-            Arraste os cartões no computador ou use as setas ← / → no celular.{' '}
+            Arraste os cartões no computador ou, no celular, use as setas ← / → ou o seletor de
+            estágio no cartão.{' '}
             <strong className="tabular">{doneCount}/{tasks.length} concluídas</strong>.
           </p>
         </div>
@@ -226,7 +227,12 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
 
                 {colTasks.length === 0 ? (
                   <div className="kanban-empty">
-                    Solte aqui
+                    {/* Arrastar (HTML5) não existe no toque: lá a coluna vazia
+                        não pede "solte", só constata e aponta o seletor. */}
+                    <span className="kanban-empty-drag">Solte aqui</span>
+                    <span className="kanban-empty-touch">
+                      Nenhuma tarefa — mova pelo seletor no cartão
+                    </span>
                   </div>
                 ) : (
                   colTasks.map((task) => {
@@ -294,6 +300,23 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                               <ArrowRight size={12} />
                             </button>
                           </div>
+                          {/* Toque direto para qualquer estágio (o arrastar não
+                              funciona no celular e as setas andam de um em um):
+                              o seletor nativo abre a lista do sistema. */}
+                          <select
+                            className="select kanban-stage-select"
+                            value={stage.id}
+                            onChange={(e) =>
+                              onMoveKanbanTask?.(task.id, e.target.value as KanbanTaskStage)
+                            }
+                            aria-label={`Estágio de "${taskTitle}": toque para mover`}
+                          >
+                            {STAGES.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
                           <button
                             type="button"
                             className="btn btn-sm kanban-move-btn u-ink-danger"

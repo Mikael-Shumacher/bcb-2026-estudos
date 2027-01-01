@@ -78,6 +78,32 @@ const SettingsNumberInput: React.FC<{
   );
 };
 
+/**
+ * Linhas do aviso de "Substituir tudo" (QA3): a substituição troca o estado
+ * inteiro pelo backup, então tudo que só existe neste aparelho some.
+ * Antes o arquivo era aplicado direto, sem confirmação.
+ */
+export function describeReplaceImport(state: UserStudyState): string[] {
+  const count = (value: unknown): number =>
+    Array.isArray(value)
+      ? value.length
+      : value && typeof value === 'object'
+        ? Object.keys(value).length
+        : 0;
+  const lines = [
+    `${count(state.answers)} questões respondidas e seu histórico de acertos/erros`,
+    `${count(state.simulados)} simulados realizados`,
+    `${count(state.customQuestions)} questões próprias/importadas`,
+    `${count(state.customFlashcards)} flashcards próprios e o progresso de revisão`,
+    `${count(state.contests)} concursos cadastrados (incl. os criados por você)`,
+    `${count(state.essays)} redações e ${count(state.kanbanTasks)} tarefas do plano`,
+  ];
+  lines.push(
+    'favoritos, anotações, vídeos assistidos, artigos lidos, metas e configurações que não estiverem no backup'
+  );
+  return lines;
+}
+
 interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
@@ -107,6 +133,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const showFeedback = (text: string, kind: 'success' | 'error' = 'success') =>
     setFeedback({ text, kind });
   const [confirmReset, setConfirmReset] = useState(false);
+  // Backup em modo "substituir" aguardando confirmação explícita.
+  const [pendingReplace, setPendingReplace] = useState<{
+    candidate: UserStudyState;
+    fileName: string;
+  } | null>(null);
 
   // O diálogo fica montado fechado: sem limpar, reabrir mostrava o feedback
   // antigo e o reset já armado da vez anterior.
@@ -114,6 +145,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     if (!open) {
       setFeedback(null);
       setConfirmReset(false);
+      setPendingReplace(null);
     }
   }, [open]);
 
@@ -163,12 +195,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           showFeedback('Arquivo inválido: o JSON não contém um backup válido do aplicativo.', 'error');
           return;
         }
+        if (importMode === 'replace') {
+          // Não aplica ainda: mostra o que será apagado e espera o "sim".
+          setPendingReplace({ candidate, fileName: file.name });
+          return;
+        }
         onImportState(candidate, importMode);
-        showFeedback(
-          importMode === 'merge'
-            ? 'Dados mesclados com seu progresso atual sem perder registros!'
-            : 'Dados restaurados com sucesso (substituição completa)!'
-        );
+        showFeedback('Dados mesclados com seu progresso atual sem perder registros!');
       } catch {
         showFeedback('Erro ao ler o JSON. Verifique se o arquivo não está corrompido.', 'error');
       } finally {
@@ -370,7 +403,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 aria-label="Modo de importação do backup"
                 className="select settings-import-select"
                 value={importMode}
-                onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
+                onChange={(e) => {
+                  setImportMode(e.target.value as 'merge' | 'replace');
+                  setPendingReplace(null);
+                }}
               >
                 <option value="merge">Mesclar com progresso atual</option>
                 <option value="replace">Substituir tudo pelo backup</option>
@@ -391,6 +427,46 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               <Upload size={14} aria-hidden="true" /> Selecionar Backup (.json)
             </button>
           </div>
+
+          {pendingReplace && (
+            <div className="replace-confirm" role="alert">
+              <strong>
+                Substituir tudo pelo backup “{pendingReplace.fileName}”?
+              </strong>
+              <span>
+                Isso apaga deste aparelho tudo que não estiver nesse arquivo, incluindo:
+              </span>
+              <ul>
+                {describeReplaceImport(state).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <span>
+                Não há desfazer. Se quiser guardar o progresso atual, cancele e exporte um
+                backup antes.
+              </span>
+              <div className="u-row-8">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger-solid"
+                  onClick={() => {
+                    onImportState(pendingReplace.candidate, 'replace');
+                    setPendingReplace(null);
+                    showFeedback('Dados restaurados com sucesso (substituição completa)!');
+                  }}
+                >
+                  Sim, substituir tudo
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPendingReplace(null)}
+                >
+                  Cancelar e manter meus dados
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Zona de Reset */}
