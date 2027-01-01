@@ -163,6 +163,7 @@ export const App: React.FC = () => {
     topicId?: string;
     tab?: 'apostilas' | 'vademecum' | 'drive';
     vadeLawId?: string;
+    autoplayVideo?: boolean;
     nonce: number;
   }>({
     subjectId: 'all',
@@ -1512,8 +1513,19 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenStudyLibrary = (subjectId: SubjectId | 'redacao', topicId?: string) => {
-    setLibraryNavReq((r) => ({ subjectId, topicId, tab: 'apostilas', vadeLawId: undefined, nonce: r.nonce + 1 }));
+  const handleOpenStudyLibrary = (
+    subjectId: SubjectId | 'redacao',
+    topicId?: string,
+    opts?: { autoplayVideo?: boolean }
+  ) => {
+    setLibraryNavReq((r) => ({
+      subjectId,
+      topicId,
+      tab: 'apostilas',
+      vadeLawId: undefined,
+      autoplayVideo: opts?.autoplayVideo,
+      nonce: r.nonce + 1,
+    }));
     setSection('estudar');
     setStudyTab('livros');
     setDrawerOpen(false);

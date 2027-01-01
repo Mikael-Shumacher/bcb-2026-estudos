@@ -595,7 +595,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 Simulado em andamento detectado
               </span>
               <div style={{ fontWeight: 800, fontSize: '0.98rem' }}>{pendingDraft.simTitle}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+              <div className="u-note-80">
                 Respondidas: <strong>{Object.keys(pendingDraft.selections ?? {}).length}/{pendingDraft.questionIds.length}</strong> •
                 Tempo decorrido: <strong>{formatDuration(pendingDraft.elapsedSec ?? 0)}</strong> •
                 Salvo em {new Date(pendingDraft.savedAt).toLocaleString('pt-BR')}
@@ -616,7 +616,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Award size={20} color="var(--brand)" /> Simulados Oficiais &amp; Provas Reais — {contestConfig.name}
           </h1>
-          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted)' }}>
+          <p className="u-p-90">
             Distribuição oficial: <strong>{geraisCount} Gerais</strong> + <strong>{espCount} Específicos</strong> ={' '}
             <strong>{contestConfig.totalQuestions} questões</strong>
             {contestConfig.minGeraisPct === 0 && contestConfig.minEspecificosPct === 0 ? (
@@ -635,22 +635,22 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         <div className="grid-2">
           {contestConfig.id === 'ibge-apm-2026' && IBGE_EXCLUSIVE_SIMULADOS.map((exam) => (
             <div key={exam.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
-              <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent-ink)' }}>Banco reservado • não aparece no treino</span>
-              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{exam.title} (60 questões)</h2>
-              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              <span className="tag u-tag-accent">Banco reservado • não aparece no treino</span>
+              <h2 className="u-h-110">{exam.title} (60 questões)</h2>
+              <p className="u-p-86">
                 Caderno autoral separado do banco normal, com 15 questões de Português, 15 de Matemática e 30 técnicas.
               </p>
-              <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startExclusiveIbgeSimulado(exam.id)}>
+              <button type="button" className="btn btn-outline u-mt-auto" onClick={() => startExclusiveIbgeSimulado(exam.id)}>
                 <Play size={16} /> Iniciar caderno inédito
               </button>
             </div>
           ))}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--brand)' }}>Padrão Completo do Edital</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+          <div className="card u-stack-10 sim-primary-card">
+            <span className="tag u-tag-brand">Padrão Completo do Edital</span>
+            <h2 className="u-h-110">
               Prova Completa {contestConfig.name.split('—')[0].trim()} ({contestConfig.totalQuestions} Questões)
             </h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+            <p className="u-p-86">
               {distSummary}.
             </p>
             {ibgeChallengeCount > 0 && (
@@ -658,38 +658,38 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 Inclui {ibgeChallengeCount} questões difíceis distribuídas entre as três disciplinas.
               </p>
             )}
-            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={() => startSimulado('completo_80')}>
+            <button type="button" className="btn btn-primary btn-lg u-mt-auto" onClick={() => startSimulado('completo_80')}>
               <Play size={16} /> Iniciar Simulado Completo ({contestConfig.totalQuestions}q)
             </button>
           </div>
 
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent-ink)' }}>★ Questões Oficiais Anteriores</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+          <div className="card u-stack-10">
+            <span className="tag u-tag-accent">★ Questões Oficiais Anteriores</span>
+            <h2 className="u-h-110">
               Caderno de Provas Reais ({contestRealQuestions.length} Questões Reais)
             </h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+            <p className="u-p-86">
               Questões reais cobradas em provas anteriores da <strong>FGV, FCC, Cebraspe, Cesgranrio e IBFC</strong> com gabarito comentado.
             </p>
-            <button type="button" className="btn btn-primary" style={{ marginTop: 'auto' }} onClick={startRealExamSimulado} disabled={contestRealQuestions.length === 0}>
+            <button type="button" className="btn btn-outline u-mt-auto" onClick={startRealExamSimulado} disabled={contestRealQuestions.length === 0}>
               <Play size={16} /> {contestRealQuestions.length === 0 ? 'Sem Provas Reais Compatíveis' : 'Resolver Provas Reais'}
             </button>
           </div>
 
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="tag" style={{ alignSelf: 'flex-start' }}>Treino Intermediário</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Meio Simulado Proporcional ({halfCount} Questões)</h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+          <div className="card u-stack-10">
+            <span className="tag u-self-start">Treino Intermediário</span>
+            <h2 className="u-h-110">Meio Simulado Proporcional ({halfCount} Questões)</h2>
+            <p className="u-p-86">
               Metade proporcional das {contestConfig.subjects.length} matérias com os pesos exatos do edital ({contestConfig.banca}).
             </p>
-            <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('meio_40')}>
+            <button type="button" className="btn u-mt-auto"  onClick={() => startSimulado('meio_40')}>
               <Play size={16} /> Iniciar Meio Simulado ({halfCount}q)
             </button>
           </div>
 
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="tag" style={{ alignSelf: 'flex-start' }}>Ataque a Pontos Fracos</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Focado por Disciplina (20 Questões)</h2>
+          <div className="card u-stack-10">
+            <span className="tag u-self-start">Ataque a Pontos Fracos</span>
+            <h2 className="u-h-110">Simulado Focado por Disciplina (20 Questões)</h2>
             <select
               className="select"
               value={focusSubject}
@@ -700,21 +700,20 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
-            <button type="button" className="btn" style={{ marginTop: 'auto' }} onClick={() => startSimulado('materia')}>
+            <button type="button" className="btn u-mt-auto"  onClick={() => startSimulado('materia')}>
               <Play size={16} /> Iniciar Simulado da Matéria (20q)
             </button>
           </div>
 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: wrongQuestionPool.length > 0 ? 'var(--danger)' : undefined }}>
             <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--danger)' }}>Revisão Direcionada</span>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Simulado Só de Erros ({wrongQuestionPool.length} Disponíveis)</h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+            <h2 className="u-h-110">Simulado Só de Erros ({wrongQuestionPool.length} Disponíveis)</h2>
+            <p className="u-p-86">
               Gera uma prova cronometrada apenas com as questões que você errou, já com alternativas reembaralhadas para treinar sem vício de gabarito.
             </p>
             <button
               type="button"
-              className="btn btn-primary"
-              style={{ marginTop: 'auto' }}
+              className="btn btn-outline u-mt-auto"
               disabled={wrongQuestionPool.length === 0}
               onClick={startErrorsSimulado}
             >
@@ -724,19 +723,19 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         {/* Cadernos Oficiais de Provas Reais (PDF + Gabarito) */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Provas Reais Anteriores em PDF (Bancas Oficiais)</h2>
-          <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>
+        <div className="card u-stack-10">
+          <h2 className="u-h-105">Provas Reais Anteriores em PDF (Bancas Oficiais)</h2>
+          <p className="u-p-82">
             Baixe os cadernos originais e gabaritos oficiais e, se quiser, importe o PDF na aba <strong>Estudar → PDFs Offline</strong> para ler sem internet.
           </p>
           <div className="grid-2">
             {displayPapers.map((p) => (
               <div key={p.id} className="subject-row-card">
                 <div className="header-top-row">
-                  <strong style={{ fontSize: '0.88rem' }}>{p.title}</strong>
+                  <strong className="u-fs-88">{p.title}</strong>
                   <span className="tag">{p.banca} • {p.ano}</span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                <div className="u-note-78">
                   {p.orgao} • {p.cargo} ({p.escolaridade})
                 </div>
                 <a href={p.provaUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm" style={{ alignSelf: 'flex-start', marginTop: 4 }}>
@@ -748,9 +747,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         {state.simulados.length > 0 && (
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Seus Simulados Anteriores ({state.simulados.length})</h2>
-            <div style={{ display: 'grid', gap: 8 }}>
+          <div className="card u-stack-10">
+            <h2 className="u-h-105">Seus Simulados Anteriores ({state.simulados.length})</h2>
+            <div className="u-grid-8">
               {[...state.simulados].sort((a, b) => b.createdAt - a.createdAt).slice(0, 10).map((s) => (
                 <div
                   key={s.id}
@@ -767,7 +766,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 >
                   <div>
                     <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{s.title}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                    <div className="u-note-78">
                       {new Date(s.createdAt).toLocaleString('pt-BR')} • Duração: {formatDuration(s.durationSec)}
                     </div>
                   </div>
@@ -817,7 +816,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 Resultado Salvo na Conta
               </span>
               <h1 style={{ margin: '8px 0 4px', fontSize: '1.4rem' }}>{finishedResult.title}</h1>
-              <div className="muted-on-hero" style={{ fontSize: '0.9rem' }}>
+              <div className="muted-on-hero u-fs-90">
                 Tempo total: {formatDuration(finishedResult.durationSec)} •{' '}
                 Gerais: {finishedResult.geraisCorrect}/{finishedResult.geraisTotal} •{' '}
                 Específicos: {finishedResult.especificosCorrect}/{finishedResult.especificosTotal}
@@ -842,8 +841,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
         {/* Desempenho por Disciplina */}
         <div className="card" style={{ display: 'grid', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Desempenho por Disciplina</h2>
-          <div className="grid-2" style={{ gap: 10 }}>
+          <h2 className="u-h-105">Desempenho por Disciplina</h2>
+          <div className="grid-2 u-gap-10">
             {presentSubjects.map((sid) => {
               const info = finishedResult.bySubject[sid];
               if (!info) return null;
@@ -854,12 +853,12 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               return (
                 <div key={sid} className="subject-row-card">
                   <div className="header-top-row">
-                    <strong style={{ fontSize: '0.88rem' }}>{s.shortName}</strong>
+                    <strong className="u-fs-88">{s.shortName}</strong>
                     <span className="tag tabular">
                       {info.correct}/{info.total} ({pct}%) • {pts}/{maxPts} pts
                     </span>
                   </div>
-                  <div className="progress-track" style={{ height: 7 }}>
+                  <div className="progress-track u-h-7">
                     <div
                       className="progress-fill"
                       style={{
@@ -874,9 +873,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </div>
         </div>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="card u-stack-12">
           <div className="header-top-row">
-            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
+            <h2 className="u-h-105">
               Revisão Comentada ({filteredReview.length} / {activeQuestions.length})
             </h2>
             <select
@@ -923,7 +922,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               Nenhuma questão neste filtro.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="u-stack-14">
               {filteredReview.map(({ q, idx, sel, isMarked }) => {
                 const ok = sel === q.correctIndex;
                 const s = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId] ?? { shortName: q.subjectId, weight: 1, color: '#888' };
@@ -937,7 +936,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                         </span>
                         {isMarked && <span className="tag" style={{ color: 'var(--accent-ink)' }}>⚑ Marcada</span>}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <div className="u-row-wrap-8">
                         {ok ? (
                           <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <CheckCircle2 size={15} /> Correta ({LETTERS[q.correctIndex]})
@@ -991,7 +990,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const progressPct = Math.round((answeredCount / Math.max(1, activeQuestions.length)) * 100);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="u-stack-14">
       {/* Barra compacta sticky: questão, timer e finalizar sempre à vista */}
       <div className="simulado-sticky">
         <div className="simulado-sticky-bar">
@@ -1012,14 +1011,14 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </button>
         </div>
         {confirmFinishOpen && (
-          <div className="callout-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="callout-box u-stack-8">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
               <AlertTriangle size={16} color="var(--warning)" />
               Antes de finalizar: {blankCount > 0 ? `${blankCount} em branco` : ''}
               {blankCount > 0 && markedCount > 0 ? ' e ' : ''}
               {markedCount > 0 ? `${markedCount} marcada(s) para revisão` : ''}.
             </div>
-            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+            <div className="btn-row u-wrap">
               {blankCount > 0 && (
                 <button type="button" className="btn btn-sm" onClick={jumpToNextBlank}>
                   Ir para próxima em branco
@@ -1041,11 +1040,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         )}
       </div>
 
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="card u-stack-10">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <div style={{ fontWeight: 800 }}>{simTitle}</div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            <div className="u-note-82">
               Questão {currentIdx + 1} de {activeQuestions.length} • Respondidas: {answeredCount}/{activeQuestions.length}
               {avgSecPerAnswered > 0 ? ` • Ritmo: ${avgSecPerAnswered}s/q` : ''}
             </div>
@@ -1136,7 +1135,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       </details>
 
       {/* Questão atual */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="card u-stack-12">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <span className="tag" style={{ background: `color-mix(in srgb, ${subj.color} 15%, transparent)`, color: `color-mix(in srgb, ${subj.color} 62%, var(--text))` }}>
             {subj.name} (peso {subj.weight.toFixed(1)})
@@ -1150,7 +1149,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
         <QuestionImagesBlock images={q.images} label={q.id} />
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="u-stack-8">
           {q.options.map((opt, idx) => {
             const optImg = q.optionImages?.[idx];
             return (

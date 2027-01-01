@@ -10,6 +10,7 @@ import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
 import { IBGE_BULK_QUESTIONS } from './ibgeBulkQuestions';
 import { IBGE_HARD_QUESTIONS } from './ibgeHardQuestions';
 import { IBGE_CES_QUESTIONS } from './ibgeCesQuestions';
+import { IBGE_CES2_QUESTIONS } from './ibgeCes2Questions';
 import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
 import { IPREV_VERTICALIZED_QUESTIONS } from './iprevVerticalizedQuestions';
 import { IPREV_TARGETED_QUESTIONS } from './iprevTargetedQuestions';
@@ -58,6 +59,7 @@ const ALL_CURATED_QUESTIONS = [
   ...IBGE_BULK_QUESTIONS,
   ...IBGE_HARD_QUESTIONS,
   ...IBGE_CES_QUESTIONS,
+  ...IBGE_CES2_QUESTIONS,
   ...IPREV_VERTICALIZED_QUESTIONS,
   ...IPREV_TARGETED_QUESTIONS,
   ...CURATED_QUESTIONS,

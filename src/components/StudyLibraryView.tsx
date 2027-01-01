@@ -56,6 +56,7 @@ interface StudyLibraryViewProps {
     topicId?: string;
     tab?: 'apostilas' | 'vademecum' | 'drive';
     vadeLawId?: string;
+    autoplayVideo?: boolean;
     nonce: number;
   };
   onToggleReadArticle: (articleId: string) => void;
@@ -219,11 +220,34 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           setShowAllCatalog(true);
         }
         setOpenArticle(target);
+        // Deep-link do botão Vídeo do edital: já abre tocando a 1ª videoaula
+        // do tópico (embed nocookie com autoplay=1). Offline, mantém a
+        // thumbnail e só rola até o vídeo com foco no botão Assistir —
+        // o leitor continua utilizável sem rede.
+        const firstVideo = target.topicId
+          ? [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].find((v) => videoHasTopic(v, target.topicId!))
+          : undefined;
+        if (navRequest.autoplayVideo && firstVideo && navigator.onLine) {
+          setPlayingVideoId(firstVideo.id);
+        } else {
+          setPlayingVideoId(null);
+        }
+        if (navRequest.autoplayVideo && firstVideo) {
+          window.setTimeout(() => {
+            const section = document.querySelector('.reader-video');
+            section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (!navigator.onLine) {
+              section?.querySelector<HTMLButtonElement>('.reader-video-thumb')?.focus({ preventScroll: true });
+            }
+          }, 450);
+        }
+      } else {
+        setPlayingVideoId(null);
       }
     } else {
       setOpenArticle(null);
     }
-  }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId, navRequest?.tab, navRequest?.vadeLawId, contestEffectiveTopicIds]);
+  }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId, navRequest?.tab, navRequest?.vadeLawId, navRequest?.autoplayVideo, contestEffectiveTopicIds]);
 
   useEffect(() => {
     if (subjectFilter !== 'all' && subjectFilter !== 'redacao' && !visibleSubjectIds.has(subjectFilter)) {

@@ -23,6 +23,7 @@ import { PORTUGUES_QUESTIONS } from '../src/data/portuguesQuestions';
 import { IBGE_BULK_QUESTIONS } from '../src/data/ibgeBulkQuestions';
 import { IBGE_HARD_QUESTIONS } from '../src/data/ibgeHardQuestions';
 import { IBGE_CES_QUESTIONS } from '../src/data/ibgeCesQuestions';
+import { IBGE_CES2_QUESTIONS } from '../src/data/ibgeCes2Questions';
 import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
@@ -82,6 +83,7 @@ const staticGroups: [string, Question[]][] = [
   ['IBGE bulk', IBGE_BULK_QUESTIONS],
   ['IBGE difíceis', IBGE_HARD_QUESTIONS],
   ['IBGE Cesgranrio', IBGE_CES_QUESTIONS],
+  ['IBGE Cesgranrio 2', IBGE_CES2_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
   ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
   ['BCB direcionadas', BCB_TARGETED_QUESTIONS],
@@ -500,8 +502,9 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     for (const t of a) if (b.has(t)) inter += 1;
     return inter / (a.size + b.size - inter || 1);
   };
-  const cesIds = new Set(IBGE_CES_QUESTIONS.map((q) => q.id));
-  if (cesIds.size !== IBGE_CES_QUESTIONS.length) erros.push('IBGE Cesgranrio: IDs duplicados no lote');
+  const cesAll = [...IBGE_CES_QUESTIONS, ...IBGE_CES2_QUESTIONS];
+  const cesIds = new Set(cesAll.map((q) => q.id));
+  if (cesIds.size !== cesAll.length) erros.push('IBGE Cesgranrio: IDs duplicados nos lotes');
   const bank = runQuery(ibgeConfig, { pageSize: 100000 }).items
     .filter((q) => !cesIds.has(q.id));
   const others = [
@@ -510,9 +513,11 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   ].map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
   const seenCes: { id: string; norm: string; tokens: Set<string> }[] = [];
   const perCesTopic = new Map<string, number>();
-  for (const q of IBGE_CES_QUESTIONS) {
+  const perCes2Topic = new Map<string, number>();
+  for (const q of cesAll) {
     const label = `IBGE Cesgranrio/${q.id}`;
-    if (!/^ibge-ces-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-ces-*`);
+    if (!/^ibge-ces2?-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-ces*`);
+    if (q.id.startsWith('ibge-ces2-')) perCes2Topic.set(q.topicId, (perCes2Topic.get(q.topicId) ?? 0) + 1);
     if (q.difficulty !== 'dificil') erros.push(`${label}: dificuldade deveria ser 'dificil'`);
     if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas`);
     if (q.statement.trim().length < 250) erros.push(`${label}: contextualização curta demais para o padrão Cesgranrio`);
@@ -539,7 +544,8 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     ...IBGE_RECENSEADOR_TOPICS.rlm,
     ...IBGE_RECENSEADOR_TOPICS.portugues,
   ]) {
-    if ((perCesTopic.get(topic.id) ?? 0) < 2) erros.push(`IBGE Cesgranrio ${topic.code}: só ${perCesTopic.get(topic.id) ?? 0} questões (mínimo 2)`);
+    if ((perCesTopic.get(topic.id) ?? 0) < 4) erros.push(`IBGE Cesgranrio ${topic.code}: só ${perCesTopic.get(topic.id) ?? 0} questões nos dois lotes (mínimo 4)`);
+    if ((perCes2Topic.get(topic.id) ?? 0) < 2) erros.push(`IBGE Cesgranrio 2 ${topic.code}: só ${perCes2Topic.get(topic.id) ?? 0} questões (mínimo 2)`);
   }
 }
 

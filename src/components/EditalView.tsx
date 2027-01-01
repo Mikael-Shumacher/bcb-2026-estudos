@@ -16,7 +16,7 @@ interface EditalViewProps {
   onUpdateTopic: (topicId: string, patch: Partial<TopicProgress>) => void;
   onMarkTopicReviewedToday: (topicId: string) => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
-  onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
+  onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string, opts?: { autoplayVideo?: boolean }) => void;
   onOpenVadeMecum?: (lawId?: string) => void;
 }
 
@@ -127,7 +127,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
   return (
     <div className="view-stack">
       {/* Resumo limpo */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="card u-stack-12">
         <div className="header-top-row">
           <div>
             <h2 className="section-h2">Checklist de Conteúdos Já Vistos — {contestConfig.name}</h2>
@@ -243,7 +243,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
           className="card callout-box edital-preamble"
           aria-label="Diretrizes Oficiais do Conteúdo Programático"
         >
-          <div className="header-top-row" style={{ gap: 8 }}>
+          <div className="header-top-row u-gap-8">
             <strong className="edital-preamble-title">
               <Scale size={16} /> Diretrizes Oficiais do Edital — Legislação, Doutrina e Súmulas
             </strong>
@@ -281,7 +281,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
           </button>
         </div>
       )}
-      <div className="view-stack" style={{ gap: 10 }}>
+      <div className="view-stack u-gap-10">
         {contestConfig.subjects.map((subj) => {
           const visibleTopics = subj.topics.filter((topic) => isTopicVisible(subj, topic));
 
@@ -320,7 +320,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
               {isOpen && (
                 <div className="accordion-body">
                   <div className="header-top-row" style={{ marginBottom: 4 }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Marque cada etapa concluída:</span>
+                    <span className="u-note-80">Marque cada etapa concluída:</span>
                     <button type="button" className="btn btn-sm" onClick={() => onGoToQuestions(subj.id)}>
                       Praticar {subj.shortName}
                     </button>
@@ -345,8 +345,8 @@ export const EditalView: React.FC<EditalViewProps> = ({
                     return (
                       <div key={topic.id} className={`topic-item-card${isMastered ? ' is-mastered' : ''}`}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <strong className="topic-title" style={{ fontSize: '0.9rem' }}>
-                            <span style={{ color: 'var(--brand)' }}>[{topic.code}]</span> {topic.title}
+                          <strong className="topic-title u-fs-90">
+                            <span className="u-ink-brand">[{topic.code}]</span> {topic.title}
                           </strong>
                           {isMastered && (
                             <span className="tag" style={{ color: 'var(--success)' }}>
@@ -408,8 +408,8 @@ export const EditalView: React.FC<EditalViewProps> = ({
                             <button
                               type="button"
                               className="btn btn-outline btn-sm"
-                              onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
-                              title="Abrir o tópico com a videoaula"
+                              onClick={() => onOpenStudyLibrary(subj.id, topic.id, { autoplayVideo: true })}
+                              title="Abrir o tópico já tocando a videoaula"
                             >
                               <Play size={14} /> Vídeo
                             </button>
