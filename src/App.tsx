@@ -53,11 +53,19 @@ import {
   loadThemePref,
   mergeStudyStates,
   normalizeStudyState,
+  recordSyncMeta,
   saveCloudAuth,
   saveStudyState,
   saveThemePref,
 } from './services/storage';
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
+import {
+  dateISOOf,
+  loadPersistedPomodoro,
+  resolvePomodoroOnLoad,
+  savePersistedPomodoro,
+  type PomodoroPendingCredit,
+} from './services/pomodoroState';
 import { DAY_MS } from './services/shared';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { computeProgression } from './services/xpEngine';
@@ -97,6 +105,7 @@ export interface GlobalPomodoroController {
   secondsLeft: number;
   running: boolean;
   soundEnabled: boolean;
+  cyclesCompleted: number;
   onToggle: () => void;
   onReset: () => void;
   onSelectPreset: (minutes: number) => void;
@@ -189,15 +198,53 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(loadThemePref);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
-  // Pomodoro Global Persistente (funciona em qualquer aba, baseado em relógio real Date.now())
-  const [pomoSubject, setPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>('geral');
-  const [pomoPresetMin, setPomoPresetMin] = useState(25);
-  const [pomoBreakMin, setPomoBreakMin] = useState(5);
-  const [pomoMode, setPomoMode] = useState<'focus' | 'break'>('focus');
-  const [pomoSecondsLeft, setPomoSecondsLeft] = useState(25 * 60);
-  const [pomoRunning, setPomoRunning] = useState(false);
-  const [pomoSoundEnabled, setPomoSoundEnabled] = useState(true);
-  const pomoEndAtRef = useRef<number | null>(null);
+  // Pomodoro Global Persistente (funciona em qualquer aba, baseado em relógio
+  // real Date.now() e sobrevive a fechar/abrir: fase, fim absoluto e ciclos
+  // ficam no localStorage do aparelho — ver services/pomodoroState.ts).
+  const [initialPomodoro] = useState(() =>
+    resolvePomodoroOnLoad(loadPersistedPomodoro())
+  );
+  const [pomoSubject, setPomoSubject] = useState<SubjectId | 'redacao' | 'geral'>(initialPomodoro.subjectId);
+  const [pomoPresetMin, setPomoPresetMin] = useState(initialPomodoro.presetMin);
+  const [pomoBreakMin, setPomoBreakMin] = useState(initialPomodoro.breakMin);
+  const [pomoMode, setPomoMode] = useState<'focus' | 'break'>(initialPomodoro.mode);
+  const [pomoSecondsLeft, setPomoSecondsLeft] = useState(initialPomodoro.secondsLeft);
+  const [pomoRunning, setPomoRunning] = useState(initialPomodoro.running);
+  const [pomoSoundEnabled, setPomoSoundEnabled] = useState(initialPomodoro.soundEnabled);
+  const [pomoCyclesCompleted, setPomoCyclesCompleted] = useState(initialPomodoro.cyclesCompleted);
+  const [pomoPendingCredit, setPomoPendingCredit] = useState<PomodoroPendingCredit | null>(
+    initialPomodoro.pendingCredit
+  );
+  const pomoEndAtRef = useRef<number | null>(initialPomodoro.endAt);
+
+  // Persiste a cada mudança (o tick atualiza secondsLeft; rodando, o que
+  // importa é o endAt absoluto, já salvo desde o início da fase).
+  useEffect(() => {
+    savePersistedPomodoro({
+      version: 1,
+      subjectId: pomoSubject,
+      presetMin: pomoPresetMin,
+      breakMin: pomoBreakMin,
+      mode: pomoMode,
+      running: pomoRunning,
+      endAt: pomoRunning ? pomoEndAtRef.current : null,
+      secondsLeft: pomoSecondsLeft,
+      soundEnabled: pomoSoundEnabled,
+      cyclesCompleted: pomoCyclesCompleted,
+      pendingCredit: pomoPendingCredit,
+      savedAt: Date.now(),
+    });
+  }, [
+    pomoSubject,
+    pomoPresetMin,
+    pomoBreakMin,
+    pomoMode,
+    pomoRunning,
+    pomoSecondsLeft,
+    pomoSoundEnabled,
+    pomoCyclesCompleted,
+    pomoPendingCredit,
+  ]);
   const pomoSoundRef = useRef(pomoSoundEnabled);
   pomoSoundRef.current = pomoSoundEnabled;
 
@@ -432,11 +479,20 @@ export const App: React.FC = () => {
     (
       updater: (prev: UserStudyState) => UserStudyState,
       event?: Omit<StudyEvent, 'id' | 'deviceId' | 'timestamp'>,
-      options?: { deferCloudSync?: boolean }
+      options?: { deferCloudSync?: boolean; skipSyncMeta?: boolean }
     ) => {
       const dev = deviceRef.current;
       dev.lastSeenAt = Date.now();
-      const updated = updater(stateRef.current);
+      const rawUpdated = updater(stateRef.current);
+      // Tombstones de presença + dailyActivity por aparelho: o diff entre
+      // antes/depois carimba o que foi marcado/desmarcado e atribui o
+      // incremento do dia a este aparelho. Import/reset/merge pulam
+      // (skipSyncMeta): o estado já traz os metadados certos e o delta do
+      // merge não é atividade deste aparelho.
+      const updated =
+        rawUpdated === stateRef.current || options?.skipSyncMeta
+          ? rawUpdated
+          : recordSyncMeta(stateRef.current, rawUpdated, dev.deviceId);
       // Updater que devolve o mesmo estado = nada mudou: não salvar,
       // não contar pendência de sync nem registrar evento fantasma.
       if (updated === stateRef.current) return;
@@ -1217,10 +1273,18 @@ export const App: React.FC = () => {
   );
 
   const handleLogStudyMinutes = useCallback(
-    (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => {
-      const today = getTodayISO();
+    (
+      minutes: number,
+      subjectId: SubjectId | 'redacao' | 'geral',
+      options?: { sessionId?: string; dateISO?: string; createdAt?: number }
+    ) => {
+      const today = options?.dateISO ?? getTodayISO();
+      const sessionId = options?.sessionId ?? `POM-${Date.now()}`;
       mutateState(
         (prev) => {
+          // Idempotente: crédito repetido (ex.: foco que terminou com o
+          // app fechado, registrado ao reabrir) não duplica minutos.
+          if (prev.studySessions.some((s) => s.id === sessionId)) return prev;
           const prevAct = prev.dailyActivity[today] ?? {
             date: today,
             questionsAnswered: 0,
@@ -1230,7 +1294,14 @@ export const App: React.FC = () => {
           return {
             ...prev,
             studySessions: [
-              { id: `POM-${Date.now()}`, date: today, subjectId, minutes, source: 'pomodoro', createdAt: Date.now() },
+              {
+                id: sessionId,
+                date: today,
+                subjectId,
+                minutes,
+                source: 'pomodoro' as const,
+                createdAt: options?.createdAt ?? Date.now(),
+              },
               ...prev.studySessions,
             ],
             dailyActivity: {
@@ -1244,6 +1315,18 @@ export const App: React.FC = () => {
     },
     [mutateState]
   );
+
+  // Foco que terminou com o app fechado: registra os minutos uma única vez
+  // (sessão POM-<endAt>, no dia em que terminou) assim que o estado carrega.
+  useEffect(() => {
+    if (!loaded || !pomoPendingCredit) return;
+    handleLogStudyMinutes(pomoPendingCredit.minutes, pomoPendingCredit.subjectId, {
+      sessionId: pomoPendingCredit.sessionId,
+      dateISO: pomoPendingCredit.dateISO,
+      createdAt: pomoPendingCredit.endedAt,
+    });
+    setPomoPendingCredit(null);
+  }, [loaded, pomoPendingCredit, handleLogStudyMinutes]);
 
   // Tick real do Pomodoro Global (sem drift quando a aba fica em segundo plano)
   useEffect(() => {
@@ -1263,7 +1346,14 @@ export const App: React.FC = () => {
         setPomoRunning(false);
         if (pomoSoundRef.current) playSoftChime();
         if (pomoMode === 'focus') {
-          handleLogStudyMinutes(pomoPresetMin, pomoSubject);
+          // Id determinístico pelo fim absoluto: o mesmo crédito que o
+          // resolvePomodoroOnLoad geraria se o app tivesse fechado antes.
+          handleLogStudyMinutes(pomoPresetMin, pomoSubject, {
+            sessionId: `POM-${endAt}`,
+            dateISO: dateISOOf(endAt),
+            createdAt: endAt,
+          });
+          setPomoCyclesCompleted((c) => c + 1);
           setPomoMode('break');
           setPomoSecondsLeft(pomoBreakMin * 60);
         } else {
@@ -1301,6 +1391,7 @@ export const App: React.FC = () => {
     secondsLeft: pomoSecondsLeft,
     running: pomoRunning,
     soundEnabled: pomoSoundEnabled,
+    cyclesCompleted: pomoCyclesCompleted,
     onToggle: handleTogglePomodoro,
     onReset: handleResetPomodoro,
     onSelectPreset: (minutes: number) => {
@@ -1511,16 +1602,20 @@ export const App: React.FC = () => {
     (incoming: UserStudyState, mode: 'merge' | 'replace') => {
       const normalized = normalizeStudyState(incoming);
       if (mode === 'replace') {
-        mutateState(() => normalized);
+        mutateState(() => normalized, undefined, { skipSyncMeta: true });
       } else {
-        mutateState((prev) => mergeStudyStates(prev, normalized));
+        mutateState((prev) => mergeStudyStates(prev, normalized), undefined, {
+          skipSyncMeta: true,
+        });
       }
     },
     [mutateState]
   );
 
   const handleResetState = useCallback(() => {
-    mutateState(() => createInitialStudyState());
+    // Sem skipSyncMeta o diff carimbaria a remoção de tudo e o reset
+    // apagaria o progresso dos outros aparelhos no próximo sync.
+    mutateState(() => createInitialStudyState(), undefined, { skipSyncMeta: true });
   }, [mutateState]);
 
   const handleConnectBackend = async (params: {
@@ -1554,7 +1649,9 @@ export const App: React.FC = () => {
         throw new Error('formato inesperado');
       }
       const imported = normalizeStudyState(parsed);
-      mutateState((prev) => mergeStudyStates(prev, imported));
+      mutateState((prev) => mergeStudyStates(prev, imported), undefined, {
+        skipSyncMeta: true,
+      });
     } catch {
       toastError('Backup inválido', 'O arquivo não é um backup válido deste app. Nada foi alterado.');
     }

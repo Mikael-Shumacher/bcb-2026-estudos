@@ -1,4 +1,9 @@
-const CACHE_NAME = 'bcb-2026-pwa-v25';
+const CACHE_NAME = 'bcb-2026-pwa-v26';
+// Cache do botão "Baixar para offline" (src/services/offlineCache.ts):
+// sobrevive às trocas de versão do SW para o acervo baixado não sumir
+// num deploy; a página detecta build novo pelo offline-manifest.json
+// e oferece a atualização.
+const OFFLINE_CACHE_NAME = 'bcb-2026-offline-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -55,7 +60,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME && key !== OFFLINE_CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -70,7 +79,7 @@ self.addEventListener('message', (event) => {
 
 function staleWhileRevalidate(request) {
   return caches.open(CACHE_NAME).then((cache) =>
-    cache.match(request).then((cached) => {
+    caches.match(request).then((cached) => {
       const network = fetch(request)
         .then((response) => {
           if (response && (response.status === 200 || response.type === 'opaque')) {
@@ -86,7 +95,7 @@ function staleWhileRevalidate(request) {
 
 function cacheFirst(request) {
   return caches.open(CACHE_NAME).then((cache) =>
-    cache.match(request).then((cached) => {
+    caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request)
         .then((response) => {

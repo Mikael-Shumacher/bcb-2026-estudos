@@ -1,4 +1,10 @@
-import { AppSettings, CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
+import {
+  AppSettings,
+  CloudBackendConfig,
+  DailyActivityCounters,
+  SyncedDeviceInfo,
+  UserStudyState,
+} from '../types';
 import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
 import {
   BUILTIN_BCB_CONTEST,
@@ -153,6 +159,7 @@ export function createInitialStudyState(): UserStudyState {
     kanbanTasks: [],
     completedDriveIds: [],
     completedEnemUnitItems: [],
+    syncPresenceAt: {},
   };
 }
 
@@ -275,6 +282,283 @@ function finiteOr(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+// ---------------------------------------------------------------------------
+// Sync: tombstones de presença + dailyActivity por aparelho
+//
+// Coleções que o merge unia (desmarcar num aparelho ressuscitava ao
+// sincronizar com outro que ainda tinha o item):
+// - arrays de ids (favoritos, lidos, assistidos, concluídos...);
+// - capítulos lidos por livro (id = `${bookId}#${indice}`);
+// - registros de notas/destaques (excluir a nota ressuscitava);
+// - arrays de objetos por id (excluir redação/tarefa/concurso ressuscitava).
+// topicProgress/flashcardProgress/answers já têm carimbo próprio
+// (updatedAt/lastReviewedAt/answeredAt) e merge LWW; answers ganha carimbo
+// de presença só quando muda sem answeredAt novo (alternar errorReason).
+// studySessions/eventLog são logs append-only com teto: fora, de propósito
+// (podar o log não é exclusão do usuário).
+//
+// syncPresenceAt[`${colecao}:${id}`] = quando a presença mudou pela última
+// vez (marcar ou desmarcar). No merge vence o carimbo mais novo; sem
+// carimbo dos dois lados (estado antigo) vale a união de antes; empate
+// prefere presente (nunca perder progresso por empate de relógio).
+// ---------------------------------------------------------------------------
+
+export const SYNC_PRESENCE_CAP = 2500;
+const LEGACY_DEVICE_KEY = 'legacy';
+
+const ID_ARRAY_COLLECTIONS = [
+  'favorites',
+  'readArticles',
+  'readBooks',
+  'favoriteBooks',
+  'watchedVideos',
+  'favoriteVideos',
+  'readVadeArticles',
+  'favoriteVadeArticles',
+  'completedDriveIds',
+  'completedEnemUnitItems',
+] as const;
+
+const NOTE_RECORD_COLLECTIONS = [
+  'articleNotes',
+  'questionNotes',
+  'videoNotes',
+  'vadeHighlights',
+] as const;
+
+const OBJECT_ARRAY_COLLECTIONS = [
+  'contests',
+  'customBooks',
+  'customVideos',
+  'customQuestions',
+  'customFlashcards',
+  'simulados',
+  'essays',
+  'kanbanTasks',
+] as const;
+
+const VIDEO_ID_COLLECTIONS: ReadonlySet<string> = new Set([
+  'watchedVideos',
+  'favoriteVideos',
+  'videoNotes',
+]);
+
+function presenceKey(collection: string, id: string): string {
+  return `${collection}:${id}`;
+}
+
+function splitPresenceKey(key: string): [string, string] | null {
+  const idx = key.indexOf(':');
+  if (idx <= 0 || idx === key.length - 1) return null;
+  return [key.slice(0, idx), key.slice(idx + 1)];
+}
+
+/** Mantém só os carimbos mais recentes: tombstone velho demais sai do mapa. */
+export function pruneSyncPresenceAt(
+  map: Record<string, number>,
+  cap: number = SYNC_PRESENCE_CAP
+): Record<string, number> {
+  const entries = Object.entries(map);
+  if (entries.length <= cap) return map;
+  entries.sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(entries.slice(0, cap));
+}
+
+function normalizeSyncPresenceAt(value: unknown): Record<string, number> {
+  if (!isPlainRecord(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, stamp] of Object.entries(value)) {
+    if (typeof stamp !== 'number' || !Number.isFinite(stamp) || stamp <= 0) continue;
+    const parts = splitPresenceKey(key);
+    if (!parts) continue;
+    const [collection, rawId] = parts;
+    // Vídeos têm ids canônicos: carimbo gravado com alias antigo precisa
+    // casar com o id canônico que está no array.
+    const id = VIDEO_ID_COLLECTIONS.has(collection) ? canonicalVideoId(rawId) : rawId;
+    const canonicalKey = presenceKey(collection, id);
+    if ((out[canonicalKey] ?? 0) < stamp) out[canonicalKey] = stamp;
+  }
+  return pruneSyncPresenceAt(out);
+}
+
+const DAILY_COUNTER_FIELDS = [
+  'questionsAnswered',
+  'questionsCorrect',
+  'studyMinutes',
+  'flashcardsReviewed',
+] as const;
+
+function zeroDailyCounters(): DailyActivityCounters {
+  return { questionsAnswered: 0, questionsCorrect: 0, studyMinutes: 0, flashcardsReviewed: 0 };
+}
+
+function normalizeDailyCounters(value: unknown): DailyActivityCounters {
+  const rec = isPlainRecord(value) ? value : {};
+  const out = zeroDailyCounters();
+  for (const field of DAILY_COUNTER_FIELDS) {
+    out[field] = Math.max(0, finiteOr(rec[field], 0));
+  }
+  return out;
+}
+
+function sumDailyCounters(byDevice: Record<string, DailyActivityCounters>): DailyActivityCounters {
+  const total = zeroDailyCounters();
+  for (const counters of Object.values(byDevice)) {
+    for (const field of DAILY_COUNTER_FIELDS) total[field] += counters[field];
+  }
+  return total;
+}
+
+function normalizeDailyActivity(saved: unknown): UserStudyState['dailyActivity'] {
+  const dailyActivity: UserStudyState['dailyActivity'] = {};
+  for (const [date, act] of Object.entries(asRecord<UserStudyState['dailyActivity'][string]>(saved))) {
+    const stored = normalizeDailyCounters(act);
+    const byDevice: Record<string, DailyActivityCounters> = {};
+    if (isPlainRecord(act?.byDevice)) {
+      for (const [deviceId, counters] of Object.entries(act.byDevice)) {
+        if (typeof deviceId === 'string' && deviceId) {
+          byDevice[deviceId] = normalizeDailyCounters(counters);
+        }
+      }
+    }
+    // Total salvo acima da soma por aparelho = atividade de versão antiga
+    // (sem byDevice) ou de aparelho em versão antiga. Vai para o balde
+    // compartilhado 'legacy': no merge ele entra por max (não duplica a
+    // mesma origem sincronizada duas vezes) e nunca regride o total.
+    const summed = sumDailyCounters(byDevice);
+    const excess = zeroDailyCounters();
+    let hasExcess = false;
+    for (const field of DAILY_COUNTER_FIELDS) {
+      excess[field] = Math.max(0, stored[field] - summed[field]);
+      if (excess[field] > 0) hasExcess = true;
+    }
+    if (hasExcess) {
+      const legacy = byDevice[LEGACY_DEVICE_KEY] ?? zeroDailyCounters();
+      for (const field of DAILY_COUNTER_FIELDS) legacy[field] += excess[field];
+      byDevice[LEGACY_DEVICE_KEY] = legacy;
+    }
+    const total = sumDailyCounters(byDevice);
+    dailyActivity[date] = {
+      date,
+      questionsAnswered: total.questionsAnswered,
+      questionsCorrect: total.questionsCorrect,
+      studyMinutes: total.studyMinutes,
+      flashcardsReviewed: total.flashcardsReviewed,
+      ...(Object.keys(byDevice).length > 0 ? { byDevice } : {}),
+    };
+  }
+  return dailyActivity;
+}
+
+function idSetOf(values: readonly string[] | undefined): Set<string> {
+  return new Set(Array.isArray(values) ? values.filter((v) => typeof v === 'string') : []);
+}
+
+/**
+ * Registra no estado resultante de uma mutação local: (1) carimbos de
+ * presença do que foi marcado/desmarcado/criado/excluído em relação ao
+ * estado anterior e (2) a atribuição do incremento de dailyActivity ao
+ * aparelho atual. Chamado centralmente pelo mutateState do App — NÃO usar
+ * em import/reset/merge (o estado já traz os metadados certos; atribuir o
+ * delta do merge ao aparelho local duplicaria a atividade do outro).
+ */
+export function recordSyncMeta(
+  prev: UserStudyState,
+  next: UserStudyState,
+  deviceId: string,
+  now: number = Date.now()
+): UserStudyState {
+  const presence: Record<string, number> = { ...(next.syncPresenceAt ?? prev.syncPresenceAt ?? {}) };
+  let presenceDirty = false;
+  const stamp = (collection: string, id: string) => {
+    presence[presenceKey(collection, id)] = now;
+    presenceDirty = true;
+  };
+  const diffIdSets = (collection: string, before: Set<string>, after: Set<string>) => {
+    for (const id of after) if (!before.has(id)) stamp(collection, id);
+    for (const id of before) if (!after.has(id)) stamp(collection, id);
+  };
+
+  for (const collection of ID_ARRAY_COLLECTIONS) {
+    diffIdSets(collection, idSetOf(prev[collection]), idSetOf(next[collection]));
+  }
+  const chapterIds = (state: UserStudyState): Set<string> => {
+    const ids = new Set<string>();
+    for (const [bookId, chapters] of Object.entries(state.bookReadChapters ?? {})) {
+      if (Array.isArray(chapters)) {
+        for (const idx of chapters) if (typeof idx === 'number') ids.add(`${bookId}#${idx}`);
+      }
+    }
+    return ids;
+  };
+  diffIdSets('bookReadChapters', chapterIds(prev), chapterIds(next));
+
+  for (const collection of NOTE_RECORD_COLLECTIONS) {
+    const before = (prev[collection] ?? {}) as Record<string, string>;
+    const after = (next[collection] ?? {}) as Record<string, string>;
+    for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (before[id] !== after[id]) stamp(collection, id);
+    }
+  }
+
+  for (const collection of OBJECT_ARRAY_COLLECTIONS) {
+    const before = idSetOf((prev[collection] ?? []).map((item) => item?.id));
+    const after = idSetOf((next[collection] ?? []).map((item) => item?.id));
+    diffIdSets(collection, before, after);
+  }
+
+  // answers: só carimba mudança sem answeredAt novo (ex.: tirar o
+  // errorReason); responder já atualiza answeredAt e o merge usa ele.
+  for (const [qid, rec] of Object.entries(next.answers ?? {})) {
+    const before = prev.answers?.[qid];
+    if (before && before !== rec && before.answeredAt === rec.answeredAt) {
+      stamp('answers', qid);
+    }
+  }
+
+  // dailyActivity: o delta positivo de cada dia é atividade DESTE aparelho.
+  let dailyActivity = next.dailyActivity;
+  let dailyDirty = false;
+  for (const [date, act] of Object.entries(next.dailyActivity ?? {})) {
+    const prevAct = prev.dailyActivity?.[date];
+    const delta = zeroDailyCounters();
+    let hasDelta = false;
+    for (const field of DAILY_COUNTER_FIELDS) {
+      delta[field] = Math.max(0, (act[field] ?? 0) - (prevAct?.[field] ?? 0));
+      if (delta[field] > 0) hasDelta = true;
+    }
+    if (!hasDelta) continue;
+    const byDevice: Record<string, DailyActivityCounters> = {};
+    for (const [dev, counters] of Object.entries(act.byDevice ?? prevAct?.byDevice ?? {})) {
+      byDevice[dev] = { ...normalizeDailyCounters(counters) };
+    }
+    if (Object.keys(byDevice).length === 0 && prevAct) {
+      // Dia legado ainda sem byDevice: o que já existia não é deste
+      // aparelho necessariamente; preserva no balde compartilhado.
+      const legacy = normalizeDailyCounters(prevAct);
+      if (DAILY_COUNTER_FIELDS.some((field) => legacy[field] > 0)) {
+        byDevice[LEGACY_DEVICE_KEY] = legacy;
+      }
+    }
+    const mine = byDevice[deviceId] ?? zeroDailyCounters();
+    for (const field of DAILY_COUNTER_FIELDS) mine[field] += delta[field];
+    byDevice[deviceId] = mine;
+    const total = sumDailyCounters(byDevice);
+    if (!dailyDirty) {
+      dailyActivity = { ...next.dailyActivity };
+      dailyDirty = true;
+    }
+    dailyActivity[date] = { ...act, ...total, byDevice };
+  }
+
+  if (!presenceDirty && !dailyDirty) return next;
+  return {
+    ...next,
+    dailyActivity,
+    syncPresenceAt: presenceDirty ? pruneSyncPresenceAt(presence) : next.syncPresenceAt,
+  };
+}
+
 /**
  * Normaliza um estado vindo de fora (IndexedDB antigo, backup importado,
  * Gist/repo/API): campos com tipo errado viram o padrão em vez de quebrar
@@ -294,16 +578,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     }
   }
   contests = syncBuiltinContestMetadata(contests);
-  const dailyActivity: UserStudyState['dailyActivity'] = {};
-  for (const [date, act] of Object.entries(asRecord<UserStudyState['dailyActivity'][string]>(saved.dailyActivity))) {
-    dailyActivity[date] = {
-      date,
-      questionsAnswered: Math.max(0, finiteOr(act?.questionsAnswered, 0)),
-      questionsCorrect: Math.max(0, finiteOr(act?.questionsCorrect, 0)),
-      studyMinutes: Math.max(0, finiteOr(act?.studyMinutes, 0)),
-      flashcardsReviewed: Math.max(0, finiteOr(act?.flashcardsReviewed, 0)),
-    };
-  }
+  const dailyActivity = normalizeDailyActivity(saved.dailyActivity);
   return {
     ...base,
     ...saved,
@@ -346,6 +621,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     kanbanTasks: asArray(saved.kanbanTasks),
     completedDriveIds: asIdArray(saved.completedDriveIds),
     completedEnemUnitItems: asIdArray(saved.completedEnemUnitItems),
+    syncPresenceAt: normalizeSyncPresenceAt(saved.syncPresenceAt),
   };
 }
 
@@ -433,10 +709,80 @@ export function saveThemePref(theme: 'system' | 'light' | 'dark'): void {
 export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserStudyState): UserStudyState {
   const local = normalizeStudyState(localInput);
   const remote = normalizeStudyState(remoteInput);
+  const localPresence = local.syncPresenceAt ?? {};
+  const remotePresence = remote.syncPresenceAt ?? {};
+  const mergedPresence: Record<string, number> = { ...remotePresence };
+  for (const [key, stamp] of Object.entries(localPresence)) {
+    if ((mergedPresence[key] ?? 0) < stamp) mergedPresence[key] = stamp;
+  }
+  const presenceIdsOf = (collection: string): Set<string> => {
+    const ids = new Set<string>();
+    for (const map of [localPresence, remotePresence]) {
+      for (const key of Object.keys(map)) {
+        const parts = splitPresenceKey(key);
+        if (parts && parts[0] === collection) ids.add(parts[1]);
+      }
+    }
+    return ids;
+  };
+  /**
+   * Decide a presença de cada id pelo carimbo mais novo (tombstone).
+   * Sem carimbo dos dois lados: união (estado antigo). Empate: presente.
+   * aliveStamp permite ao item presente "falar" pelo seu carimbo interno
+   * (ex.: redação editada depois da exclusão no outro aparelho volta).
+   */
+  const resolvePresence = (
+    collection: string,
+    localIds: Set<string>,
+    remoteIds: Set<string>,
+    aliveStamp?: (id: string, side: 'local' | 'remote') => number
+  ): Set<string> => {
+    const present = new Set<string>();
+    const allIds = new Set([...localIds, ...remoteIds, ...presenceIdsOf(collection)]);
+    for (const id of allIds) {
+      const key = presenceKey(collection, id);
+      const localScore = Math.max(
+        localPresence[key] ?? 0,
+        localIds.has(id) ? (aliveStamp?.(id, 'local') ?? 0) : 0
+      );
+      const remoteScore = Math.max(
+        remotePresence[key] ?? 0,
+        remoteIds.has(id) ? (aliveStamp?.(id, 'remote') ?? 0) : 0
+      );
+      const isPresent =
+        localScore > remoteScore
+          ? localIds.has(id)
+          : remoteScore > localScore
+            ? remoteIds.has(id)
+            : localIds.has(id) || remoteIds.has(id);
+      if (isPresent) present.add(id);
+    }
+    return present;
+  };
+  const mergeIdArray = (collection: (typeof ID_ARRAY_COLLECTIONS)[number]): string[] => {
+    const present = resolvePresence(
+      collection,
+      idSetOf(local[collection]),
+      idSetOf(remote[collection])
+    );
+    const ordered: string[] = [];
+    for (const id of [...(remote[collection] ?? []), ...(local[collection] ?? [])]) {
+      if (present.has(id) && !ordered.includes(id)) ordered.push(id);
+    }
+    return ordered;
+  };
+
   const answers = { ...remote.answers };
   for (const [qid, rec] of Object.entries(local.answers)) {
     const existing = answers[qid];
-    if (!existing || rec.answeredAt >= existing.answeredAt) {
+    // Carimbo de presença cobre mudança sem answeredAt novo (errorReason);
+    // attempts continua sempre o maior dos dois lados (XP não regride).
+    const key = presenceKey('answers', qid);
+    const localStamp = Math.max(rec.answeredAt, localPresence[key] ?? 0);
+    const remoteStamp = existing
+      ? Math.max(existing.answeredAt, remotePresence[key] ?? 0)
+      : 0;
+    if (!existing || localStamp >= remoteStamp) {
       answers[qid] = {
         ...rec,
         attempts: Math.max(rec.attempts ?? 1, existing?.attempts ?? 0),
@@ -447,17 +793,42 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     }
   }
 
-  const favorites = Array.from(new Set([...remote.favorites, ...local.favorites]));
-  const readArticles = Array.from(new Set([...remote.readArticles, ...local.readArticles]));
-  const readBooks = Array.from(new Set([...(remote.readBooks ?? []), ...(local.readBooks ?? [])]));
-  const favoriteBooks = Array.from(new Set([...(remote.favoriteBooks ?? []), ...(local.favoriteBooks ?? [])]));
-  const watchedVideos = normalizeVideoIds([...(remote.watchedVideos ?? []), ...(local.watchedVideos ?? [])]);
-  const favoriteVideos = normalizeVideoIds([...(remote.favoriteVideos ?? []), ...(local.favoriteVideos ?? [])]);
+  const favorites = mergeIdArray('favorites');
+  const readArticles = mergeIdArray('readArticles');
+  const readBooks = mergeIdArray('readBooks');
+  const favoriteBooks = mergeIdArray('favoriteBooks');
+  const watchedVideos = normalizeVideoIds(mergeIdArray('watchedVideos'));
+  const favoriteVideos = normalizeVideoIds(mergeIdArray('favoriteVideos'));
 
-  const bookReadChapters: Record<string, number[]> = { ...(remote.bookReadChapters ?? {}) };
-  for (const [bookId, chs] of Object.entries(local.bookReadChapters ?? {})) {
-    bookReadChapters[bookId] = Array.from(new Set([...(bookReadChapters[bookId] ?? []), ...chs])).sort((a, b) => a - b);
+  const chapterIdsOf = (state: UserStudyState): Set<string> => {
+    const ids = new Set<string>();
+    for (const [bookId, chapters] of Object.entries(state.bookReadChapters ?? {})) {
+      if (Array.isArray(chapters)) {
+        for (const idx of chapters) if (typeof idx === 'number') ids.add(`${bookId}#${idx}`);
+      }
+    }
+    return ids;
+  };
+  const presentChapters = resolvePresence(
+    'bookReadChapters',
+    chapterIdsOf(local),
+    chapterIdsOf(remote)
+  );
+  const bookReadChapters: Record<string, number[]> = {};
+  for (const bookId of new Set([
+    ...Object.keys(remote.bookReadChapters ?? {}),
+    ...Object.keys(local.bookReadChapters ?? {}),
+  ])) {
+    bookReadChapters[bookId] = [];
   }
+  for (const chapterId of presentChapters) {
+    const sep = chapterId.lastIndexOf('#');
+    const bookId = chapterId.slice(0, sep);
+    const idx = Number(chapterId.slice(sep + 1));
+    if (!bookId || !Number.isFinite(idx)) continue;
+    (bookReadChapters[bookId] ??= []).push(idx);
+  }
+  for (const chapters of Object.values(bookReadChapters)) chapters.sort((a, b) => a - b);
 
   const topicProgress = { ...remote.topicProgress };
   for (const [tid, tp] of Object.entries(local.topicProgress)) {
@@ -475,21 +846,51 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     }
   }
 
-  const videoNotes = normalizeVideoNotes({ ...(remote.videoNotes ?? {}), ...(local.videoNotes ?? {}) });
-  const articleNotes = { ...(remote.articleNotes ?? {}), ...(local.articleNotes ?? {}) };
   const localNewer = local.updatedAt >= remote.updatedAt;
-  const questionNotes = localNewer
-    ? { ...(remote.questionNotes ?? {}), ...(local.questionNotes ?? {}) }
-    : { ...(local.questionNotes ?? {}), ...(remote.questionNotes ?? {}) };
-  const vadeHighlights = localNewer
-    ? { ...(remote.vadeHighlights ?? {}), ...(local.vadeHighlights ?? {}) }
-    : { ...(local.vadeHighlights ?? {}), ...(remote.vadeHighlights ?? {}) };
-  const readVadeArticles = Array.from(
-    new Set([...(remote.readVadeArticles ?? []), ...(local.readVadeArticles ?? [])])
+  // Notas/destaques: presença pelo tombstone; com os dois lados presentes,
+  // vale o valor do carimbo mais novo (empate: comportamento anterior —
+  // local, ou o estado mais novo para questionNotes/vadeHighlights).
+  const mergeNoteRecord = <T extends string>(
+    collection: (typeof NOTE_RECORD_COLLECTIONS)[number],
+    tieWinner: 'local' | 'newerState'
+  ): Record<string, T> => {
+    const localRec = (local[collection] ?? {}) as Record<string, T>;
+    const remoteRec = (remote[collection] ?? {}) as Record<string, T>;
+    const present = resolvePresence(
+      collection,
+      new Set(Object.keys(localRec)),
+      new Set(Object.keys(remoteRec))
+    );
+    const out: Record<string, T> = {};
+    for (const id of present) {
+      const inLocal = id in localRec;
+      const inRemote = id in remoteRec;
+      if (inLocal && inRemote) {
+        const key = presenceKey(collection, id);
+        const localStamp = localPresence[key] ?? 0;
+        const remoteStamp = remotePresence[key] ?? 0;
+        const pickLocal =
+          localStamp !== remoteStamp
+            ? localStamp > remoteStamp
+            : tieWinner === 'local' || localNewer;
+        out[id] = pickLocal ? localRec[id] : remoteRec[id];
+      } else if (inLocal) {
+        out[id] = localRec[id];
+      } else if (inRemote) {
+        out[id] = remoteRec[id];
+      }
+    }
+    return out;
+  };
+  const videoNotes = normalizeVideoNotes(mergeNoteRecord('videoNotes', 'local'));
+  const articleNotes = mergeNoteRecord('articleNotes', 'local');
+  const questionNotes = mergeNoteRecord('questionNotes', 'newerState');
+  const vadeHighlights = mergeNoteRecord<'yellow' | 'green' | 'blue'>(
+    'vadeHighlights',
+    'newerState'
   );
-  const favoriteVadeArticles = Array.from(
-    new Set([...(remote.favoriteVadeArticles ?? []), ...(local.favoriteVadeArticles ?? [])])
-  );
+  const readVadeArticles = mergeIdArray('readVadeArticles');
+  const favoriteVadeArticles = mergeIdArray('favoriteVadeArticles');
   const defaultSettings = createInitialStudyState().settings!;
   const settings = localNewer
     ? { ...defaultSettings, ...(remote.settings ?? {}), ...(local.settings ?? {}) }
@@ -512,7 +913,42 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     return Array.from(map.values());
   };
 
-  const mergedContests = mergeById(
+  // mergeById + tombstones: excluir redação/tarefa/concurso/custom num
+  // aparelho não ressuscita do outro; edição mais nova que a exclusão
+  // (carimbo interno do item) mantém o item.
+  const mergeByIdWithTombstones = <
+    T extends { id: string; updatedAt?: number; createdAt?: number },
+  >(
+    collection: (typeof OBJECT_ARRAY_COLLECTIONS)[number],
+    remoteItems: T[],
+    localItems: T[]
+  ): T[] => {
+    const byId = (items: T[]) => {
+      const map = new Map<string, T>();
+      for (const item of items ?? []) {
+        if (item && typeof item.id === 'string') map.set(item.id, item);
+      }
+      return map;
+    };
+    const localById = byId(localItems);
+    const remoteById = byId(remoteItems);
+    const present = resolvePresence(
+      collection,
+      new Set(localById.keys()),
+      new Set(remoteById.keys()),
+      (id, side) => {
+        const item = side === 'local' ? localById.get(id) : remoteById.get(id);
+        return item ? stampOf(item) : 0;
+      }
+    );
+    return mergeById(
+      [...remoteById.values()].filter((item) => present.has(item.id)),
+      [...localById.values()].filter((item) => present.has(item.id))
+    );
+  };
+
+  const mergedContests = mergeByIdWithTombstones(
+    'contests',
     remote.contests?.length ? remote.contests : [...ALL_BUILTIN_CONTESTS],
     local.contests?.length ? local.contests : [...ALL_BUILTIN_CONTESTS]
   );
@@ -524,29 +960,24 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   }
   contests = syncBuiltinContestMetadata(contests);
 
-  const simulados = mergeById(remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
-  const essays = mergeById(remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
-  const customBooks = mergeById(remote.customBooks ?? [], local.customBooks ?? []);
-  const customVideos = mergeById(remote.customVideos, local.customVideos);
-  const customQuestions = mergeById(remote.customQuestions, local.customQuestions);
-  const customFlashcards = mergeById(remote.customFlashcards ?? [], local.customFlashcards ?? []);
+  const simulados = mergeByIdWithTombstones('simulados', remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
+  const essays = mergeByIdWithTombstones('essays', remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
+  const customBooks = mergeByIdWithTombstones('customBooks', remote.customBooks ?? [], local.customBooks ?? []);
+  const customVideos = mergeByIdWithTombstones('customVideos', remote.customVideos, local.customVideos);
+  const customQuestions = mergeByIdWithTombstones('customQuestions', remote.customQuestions, local.customQuestions);
+  const customFlashcards = mergeByIdWithTombstones('customFlashcards', remote.customFlashcards ?? [], local.customFlashcards ?? []);
   const studySessions = mergeById(remote.studySessions, local.studySessions).sort((a, b) => b.createdAt - a.createdAt);
   const eventLog = mergeById(remote.eventLog ?? [], local.eventLog ?? [])
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 300);
 
-  const kanbanMap = new Map<string, NonNullable<UserStudyState['kanbanTasks']>[number]>();
-  for (const t of [...(remote.kanbanTasks ?? []), ...(local.kanbanTasks ?? [])]) {
-    const ex = kanbanMap.get(t.id);
-    if (!ex || t.updatedAt >= ex.updatedAt) kanbanMap.set(t.id, t);
-  }
-  const kanbanTasks = Array.from(kanbanMap.values()).sort((a, b) => b.updatedAt - a.updatedAt);
-  const completedDriveIds = Array.from(
-    new Set([...(remote.completedDriveIds ?? []), ...(local.completedDriveIds ?? [])])
-  );
-  const completedEnemUnitItems = Array.from(
-    new Set([...(remote.completedEnemUnitItems ?? []), ...(local.completedEnemUnitItems ?? [])])
-  );
+  const kanbanTasks = mergeByIdWithTombstones(
+    'kanbanTasks',
+    remote.kanbanTasks ?? [],
+    local.kanbanTasks ?? []
+  ).sort((a, b) => b.updatedAt - a.updatedAt);
+  const completedDriveIds = mergeIdArray('completedDriveIds');
+  const completedEnemUnitItems = mergeIdArray('completedEnemUnitItems');
 
   const devices: UserStudyState['devices'] = { ...(remote.devices ?? {}) };
   for (const [devId, info] of Object.entries(local.devices ?? {})) {
@@ -556,20 +987,38 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     }
   }
 
-  const dailyActivity: UserStudyState['dailyActivity'] = { ...remote.dailyActivity };
-  for (const [date, act] of Object.entries(local.dailyActivity)) {
-    const ex = dailyActivity[date];
-    if (!ex) {
-      dailyActivity[date] = act;
-    } else {
-      dailyActivity[date] = {
-        date,
-        questionsAnswered: Math.max(ex.questionsAnswered, act.questionsAnswered),
-        questionsCorrect: Math.max(ex.questionsCorrect, act.questionsCorrect),
-        studyMinutes: Math.max(ex.studyMinutes, act.studyMinutes),
-        flashcardsReviewed: Math.max(ex.flashcardsReviewed ?? 0, act.flashcardsReviewed ?? 0),
-      };
+  // dailyActivity por aparelho: cada aparelho entra pelo max dos seus
+  // contadores (sincronizar de novo não duplica) e os aparelhos somam
+  // entre si (dois aparelhos no mesmo dia não subcontam). O balde
+  // 'legacy' (totais de versão antiga) também entra por max.
+  const dailyActivity: UserStudyState['dailyActivity'] = {};
+  for (const date of new Set([
+    ...Object.keys(remote.dailyActivity),
+    ...Object.keys(local.dailyActivity),
+  ])) {
+    const byDevice: Record<string, DailyActivityCounters> = {};
+    for (const act of [remote.dailyActivity[date], local.dailyActivity[date]]) {
+      for (const [deviceId, counters] of Object.entries(act?.byDevice ?? {})) {
+        const normalized = normalizeDailyCounters(counters);
+        const existing = byDevice[deviceId];
+        if (!existing) {
+          byDevice[deviceId] = normalized;
+        } else {
+          for (const field of DAILY_COUNTER_FIELDS) {
+            existing[field] = Math.max(existing[field], normalized[field]);
+          }
+        }
+      }
     }
+    const total = sumDailyCounters(byDevice);
+    dailyActivity[date] = {
+      date,
+      questionsAnswered: total.questionsAnswered,
+      questionsCorrect: total.questionsCorrect,
+      studyMinutes: total.studyMinutes,
+      flashcardsReviewed: total.flashcardsReviewed,
+      ...(Object.keys(byDevice).length > 0 ? { byDevice } : {}),
+    };
   }
 
   const activeContestId = localNewer
@@ -615,5 +1064,6 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     kanbanTasks,
     completedDriveIds,
     completedEnemUnitItems,
+    syncPresenceAt: pruneSyncPresenceAt(mergedPresence),
   };
 }

@@ -114,11 +114,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       }}
     >
       <div className="dialog-head">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Settings size={20} style={{ color: 'var(--brand)' }} />
+        <div className="u-row-10">
+          <Settings size={20} className="u-ink-brand" />
           <div>
-            <h1 id="settings-dialog-title" style={{ margin: 0, fontSize: '1.05rem' }}>Configurações do Aplicativo &amp; Dados</h1>
-            <p className="muted" style={{ margin: 0, fontSize: '0.78rem' }}>
+            <h1 id="settings-dialog-title" className="u-h-105">Configurações do Aplicativo &amp; Dados</h1>
+            <p className="muted u-p-78">
               Personalize leitura, áudio, questões, metas e exporte/importe seu progresso
             </p>
           </div>
@@ -131,20 +131,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       <div className="dialog-body">
 
         {feedback && (
-          <div
-            style={{
-              marginBottom: 14,
-              padding: '10px 12px',
-              borderRadius: 10,
-              background: 'rgba(16, 185, 129, 0.12)',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
-              color: 'var(--success)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              fontSize: '0.86rem',
-              fontWeight: 600,
-            }}
+          <div className="settings-feedback" role="status"
           >
             <CheckCircle2 size={16} />
             <span>{feedback}</span>
@@ -152,14 +139,15 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         )}
 
         {/* Aparência e Acessibilidade */}
-        <section className="card" style={{ marginBottom: 14, padding: 14 }}>
-          <h3 style={{ margin: '0 0 10px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <section className="card settings-section">
+          <h3 className="settings-h3">
             <Sliders size={16} /> Aparência, Leitura &amp; Performance
           </h3>
-          <div className="grid-2" style={{ gap: 12 }}>
+          <div className="grid-2 u-gap-12">
             <div>
-              <label className="field-label">Tema visual</label>
+              <label className="field-label" htmlFor="settings-theme">Tema visual</label>
               <select
+                id="settings-theme"
                 className="select"
                 value={theme}
                 onChange={(e) => onChangeTheme(e.target.value as 'system' | 'light' | 'dark')}
@@ -170,8 +158,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               </select>
             </div>
             <div>
-              <label className="field-label">Tamanho da fonte (Leitura / Vade Mecum)</label>
+              <label className="field-label" htmlFor="settings-font-size">Tamanho da fonte (Leitura / Vade Mecum)</label>
               <select
+                id="settings-font-size"
                 className="select"
                 value={settings.fontSize}
                 onChange={(e) => onUpdateSettings({ fontSize: e.target.value as AppSettings['fontSize'] })}
@@ -186,12 +175,12 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         </section>
 
         {/* Questões, Vade Mecum e Áudio */}
-        <section className="card" style={{ marginBottom: 14, padding: 14 }}>
-          <h3 style={{ margin: '0 0 10px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <section className="card settings-section">
+          <h3 className="settings-h3">
             <Volume2 size={16} /> Questões, Vade Mecum &amp; Áudio-Aula
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.88rem' }}>
+          <div className="u-stack-10">
+            <label className="check-row-88">
               <input
                 type="checkbox"
                 checked={settings.onlyRealAndLawQuestions}
@@ -201,7 +190,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <strong>Somente Provas Reais + Lei Seca (Vade Mecum) + API/Importadas</strong> — ocultar questões geradas automaticamente no treino
               </span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.88rem' }}>
+            <label className="check-row-88">
               <input
                 type="checkbox"
                 checked={settings.autoShowExplanation}
@@ -209,10 +198,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               />
               <span>Exibir fundamentação e artigo de lei automaticamente após confirmar resposta</span>
             </label>
-            <div className="grid-3" style={{ gap: 10, marginTop: 4 }}>
+            <div className="grid-3 u-gap-10 u-mt-4">
               <div>
-                <label className="field-label">Velocidade Áudio-Aula</label>
+                <label className="field-label" htmlFor="settings-speech-rate">Velocidade Áudio-Aula</label>
                 <select
+                  id="settings-speech-rate"
                   className="select"
                   value={settings.speechRate}
                   onChange={(e) => onUpdateSettings({ speechRate: Number(e.target.value) })}
@@ -225,8 +215,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </select>
               </div>
               <div>
-                <label className="field-label">Meta diária (Questões)</label>
+                <label className="field-label" htmlFor="settings-goal-questions">Meta diária (Questões)</label>
                 <input
+                  id="settings-goal-questions"
                   type="number"
                   min={5}
                   max={300}
@@ -238,8 +229,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 />
               </div>
               <div>
-                <label className="field-label">Meta diária (Minutos)</label>
+                <label className="field-label" htmlFor="settings-goal-minutes">Meta diária (Minutos)</label>
                 <input
+                  id="settings-goal-minutes"
                   type="number"
                   min={15}
                   max={600}
@@ -251,9 +243,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 />
               </div>
             </div>
-            <div style={{ maxWidth: 260 }}>
-              <label className="field-label">Tempo alvo por questão em simulados (min)</label>
+            <div className="u-maxw-260">
+              <label className="field-label" htmlFor="settings-sim-minutes">Tempo alvo por questão em simulados (min)</label>
               <input
+                id="settings-sim-minutes"
                 type="number"
                 min={1}
                 max={6}
@@ -271,17 +264,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         </section>
 
         {/* Exportar e Importar Dados de Desenvolvimento / Backup */}
-        <section className="card" style={{ marginBottom: 14, padding: 14 }}>
-          <h3 style={{ margin: '0 0 6px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <section className="card settings-section">
+          <h3 className="settings-h3-tight">
             <FileJson size={16} /> Exportar &amp; Importar Dados (Backup / Desenvolvimento)
           </h3>
-          <p className="muted" style={{ fontSize: '0.82rem', margin: '0 0 10px' }}>
+          <p className="muted u-fs82-mb10">
             Resumo atual salvo offline: <strong>{totalAnswers}</strong> questões respondidas •{' '}
             <strong>{totalSimulados}</strong> simulados • <strong>{totalVadeRead}</strong> artigos lidos •{' '}
             <strong>{totalCustomQ}</strong> questões importadas/API.
           </p>
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <div className="u-flex-wrap-8 u-mb-12">
             <button type="button" className="btn btn-primary btn-sm" onClick={handleExportFull}>
               <Download size={14} /> Exportar Tudo (.json)
             </button>
@@ -290,24 +283,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             </button>
           </div>
 
-          <div
-            style={{
-              padding: 10,
-              borderRadius: 10,
-              background: 'var(--bg-soft)',
-              border: '1px dashed var(--border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
+          <div className="settings-import-box"
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.83rem', fontWeight: 600 }}>Ao importar JSON:</span>
+            <div className="u-row-wrap-8">
+              <span className="u-fs83-600">Ao importar JSON:</span>
               <select
-                className="select"
-                style={{ width: 'auto', padding: '4px 10px', fontSize: '0.82rem' }}
+                aria-label="Modo de importação do backup"
+                className="select settings-import-select"
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
               >
@@ -319,7 +301,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               ref={fileInputRef}
               type="file"
               accept="application/json,.json"
-              style={{ display: 'none' }}
+              className="file-input-hidden" aria-label="Selecionar arquivo de backup (.json)"
               onChange={handleFileChange}
             />
             <button
@@ -333,23 +315,21 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         </section>
 
         {/* Zona de Reset */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div className="u-between-8">
           {!confirmReset ? (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              style={{ color: 'var(--danger)' }}
+              className="btn btn-ghost btn-sm u-ink-danger"
               onClick={() => setConfirmReset(true)}
             >
               <Trash2 size={14} /> Zerar progresso local
             </button>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: '0.82rem', color: 'var(--danger)', fontWeight: 600 }}>Tem certeza?</span>
+            <div className="u-row-8">
+              <span className="u-danger-82-600" role="alert">Tem certeza? Isso apaga o progresso local.</span>
               <button
                 type="button"
-                className="btn btn-sm"
-                style={{ background: 'var(--danger)', color: '#fff' }}
+                className="btn btn-sm btn-danger-solid"
                 onClick={() => {
                   onResetState();
                   setConfirmReset(false);

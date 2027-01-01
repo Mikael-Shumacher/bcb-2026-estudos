@@ -195,15 +195,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="u-stack-16">
       {/* Header + Resumo */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+      <div className="card u-stack-12">
+        <div className="u-between-10">
           <div>
-            <h1 style={{ margin: '0 0 4px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h1 className="page-title-130b">
               <Brain size={20} color="var(--brand)" /> Central de Revisão, Flashcards &amp; Memorização (Sem Áudio)
             </h1>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+            <p className="u-p-86">
               Ideal para estudar em silêncio no celular ou computador: flashcards com <strong>repetição espaçada (1–7–15–30 dias)</strong>, agenda automática de revisões do edital e tabelas de decoreba 100% offline.
             </p>
           </div>
@@ -212,20 +212,20 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           </button>
         </div>
 
-        <div className="grid-3">
-          <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-2)' }}>
+        <div className="grid-3 review-stats">
+          <div className="u-surface-box">
             <div className="stat-label">Flashcards para Revisar</div>
-            <div style={{ fontWeight: 800, fontSize: '1.25rem' }} className="tabular">
+            <div className="u-stat-125 tabular">
               {stats.dueCount} / {allCards.length}
             </div>
           </div>
-          <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-2)' }}>
+          <div className="u-surface-box">
             <div className="stat-label">Flashcards Dominados</div>
-            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: 'var(--success)' }} className="tabular">
+            <div className="u-stat-125 u-ink-success tabular">
               {stats.masteredCount}
             </div>
           </div>
-          <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-2)' }}>
+          <div className="u-surface-box">
             <div className="stat-label">Tópicos Pendentes Hoje</div>
             <div style={{ fontWeight: 800, fontSize: '1.25rem', color: stats.dueTopics.length > 0 ? 'var(--warning)' : 'var(--success)' }} className="tabular">
               {stats.dueTopics.length}
@@ -241,7 +241,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             aria-selected={subTab === 'flashcards'}
             onClick={() => setSubTab('flashcards')}
           >
-            <Layers size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            <Layers size={14} className="u-tab-icon" />
             Flashcards ({allCards.length})
           </button>
           <button
@@ -251,7 +251,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             aria-selected={subTab === 'agenda'}
             onClick={() => setSubTab('agenda')}
           >
-            <CalendarClock size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            <CalendarClock size={14} className="u-tab-icon" />
             Agenda ({stats.dueTopics.length})
           </button>
           <button
@@ -261,23 +261,24 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             aria-selected={subTab === 'decorebas'}
             onClick={() => setSubTab('decorebas')}
           >
-            <TableProperties size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            <TableProperties size={14} className="u-tab-icon" />
             Decorebas ({showAllCheatSheets ? CHEAT_SHEETS.length : CHEAT_SHEETS.filter((cs) => activeSubjectIds.has(cs.subjectId)).length})
           </button>
         </div>
       </div>
 
       {showCreate && (
-        <form onSubmit={handleCreateCard} className="card" style={{ display: 'grid', gap: 10 }}>
-          <div style={{ fontWeight: 700 }}>Criar Novo Flashcard Pessoal (salvo na sua conta)</div>
+        <form onSubmit={handleCreateCard} className="card u-grid-10">
+          <div className="u-fw-700">Criar Novo Flashcard Pessoal (salvo na sua conta)</div>
           <div className="filter-bar">
-            <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+            <select className="select" aria-label="Matéria do novo flashcard" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
               {contestConfig.subjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
             <input
               className="input"
+              aria-label="Etiqueta do novo flashcard"
               placeholder="Etiqueta (ex.: RPPS, Lei 6.107, Crase)"
               value={newTag}
               onChange={(e) => setNewTag(e.target.value)}
@@ -286,6 +287,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           <textarea
             className="textarea"
             rows={2}
+            aria-label="Frente do cartão (pergunta ou conceito)"
             placeholder="Frente do cartão (Pergunta / Conceito)..."
             value={newFront}
             onChange={(e) => setNewFront(e.target.value)}
@@ -294,6 +296,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           <textarea
             className="textarea"
             rows={3}
+            aria-label="Verso do cartão (resposta, regra ou macete)"
             placeholder="Verso do cartão (Resposta / Regra / Macete)..."
             value={newBack}
             onChange={(e) => setNewBack(e.target.value)}
@@ -307,8 +310,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
       {/* ABA 1: FLASHCARDS */}
       {subTab === 'flashcards' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="card filter-bar">
+        <div className="u-stack-14">
+          <div className="card filter-bar review-filter-bar">
             <select
               className="select"
               value={subjectFilter}
@@ -325,7 +328,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               ))}
             </select>
 
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.88rem', fontWeight: 600, cursor: 'pointer', flex: '0 0 auto' }}>
+            <label className="check-label-88 u-flex-none">
               <input
                 type="checkbox"
                 checked={onlyDue}
@@ -340,26 +343,30 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           </div>
 
           {!activeCard ? (
-            <div className="card" style={{ textAlign: 'center', padding: 32 }}>
+            <div className="card empty-state-pad32 u-center">
               <CheckCircle2 size={34} color="var(--success)" />
-              <h2 style={{ margin: '10px 0 6px' }}>
+              <h2 className="u-m-10-6">
                 {allCards.length === 0 ? 'Nenhum flashcard neste concurso ainda' : 'Tudo revisado por hoje!'}
               </h2>
-              <p style={{ margin: '0 0 14px', color: 'var(--muted)' }}>
+              <p className="u-mb14-muted">
                 {allCards.length === 0
                   ? 'Crie um flashcard pessoal ou vire uma questão errada em flashcard para começar.'
                   : 'Você zerou os cartões pendentes nesse filtro. Desmarque \u201cApenas pendentes\u201d para revisar livremente.'}
               </p>
-              {allCards.length > 0 && (
+              {allCards.length > 0 ? (
                 <button type="button" className="btn btn-primary" onClick={() => setOnlyDue(false)}>
                   Revisar Todos os Cartões
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
+                  <Plus size={15} /> Criar Meu Primeiro Flashcard
                 </button>
               )}
             </div>
           ) : (
             <div className="card flashcard-stage">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="u-between-8">
+                <div className="u-flex-wrap-6">
                   <span
                     className="tag"
                     style={{
@@ -389,16 +396,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <button
                 type="button"
                 className={`flashcard-box ${flipped ? 'is-flipped' : ''}`}
+                aria-pressed={flipped}
+                aria-label={flipped ? 'Cartão virado: resposta visível. Toque para voltar à pergunta' : 'Cartão: pergunta visível. Toque para revelar a resposta'}
                 onClick={() => setFlipped((f) => !f)}
               >
-                <span className="tag" style={{ alignSelf: 'center' }}>
+                <span className="tag u-self-center">
                   {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
                 </span>
                 <div className="flashcard-text">
                   {flipped ? activeCard.back : activeCard.front}
                 </div>
                 {!flipped && (
-                  <span style={{ fontSize: '0.82rem', color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span className="u-note82-inline">
                     <Eye size={14} /> Toque no cartão para revelar a resposta
                   </span>
                 )}
@@ -411,7 +420,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 const goodLbl = formatIntervalLabel(computeNextSm2(prog, 'good').intervalDays);
                 const easyLbl = formatIntervalLabel(computeNextSm2(prog, 'easy').intervalDays);
                 return (
-                  <div style={{ display: 'grid', gap: 8 }}>
+                  <div className="u-grid-8">
                     <div className="flashcard-actions">
                       <button type="button" className="btn btn-danger" onClick={() => handleRate('again')}>
                         <RotateCcw size={14} /> Errei ({againLbl})
@@ -426,17 +435,17 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                         <Sparkles size={14} /> Fácil ({easyLbl})
                       </button>
                     </div>
-                    <div style={{ fontSize: '0.73rem', color: 'var(--muted)', textAlign: 'center' }}>
+                    <div className="u-note-73-center">
                       Atalhos: <code>1</code> Errei • <code>2</code> Difícil • <code>3</code> Bom • <code>4</code> Fácil
                     </div>
                   </div>
                 );
               })() : (
-                <div style={{ display: 'grid', gap: 6, justifyItems: 'center' }}>
+                <div className="u-grid-6-center">
                   <button type="button" className="btn btn-primary" onClick={() => setFlipped(true)}>
                     <Eye size={16} /> Mostrar Resposta
                   </button>
-                  <span style={{ fontSize: '0.73rem', color: 'var(--muted)' }}>
+                  <span className="u-note-73">
                     Atalho: <code>Espaço</code> ou <code>Enter</code> para virar
                   </span>
                 </div>
@@ -448,9 +457,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
       {/* ABA 2: AGENDA DE REVISÃO ESPAÇADA (1-7-15-30 DIAS) */}
       {subTab === 'agenda' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
+        <div className="u-stack-16">
+          <div className="card u-stack-12">
+            <h2 className="u-h-105">
               Revisões Pendentes Hoje ({stats.dueTopics.length})
             </h2>
             {stats.dueTopics.length === 0 ? (
@@ -459,36 +468,26 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 esta agenda programa automaticamente suas revisões em ciclos de <strong>1 → 7 → 15 → 30 dias</strong>.
               </div>
             ) : (
-              <div style={{ display: 'grid', gap: 10 }}>
+              <div className="u-grid-10">
                 {stats.dueTopics.map((item) => (
                   <div
-                    key={item.topicId}
-                    style={{
-                      border: '1px solid var(--border)',
-                      borderRadius: 12,
-                      padding: '12px 14px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 10,
-                    }}
+                    key={item.topicId} className="review-agenda-item"
                   >
                     <div>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
-                        <span className="tag" style={{ color: 'var(--brand)' }}>{item.subjectName}</span>
+                      <div className="u-flex-wrap-6 u-mb-4">
+                        <span className="tag u-ink-brand">{item.subjectName}</span>
                         <span className="tag">Revisões feitas: {item.reviewCount}</span>
                         {item.overdueDays > 0 && (
-                          <span className="tag" style={{ color: 'var(--danger)' }}>
+                          <span className="tag u-ink-danger">
                             Atrasado há {item.overdueDays}d
                           </span>
                         )}
                       </div>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                      <div className="u-fw700-92">
                         [{item.code}] {item.title}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <div className="u-flex-wrap-8">
                       {onOpenStudyLibrary && (
                         <button
                           type="button"
@@ -520,25 +519,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           </div>
 
           {stats.upcomingTopics.length > 0 && (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <h2 style={{ margin: 0, fontSize: '1.02rem' }}>
+            <div className="card u-stack-10">
+              <h2 className="u-h-102">
                 Próximas Revisões Agendadas ({stats.upcomingTopics.length})
               </h2>
-              <div style={{ display: 'grid', gap: 8 }}>
+              <div className="u-grid-8">
                 {stats.upcomingTopics.slice(0, 12).map((item) => (
                   <div
-                    key={item.topicId}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 8,
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      border: '1px solid var(--border)',
-                      fontSize: '0.86rem',
-                    }}
+                    key={item.topicId} className="review-upcoming-item"
                   >
                     <div>
                       <strong>{item.subjectName}</strong> — [{item.code}] {item.title}
@@ -560,9 +548,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           ? CHEAT_SHEETS
           : CHEAT_SHEETS.filter((cs) => activeSubjectIds.has(cs.subjectId));
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '12px 16px' }}>
-              <span style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
+          <div className="u-stack-14">
+            <div className="card review-decoreba-bar">
+              <span className="u-note-84">
                 Mostrando <strong>{visibleSheets.length}</strong> tabela(s) de ouro{' '}
                 {showAllCheatSheets ? '(todas as 18 matérias)' : `do concurso ativo (${contestConfig.name.split('—')[0].trim()})`}
               </span>
@@ -576,29 +564,22 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             </div>
             <div className="grid-2">
               {visibleSheets.map((sheet) => (
-                <article key={sheet.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <article key={sheet.id} className="card u-stack-10">
                   <span className="tag" style={{ alignSelf: 'flex-start', color: `color-mix(in srgb, ${(SUBJECT_MAP[sheet.subjectId]?.color ?? '#888')} 62%, var(--text))` }}>
                     {SUBJECT_MAP[sheet.subjectId]?.name ?? sheet.subjectId}
                   </span>
-                  <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{sheet.title}</h2>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{sheet.subtitle}</div>
-                  <div style={{ display: 'grid', gap: 8 }}>
+                  <h2 className="u-h-105">{sheet.title}</h2>
+                  <div className="u-note-82">{sheet.subtitle}</div>
+                  <div className="u-grid-8">
                     {sheet.rows.map((r, i) => (
                       <div
-                        key={i}
-                        style={{
-                          padding: '10px 12px',
-                          borderRadius: 10,
-                          background: 'var(--surface-2)',
-                          display: 'grid',
-                          gap: 3,
-                        }}
+                        key={i} className="cheat-row"
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
-                          <strong style={{ fontSize: '0.86rem' }}>{r.label}</strong>
-                          <span style={{ color: 'var(--brand)', fontWeight: 800, fontSize: '0.88rem' }}>{r.value}</span>
+                        <div className="u-between-baseline">
+                          <strong className="u-fs-86">{r.label}</strong>
+                          <span className="u-brand-800-88">{r.value}</span>
                         </div>
-                        {r.tip && <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>{r.tip}</div>}
+                        {r.tip && <div className="u-note-78">{r.tip}</div>}
                       </div>
                     ))}
                   </div>

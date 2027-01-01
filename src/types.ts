@@ -331,12 +331,28 @@ export interface StudySessionLog {
   createdAt: number;
 }
 
+export interface DailyActivityCounters {
+  questionsAnswered: number;
+  questionsCorrect: number;
+  studyMinutes: number;
+  flashcardsReviewed: number;
+}
+
 export interface DailyActivity {
   date: string;
   questionsAnswered: number;
   questionsCorrect: number;
   studyMinutes: number;
   flashcardsReviewed?: number;
+  /**
+   * Contadores separados por aparelho (deviceId -> contadores daquele
+   * aparelho no dia). Os campos acima são a soma de byDevice. No merge de
+   * sync, cada aparelho entra pelo seu maior valor (max) e os aparelhos
+   * somam entre si: dois aparelhos no mesmo dia somam, e o mesmo aparelho
+   * sincronizando duas vezes não duplica. Totais antigos sem byDevice são
+   * atribuídos ao balde compartilhado 'legacy' na normalização.
+   */
+  byDevice?: Record<string, DailyActivityCounters>;
 }
 
 export interface AppSettings {
@@ -396,6 +412,15 @@ export interface UserStudyState {
   kanbanTasks?: KanbanTaskItem[];
   completedDriveIds?: string[];
   completedEnemUnitItems?: string[];
+  /**
+   * Tombstones/presença para o merge de sync: chave `${colecao}:${id}` ->
+   * epoch ms da última mudança de presença do item (marcar OU desmarcar,
+   * criar OU excluir, editar/excluir nota). Sem isso, o merge por união
+   * ressuscitava o que foi desfavoritado/desmarcado em outro aparelho.
+   * Estado antigo sem o campo = comportamento anterior (união). O mapa é
+   * podado para os carimbos mais recentes (ver storage.ts).
+   */
+  syncPresenceAt?: Record<string, number>;
 }
 
 export type SyncBackendMode = 'github_gist' | 'github_repo' | 'custom_api';

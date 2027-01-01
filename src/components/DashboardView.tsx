@@ -43,6 +43,7 @@ import { KanbanBoardSection } from './KanbanBoardSection';
 import { computeProgression } from '../services/xpEngine';
 import { ProgressaoView, formatEstimatedDays, formatXpNumber } from './ProgressaoView';
 import { ProgressBar } from './ProgressBar';
+import { OfflineButton } from './OfflineButton';
 import { DAY_MS, downloadFile } from '../services/shared';
 import { getTodayISO } from '../services/storage';
 
@@ -405,6 +406,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           </section>
+
+          <OfflineButton contestId={contestConfig.id} contestName={contestConfig.name} />
 
           {/* Calendário Online + Foco Principal nas 3 Provas */}
           {(() => {

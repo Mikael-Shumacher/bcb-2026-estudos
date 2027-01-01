@@ -525,10 +525,10 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
 
   return (
     <div className="view-stack">
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="card u-stack-12">
         <div className="header-top-row">
           <div>
-            <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 className="section-h2 u-row-8">
               <FlaskConical size={18} color="var(--brand)" /> Laboratório Visual (Estudo + Mini-Quiz)
             </h2>
             <p className="page-sub">
@@ -547,10 +547,9 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               key={s.id}
               type="button"
               role="tab"
-              className="tab-item"
+              className="tab-item u-inline-row-6"
               aria-selected={sceneId === s.id}
               onClick={() => setSceneId(s.id)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
               {s.icon}
               {s.shortLabel}
@@ -560,20 +559,27 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
 
         <div className="visual-lab-layout">
           {/* Diagrama 2D da cena: barras de progresso real ou blocos da legenda */}
-          <div className="visual-lab-stage" aria-label={`Diagrama: ${activeMeta.title}`}>
+          <div className="visual-lab-stage" role="group" aria-label={`Diagrama: ${activeMeta.title}`}>
             <div className="visual-lab-stage-head">
               <span className="visual-lab-stage-icon">{activeMeta.icon}</span>
               <strong>{activeMeta.shortLabel}</strong>
             </div>
             {sceneId === 'memory_palace' && subjectStats.length > 0 ? (
-              <div style={{ display: 'grid', gap: 10 }}>
+              <div className="u-grid-10">
                 {subjectStats.map((st) => (
-                  <div key={st.id} style={{ display: 'grid', gap: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                  <div key={st.id} className="u-grid-4">
+                    <div className="u-between-fs80">
                       <span>{st.name}</span>
                       <strong className="tabular">{st.total > 0 ? `${st.pct}%` : 'sem treino'}</strong>
                     </div>
-                    <div className="progress-track" style={{ height: 10 }}>
+                    <div
+                      className="progress-track u-h-10"
+                      role="progressbar"
+                      aria-label={`Domínio em ${st.name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={st.pct}
+                    >
                       <div
                         className="progress-fill"
                         style={{ width: `${Math.max(3, st.pct)}%`, background: barColor(st.pct, st.total) }}
@@ -605,11 +611,11 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
           </div>
 
           <div className="visual-lab-legend">
-            <span className="tag" style={{ color: 'var(--brand)', alignSelf: 'flex-start' }}>
+            <span className="tag u-tag-brand">
               {activeMeta.subjectLabel}
             </span>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', lineHeight: 1.3 }}>{activeMeta.title}</h3>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)', lineHeight: 1.6 }}>
+            <h3 className="u-h-105-lh">{activeMeta.title}</h3>
+            <p className="u-p-86-lh">
               {activeMeta.description}
             </p>
 
@@ -624,31 +630,30 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
                   gap: 4,
                 }}
               >
-                <strong style={{ fontSize: '0.86rem' }}>{selectedLegend.title}</strong>
-                <div style={{ fontSize: '0.82rem', lineHeight: 1.5 }}>{selectedLegend.detail}</div>
+                <strong className="u-fs-86">{selectedLegend.title}</strong>
+                <div className="u-fs82-lh15">{selectedLegend.detail}</div>
               </div>
             )}
 
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div className="u-grid-8">
               {activeMeta.legend.map((item, idx) => (
                 <button
                   key={item.title}
                   type="button"
-                  className="legend-item-row"
+                  className="legend-item-row legend-item-btn"
                   aria-pressed={selectedLegendIdx === idx}
                   onClick={() => setSelectedLegendIdx(selectedLegendIdx === idx ? null : idx)}
-                  style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit' }}
                 >
                   <span className="legend-dot" style={{ background: item.color }} />
                   <span>
-                    <span style={{ display: 'block', fontWeight: 700, fontSize: '0.84rem' }}>{item.title}</span>
-                    <span style={{ display: 'block', fontSize: '0.79rem', color: 'var(--muted)', lineHeight: 1.5 }}>{item.detail}</span>
+                    <span className="u-block-700-84">{item.title}</span>
+                    <span className="u-block-note79">{item.detail}</span>
                   </span>
                 </button>
               ))}
             </div>
 
-            <div className="callout-box" style={{ marginTop: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className="callout-box lab-tip-box">
               <span><strong>Como cai na prova:</strong> {activeMeta.fgvTip}</span>
               {onGoToQuestions && (
                 <button
@@ -678,38 +683,38 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
           const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
           return (
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
-              <strong style={{ fontSize: '0.92rem' }}>Simulador ao Vivo: SAC vs. Tabela Price (Teste na hora!)</strong>
-              <div className="grid-3" style={{ gap: 10 }}>
-                <label style={{ fontSize: '0.8rem', display: 'grid', gap: 4 }}>
+            <div className="lab-simulator">
+              <strong className="u-fs-92">Simulador ao Vivo: SAC vs. Tabela Price (Teste na hora!)</strong>
+              <div className="grid-3 u-gap-10">
+                <label className="range-label-80">
                   <span>Valor Financiado (PV): <strong>{fmt(simPV)}</strong></span>
                   <input type="range" min={10000} max={200000} step={5000} value={simPV} onChange={(e) => setSimPV(Number(e.target.value))} />
                 </label>
-                <label style={{ fontSize: '0.8rem', display: 'grid', gap: 4 }}>
+                <label className="range-label-80">
                   <span>Taxa Mensal (i): <strong>{simRate.toFixed(1)}% a.m.</strong></span>
                   <input type="range" min={0.5} max={4} step={0.1} value={simRate} onChange={(e) => setSimRate(Number(e.target.value))} />
                 </label>
-                <label style={{ fontSize: '0.8rem', display: 'grid', gap: 4 }}>
+                <label className="range-label-80">
                   <span>Prazo (n): <strong>{simMonths} meses</strong></span>
                   <input type="range" min={4} max={36} step={1} value={simMonths} onChange={(e) => setSimMonths(Number(e.target.value))} />
                 </label>
               </div>
-              <div className="grid-4" style={{ gap: 8 }}>
+              <div className="grid-4 u-gap-8">
                 <div className="subject-row-card">
-                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>1ª Parcela SAC</div>
-                  <strong style={{ color: '#10b981' }}>{fmt(sacFirst)}</strong>
+                  <div className="u-note-74">1ª Parcela SAC</div>
+                  <strong className="u-ink-emerald">{fmt(sacFirst)}</strong>
                 </div>
                 <div className="subject-row-card">
-                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Última Parcela SAC</div>
-                  <strong style={{ color: '#10b981' }}>{fmt(sacLast)}</strong>
+                  <div className="u-note-74">Última Parcela SAC</div>
+                  <strong className="u-ink-emerald">{fmt(sacLast)}</strong>
                 </div>
                 <div className="subject-row-card">
-                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Parcela Fixa Price</div>
-                  <strong style={{ color: '#f59e0b' }}>{fmt(pricePMT)}</strong>
+                  <div className="u-note-74">Parcela Fixa Price</div>
+                  <strong className="u-ink-amber">{fmt(pricePMT)}</strong>
                 </div>
                 <div className="subject-row-card">
-                  <div style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>Economia de Juros (SAC)</div>
-                  <strong style={{ color: 'var(--brand)' }}>{fmt(saved)}</strong>
+                  <div className="u-note-74">Economia de Juros (SAC)</div>
+                  <strong className="u-ink-brand">{fmt(saved)}</strong>
                 </div>
               </div>
             </div>
@@ -718,17 +723,17 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
 
       </div>
 
-      <div className="grid-2" style={{ gap: 14 }}>
+      <div className="grid-2 u-gap-14">
         {/* Desafio rápido da cena */}
-        <div className="card" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+        <div className="card u-grid-10-start">
           <div className="header-top-row">
-            <strong style={{ fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <strong className="lab-card-title">
               <CheckCircle2 size={16} color="var(--brand)" /> Desafio Prático da Cena: {activeMeta.shortLabel}
             </strong>
             <span className="tag">Fixação Imediata</span>
           </div>
-          <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, fontWeight: 500 }}>{practice.question}</p>
-          <div style={{ display: 'grid', gap: 6 }}>
+          <p className="u-p-90-500">{practice.question}</p>
+          <div className="u-grid-6">
             {practice.options.map((opt, idx) => {
               const isSelected = quizChoice === idx;
               const isRight = idx === practice.correctIndex;
@@ -750,49 +755,41 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
                 <button
                   key={idx}
                   type="button"
-                  className="btn btn-sm"
-                  style={{
-                    justifyContent: 'flex-start',
-                    textAlign: 'left',
-                    whiteSpace: 'normal',
-                    height: 'auto',
-                    padding: '8px 10px',
-                    background: bg,
-                    border,
-                  }}
+                  className="lab-quiz-option"
+                  aria-pressed={isSelected}
+                  style={{ background: bg, border }}
                   onClick={() => {
                     setQuizChoice(idx);
                     setQuizRevealed(true);
                   }}
                 >
-                  <strong style={{ marginRight: 6 }}>{String.fromCharCode(65 + idx)})</strong> {opt}
+                  <span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + idx)}</span> {opt}
                 </button>
               );
             })}
           </div>
           {quizRevealed && (
-            <div className="callout-box" style={{ fontSize: '0.82rem' }}>
+            <div className="callout-box u-fs-82" role="status">
               <strong>{quizChoice === practice.correctIndex ? '✓ Correto!' : '✗ Atenção:'}</strong> {practice.explanation}
             </div>
           )}
         </div>
 
         {/* Domínio nas disciplinas (clique para treinar) */}
-        <div className="card" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-          <strong style={{ fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="card u-grid-12-start">
+          <strong className="lab-card-title">
             <Target size={16} color="var(--brand)" /> Domínio nas Disciplinas do Concurso
           </strong>
           {subjectStats.length > 0 ? (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div className="u-grid-8">
               {subjectStats.map((st) => (
                 <button
                   key={st.id}
                   type="button"
-                  className="btn btn-sm"
-                  style={{ justifyContent: 'space-between', padding: '8px 10px', fontSize: '0.82rem' }}
+                  className="btn btn-sm lab-subject-row"
                   onClick={() => onGoToQuestions?.(st.id)}
                 >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st.name}</span>
+                  <span className="u-ellipsis">{st.name}</span>
                   <strong style={{ color: st.pct >= 70 ? 'var(--success)' : st.total === 0 ? 'var(--muted)' : 'var(--accent)' }}>
                     {st.total > 0 ? `${st.pct}% (${st.total}q)` : 'sem treino'}
                   </strong>
@@ -800,11 +797,11 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               ))}
             </div>
           ) : (
-            <p className="page-sub" style={{ margin: 0 }}>
+            <p className="page-sub u-m-0">
               Responda questões no treino para ver aqui seu domínio real por disciplina.
             </p>
           )}
-          <p className="page-sub" style={{ margin: 0 }}>
+          <p className="page-sub u-m-0">
             Para cronometrar o estudo, use o Pomodoro Global no Painel — ele continua ativo em todas as abas.
           </p>
         </div>

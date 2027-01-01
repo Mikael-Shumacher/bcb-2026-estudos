@@ -86,8 +86,8 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
   const priorityRank = (p: KanbanTaskItem['priority']) => (p === 'high' ? 0 : p === 'medium' ? 1 : 2);
 
   return (
-    <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="header-top-row" style={{ alignItems: 'flex-start' }}>
+    <section className="card u-stack-14">
+      <div className="header-top-row u-align-flex-start">
         <div>
           <h2 className="section-h2">Quadro Kanban de Estudos (Evolução do EstudaComigo)</h2>
           <p className="page-sub">
@@ -107,6 +107,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
           <button
             type="button"
             className={`btn btn-sm ${onlyThisContest ? '' : 'btn-primary'}`}
+            aria-pressed={!onlyThisContest}
             onClick={() => setOnlyThisContest((v) => !v)}
           >
             {onlyThisContest ? 'Só este concurso' : 'Todos concursos'}
@@ -114,18 +115,17 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
         </div>
       </div>
 
-      <form onSubmit={handleAdd} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <form onSubmit={handleAdd} className="kanban-form">
         <input
           type="text"
-          className="input"
-          style={{ flex: '1 1 220px' }}
+          className="input u-flex-220"
+          aria-label="Título da nova tarefa"
           placeholder="Nova tarefa (ex: Resolver 15 questões de Trigonometria ITA)..."
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
         <select
-          className="select"
-          style={{ flex: '1 1 140px', width: 'auto' }}
+          className="select kanban-select"
           value={priority}
           onChange={(e) => setPriority(e.target.value as KanbanTaskItem['priority'])}
           aria-label="Prioridade da tarefa"
@@ -135,8 +135,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
           <option value="low">Baixa</option>
         </select>
         <select
-          className="select"
-          style={{ flex: '1 1 140px', width: 'auto' }}
+          className="select kanban-select"
           value={subj}
           onChange={(e) => setSubj(e.target.value as SubjectId | 'redacao' | 'geral')}
           aria-label="Disciplina da tarefa"
@@ -155,22 +154,9 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
       </form>
 
       {/* Container com scroll horizontal isolado para nunca quebrar 375px */}
-      <div
-        style={{
-          overflowX: 'auto',
-          scrollSnapType: 'x proximity',
-          WebkitOverflowScrolling: 'touch',
-          paddingBottom: 6,
-          maxWidth: '100%',
-        }}
+      <div className="kanban-scroll"
       >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(5, minmax(170px, 1fr))',
-            gap: 10,
-            minWidth: 890,
-          }}
+        <div className="kanban-board"
         >
           {STAGES.map((stage, stageIdx) => {
             const colTasks = tasks
@@ -180,6 +166,8 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
             return (
               <div
                 key={stage.id}
+                role="group"
+                aria-label={`Coluna ${stage.label}: ${colTasks.length} tarefa(s)`}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setDropStage(stage.id);
@@ -205,13 +193,13 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                   scrollSnapAlign: 'start',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: '0.84rem' }}>{stage.label}</strong>
+                <div className="u-between-0">
+                  <strong className="u-fs-84">{stage.label}</strong>
                   <span className="tag tabular">{colTasks.length}</span>
                 </div>
 
                 {colTasks.length === 0 ? (
-                  <div style={{ fontSize: '0.76rem', color: 'var(--muted)', padding: '14px 4px', textAlign: 'center' }}>
+                  <div className="kanban-empty">
                     Solte aqui
                   </div>
                 ) : (
@@ -234,34 +222,24 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                         onDragEnd={() => {
                           setDragTaskId(null);
                           setDropStage(null);
-                        }}
-                        style={{
-                          background: 'var(--surface)',
-                          border: '1px solid var(--border)',
-                          borderRadius: 10,
-                          padding: '9px 10px',
-                          display: 'grid',
-                          gap: 6,
-                          cursor: 'grab',
-                        }}
+                        }} className="kanban-task"
                       >
-                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                        <div className="u-flex-wrap-5-between">
                           <span className="tag" style={{ fontSize: '0.68rem', color: pMeta.color }}>
                             {pMeta.label}
                           </span>
-                          <span className="tag" style={{ fontSize: '0.68rem' }}>
+                          <span className="tag kanban-tag">
                             {subjLabel}
                           </span>
                         </div>
-                        <div style={{ fontSize: '0.82rem', fontWeight: 600, lineHeight: 1.35, wordBreak: 'break-word' }}>
+                        <div className="kanban-task-title">
                           {task.title}
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                          <div style={{ display: 'flex', gap: 4 }}>
+                        <div className="u-between-gap4">
+                          <div className="u-flex-4">
                             <button
                               type="button"
-                              className="btn btn-sm"
-                              style={{ padding: '3px 6px' }}
+                              className="btn btn-sm kanban-move-btn"
                               disabled={stageIdx === 0}
                               onClick={() => onMoveKanbanTask?.(task.id, STAGES[stageIdx - 1].id)}
                               aria-label={`Mover "${task.title}" para estágio anterior`}
@@ -270,8 +248,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                             </button>
                             <button
                               type="button"
-                              className="btn btn-sm"
-                              style={{ padding: '3px 6px' }}
+                              className="btn btn-sm kanban-move-btn"
                               disabled={stageIdx === STAGES.length - 1}
                               onClick={() => onMoveKanbanTask?.(task.id, STAGES[stageIdx + 1].id)}
                               aria-label={`Avançar "${task.title}" para próximo estágio`}
@@ -281,8 +258,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                           </div>
                           <button
                             type="button"
-                            className="btn btn-sm"
-                            style={{ padding: '3px 6px', color: 'var(--danger)' }}
+                            className="btn btn-sm kanban-move-btn u-ink-danger"
                             onClick={() => onDeleteKanbanTask?.(task.id)}
                             aria-label={`Excluir tarefa "${task.title}"`}
                           >

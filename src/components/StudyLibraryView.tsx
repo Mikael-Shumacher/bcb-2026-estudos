@@ -494,8 +494,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     return (
       <div className="view-stack">
         <div
-          className="card"
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
+          className="card u-between-10"
         >
           <button type="button" className="btn btn-sm" onClick={() => setOpenArticle(null)}>
             <ArrowLeft size={14} /> Voltar às Apostilas
@@ -554,7 +553,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   Edital {openArticle.editalCode}
                 </span>
               )}
-              <span className="tag" style={{ color: 'var(--brand)' }}>
+              <span className="tag u-ink-brand">
                 {getSubjectName(openArticle.subjectId)}
               </span>
               <span className="tag">
@@ -572,7 +571,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
           {activeTopicMeta && (
             <div className="callout-box" style={{ display: 'grid', gap: 6, fontSize: '0.85em' }}>
-              <strong style={{ color: 'var(--brand)' }}>
+              <strong className="u-ink-brand">
                 Cobertura Literal deste Item no Edital ([{activeTopicMeta.code}] {activeTopicMeta.title}):
               </strong>
               <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 3 }}>
@@ -669,17 +668,17 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </button>
             ))}
             {openArticle.glossary && openArticle.glossary.length > 0 && (
-              <button type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => scrollToSec('reader-glossary')}>
+              <button type="button" className="tag u-cursor" onClick={() => scrollToSec('reader-glossary')}>
                 Glossário ({openArticle.glossary.length})
               </button>
             )}
             {openArticle.concreteExample && (
-              <button type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => scrollToSec('reader-example')}>
+              <button type="button" className="tag u-cursor" onClick={() => scrollToSec('reader-example')}>
                 Exemplo Prático
               </button>
             )}
             {activities.length > 0 && (
-              <button type="button" className="tag" style={{ cursor: 'pointer' }} onClick={() => scrollToSec('reader-activities')}>
+              <button type="button" className="tag u-cursor" onClick={() => scrollToSec('reader-activities')}>
                 Atividades ({activities.length})
               </button>
             )}
@@ -802,8 +801,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 const isCorrect = picked === act.correctIndex;
                 return (
                   <div key={act.id} className="activity-card">
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span className="tag" style={{ color: 'var(--brand)' }}>
+                    <div className="u-row-wrap-6">
+                      <span className="tag u-ink-brand">
                         Atividade {aIdx + 1}
                       </span>
                       <span className="tag">
@@ -854,7 +853,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               })}
 
               {openArticle.subjectId !== 'redacao' && (
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div className="u-flex-end">
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
@@ -931,8 +930,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     return (
       <div className="view-stack">
         <div
-          className="card"
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
+          className="card u-between-10"
         >
           <button type="button" className="btn btn-sm" onClick={() => setOpenBook(null)}>
             <ArrowLeft size={14} /> Voltar aos Livros &amp; Leis
@@ -970,8 +968,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
         <article className={`card reader-article ${readerThemeClass}`} style={{ fontSize: `${fontScale}%` }}>
           <div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span className="tag" style={{ color: 'var(--brand)' }}>
+            <div className="u-row-wrap-8">
+              <span className="tag u-ink-brand">
                 {getSubjectName(openBook.subjectId)}
               </span>
               {totalChs > 0 && (
@@ -995,7 +993,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </div>
 
           {openBook.offlineChapters && openBook.offlineChapters.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="u-stack-14">
               {openBook.offlineChapters.map((ch, idx) => {
                 const doneCh = readChs.includes(idx);
                 return (
@@ -1029,7 +1027,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     <div className="view-stack">
       <div className="card compact-header">
         <div>
-          <h1 className="page-h1" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h1 className="page-h1 u-row-8">
             <BookOpen size={20} color="var(--brand)" /> Biblioteca Completa (100% Offline)
           </h1>
           <p className="page-sub">
@@ -1088,27 +1086,25 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           <button
             type="button"
             role="tab"
-            className="tab-item"
+            className="tab-item u-inline-row-5"
             aria-selected={tab === 'drive'}
             onClick={() => setTab('drive')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
             <Cloud size={14} /> Drive &amp; Cursos
           </button>
           <button
             type="button"
             role="tab"
-            className="tab-item"
+            className="tab-item u-inline-row-5"
             aria-selected={tab === 'labvisual'}
             onClick={() => setTab('labvisual')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
             <FlaskConical size={14} /> Lab Visual (11)
           </button>
         </div>
 
         {tab !== 'labvisual' && tab !== 'drive' && (
-          <div className="filter-bar">
+          <div className="filter-bar lib-filter-bar">
             <select
               className="select"
               value={subjectFilter}
@@ -1131,6 +1127,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             <button
               type="button"
               className={`btn btn-sm ${showAllCatalog ? 'btn-primary' : ''}`}
+              aria-pressed={showAllCatalog}
               onClick={() => setShowAllCatalog((v) => !v)}
               title="Mostrar também apostilas e livros de outros concursos"
             >
@@ -1144,16 +1141,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               ariaLabel="Buscar na biblioteca de estudos"
             />
 
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                flex: '0 0 auto',
-              }}
+            <label className="check-label u-flex-none"
             >
               <input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />
               Não lidos
@@ -1161,24 +1149,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
             {tab === 'livros' && (
               <>
-                <label
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    flex: '0 0 auto',
-                  }}
+                <label className="check-label u-flex-none"
                 >
                   <input type="checkbox" checked={onlyFavBooks} onChange={(e) => setOnlyFavBooks(e.target.checked)} />
                   Favoritos ★
                 </label>
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
-                  style={{ flex: '0 0 auto' }}
+                  className="btn btn-primary btn-sm u-flex-none"
                   onClick={() => setShowAddBook((v) => !v)}
                 >
                   <Plus size={14} /> {showAddBook ? 'Fechar' : 'Adicionar Livro/Texto'}
@@ -1191,13 +1169,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
       {/* FORMULÁRIO NOVO LIVRO / APOSTILA PESSOAL */}
       {tab === 'livros' && showAddBook && (
-        <form onSubmit={handleCreateBook} className="card" style={{ display: 'grid', gap: 10 }}>
-          <div style={{ fontWeight: 700 }}>
+        <form onSubmit={handleCreateBook} className="card u-grid-10">
+          <div className="u-fw-700">
             Adicionar Livro, Lei ou Apostila Pessoal (salvo offline e sincronizado para futuros concursos!)
           </div>
           <div className="grid-2">
             <input
               className="input"
+              aria-label="Título do livro, lei ou apostila"
               placeholder="Título do livro, lei ou apostila *"
               value={bkTitle}
               onChange={(e) => setBkTitle(e.target.value)}
@@ -1205,6 +1184,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             />
             <input
               className="input"
+              aria-label="Autor ou fonte (opcional)"
               placeholder="Autor / Fonte (opcional)"
               value={bkAuthor}
               onChange={(e) => setBkAuthor(e.target.value)}
@@ -1213,6 +1193,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           <div className="grid-2">
             <select
               className="select"
+              aria-label="Disciplina do novo livro"
               value={bkSubj}
               onChange={(e) => setBkSubj(e.target.value as SubjectId | 'redacao')}
             >
@@ -1225,6 +1206,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </select>
             <input
               className="input"
+              aria-label="Link externo do PDF ou lei (opcional)"
               placeholder="Link externo do PDF/Lei (opcional)"
               value={bkUrl}
               onChange={(e) => setBkUrl(e.target.value)}
@@ -1232,6 +1214,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </div>
           <textarea
             className="textarea"
+            aria-label="Texto ou resumo do livro para ler offline"
             rows={5}
             placeholder={'Cole o texto/resumo para ler offline. Separe capítulos com linha em branco (use # Título do Capítulo na primeira linha se quiser).'}
             value={bkContent}
@@ -1249,8 +1232,19 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {tab === 'apostilas' && (
         <div className="view-stack">
           {groupedArticles.length === 0 ? (
-            <div className="card" style={{ textAlign: 'center', padding: 28, color: 'var(--muted)' }}>
-              Nenhum capítulo encontrado para esse filtro.
+            <div className="card empty-state">
+              <span>Nenhum capítulo encontrado para esse filtro.</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setSearch('');
+                  setSubjectFilter('all');
+                  setOnlyUnread(false);
+                }}
+              >
+                Limpar filtros
+              </button>
             </div>
           ) : (
             groupedArticles.map((group) => {
@@ -1267,11 +1261,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                       setExpandedGroup((prev) => (prev === group.subjectId ? null : group.subjectId))
                     }
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                    <div className="u-row-10-flex1">
                       {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-                      <div style={{ textAlign: 'left', minWidth: 0 }}>
-                        <div style={{ fontWeight: 800, fontSize: '0.96rem', lineHeight: 1.3 }}>{group.label}</div>
-                        <div style={{ fontSize: '0.77rem', color: 'var(--muted)' }}>
+                      <div className="u-left-minw0">
+                        <div className="u-fw800-96">{group.label}</div>
+                        <div className="u-note-77">
                           {group.moduleLabel} • {group.items.length}{' '}
                           {group.items.length === 1 ? 'capítulo' : 'capítulos'} detalhados
                         </div>
@@ -1300,39 +1294,31 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                                   flexWrap: 'wrap',
                                 }}
                               >
-                                <span className="tag" style={{ color: 'var(--brand)' }}>
+                                <span className="tag u-ink-brand">
                                   {art.editalCode ?? group.shortLabel}
                                 </span>
                                 {bodyOnlyMatches.has(art.id) && (
                                   <span
-                                    className="tag"
-                                    style={{
-                                      color: 'var(--accent-ink)',
-                                      background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
-                                    }}
+                                    className="tag tag-accent-soft"
                                   >
                                     Encontrado no capítulo
                                   </span>
                                 )}
                                 {isRead && (
                                   <span
-                                    className="tag"
-                                    style={{
-                                      color: 'var(--success)',
-                                      background: 'color-mix(in srgb, var(--success) 12%, transparent)',
-                                    }}
+                                    className="tag tag-success"
                                   >
                                     <CheckCircle2 size={12} /> Lido ✓
                                   </span>
                                 )}
                               </div>
 
-                              <h3 style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.35 }}>{art.title}</h3>
-                              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)', lineHeight: 1.5 }}>
+                              <h3 className="u-h-96">{art.title}</h3>
+                              <p className="u-p-82-lh">
                                 {art.subtitle}
                               </p>
 
-                              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                              <div className="u-flex-wrap-5">
                                 <span className="tag">
                                   <Clock size={11} /> {art.readTimeMin} min
                                 </span>
@@ -1340,7 +1326,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                                 {actCount > 0 && <span className="tag">{actCount} atividades</span>}
                               </div>
 
-                              <div className="btn-row" style={{ marginTop: 'auto', paddingTop: 4 }}>
+                              <div className="btn-row u-mt-auto u-pt-4">
                                 <button
                                   type="button"
                                   className="btn btn-primary btn-sm"
@@ -1395,7 +1381,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             const isRead = isBookComplete(book, state);
             const isFav = (state.favoriteBooks ?? []).includes(book.id);
             return (
-              <article key={book.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <article key={book.id} className="card u-stack-10 book-card">
                 <div
                   style={{
                     display: 'flex',
@@ -1405,7 +1391,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <span className="tag" style={{ color: 'var(--brand)' }}>
+                  <span className="tag u-ink-brand">
                     {getSubjectName(book.subjectId)}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1416,11 +1402,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     )}
                     {isRead ? (
                       <span
-                        className="tag"
-                        style={{
-                          color: 'var(--success)',
-                          background: 'color-mix(in srgb, var(--success) 12%, transparent)',
-                        }}
+                        className="tag tag-success"
                       >
                         <CheckCircle2 size={12} /> Lido ✓
                       </span>
@@ -1437,16 +1419,16 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     )}
                   </div>
                 </div>
-                <h2 style={{ margin: 0, fontSize: '1.02rem', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                  <BookMarked size={18} style={{ flexShrink: 0, marginTop: 2 }} color="var(--accent)" />
+                <h2 className="u-h-102-flex-start">
+                  <BookMarked size={18} className="u-shrink0-mt2" color="var(--accent)" />
                   <span>{book.title}</span>
                 </h2>
-                <div style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600 }}>{book.author}</div>
-                <p style={{ margin: 0, fontSize: '0.85rem' }}>{book.description}</p>
-                <div className="explanation-box" style={{ marginTop: 2, fontSize: '0.82rem' }}>
+                <div className="u-note-80-600">{book.author}</div>
+                <p className="u-p-85">{book.description}</p>
+                <div className="explanation-box u-mt-2 u-fs-82">
                   <strong>Trecho-chave offline:</strong> “{book.offlineExcerpt}”
                 </div>
-                <div style={{ marginTop: 'auto', paddingTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div className="book-card-actions">
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpenBook(book)}>
                     <BookOpen size={14} /> Ler Offline
                   </button>
@@ -1454,7 +1436,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     type="button"
                     className="btn btn-sm"
                     onClick={() => onToggleFavoriteBook(book.id)}
-                    aria-label="Favoritar livro"
+                    aria-pressed={isFav}
+                    aria-label={`${isFav ? 'Desfavoritar' : 'Favoritar'} livro: ${book.title}`}
                   >
                     <Star size={14} fill={isFav ? 'currentColor' : 'none'} color={isFav ? 'var(--accent)' : 'currentColor'} />
                   </button>
@@ -1528,7 +1511,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         };
         return (
           <div className="view-stack">
-            <div className="card" style={{ display: 'grid', gap: 10 }}>
+            <div className="card u-grid-10">
               <div className="filter-bar">
                 <select
                   className="select"
@@ -1551,7 +1534,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   placeholder="Buscar artigo ou palavra-chave (ex.: art. 37, posse, dolo, 5 anos)..."
                   ariaLabel="Buscar artigo ou palavra-chave no Vade Mecum"
                 />
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                <label className="check-label-84">
                   <input
                     type="checkbox"
                     checked={vadeSearchAllLaws}
@@ -1559,7 +1542,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   />
                   Todas as {VADE_MECUM_LAWS.length} normas/súmulas
                 </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                <label className="check-label-84">
                   <input
                     type="checkbox"
                     checked={vadeOnlyHighYield}
@@ -1567,7 +1550,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   />
                   Só mais cobrados
                 </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                <label className="check-label-84">
                   <input
                     type="checkbox"
                     checked={vadeOnlyFav}
@@ -1575,7 +1558,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   />
                   Favoritos ({favSet.size})
                 </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
+                <label className="check-label-84">
                   <input
                     type="checkbox"
                     checked={vadeFlashMode}
@@ -1584,10 +1567,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   ⚡ Modo Pegadinhas
                 </label>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+              <div className="u-between-8">
+                <div className="u-note-82">
                   <strong>{useGlobalSearch ? `Busca Global (${VADE_MECUM_LAWS.length} leis)` : currentLaw.title}</strong> • {filteredArts.length} artigo(s) •{' '}
-                  <strong style={{ color: 'var(--success)' }}>{readInLaw}/{currentLaw.articles.length} lidos ({readPct}%)</strong>
+                  <strong className="u-ink-success">{readInLaw}/{currentLaw.articles.length} lidos ({readPct}%)</strong>
                 </div>
                 <div className="btn-row">
                   <button
@@ -1617,10 +1600,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                 </div>
               </div>
               <ProgressBar value={readPct} label="Artigos lidos desta lei" size="sm" />
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
-                <span style={{ fontSize: '0.76rem', color: 'var(--muted)', alignSelf: 'center' }}>PDFs Oficiais (Senado/Planalto):</span>
+              <div className="vade-pdf-links">
+                <span className="u-note76-self-center">PDFs Oficiais (Senado/Planalto):</span>
                 {VADE_MECUM_PDF_LINKS.map((pdf) => (
-                  <a key={pdf.id} href={pdf.url} target="_blank" rel="noopener noreferrer" className="tag" style={{ textDecoration: 'none' }}>
+                  <a key={pdf.id} href={pdf.url} target="_blank" rel="noopener noreferrer" className="tag u-no-underline">
                     {pdf.title.split('(')[0].trim()} ↗
                   </a>
                 ))}
@@ -1661,14 +1644,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   }}
                 >
                   <div className="header-top-row">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div className="u-row-wrap-8">
                       {useGlobalSearch && <span className="tag">{lawShort}</span>}
-                      <span className="tag" style={{ color: 'var(--brand)' }}>{art.number}</span>
+                      <span className="tag u-ink-brand">{art.number}</span>
                       <strong>{art.title}</strong>
-                      {art.highYield && <span className="tag" style={{ color: 'var(--accent-ink)' }}>★ Mais Cobrado</span>}
-                      {isRead && <span className="tag" style={{ color: 'var(--success)' }}>✓ Estudado</span>}
+                      {art.highYield && <span className="tag u-ink-accent">★ Mais Cobrado</span>}
+                      {isRead && <span className="tag u-ink-success">✓ Estudado</span>}
                     </div>
-                    <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                    <div className="btn-row u-wrap">
                       <button
                         type="button"
                         className={`btn btn-sm ${isSpeaking ? 'btn-danger' : ''}`}
@@ -1682,6 +1665,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                         <button
                           type="button"
                           className={`btn btn-sm ${isRead ? 'btn-primary' : ''}`}
+                          aria-pressed={isRead}
                           onClick={() => onToggleReadVadeArticle(art.id)}
                           title="Marcar artigo como estudado"
                         >
@@ -1692,6 +1676,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                         <button
                           type="button"
                           className={`btn btn-sm ${isFav ? 'btn-primary' : ''}`}
+                          aria-pressed={isFav}
+                          aria-label={`${isFav ? 'Desfavoritar' : 'Favoritar'} artigo ${art.number}`}
                           onClick={() => onToggleFavoriteVadeArticle(art.id)}
                           title="Favoritar artigo"
                         >
@@ -1705,6 +1691,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                               key={c}
                               type="button"
                               className={`btn btn-sm ${hl === c ? 'btn-primary' : ''}`}
+                              aria-pressed={hl === c}
+                              aria-label={`Grifar artigo ${art.number} em ${c === 'yellow' ? 'amarelo' : c === 'green' ? 'verde' : 'azul'}`}
                               onClick={() => onToggleVadeHighlight(art.id, c)}
                               title={`Grifar em ${c === 'yellow' ? 'Amarelo' : c === 'green' ? 'Verde' : 'Azul'}`}
                             >
@@ -1716,7 +1704,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     </div>
                   </div>
                   {!vadeFlashMode && (
-                    <p style={{ margin: 0, lineHeight: 1.65, fontSize: '0.94rem' }}>{art.text}</p>
+                    <p className="vade-article-text">{art.text}</p>
                   )}
                   {art.examTip && (
                     <div className="callout-box" style={{ fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -1745,7 +1733,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {/* ABA 4: MEUS PDFs OFFLINE (INDEXEDDB) */}
       {tab === 'pdfs' && (
         <div className="view-stack">
-          <div className="card" style={{ display: 'grid', gap: 10 }}>
+          <div className="card u-grid-10">
             <div className="header-top-row">
               <div>
                 <h2 className="section-h2">Leitor de Editais &amp; Apostilas em PDF (Offline)</h2>
@@ -1753,12 +1741,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   Importe qualquer PDF de edital, prova anterior ou apostila. Os arquivos ficam salvos no IndexedDB do seu dispositivo (100% gratuito e offline).
                 </p>
               </div>
-              <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
+              <label className="btn btn-primary btn-sm u-cursor">
                 + Importar PDF
                 <input
                   type="file"
                   accept="application/pdf"
-                  style={{ display: 'none' }}
+                  className="file-input-hidden" aria-label="Importar PDF offline"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (!f) return;
@@ -1771,17 +1759,17 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </div>
 
             {localPdfs.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+              <p className="u-p-86">
                 Nenhum PDF importado ainda. Clique em <strong>+ Importar PDF</strong> para guardar editais e provas reais no seu aparelho.
               </p>
             ) : (
-              <div style={{ display: 'grid', gap: 8 }}>
+              <div className="u-grid-8">
                 {localPdfs.map((pdf) => (
                   <div key={pdf.id} className="subject-row-card">
                     <div className="header-top-row">
                       <div>
                         <strong>{pdf.name}</strong>
-                        <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                        <div className="u-note-76">
                           {(pdf.sizeBytes / 1024 / 1024).toFixed(2)} MB • Salvo offline
                         </div>
                       </div>
@@ -1819,7 +1807,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </div>
 
           {activePdfUrl && (
-            <div className="card" style={{ display: 'grid', gap: 8 }}>
+            <div className="card u-grid-8">
               <div className="header-top-row">
                 <strong>Visualizando: {activePdfName}</strong>
                 <div className="btn-row">
@@ -1838,8 +1826,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </div>
               <iframe
                 src={activePdfUrl}
-                title={activePdfName}
-                style={{ width: '100%', height: '72vh', border: '1px solid var(--border)', borderRadius: 10 }}
+                title={activePdfName} className="pdf-frame"
               />
             </div>
           )}
@@ -1862,7 +1849,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {tab === 'labvisual' && (
         <Suspense
           fallback={
-            <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
+            <div className="card empty-state-pad36">
               Carregando Laboratório Visual...
             </div>
           }
