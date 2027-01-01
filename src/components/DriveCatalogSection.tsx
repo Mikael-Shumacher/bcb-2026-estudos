@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   BookMarked,
@@ -82,6 +82,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
   );
   const [track, setTrack] = useState<'all' | DriveTrack>(defaultTrack);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [enemTag, setEnemTag] = useState('all');
   const [enemOnlyPending, setEnemOnlyPending] = useState(false);
   const [expandedUnit, setExpandedUnit] = useState<number>(1);
@@ -118,7 +119,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
   const completedDrive = useMemo(() => new Set(state.completedDriveIds ?? []), [state.completedDriveIds]);
   const completedEnem = useMemo(() => new Set(state.completedEnemUnitItems ?? []), [state.completedEnemUnitItems]);
 
-  const q = normalizeSearch(query.trim());
+  const q = normalizeSearch(deferredQuery.trim());
 
   const filteredPersonal = useMemo(
     () =>
@@ -245,6 +246,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={track === t}
                   className={`btn btn-sm ${track === t ? 'btn-primary' : ''}`}
                   onClick={() => setTrack(t)}
                 >
@@ -281,6 +283,11 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                   ? 'Buscar assunto (ex: genética, óptica, revolução)...'
                   : 'Buscar apostila, livro, professor ou curso...'
               }
+              aria-label="Buscar no Drive e nos cursos"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -320,7 +327,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                 </div>
 
                 <div>
-                  <h3 style={{ margin: '0 0 4px', fontSize: '0.98rem', lineHeight: 1.35 }}>{item.title}</h3>
+                  <h3 style={{ margin: '0 0 4px', fontSize: '0.98rem', lineHeight: 1.35, overflowWrap: 'break-word' }}>{item.title}</h3>
                   <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: 6 }}>{item.collection}</div>
                   <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--muted)', lineHeight: 1.5 }}>
                     {item.studySummary}
@@ -338,6 +345,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                   </a>
                   <button
                     type="button"
+                    aria-pressed={justSaved}
                     className={`btn btn-sm ${justSaved ? 'btn-success' : ''}`}
                     onClick={() => saveToShelf(item)}
                   >
@@ -346,6 +354,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                   {onToggleCompletedDriveId && (
                     <button
                       type="button"
+                      aria-pressed={done}
                       className={`btn btn-sm ${done ? 'btn-success' : ''}`}
                       onClick={() => onToggleCompletedDriveId(item.id)}
                     >
@@ -425,7 +434,8 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                         {onToggleCompletedDriveId && (
                           <button
                             type="button"
-                            className={`btn btn-sm ${done ? 'btn-success' : ''}`}
+                            aria-pressed={done}
+                      className={`btn btn-sm ${done ? 'btn-success' : ''}`}
                             onClick={() => onToggleCompletedDriveId(course.id)}
                           >
                             <CheckCircle2 size={13} /> {done ? 'Concluído' : 'Marcar'}
@@ -463,7 +473,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                 {enemDoneCount}/{TOTAL_ENEM_UNIT_ITEMS} ({enemDonePct}%)
               </strong>
             </div>
-            <div className="progress-track" style={{ height: 10 }}>
+            <div className="progress-track" style={{ height: 10 }} role="progressbar" aria-label="Progresso do cronograma ENEM" aria-valuemin={0} aria-valuemax={100} aria-valuenow={enemDonePct}>
               <div className="progress-fill" style={{ width: `${enemDonePct}%`, background: 'var(--success)' }} />
             </div>
           </div>
@@ -485,15 +495,16 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
                     }}
                     onClick={() => setExpandedUnit((cur) => (cur === unit.unit ? 0 : unit.unit))}
                     aria-expanded={isOpen}
+                    aria-controls={`drive-unit-${unit.unit}`}
                   >
-                    <strong>{unit.title}</strong>
+                    <strong style={{ minWidth: 0, textAlign: 'left', overflowWrap: 'break-word' }}>{unit.title}</strong>
                     <span className="tag tabular">
                       {unitDone}/{unit.items.length} concluídos {isOpen ? '▲' : '▼'}
                     </span>
                   </button>
 
                   {isOpen && (
-                    <div style={{ display: 'grid', gap: 8 }}>
+                    <div id={`drive-unit-${unit.unit}`} style={{ display: 'grid', gap: 8 }}>
                       {unit.items.map((it) => {
                         const checked = completedEnem.has(it.id);
                         return (
@@ -542,16 +553,16 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
         ref={previewRef}
         {...({ closedby: 'any' } as Record<string, string>)}
         aria-labelledby={previewTitleId}
-        style={{ width: 'min(960px, 96vw)', maxWidth: '96vw', padding: 0 }}
+        style={{ width: 'min(960px, calc(100vw - 24px))', maxWidth: 'calc(100vw - 24px)', padding: 0 }}
         onClose={() => setPreviewItem(null)}
       >
         {previewItem && (
-          <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 'calc(100dvh - 32px)' }}>
             <div className="dialog-head" style={{ gap: 10 }}>
               <div style={{ minWidth: 0 }}>
-                <h1 id={previewTitleId} style={{ fontSize: '1rem', margin: 0, lineHeight: 1.3 }}>
+                <h2 id={previewTitleId} style={{ fontSize: '1rem', margin: 0, lineHeight: 1.3, overflowWrap: 'break-word' }}>
                   {previewItem.title}
-                </h1>
+                </h2>
                 <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
                   {previewItem.collection} • {previewItem.sizeLabel}
                 </div>
@@ -584,7 +595,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
               <iframe
                 src={`https://drive.google.com/file/d/${previewItem.driveId}/preview`}
                 title={previewItem.title}
-                style={{ width: '100%', height: '65vh', border: '1px solid var(--border)', borderRadius: 10, background: '#fff' }}
+                style={{ width: '100%', height: 'min(65dvh, 720px)', border: '1px solid var(--border)', borderRadius: 10, background: '#fff' }}
                 allow="autoplay"
               />
               <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--muted)' }}>

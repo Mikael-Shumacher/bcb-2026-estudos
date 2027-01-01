@@ -14,8 +14,14 @@ interface ProgressBarProps {
  * .progress-track/.progress-fill repetidos inline nas views).
  * Expõe role="progressbar" para leitores de tela.
  */
+/** Percentual seguro p/ barra: NaN/Infinity viram 0 (antes: width "NaN%"
+ *  e aria-valuenow inválido quebravam a barra e o leitor de tela). */
+export function clampProgressPct(value: number): number {
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0;
+}
+
 export const ProgressBar: React.FC<ProgressBarProps> = ({ value, label, tone = 'success', size = 'md' }) => {
-  const pct = Math.min(100, Math.max(0, Math.round(value)));
+  const pct = clampProgressPct(value);
   return (
     <div
       className={`progress-track${size !== 'md' ? ` is-${size}` : ''}`}
@@ -24,6 +30,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ value, label, tone = '
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
+      aria-valuetext={`${pct}%`}
     >
       <div className={`progress-fill${tone !== 'brand' ? ` is-${tone}` : ''}`} style={{ width: `${pct}%` }} />
     </div>

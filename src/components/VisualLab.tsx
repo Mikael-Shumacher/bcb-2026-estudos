@@ -465,6 +465,10 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
   const [sceneId, setSceneId] = useState<LabSceneId>('memory_palace');
   const [selectedLegendIdx, setSelectedLegendIdx] = useState<number | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  // Sem speechSynthesis o botão não fazia nada em silêncio.
+  const [speechSupported] = useState(
+    () => typeof window !== 'undefined' && 'speechSynthesis' in window
+  );
 
   // Simulador SAC x Price ao vivo (para a cena 'finance')
   const [simPV, setSimPV] = useState(60000);
@@ -536,8 +540,15 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               Explore o diagrama da cena, toque nos blocos da legenda para inspecionar e responda o desafio prático de fixação.
             </p>
           </div>
-          <button type="button" className="btn btn-sm" onClick={handleSpeak}>
-            {speaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleSpeak}
+            disabled={!speechSupported}
+            aria-pressed={speaking}
+            title={speechSupported ? undefined : 'Leitura em voz alta não suportada neste navegador'}
+          >
+            {speaking ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
             {speaking ? 'Parar' : selectedLegend ? 'Ouvir Bloco' : 'Ouvir Resumo'}
           </button>
         </div>
@@ -570,7 +581,7 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
                 {subjectStats.map((st) => (
                   <div key={st.id} className="u-grid-4">
                     <div className="u-between-fs80">
-                      <span>{st.name}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'break-word' }}>{st.name}</span>
                       <strong className="tabular">{st.total > 0 ? `${st.pct}%` : 'sem treino'}</strong>
                     </div>
                     <div
@@ -688,34 +699,34 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               <strong className="u-fs-92">Simulador ao Vivo: SAC vs. Tabela Price (Teste na hora!)</strong>
               <div className="grid-3 u-gap-10">
                 <label className="range-label-80">
-                  <span>Valor Financiado (PV): <strong>{fmt(simPV)}</strong></span>
+                  <span>Valor Financiado (PV): <strong className="tabular">{fmt(simPV)}</strong></span>
                   <input type="range" min={10000} max={200000} step={5000} value={simPV} onChange={(e) => setSimPV(Number(e.target.value))} />
                 </label>
                 <label className="range-label-80">
-                  <span>Taxa Mensal (i): <strong>{simRate.toFixed(1)}% a.m.</strong></span>
+                  <span>Taxa Mensal (i): <strong className="tabular">{simRate.toFixed(1).replace('.', ',')}% a.m.</strong></span>
                   <input type="range" min={0.5} max={4} step={0.1} value={simRate} onChange={(e) => setSimRate(Number(e.target.value))} />
                 </label>
                 <label className="range-label-80">
-                  <span>Prazo (n): <strong>{simMonths} meses</strong></span>
+                  <span>Prazo (n): <strong className="tabular">{simMonths} meses</strong></span>
                   <input type="range" min={4} max={36} step={1} value={simMonths} onChange={(e) => setSimMonths(Number(e.target.value))} />
                 </label>
               </div>
               <div className="grid-4 u-gap-8">
                 <div className="subject-row-card">
                   <div className="u-note-74">1ª Parcela SAC</div>
-                  <strong className="u-ink-emerald">{fmt(sacFirst)}</strong>
+                  <strong className="u-ink-emerald tabular">{fmt(sacFirst)}</strong>
                 </div>
                 <div className="subject-row-card">
                   <div className="u-note-74">Última Parcela SAC</div>
-                  <strong className="u-ink-emerald">{fmt(sacLast)}</strong>
+                  <strong className="u-ink-emerald tabular">{fmt(sacLast)}</strong>
                 </div>
                 <div className="subject-row-card">
                   <div className="u-note-74">Parcela Fixa Price</div>
-                  <strong className="u-ink-amber">{fmt(pricePMT)}</strong>
+                  <strong className="u-ink-amber tabular">{fmt(pricePMT)}</strong>
                 </div>
                 <div className="subject-row-card">
                   <div className="u-note-74">Economia de Juros (SAC)</div>
-                  <strong className="u-ink-brand">{fmt(saved)}</strong>
+                  <strong className="u-ink-brand tabular">{fmt(saved)}</strong>
                 </div>
               </div>
             </div>
@@ -734,7 +745,7 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
             <span className="tag">Fixação Imediata</span>
           </div>
           <p className="u-p-90-500">{practice.question}</p>
-          <div className="u-grid-6">
+          <div className="u-grid-6" role="radiogroup" aria-label="Alternativas do desafio prático">
             {practice.options.map((opt, idx) => {
               const isSelected = quizChoice === idx;
               const isRight = idx === practice.correctIndex;
@@ -756,15 +767,26 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
                 <button
                   key={idx}
                   type="button"
+                  role="radio"
                   className="lab-quiz-option"
-                  aria-pressed={isSelected}
+                  disabled={quizRevealed}
+                  aria-checked={isSelected}
+                  aria-label={
+                    quizRevealed
+                      ? `${opt}${isRight ? ' (resposta correta)' : isSelected ? ' (sua resposta, incorreta)' : ''}`
+                      : undefined
+                  }
                   style={{ background: bg, border }}
                   onClick={() => {
                     setQuizChoice(idx);
                     setQuizRevealed(true);
                   }}
                 >
-                  <span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + idx)}</span> {opt}
+                  <span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + idx)}</span>{' '}
+                  <span>
+                    {opt}
+                    
+                  </span>
                 </button>
               );
             })}
@@ -791,7 +813,19 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
                   onClick={() => onGoToQuestions?.(st.id)}
                 >
                   <span className="u-ellipsis">{st.name}</span>
-                  <strong style={{ color: st.pct >= 70 ? 'var(--success)' : st.total === 0 ? 'var(--muted)' : 'var(--accent)' }}>
+                  <strong
+                    className="tabular"
+                    style={{
+                      color:
+                        st.total === 0
+                          ? 'var(--muted)'
+                          : st.pct >= 70
+                            ? 'var(--success)'
+                            : st.pct >= 50
+                              ? 'var(--accent-ink)'
+                              : 'var(--danger)',
+                    }}
+                  >
                     {st.total > 0 ? `${st.pct}% (${st.total}q)` : 'sem treino'}
                   </strong>
                 </button>
@@ -802,6 +836,13 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
               Responda questões no treino para ver aqui seu domínio real por disciplina.
             </p>
           )}
+          {contestConfig && contestConfig.subjects.length > subjectStats.length && (
+            <p className="page-sub u-m-0">
+              Mostrando as {subjectStats.length} primeiras de {contestConfig.subjects.length}{' '}
+              disciplinas deste concurso.
+            </p>
+          )}
+          
           <p className="page-sub u-m-0">
             Para cronometrar o estudo, use o Pomodoro Global no Painel — ele continua ativo em todas as abas.
           </p>

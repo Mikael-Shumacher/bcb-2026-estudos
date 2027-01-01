@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Cloud,
@@ -19,6 +19,12 @@ import { GITHUB_GIST_TOKEN_URL, GITHUB_REPO_TOKEN_URL } from '../services/github
 import { exportAnalyticsCSV } from '../services/analyticsEngine';
 import { downloadFile } from '../services/shared';
 import { useModalDialog } from './useModalDialog';
+
+/** Data do dispositivo tolerante a registro corrompido (antes: "Invalid Date"). */
+export function syncDeviceDateLabel(lastSeenAt: unknown): string {
+  const date = new Date(lastSeenAt as number);
+  return Number.isNaN(date.getTime()) ? 'sem registro' : date.toLocaleDateString('pt-BR');
+}
 
 interface SyncDialogProps {
   open: boolean;
@@ -57,9 +63,20 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
   const [localError, setLocalError] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
 
+  // Diálogo montado fechado: reabrir não pode mostrar erro/sucesso antigos
+  // nem manter o token digitado na sessão anterior.
+  useEffect(() => {
+    if (!open) {
+      setLocalError(null);
+      setBackupMessage(null);
+      setTokenInput('');
+    }
+  }, [open]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+    setBackupMessage(null);
     try {
       await onConnect({
         mode,
@@ -75,11 +92,13 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
 
   const handleExportJSON = () => {
     downloadFile(`bcb-2026-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
+    setLocalError(null);
     setBackupMessage('Backup completo (.json) baixado.');
   };
 
   const handleExportCSV = () => {
     downloadFile(`bcb-2026-respostas-${new Date().toISOString().slice(0, 10)}.csv`, exportAnalyticsCSV(state), 'text/csv;charset=utf-8');
+    setLocalError(null);
     setBackupMessage('Planilha de desempenho (.csv) baixada.');
   };
 
@@ -90,8 +109,10 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
     reader.onload = () => {
       try {
         onImportBackup(String(reader.result || ''));
+        setLocalError(null);
         setBackupMessage('Backup restaurado e mesclado sem perder dados!');
       } catch {
+        setBackupMessage(null);
         setLocalError('Arquivo JSON inválido.');
       }
     };
@@ -116,7 +137,7 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
           <Cloud size={20} />
           <h1 id="sync-dialog-title">Backend &amp; Sincronização Multiplataforma</h1>
         </div>
-        <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Fechar modal">
+        <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Fechar sincronização">
           <X size={16} />
         </button>
       </div>
@@ -126,7 +147,7 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               {auth.avatarUrl ? (
-                <img src={auth.avatarUrl} alt={auth.username} className="avatar" style={{ width: 42, height: 42 }} />
+                <img src={auth.avatarUrl} alt={auth.username} className="avatar" width={42} height={42} decoding="async" style={{ width: 42, height: 42 }} />
               ) : (
                 <Server size={28} color="var(--brand)" />
               )}
@@ -152,12 +173,12 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
                 {auth.lastSyncedAt ? new Date(auth.lastSyncedAt).toLocaleString('pt-BR') : 'Pendente'}
               </strong>
               {pendingCount > 0 && (
-                <span> • <strong>{pendingCount} alteração(ões) na fila</strong></span>
+                <span> • <strong>{pendingCount} {pendingCount === 1 ? 'alteração' : 'alterações'} na fila</strong></span>
               )}
             </div>
 
             <div className="btn-row">
-              <button type="button" className="btn btn-primary" onClick={onSyncNow} disabled={isSyncing || !isOnline}>
+              <button type="button" className="btn btn-primary" onClick={onSyncNow} disabled={isSyncing || !isOnline} aria-busy={isSyncing}>
                 <RefreshCw size={15} /> {isSyncing ? 'Sincronizando...' : 'Sincronizar Agora'}
               </button>
               <button type="button" className="btn btn-danger" onClick={onDisconnect}>
@@ -168,13 +189,13 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="tablist-row" role="tablist" aria-label="Tipo de backend na nuvem" onKeyDown={handleTablistKeyDown}>
-              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_gist'} tabIndex={mode === 'github_gist' ? 0 : -1} onClick={() => setMode('github_gist')}>
+              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_gist'} tabIndex={mode === 'github_gist' ? 0 : -1} onClick={() => { setMode('github_gist'); setLocalError(null); }}>
                 GitHub Gist (Grátis)
               </button>
-              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_repo'} tabIndex={mode === 'github_repo' ? 0 : -1} onClick={() => setMode('github_repo')}>
+              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_repo'} tabIndex={mode === 'github_repo' ? 0 : -1} onClick={() => { setMode('github_repo'); setLocalError(null); }}>
                 Repo GitHub (Grátis)
               </button>
-              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'custom_api'} tabIndex={mode === 'custom_api' ? 0 : -1} onClick={() => setMode('custom_api')}>
+              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'custom_api'} tabIndex={mode === 'custom_api' ? 0 : -1} onClick={() => { setMode('custom_api'); setLocalError(null); }}>
                 API Node Própria
               </button>
             </div>
@@ -189,7 +210,7 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
                 </a>
                 <label className="field-label">
                   2. Cole seu Token GitHub
-                  <input type="password" className="input" placeholder="ghp_xxxxxxxxxxxx" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} required />
+                  <input type="password" className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" placeholder="ghp_xxxxxxxxxxxx" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} required />
                 </label>
               </>
             )}
@@ -204,11 +225,11 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
                 </a>
                 <label className="field-label">
                   Repositório (usuario/nome-do-repo)
-                  <input type="text" className="input" placeholder="Mikael-Shumacher/bcb-2026-dados" value={repoInput} onChange={(e) => setRepoInput(e.target.value)} required />
+                  <input type="text" className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="next" placeholder="Mikael-Shumacher/bcb-2026-dados" value={repoInput} onChange={(e) => setRepoInput(e.target.value)} required />
                 </label>
                 <label className="field-label">
                   Token GitHub
-                  <input type="password" className="input" placeholder="ghp_xxxxxxxxxxxx" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} required />
+                  <input type="password" className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" placeholder="ghp_xxxxxxxxxxxx" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} required />
                 </label>
               </>
             )}
@@ -220,11 +241,11 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
                 </div>
                 <label className="field-label">
                   URL do Backend
-                  <input type="url" className="input" value={apiUrlInput} onChange={(e) => setApiUrlInput(e.target.value)} required />
+                  <input type="url" className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} inputMode="url" enterKeyHint="next" value={apiUrlInput} onChange={(e) => setApiUrlInput(e.target.value)} required />
                 </label>
                 <label className="field-label">
                   API Token (opcional se servidor sem senha)
-                  <input type="password" className="input" placeholder="Bearer token" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} />
+                  <input type="password" className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" placeholder="Bearer token" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} />
                 </label>
               </>
             )}
@@ -233,7 +254,14 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
               <ShieldCheck size={14} /> Credenciais ficam armazenadas apenas localmente no seu dispositivo.
             </div>
 
-            <button type="submit" className="btn btn-primary" disabled={isSyncing || !isOnline}>
+            {!isOnline && (
+              <div role="status" className="callout-box">
+                Sem conexão no momento: conecte-se à internet para ligar a sincronização. O
+                backup offline abaixo continua disponível.
+              </div>
+            )}
+
+            <button type="submit" className="btn btn-primary" disabled={isSyncing || !isOnline} aria-busy={isSyncing}>
               <Cloud size={15} /> {isSyncing ? 'Conectando...' : 'Conectar e Sincronizar'}
             </button>
           </form>
@@ -250,12 +278,21 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
             {devicesList.slice(0, 5).map((dev) => (
               <div key={dev.deviceId} className="event-row">
                 {/Celular|Android|iOS/i.test(dev.label) ? <Smartphone size={14} /> : <Laptop size={14} />}
-                <span style={{ flex: 1, fontSize: '0.82rem' }}>{dev.label}</span>
-                <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
-                  {new Date(dev.lastSeenAt).toLocaleDateString('pt-BR')}
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: '0.82rem' }}>
+                  {dev.label}
+                </span>
+                <span style={{ flexShrink: 0, fontSize: '0.74rem', color: 'var(--muted)' }}>
+                  {syncDeviceDateLabel(dev.lastSeenAt)}
                 </span>
               </div>
             ))}
+            {devicesList.length > 5 && (
+              <span style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                + {devicesList.length - 5}{' '}
+                {devicesList.length - 5 === 1 ? 'dispositivo mais antigo' : 'dispositivos mais antigos'}{' '}
+                não listado{devicesList.length - 5 === 1 ? '' : 's'}.
+              </span>
+            )}
           </div>
         )}
 
@@ -272,10 +309,10 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
             </button>
             <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
               <Upload size={14} /> Restaurar JSON
-              <input type="file" accept=".json,application/json" onChange={handleFileChange} hidden />
+              <input type="file" accept=".json,application/json" className="file-input-hidden" aria-label="Selecionar backup (.json) para restaurar" onChange={handleFileChange} />
             </label>
           </div>
-          {backupMessage && <div style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 600 }}>{backupMessage}</div>}
+          {backupMessage && <div style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: 600 }} role="status">{backupMessage}</div>}
         </div>
       </div>
     </dialog>

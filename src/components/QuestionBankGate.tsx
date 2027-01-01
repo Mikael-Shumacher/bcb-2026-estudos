@@ -40,7 +40,7 @@ export function useQuestionBank(contestId?: string): boolean {
 
 /** Skeleton exibido enquanto os chunks do concurso baixam. */
 export const QuestionBankLoading: React.FC<{ contestName?: string }> = ({ contestName }) => (
-  <div className="view-stack" role="status" aria-busy="true" aria-label="Carregando questões">
+  <div className="view-stack" role="status" aria-live="polite" aria-busy="true" aria-label="Carregando questões">
     <section className="card u-stack-12">
       <h2 className="section-h2">
         Carregando questões{contestName ? ` de ${contestName.split('—')[0].trim()}` : ''}…

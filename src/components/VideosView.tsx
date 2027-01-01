@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   BookOpen,
@@ -139,6 +139,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [activeVideo, setActiveVideo] = useState<VideoLesson | null>(allVideos[0] ?? null);
   const [studyMode, setStudyMode] = useState<'video' | 'silent_read'>('video');
   const [captionsOn, setCaptionsOn] = useState(true);
@@ -171,7 +172,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
   }, [contestFilter, selectedContest, selectedSubjectIds, subjectFilter, newSubj]);
 
   const filtered = useMemo(() => {
-    const tokens = searchTokens(search);
+    const tokens = searchTokens(deferredSearch);
     return allVideos.filter((v) => {
       if (subjectFilter !== 'all' && v.subjectId !== subjectFilter) return false;
       if (topicFilter !== 'all' && !videoHasTopic(v, topicFilter)) return false;
@@ -183,7 +184,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
         tokens
       );
     });
-  }, [allVideos, subjectFilter, topicFilter, onlyUnwatched, onlyFavorites, search, watchedSet, favoriteSet]);
+  }, [allVideos, subjectFilter, topicFilter, onlyUnwatched, onlyFavorites, deferredSearch, watchedSet, favoriteSet]);
 
   useEffect(() => {
     if (filtered.length > 0 && !filtered.some((video) => video.id === activeVideo?.id)) {
@@ -381,6 +382,20 @@ export const VideosView: React.FC<VideosViewProps> = ({
     setSearch('');
   };
 
+  const playerCardRef = useRef<HTMLDivElement>(null);
+  // No layout de 1 coluna (<=1080px) o player fica ACIMA da playlist:
+  // tocar numa aula lá embaixo trocava o vídeo fora da tela e parecia
+  // que nada aconteceu. Rola até o player (salto direto se longe ou
+  // reduced-motion; suave só em distância curta).
+  const selectVideo = (video: VideoLesson) => {
+    setActiveVideo(video);
+    const el = playerCardRef.current;
+    if (!el || !window.matchMedia('(max-width: 1080px)').matches) return;
+    const distance = Math.abs(el.getBoundingClientRect().top);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced || distance > 1200 ? 'auto' : 'smooth', block: 'start' });
+  };
+
   return (
     <div className="view-stack">
       <div className="card video-header-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -389,8 +404,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
             <h1 className="page-h1 video-page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Video size={20} color="var(--brand)" /> Videoaulas por concurso e disciplina
             </h1>
-            <p className="page-sub">
-              <strong>{allVideos.length} aulas</strong> · {allVideos.filter((video) => watchedSet.has(video.id)).length} vistas ·{' '}
+            <p className="page-sub tabular">
+              <strong>{allVideos.length} {allVideos.length === 1 ? 'aula' : 'aulas'}</strong> · {allVideos.filter((video) => watchedSet.has(video.id)).length} vistas ·{' '}
               {allVideos.filter((video) => favoriteSet.has(video.id)).length} favoritas
             </p>
             <p className="video-scope-note">
@@ -401,7 +416,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   : `Trilha priorizada de ${videoContestLabel}, organizada pela ordem das disciplinas do edital.`}
             </p>
           </div>
-          <button type="button" className="btn btn-outline btn-sm video-add-button" onClick={() => setShowAddForm((s) => !s)}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm video-add-button"
+            aria-expanded={showAddForm}
+            onClick={() => setShowAddForm((s) => !s)}
+          >
             <Plus size={15} /> {showAddForm ? 'Fechar' : 'Adicionar aula'}
           </button>
         </div>
@@ -411,7 +431,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
           <div className="video-progress-meta">
             <span><strong>{essentialWatched}/{essentialVideos.length}</strong> aulas prioritárias concluídas</span>
             {nextRecommendedVideo && (
-              <button type="button" className="btn btn-sm btn-success" onClick={() => setActiveVideo(nextRecommendedVideo)}>
+              <button type="button" className="btn btn-sm btn-success" onClick={() => selectVideo(nextRecommendedVideo)}>
                 <Play size={14} /> {essentialWatched ? 'Continuar trilha' : 'Começar trilha'}
               </button>
             )}
@@ -452,12 +472,14 @@ export const VideosView: React.FC<VideosViewProps> = ({
           <div className="filter-bar">
             <input
               className="input"
+              aria-label="Título da aula ou prefixo do lote"
               placeholder="Título da aula ou prefixo do lote"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
             />
             <select
               className="select"
+              aria-label="Disciplina da nova aula"
               value={newSubj}
               onChange={(e) => setNewSubj(e.target.value as SubjectId | 'redacao')}
             >
@@ -471,6 +493,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
           </div>
           <textarea
             className="textarea"
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-label="Links do YouTube, um por linha"
             rows={3}
             placeholder={'Cole 1 link do YouTube por linha (opcional: link | Título personalizado)\nEx.: https://www.youtube.com/watch?v=... | Aula 01 — Bancários'}
             value={newUrlsText}
@@ -479,10 +506,10 @@ export const VideosView: React.FC<VideosViewProps> = ({
           />
           <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
             {newScope === 'global'
-              ? 'A aula será salva sem vínculo com concurso e aparecerá como "geral" (visível quando "Incluir aulas gerais" está ligado).'
+              ? 'A aula será salva sem vínculo com concurso e aparecerá como "geral" (visível com "Abrir acervo geral" ligado na playlist).'
               : `A aula será salva para o concurso selecionado e só aparecerá na trilha desse concurso.`}
           </div>
-          {formErr && <div className="error-banner">{formErr}</div>}
+          {formErr && <div className="error-banner" role="alert">{formErr}</div>}
           <div>
             <button type="submit" className="btn btn-primary btn-sm">
               Salvar na Minha Videoteca
@@ -493,7 +520,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
 
       {/* Player + Modo Sem Som + Playlist Filtrável */}
       <div className="video-layout">
-        <div className="card video-player-card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <div ref={playerCardRef} className="card video-player-card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
           {!activeVideo ? (
             <div className="empty-state">
               <Video size={32} style={{ opacity: 0.5 }} aria-hidden="true" />
@@ -516,7 +543,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 aria-selected={studyMode === 'video'} tabIndex={studyMode === 'video' ? 0 : -1}
                 onClick={() => setStudyMode('video')}
               >
-                <Headphones size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                <Headphones size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} aria-hidden="true" />
                 Assistir Vídeo
               </button>
               <button
@@ -526,7 +553,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 aria-selected={studyMode === 'silent_read'} tabIndex={studyMode === 'silent_read' ? 0 : -1}
                 onClick={() => setStudyMode('silent_read')}
               >
-                <VolumeX size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                <VolumeX size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} aria-hidden="true" />
                 Sem Fone (Ler Offline)
               </button>
             </div>
@@ -535,6 +562,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               <button
                 type="button"
                 className={`btn btn-sm ${captionsOn ? 'btn-primary' : ''}`}
+                aria-pressed={captionsOn}
                 onClick={() => setCaptionsOn((c) => !c)}
                 title="Ativar legendas automáticas no YouTube quando disponíveis"
               >
@@ -581,6 +609,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
             )
           ) : (
             <div
+              tabIndex={0}
+              role="region"
+              aria-label="Resumo offline da aula (rolável)"
               style={{
                 border: '1px solid var(--border)',
                 borderRadius: 12,
@@ -591,6 +622,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 gap: 12,
                 maxHeight: 460,
                 overflowY: 'auto',
+                overscrollBehavior: 'contain',
               }}
             >
               <div className="header-top-row">
@@ -637,7 +669,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                         </ul>
                       )}
                       {sec.codeBlock && (
-                        <pre className="code-block">
+                        <pre className="code-block" tabIndex={0} aria-label="Tabela ou código rolável horizontalmente">
                           <code>{sec.codeBlock}</code>
                         </pre>
                       )}
@@ -668,6 +700,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 type="button"
                 className="btn btn-sm"
                 onClick={() => onToggleFavoriteVideo(activeVideo.id)}
+                aria-pressed={isFav}
                 aria-label={isFav ? 'Remover aula dos favoritos' : 'Favoritar aula'}
                 title="Favoritar aula"
               >
@@ -676,6 +709,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               <button
                 type="button"
                 className={`btn btn-sm ${isWatched ? 'btn-success' : 'btn-primary'}`}
+                aria-pressed={isWatched}
                 onClick={() => onToggleWatched(activeVideo.id)}
               >
                 <CheckCircle2 size={14} /> {isWatched ? 'Vista ✓' : 'Marcar Vista'}
@@ -716,6 +750,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
             <textarea
               className="textarea"
               rows={3}
+              lang="pt-BR"
+              spellCheck
+              autoCapitalize="sentences"
               placeholder="Anote resumos, fórmulas, artigos ou minutos importantes (ex.: 14:20 — Regra de Crase)..."
               value={state.videoNotes[activeVideo.id] || ''}
               onChange={(e) => onSaveVideoNote(activeVideo.id, e.target.value)}
@@ -744,7 +781,10 @@ export const VideosView: React.FC<VideosViewProps> = ({
                    type="button"
                    className="video-summary-chip"
                    key={item.id}
-                   onClick={() => setSubjectFilter(item.id as SubjectId)}
+                   aria-pressed={subjectFilter === item.id}
+                   onClick={() =>
+                     setSubjectFilter((prev) => (prev === item.id ? 'all' : (item.id as SubjectId)))
+                   }
                    title={`Filtrar ${item.name}`}
                  >
                    <span>{item.name}</span>
@@ -786,7 +826,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               onChange={(e) => setSubjectFilter(e.target.value as typeof subjectFilter)}
               aria-label="Filtrar videoaulas por disciplina"
             >
-              <option value="all">Todas do Concurso ({allVideos.length})</option>
+              <option value="all">{contestFilter === 'all' ? 'Todas as disciplinas' : 'Todas do Concurso'} ({allVideos.length})</option>
               {(contestFilter === 'all' ? ALL_SUBJECTS : selectedContest?.subjects ?? contestConfig.subjects).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({videoCountBySubject.get(s.id) ?? 0})
@@ -813,6 +853,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               <button
                 type="button"
                 className={`btn btn-sm ${showAllVideos ? 'btn-primary' : ''}`}
+                aria-pressed={showAllVideos}
                 onClick={() => setShowAllVideos((v) => !v)}
                  title="Mostrar também todas as aulas gerais relacionadas às disciplinas deste concurso"
               >
@@ -858,7 +899,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 {contestFilter === 'all' && (
                   <div className="video-group-head">
                     <strong>{group.label}</strong>
-                    <span className="tag tabular">{group.videos.length} aulas</span>
+                    <span className="tag tabular">{group.videos.length} {group.videos.length === 1 ? 'aula' : 'aulas'}</span>
                   </div>
                 )}
                 {group.subjects.map(({ subjectId, videos }) => (
@@ -877,9 +918,10 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 <button
                   key={vid.id}
                   type="button"
-                  onClick={() => setActiveVideo(vid)}
+                  onClick={() => selectVideo(vid)}
                   className={`video-playlist-item ${isCurrent ? 'is-current' : ''}`}
                   aria-current={isCurrent ? 'true' : undefined}
+                  aria-label={`${vid.title} — ${getSubjName(vid.subjectId)}, ${watched ? 'vista' : 'não vista'}${fav ? ', favorita' : ''}${isCurrent ? ', aula atual' : ''}`}
                 >
                   <div className={`video-playlist-icon ${watched ? 'is-watched' : ''}`} aria-hidden="true">
                     {watched ? <CheckCircle2 size={16} /> : <Play size={15} />}
@@ -905,11 +947,6 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 ))}
               </React.Fragment>
             ))}
-            {filtered.length === 0 && (
-              <div className="video-empty">
-                Nenhuma aula encontrada com esse filtro. Ajuste os filtros para ver a playlist completa.
-              </div>
-            )}
           </div>
         </div>
       </div>

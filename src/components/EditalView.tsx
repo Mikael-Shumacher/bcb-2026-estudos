@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, BookOpen, CalendarCheck, ChevronDown, CircleDashed, Crown, ExternalLink, HelpCircle, Leaf, Play, Scale, Sprout } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 // Índice leve em vez de studyLibrary: esta tela só precisa de
@@ -51,7 +51,14 @@ const TopicNoteInput: React.FC<{
       placeholder="Sua anotação sobre este tópico..."
       aria-label={`Anotação sobre ${topicTitle}`}
       value={draft}
+      enterKeyHint="done"
+      autoCapitalize="sentences"
       onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        // Sem <form>, Enter não fazia nada e o teclado virtual ficava aberto
+        // cobrindo os próximos tópicos; confirmar = sair do campo (salva).
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
       onBlur={() => {
         if (draft !== savedRef.current) {
           savedRef.current = draft;
@@ -95,9 +102,14 @@ export const EditalView: React.FC<EditalViewProps> = ({
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'started' | 'done' | 'review_due'>('all');
   const [editalQuery, setEditalQuery] = useState('');
+  const deferredEditalQuery = useDeferredValue(editalQuery);
   const [expandAllDetails, setExpandAllDetails] = useState(false);
   const [openDetailsMap, setOpenDetailsMap] = useState<Record<string, boolean>>({});
   const [openSubjectId, setOpenSubjectId] = useState<SubjectId | null>(contestConfig.subjects[0]?.id ?? 'portugues');
+  // Acordeão recolhido manualmente enquanto filtro/busca/expandir força
+  // todos abertos: sem isto o trigger (aria-expanded=true) era um botão
+  // morto durante a busca. Limpa quando a força acaba.
+  const [collapsedSubjects, setCollapsedSubjects] = useState<Record<string, boolean>>({});
   const [highlightTopicId, setHighlightTopicId] = useState<string | null>(null);
   const topicCardRefs = useRef(new Map<string, HTMLDivElement>());
 
@@ -134,13 +146,19 @@ export const EditalView: React.FC<EditalViewProps> = ({
   }, [navRequest?.nonce, navRequest?.topicId]);
 
   useEffect(() => {
+    if (statusFilter === 'all' && !deferredEditalQuery.trim() && !expandAllDetails) {
+      setCollapsedSubjects((prev) => (Object.keys(prev).length ? {} : prev));
+    }
+  }, [statusFilter, deferredEditalQuery, expandAllDetails]);
+
+  useEffect(() => {
     if (!contestConfig.subjects.some((s) => s.id === openSubjectId)) {
       setOpenSubjectId(contestConfig.subjects[0]?.id ?? null);
     }
   }, [contestConfig, openSubjectId]);
 
   const now = Date.now();
-  const queryNorm = normalizeSearch(editalQuery.trim());
+  const queryNorm = normalizeSearch(deferredEditalQuery.trim());
   const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
   const totalTopics = contestConfig.subjects.reduce((acc, s) => acc + s.topics.length, 0);
   const contestTopicIds = new Set(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id)));
@@ -165,7 +183,9 @@ export const EditalView: React.FC<EditalViewProps> = ({
     state.readArticles.filter((id) => articleSet.has(id)).length +
     state.readBooks.filter((id) => bookSet.has(id)).length +
     state.watchedVideos.filter((id) => videoSet.has(id)).length;
-  const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
+  // Clamp: ids duplicados em readArticles/readBooks/watchedVideos
+  // (sync/import) inflavam o numerador e mostravam >100%.
+  const globalPct = Math.min(100, Math.max(0, Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100)));
 
   // Mesmo conjunto que videoTopicIds() sobre os vídeos completos
   // (topicId + alsoTopicIds + atribuições), a partir do índice leve.
@@ -260,13 +280,13 @@ export const EditalView: React.FC<EditalViewProps> = ({
         <div className="header-top-row">
           <div>
             <h2 className="section-h2">Checklist de Conteúdos Já Vistos — {contestConfig.name}</h2>
-            <p className="page-sub">
-              {contestConfig.subjects.length} disciplinas • Banca {contestConfig.banca} • Toque em uma disciplina para marcar progresso
+            <p className="page-sub tabular">
+              {contestConfig.subjects.length} {contestConfig.subjects.length === 1 ? 'disciplina' : 'disciplinas'} • Banca {contestConfig.banca} • Toque em uma disciplina para marcar progresso
             </p>
           </div>
           {contestConfig.portalUrl && (
             <a href={contestConfig.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-              <ExternalLink size={14} /> Portal {contestConfig.banca}
+              <ExternalLink size={14} aria-hidden="true" /> Portal {contestConfig.banca}
             </a>
           )}
         </div>
@@ -281,7 +301,12 @@ export const EditalView: React.FC<EditalViewProps> = ({
 
         <div className="mastery-legend" aria-label="Níveis de domínio dos tópicos deste concurso">
           {MASTERY_LEVELS.map((entry) => (
-            <span key={entry.level} className={`mastery-badge mastery-l${entry.level}`} title={entry.hint}>
+            <span
+              key={entry.level}
+              className={`mastery-badge mastery-l${entry.level}`}
+              title={entry.hint}
+              aria-label={`${entry.label}: ${masteryCounts[entry.level]} ${masteryCounts[entry.level] === 1 ? 'tópico' : 'tópicos'}. ${entry.hint}`}
+            >
               {MASTERY_ICONS[entry.level]} {entry.label}
               <strong className="tabular">{masteryCounts[entry.level]}</strong>
             </span>
@@ -441,7 +466,8 @@ export const EditalView: React.FC<EditalViewProps> = ({
           const masteredInSubj = subj.topics.filter(
             (t) => computeTopicMastery(state.topicProgress[t.id], answersByTopic.get(t.id)).level === 4
           ).length;
-          const isOpen = openSubjectId === subj.id || statusFilter !== 'all' || queryNorm.length > 0 || expandAllDetails;
+          const forcedOpen = statusFilter !== 'all' || queryNorm.length > 0 || expandAllDetails;
+          const isOpen = (openSubjectId === subj.id || forcedOpen) && !collapsedSubjects[subj.id];
 
           return (
             <section key={subj.id} className="card accordion-card">
@@ -449,7 +475,16 @@ export const EditalView: React.FC<EditalViewProps> = ({
                 type="button"
                 className="accordion-trigger"
                 aria-expanded={isOpen}
-                onClick={() => setOpenSubjectId(isOpen && !queryNorm && !expandAllDetails ? null : subj.id)}
+                onClick={() => {
+                  if (isOpen && forcedOpen) {
+                    setCollapsedSubjects((prev) => ({ ...prev, [subj.id]: true }));
+                  } else if (isOpen) {
+                    setOpenSubjectId(null);
+                  } else {
+                    setCollapsedSubjects((prev) => ({ ...prev, [subj.id]: false }));
+                    setOpenSubjectId(subj.id);
+                  }
+                }}
               >
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
@@ -464,7 +499,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                     )}
                   </div>
                   <div style={{ fontWeight: 700, fontSize: '0.96rem', overflowWrap: 'break-word' }}>{subj.name}</div>
-                  <div className="subject-progress">
+                  <div className="subject-progress" aria-hidden="true">
                     <ProgressBar value={pctSubj} label={`Progresso em ${subj.name}`} size="xs" />
                   </div>
                 </div>
@@ -515,6 +550,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                           </strong>
                           <span
                             className={`mastery-badge mastery-l${mastery.level}`}
+                            aria-label={`Domínio: ${mastery.label}. ${MASTERY_LEVELS[mastery.level].hint}`}
                             title={`${MASTERY_LEVELS[mastery.level].hint} • ${mastery.stepsDone}/4 etapas${
                               mastery.answered > 0
                                 ? ` • ${mastery.correct}/${mastery.answered} acertos neste tópico`
@@ -582,8 +618,9 @@ export const EditalView: React.FC<EditalViewProps> = ({
                             type="button"
                             className="btn btn-sm"
                             onClick={() => onMarkTopicReviewedToday(topic.id)}
+                            aria-label={`Marcar ${topic.title} como revisado hoje (já revisado ${tp.reviewCount ?? 0} ${(tp.reviewCount ?? 0) === 1 ? 'vez' : 'vezes'})`}
                           >
-                            <CalendarCheck size={14} /> Revisado ({tp.reviewCount ?? 0}x)
+                            <CalendarCheck size={14} aria-hidden="true" /> Revisado ({tp.reviewCount ?? 0}x)
                           </button>
                           {onOpenStudyLibrary && (
                             <button
@@ -591,7 +628,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                               className="btn btn-outline btn-sm"
                               onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
                             >
-                              <BookOpen size={14} /> Estudar Tópico
+                              <BookOpen size={14} aria-hidden="true" /> Estudar Tópico
                             </button>
                           )}
                           {onOpenStudyLibrary && topicVideoIds.has(topic.id) && (

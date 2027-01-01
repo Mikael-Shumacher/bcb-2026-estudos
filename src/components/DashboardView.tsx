@@ -76,6 +76,13 @@ function calendarDayUtc(dateString: string): number | null {
   return value;
 }
 
+/** Nota/pontos em pt-BR: vírgula decimal (antes "7.5 / 10" e acertos
+ *  projetados crus tipo 12.345678). Inteiro sem casa quando decimals=0. */
+export function formatScorePt(value: number, decimals = 1): string {
+  if (!Number.isFinite(value)) return '—';
+  return value.toFixed(decimals).replace('.', ',');
+}
+
 function todayCalendarDayUtc(): number {
   const now = new Date();
   return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -121,6 +128,8 @@ const GoalInput: React.FC<{
       type="number"
       min={min}
       max={max}
+      inputMode="numeric"
+      enterKeyHint="done"
       className="input"
       value={draft ?? value}
       onChange={(e) => setDraft(e.target.value)}
@@ -467,6 +476,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               key={id}
               type="button"
               role="tab"
+              id={`dash-tab-${id}`}
+              aria-controls={`dash-panel-${id}`}
               className="tab-item dashc-tab"
               aria-selected={subTab === id}
               tabIndex={subTab === id ? 0 : -1}
@@ -482,7 +493,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 1: RESUMO DE HOJE ================= */}
       {subTab === 'hoje' && (
-        <div className="view-stack dash-hoje dashc-hoje dashc-panel" key="hoje">
+        <div className="view-stack dash-hoje dashc-hoje dashc-panel" key="hoje" role="tabpanel" id="dash-panel-hoje" aria-labelledby="dash-tab-hoje">
           {/* Próximo melhor passo: substitui o hero antigo (mesma faixa,
               sem empurrar KPIs/XP) com recomendação explicável + tempo. */}
           <NextStepCard
@@ -531,11 +542,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <Target size={14} aria-hidden="true" /> Prontidão
                 </span>
                 <span className="dash-stat-value tabular">
-                  {analytics.projectedScore.toFixed(1)}
+                  {analytics.totalAnswered > 0 ? formatScorePt(analytics.projectedScore) : '—'}
                   <span className="stat-unit"> / {contestConfig.maxScore} pts</span>
                 </span>
                 <span className="kpi-sub">
-                  Acerto <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
+                  {analytics.totalAnswered > 0 ? (
+                    <>Acerto <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)</>
+                  ) : (
+                    'Sem questões ainda — responda para projetar'
+                  )}
                 </span>
               </div>
               <div className="dash-stat">
@@ -661,7 +676,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA SEMANA: ciclo/metas/calendário + ferramentas ================= */}
       {subTab === 'semana' && (
-        <div className="view-stack dashc-panel" key="semana">
+        <div className="view-stack dashc-panel" key="semana" role="tabpanel" id="dash-panel-semana" aria-labelledby="dash-tab-semana">
           {/* Secundário agrupado: ciclo, metas e calendário em abas leves
               (antes eram 4 cards empilhados; tudo a ≤1 toque). */}
           <section className="card dash-week" aria-label="Sua semana: ciclo, metas e calendário">
@@ -672,6 +687,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   role="tab"
                   className="tab-item"
+                  id="dash-week-tab-ciclo"
+                  aria-controls="dash-week-panel-ciclo"
                   aria-selected={weekTab === 'ciclo'} tabIndex={weekTab === 'ciclo' ? 0 : -1}
                   onClick={() => setWeekTab('ciclo')}
                 >
@@ -681,6 +698,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   role="tab"
                   className="tab-item"
+                  id="dash-week-tab-metas"
+                  aria-controls="dash-week-panel-metas"
                   aria-selected={weekTab === 'metas'} tabIndex={weekTab === 'metas' ? 0 : -1}
                   onClick={() => setWeekTab('metas')}
                 >
@@ -690,6 +709,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   role="tab"
                   className="tab-item"
+                  id="dash-week-tab-calendario"
+                  aria-controls="dash-week-panel-calendario"
                   aria-selected={weekTab === 'calendario'} tabIndex={weekTab === 'calendario' ? 0 : -1}
                   onClick={() => setWeekTab('calendario')}
                 >
@@ -699,7 +720,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             {/* Ciclo de Estudos Automático (XP foi para a faixa de KPIs) */}
             {weekTab === 'ciclo' && (
-              <div className="dash-panel">
+              <div className="dash-panel" role="tabpanel" id="dash-week-panel-ciclo" aria-labelledby="dash-week-tab-ciclo">
                 {!currentBlock && (
                   <p className="page-sub">Sem disciplinas para montar o ciclo neste concurso ainda.</p>
                 )}
@@ -732,7 +753,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             )}
             {weekTab === 'metas' && (
-            <div className="u-stack-14 dash-panel">
+            <div className="u-stack-14 dash-panel" role="tabpanel" id="dash-week-panel-metas" aria-labelledby="dash-week-tab-metas">
 
               <div className="goal-block">
                 <div className="goal-row">
@@ -764,7 +785,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className="progress-fill"
                     style={{
                       width: `${todayMinProgress}%`,
-                      background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent)',
+                      background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent-ink)',
                     }}
                   />
                 </div>
@@ -797,7 +818,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             )}
             {weekTab === 'calendario' && (
-              <>
+              <div role="tabpanel" id="dash-week-panel-calendario" aria-labelledby="dash-week-tab-calendario">
           {/* Calendário Online + Foco Principal nas 3 Provas */}
           {(() => {
             const todayISO = calendarSnap?.todayISO ?? getTodayISO();
@@ -813,7 +834,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="header-top-row dashboard-calendar-header">
                   <div>
                     <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Calendar size={18} color="var(--brand)" /> Foco nas 3 provas principais
+                      <Calendar size={18} color="var(--brand)" /> Foco {priorityContests.length === 1 ? 'na prova principal' : `nas ${priorityContests.length} provas principais`}
                     </h2>
                     <p className="page-sub u-capitalize">
                       Hoje: <strong>{calendarSnap?.formattedToday ?? formatDateBR(todayISO)}</strong>{' '}
@@ -891,6 +912,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 details: `${c.cargo} • Banca ${c.banca}`,
                               })
                             }
+                            aria-label={`Baixar lembrete (.ics) da prova de ${c.name}`}
                             title="Baixar lembrete de calendário (.ics)"
                           >
                             .ics
@@ -904,7 +926,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             );
           })()}
 
-              </>
+              </div>
             )}
           </section>
 
@@ -947,10 +969,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <Clock size={16} /> Pomodoro Global{pomoMode === 'break' ? ' (Pausa)' : ''}
                 </h2>
                 <div className="btn-row">
-                  {[25, 50].map((m) => (
+                  {[...new Set([25, 50, pomoPresetMin])].sort((a, b) => a - b).map((m) => (
                     <button
                       key={m}
                       type="button"
+                      aria-pressed={pomoPresetMin === m && pomoMode === 'focus'}
+                      aria-label={`Foco de ${m} minutos`}
                       className={`btn btn-sm ${pomoPresetMin === m && pomoMode === 'focus' ? 'btn-primary' : ''}`}
                       onClick={() => {
                         if (pomodoro) {
@@ -969,6 +993,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <>
                       <button
                         type="button"
+                        aria-pressed={pomoMode === 'break'}
                         className={`btn btn-sm ${pomoMode === 'break' ? 'btn-primary' : ''}`}
                         onClick={pomodoro.onToggleMode}
                         title="Alternar entre Foco e Pausa"
@@ -1000,6 +1025,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 aria-label="Matéria do Pomodoro"
               >
                 <option value="geral">Estudo Geral ({activeContest.name})</option>
+                {pomoSubject !== 'geral' &&
+                  pomoSubject !== 'redacao' &&
+                  !contestConfig.subjects.some((s) => s.id === pomoSubject) && (
+                    <option value={pomoSubject}>Matéria de outro concurso ({pomoSubject})</option>
+                  )}
                 <option value="redacao">Redação / Discursiva</option>
                 {contestConfig.subjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -1011,10 +1041,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="pomo-hero-row">
                 <div className={`pomo-orb-static${running ? ' pomo-orb-running' : ''}`} aria-hidden="true" />
                 <div>
-                  <div className="pomo-display tabular" style={{ textAlign: 'left', padding: 0 }}>
+                  <div className="pomo-display tabular" role="timer" aria-label={`Tempo restante: ${mm} minutos e ${ss} segundos`} style={{ textAlign: 'left', padding: 0 }}>
                     {mm}:{ss}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }} role="status">
                     {running
                       ? pomoMode === 'break'
                         ? 'Respire e descanse — timer ativo no topo'
@@ -1079,7 +1109,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 2: EVOLUÇÃO & NOTAS ================= */}
       {subTab === 'evolucao' && (
-        <div className="view-stack dashc-panel" key="evolucao">
+        <div className="view-stack dashc-panel" key="evolucao" role="tabpanel" id="dash-panel-evolucao" aria-labelledby="dash-tab-evolucao">
           {/* Projeção de Nota + Barras de Evolução por Disciplina */}
           <section className="card u-stack-14">
             <div className="header-top-row">
@@ -1095,7 +1125,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   color: analytics.projectedCutoffPass ? 'var(--success)' : 'var(--warning)',
                 }}
               >
-                {analytics.projectedCutoffPass ? 'Acima do Corte' : 'Em Evolução'}
+                {analytics.totalAnswered === 0 ? 'Sem dados ainda' : analytics.projectedCutoffPass ? 'Acima do Corte' : 'Em Evolução'}
               </span>
             </div>
 
@@ -1109,7 +1139,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <span>{it.label}</span>
                       <strong className="tabular">{it.pct}%</strong>
                     </div>
-                    <div className="progress-track" style={{ height: 6 }}>
+                    <div className="progress-track" style={{ height: 6 }} role="progressbar" aria-label={`Domínio em ${it.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={it.pct} aria-valuetext={`${it.pct}%`}>
                       <div className="progress-fill" style={{ width: `${it.pct}%`, background: themeInk(it.color) }} />
                     </div>
                   </div>
@@ -1138,19 +1168,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="mini-stat">
                     <span className="stat-label">Nota Projetada</span>
                     <strong className="tabular">
-                      {analytics.projectedScore.toFixed(1)} / {contestConfig.maxScore}
+                      {analytics.totalAnswered > 0 ? formatScorePt(analytics.projectedScore) : '—'} / {contestConfig.maxScore}
                     </strong>
                   </div>
                   <div className="mini-stat">
                     <span className="stat-label">Gerais (mín. {minGerais})</span>
                     <strong className="tabular">
-                      {analytics.projectedGeraisHits} / {geraisTotalQ}
+                      {formatScorePt(analytics.projectedGeraisHits)} / {geraisTotalQ}
                     </strong>
                   </div>
                   <div className="mini-stat">
                     <span className="stat-label">Específicos (mín. {minEsp})</span>
                     <strong className="tabular">
-                      {analytics.projectedEspecificosHits} / {espTotalQ}
+                      {formatScorePt(analytics.projectedEspecificosHits)} / {espTotalQ}
                     </strong>
                   </div>
                   <div className="mini-stat">
@@ -1173,6 +1203,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="btn-row">
                 <button
                   type="button"
+                  aria-pressed={chartMetric === 'answered'}
                   className={`btn btn-sm ${chartMetric === 'answered' ? 'btn-primary' : ''}`}
                   onClick={() => setChartMetric('answered')}
                 >
@@ -1180,6 +1211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={chartMetric === 'minutes'}
                   className={`btn btn-sm ${chartMetric === 'minutes' ? 'btn-primary' : ''}`}
                   onClick={() => setChartMetric('minutes')}
                 >
@@ -1208,7 +1240,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           val === 0
                             ? 'var(--surface-2)'
                             : chartMetric === 'minutes'
-                              ? 'var(--accent)'
+                              ? 'var(--accent-ink)'
                               : acc >= 70
                                 ? 'var(--success)'
                                 : 'var(--brand)',
@@ -1226,7 +1258,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="header-top-row">
               <div>
                 <h2 className="section-h2">
-                  <Flame size={16} color="var(--accent)" /> Mapa de Constância (Últimas 12 Semanas)
+                  <Flame size={16} color="var(--accent-ink)" /> Mapa de Constância (Últimas 12 Semanas)
                 </h2>
                 <p className="page-sub">
                   Cada quadrado representa um dia de estudo (questões + tempo ativo + flashcards)
@@ -1243,7 +1275,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
             <div className="heatmap-scroll">
-              <div className="heatmap-grid" role="img" aria-label="Mapa de calor de constância dos últimos 84 dias">
+              <div className="heatmap-grid" role="img" aria-label={`Mapa de calor de constância dos últimos 84 dias: ${analytics.heatmap84Days.filter((c) => c.level > 0).length} dias ativos, sequência atual de ${analytics.streak} ${analytics.streak === 1 ? 'dia' : 'dias'}`}>
                 {analytics.heatmap84Days.map((cell) => (
                   <div
                     key={cell.iso}
@@ -1314,7 +1346,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         className="progress-fill"
                         style={{
                           width: `${r.pct}%`,
-                          background: r.reason === 'pegadinha' ? 'var(--accent)' : r.reason === 'teoria' ? 'var(--danger)' : 'var(--brand)',
+                          background: r.reason === 'pegadinha' ? 'var(--accent-ink)' : r.reason === 'teoria' ? 'var(--danger)' : 'var(--brand)',
                         }}
                       />
                     </div>
@@ -1364,6 +1396,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     key={m}
                     type="button"
+                    aria-pressed={moduleFilter === m}
                     className={`btn btn-sm ${moduleFilter === m ? 'btn-primary' : ''}`}
                     onClick={() => setModuleFilter(m)}
                   >
@@ -1374,6 +1407,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="grid-2">
+              {analytics.bySubject.filter((s) => moduleFilter === 'all' || s.module === moduleFilter).length === 0 && (
+                <p className="page-sub">
+                  Nenhuma disciplina {moduleFilter === 'gerais' ? 'geral' : 'específica'} neste concurso ainda.
+                </p>
+              )}
               {analytics.bySubject
                 .filter((s) => moduleFilter === 'all' || s.module === moduleFilter)
                 .map((s) => (
@@ -1381,8 +1419,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="header-top-row">
                       <strong className="u-fs-90">{s.shortName}</strong>
                       <span className="tag tabular">
-                        {s.accuracy !== null ? `${s.accuracy}%` : 'Novo'} • {s.projectedPoints.toFixed(1)}/
-                        {s.maxPoints} pts
+                        {s.accuracy !== null ? `${s.accuracy}%` : 'Novo'} • {formatScorePt(s.projectedPoints)}/
+                        {formatScorePt(s.maxPoints, Number.isInteger(s.maxPoints) ? 0 : 1)} pts
                       </span>
                     </div>
                     <div className="progress-track">
@@ -1409,6 +1447,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <button
                         type="button"
                         className="btn btn-sm"
+                        aria-label={`Treinar questões de ${s.shortName}`}
                         onClick={() => onNavigate('questoes', s.subjectId)}
                       >
                         Treinar
@@ -1428,8 +1467,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 3: PROGRESSÃO (XP/PATENTES) ================= */}
       {subTab === 'progressao' && (
-        <div className="dashc-panel" key="progressao">
-        <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando progressão…</div>}>
+        <div className="dashc-panel" key="progressao" role="tabpanel" id="dash-panel-progressao" aria-labelledby="dash-tab-progressao">
+        <Suspense fallback={<div className="card" role="status" aria-busy="true" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando progressão…</div>}>
           <ProgressaoView state={state} />
         </Suspense>
         </div>
@@ -1437,8 +1476,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 4: PLANO SEMANAL & KANBAN ================= */}
       {subTab === 'plano' && (
-        <div className="view-stack dashc-panel" key="plano">
-          <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando quadro…</div>}>
+        <div className="view-stack dashc-panel" key="plano" role="tabpanel" id="dash-panel-plano" aria-labelledby="dash-tab-plano">
+          <Suspense fallback={<div className="card" role="status" aria-busy="true" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando quadro…</div>}>
             <KanbanBoardSection
               state={state}
               contestId={activeContest.id}
@@ -1462,6 +1501,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="grid-2">
+              {ibgeWeekPlan.length === 0 && analytics.weeklyPlan.length === 0 && (
+                <p className="page-sub">Sem disciplinas neste concurso ainda — o plano aparece quando o edital tiver matérias.</p>
+              )}
               {ibgeWeekPlan.length > 0 ? ibgeWeekPlan.map((day) => (
                 <div key={day.day} className="subject-row-card">
                   <div className="header-top-row">
@@ -1489,7 +1531,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="header-top-row">
                     <strong>{day.dayLabel}</strong>
                     <span className="tag">
-                      {day.primarySubject.shortName} + {day.secondarySubject.shortName}
+                      {day.secondarySubject.subjectId === day.primarySubject.subjectId
+                        ? day.primarySubject.shortName
+                        : `${day.primarySubject.shortName} + ${day.secondarySubject.shortName}`}
                     </span>
                   </div>
                   <div className="u-note-82">{day.focusAction}</div>
@@ -1499,14 +1543,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </section>
 
           <section className="card u-stack-10">
-            <h2 className="section-h2">Simulados Realizados ({state.simulados.length})</h2>
-            {state.simulados.length === 0 ? (
+            <h2 className="section-h2">
+              Simulados Realizados ({state.simulados.filter((sim) => sim.contestId === contestConfig.id).length})
+            </h2>
+            {state.simulados.filter((sim) => sim.contestId === contestConfig.id).length === 0 ? (
               <p className="page-sub">
                 Nenhum simulado concluído ainda. Faça o primeiro em Questões → Simulados Oficiais e o diagnóstico (nota, tempo e acerto por matéria) aparece aqui.
               </p>
             ) : (
               <div className="u-grid-8">
-                {[...state.simulados].sort((a, b) => b.createdAt - a.createdAt).slice(0, 8).map((sim) => (
+                {[...state.simulados].filter((sim) => sim.contestId === contestConfig.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 8).map((sim) => (
                   <div key={sim.id} className="subject-row-card">
                     <div className="header-top-row">
                       <strong>{sim.title}</strong>
@@ -1519,7 +1565,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           })(),
                         }}
                       >
-                        {sim.score.toFixed(1)}/{sim.maxScore.toFixed(1)} pts
+                        {formatScorePt(sim.score)}/{formatScorePt(sim.maxScore)} pts
                       </span>
                     </div>
                     <div className="u-note-78">
@@ -1528,6 +1574,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                   </div>
                 ))}
+                {state.simulados.filter((sim) => sim.contestId === contestConfig.id).length > 8 && (
+                  <p className="u-note-78">
+                    Mostrando os 8 mais recentes de {state.simulados.filter((sim) => sim.contestId === contestConfig.id).length}.
+                  </p>
+                )}
               </div>
             )}
           </section>
@@ -1545,6 +1596,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="tag">{ev.type}</span>
                     <span style={{ flex: 1, fontSize: '0.84rem' }}>{ev.label}</span>
                     <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }} className="tabular">
+                      {new Date(ev.timestamp).toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                      })}{' '}
                       {new Date(ev.timestamp).toLocaleTimeString('pt-BR', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -1552,6 +1607,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </span>
                   </div>
                 ))}
+                {state.eventLog.length > 12 && (
+                  <p className="u-note-78">Mostrando as 12 mais recentes de {state.eventLog.length}.</p>
+                )}
               </div>
             )}
           </section>

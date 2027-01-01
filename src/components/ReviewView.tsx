@@ -192,6 +192,7 @@ const ReviewTodaySession: React.FC<{
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     if (phase !== 'running' || !current) return;
+    if (document.querySelector('dialog[open]')) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -376,9 +377,10 @@ const ReviewTodaySession: React.FC<{
               const optImg = current.question!.optionImages?.[optionIndex];
               return (
                 <div key={optionIndex} className="option-row">
+                  <div className="option-flex u-stack-8">
                   <button
                     type="button"
-                    className={`${cls} option-flex`}
+                    className={cls}
                     aria-pressed={!revealed ? selected === optionIndex : undefined}
                     aria-disabled={revealed || undefined}
                     onClick={() => {
@@ -386,18 +388,17 @@ const ReviewTodaySession: React.FC<{
                     }}
                   >
                     <span className="option-letter">{LETTERS[optionIndex]}</span>
-                    <div className="u-flex1-minw0">
-                      <span className="u-fs-92">
-                        <FormattedText text={opt} />
-                      </span>
-                      {optImg && (
-                        <QuestionOptionMedia
-                          src={optImg}
-                          alt={`Figura da alternativa ${LETTERS[optionIndex]}`}
-                        />
-                      )}
-                    </div>
+                    <span className="u-flex1-minw0 u-fs-92">
+                      <FormattedText text={opt} />
+                    </span>
                   </button>
+                  {optImg && (
+                    <QuestionOptionMedia
+                      src={optImg}
+                      alt={`Figura da alternativa ${LETTERS[optionIndex]}`}
+                    />
+                  )}
+                  </div>
                 </div>
               );
             })}
@@ -467,17 +468,12 @@ const ReviewTodaySession: React.FC<{
             type="button"
             className={`flashcard-box ${flipped ? 'is-flipped' : ''}`}
             aria-pressed={flipped}
-            aria-label={
-              flipped
-                ? 'Cartão virado: resposta visível. Toque para voltar à pergunta'
-                : 'Cartão: pergunta visível. Toque para revelar a resposta'
-            }
             onClick={() => setFlipped((f) => !f)}
           >
             <span className="tag u-self-center">
               {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
             </span>
-            <div className="flashcard-text"><FormattedText text={flipped ? current.card.back : current.card.front} /></div>
+            <span className="flashcard-text"><FormattedText text={flipped ? current.card.back : current.card.front} /></span>
             {!flipped && (
               <span className="u-note82-inline">
                 <Eye size={14} /> Toque no cartão para revelar a resposta
@@ -569,6 +565,11 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     }
   }, [contestConfig, subjectFilter, newSubj]);
 
+  const cheatSheetSubjectCount = useMemo(
+    () => new Set(CHEAT_SHEETS.map((cs) => cs.subjectId)).size,
+    []
+  );
+
   const activeSubjectIds = useMemo(
     () => new Set(contestConfig.subjects.map((s) => s.id)),
     [contestConfig.subjects]
@@ -604,6 +605,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   }, [allCards, subjectFilter, onlyDue, state.flashcardProgress, now]);
 
   const safeIdx = filteredCards.length > 0 ? cardIndex % filteredCards.length : 0;
+  const subjectHasCards =
+    subjectFilter === 'all' || allCards.some((c) => c.subjectId === subjectFilter);
   const activeCard = filteredCards[safeIdx] ?? null;
 
   const stats = useMemo(() => {
@@ -667,6 +670,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     if (subTab !== 'flashcards' || showCreate || !activeCard) return;
+    if (document.querySelector('dialog[open]')) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -721,7 +725,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <strong>Revisar hoje</strong> junta questões erradas (voltam em <strong>1 → 3 → 7 → 15 dias</strong> até dominar) e flashcards vencidos (SM-2) numa sessão só. Agenda do edital e decorebas continuam nas outras abas, 100% offline.
             </p>
           </div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreate((s) => !s)}>
+          <button type="button" className="btn btn-primary btn-sm" aria-expanded={showCreate} onClick={() => setShowCreate((s) => !s)}>
             <Plus size={15} /> {showCreate ? 'Fechar' : 'Criar Flashcard'}
           </button>
         </div>
@@ -729,7 +733,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         <div className="grid-3 review-stats">
           <div className="u-surface-box">
             <div className="stat-label">Revisar Hoje (fila)</div>
-            <div className="u-stat-125 tabular">{due.total}</div>
+            <div style={{ fontWeight: 800, fontSize: '1.25rem', color: due.total > 0 ? 'var(--warning)' : 'var(--success)' }} className="tabular">{due.total}</div>
             <div className="u-note-78 tabular">
               {due.overdueCount} atrasado(s) · {due.dueTodayCount} hoje
             </div>
@@ -883,15 +887,30 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <div className="card empty-state-pad32 u-center">
               <CheckCircle2 size={34} color="var(--success)" />
               <h2 className="u-m-10-6">
-                {allCards.length === 0 ? 'Nenhum flashcard neste concurso ainda' : 'Tudo revisado por hoje!'}
+                {allCards.length === 0
+                  ? 'Nenhum flashcard neste concurso ainda'
+                  : onlyDue && subjectHasCards
+                    ? 'Tudo revisado por hoje!'
+                    : 'Nenhum flashcard nesta matéria'}
               </h2>
               <p className="u-mb14-muted">
                 {allCards.length === 0
                   ? 'Crie um flashcard pessoal ou vire uma questão errada em flashcard para começar.'
-                  : 'Você zerou os cartões pendentes nesse filtro. Desmarque \u201cApenas pendentes\u201d para revisar livremente.'}
+                  : onlyDue && subjectHasCards
+                    ? 'Você zerou os cartões pendentes nesse filtro. Desmarque \u201cApenas pendentes\u201d para revisar livremente.'
+                    : 'Esta matéria ainda não tem cartões neste concurso. Volte para \u201cTodas do Concurso\u201d ou crie um flashcard dela.'}
               </p>
               {allCards.length > 0 ? (
-                <button type="button" className="btn btn-primary" onClick={() => setOnlyDue(false)}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setOnlyDue(false);
+                    setSubjectFilter('all');
+                    setCardIndex(0);
+                    setFlipped(false);
+                  }}
+                >
                   Revisar Todos os Cartões
                 </button>
               ) : (
@@ -908,7 +927,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     className="tag"
                     style={{
                       background: `color-mix(in srgb, ${(SUBJECT_MAP[activeCard.subjectId]?.color ?? '#888')} 15%, transparent)`,
-                      color: `color-mix(in srgb, ${(SUBJECT_MAP[activeCard.subjectId]?.color ?? '#888')} 62%, var(--text))`,
+                      color: `color-mix(in srgb, ${(SUBJECT_MAP[activeCard.subjectId]?.color ?? '#888')} 55%, var(--text))`,
                     }}
                   >
                     {SUBJECT_MAP[activeCard.subjectId]?.shortName ?? activeCard.subjectId}
@@ -934,15 +953,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 type="button"
                 className={`flashcard-box ${flipped ? 'is-flipped' : ''}`}
                 aria-pressed={flipped}
-                aria-label={flipped ? 'Cartão virado: resposta visível. Toque para voltar à pergunta' : 'Cartão: pergunta visível. Toque para revelar a resposta'}
                 onClick={() => setFlipped((f) => !f)}
               >
                 <span className="tag u-self-center">
                   {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
                 </span>
-                <div className="flashcard-text">
+                <span className="flashcard-text">
                   <FormattedText text={flipped ? activeCard.back : activeCard.front} />
-                </div>
+                </span>
                 {!flipped && (
                   <span className="u-note82-inline">
                     <Eye size={14} /> Toque no cartão para revelar a resposta
@@ -1060,6 +1078,11 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <h2 className="u-h-102">
                 Próximas Revisões Agendadas ({stats.upcomingTopics.length})
               </h2>
+              {stats.upcomingTopics.length > 12 && (
+                <p className="u-note-82" style={{ margin: 0 }}>
+                  Mostrando as 12 próximas de {stats.upcomingTopics.length} agendadas.
+                </p>
+              )}
               <div className="u-grid-8">
                 {stats.upcomingTopics.slice(0, 12).map((item) => (
                   <div
@@ -1089,20 +1112,20 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <div className="card review-decoreba-bar">
               <span className="u-note-84">
                 Mostrando <strong>{visibleSheets.length}</strong> tabela(s) de ouro{' '}
-                {showAllCheatSheets ? '(todas as 18 matérias)' : `do concurso ativo (${contestConfig.name.split('—')[0].trim()})`}
+                {showAllCheatSheets ? `(todas as ${cheatSheetSubjectCount} matérias)` : `do concurso ativo (${contestConfig.name.split('—')[0].trim()})`}
               </span>
               <button
                 type="button"
                 className={`btn btn-sm ${showAllCheatSheets ? 'btn-primary' : ''}`}
                 onClick={() => setShowAllCheatSheets((v) => !v)}
               >
-                {showAllCheatSheets ? `Só ${contestConfig.name.split('—')[0].trim()}` : `Ver todas as 18 matérias (${CHEAT_SHEETS.length})`}
+                {showAllCheatSheets ? `Só ${contestConfig.name.split('—')[0].trim()}` : `Ver todas as ${cheatSheetSubjectCount} matérias (${CHEAT_SHEETS.length})`}
               </button>
             </div>
             <div className="grid-2">
               {visibleSheets.map((sheet) => (
                 <article key={sheet.id} className="card u-stack-10">
-                  <span className="tag" style={{ alignSelf: 'flex-start', color: `color-mix(in srgb, ${(SUBJECT_MAP[sheet.subjectId]?.color ?? '#888')} 62%, var(--text))` }}>
+                  <span className="tag" style={{ alignSelf: 'flex-start', color: `color-mix(in srgb, ${(SUBJECT_MAP[sheet.subjectId]?.color ?? '#888')} 55%, var(--text))` }}>
                     {SUBJECT_MAP[sheet.subjectId]?.name ?? sheet.subjectId}
                   </span>
                   <h2 className="u-h-105">{sheet.title}</h2>
@@ -1114,7 +1137,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       >
                         <div className="u-between-baseline">
                           <strong className="u-fs-86">{r.label}</strong>
-                          <span className="u-brand-800-88">{r.value}</span>
+                          <span className="u-brand-800-88 tabular" style={{ overflowWrap: 'anywhere' }}>{r.value}</span>
                         </div>
                         {r.tip && <div className="u-note-78">{r.tip}</div>}
                       </div>

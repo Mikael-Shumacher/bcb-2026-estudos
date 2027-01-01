@@ -17,6 +17,7 @@ interface SimuladoAnalysisProps {
 }
 
 function fmt(value: number, digits = 1): string {
+  if (!Number.isFinite(value)) return '—';
   return value.toFixed(digits).replace('.', ',');
 }
 
@@ -36,7 +37,9 @@ function pctColor(pct: number): string {
   return pct >= 70 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)';
 }
 
-const Bar: React.FC<{ pct: number; label: string; color?: string }> = ({ pct, label, color }) => (
+const Bar: React.FC<{ pct: number; label: string; color?: string }> = ({ pct: rawPct, label, color }) => {
+  const pct = Number.isFinite(rawPct) ? rawPct : 0;
+  return (
   <div
     className="progress-track u-h-7"
     role="progressbar"
@@ -50,7 +53,8 @@ const Bar: React.FC<{ pct: number; label: string; color?: string }> = ({ pct, la
       style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: color ?? pctColor(pct) }}
     />
   </div>
-);
+  );
+};
 
 const listStyle: React.CSSProperties = { listStyle: 'none', margin: 0, padding: 0 };
 
@@ -72,7 +76,7 @@ export const SimuladoAnalysis: React.FC<SimuladoAnalysisProps> = ({ analysis, pr
         <p className="u-p-90" style={{ margin: 0 }}>
           <strong>{analysis.nextStep.label}.</strong> {analysis.nextStep.detail}
         </p>
-        <div className="u-note-82">
+        <div className="u-note-82 tabular">
           {analysis.correct}/{analysis.totalQuestions} acertos ({fmt(analysis.correctPct)}%) •{' '}
           {analysis.wrong} errada(s) • {analysis.blank} em branco • perdeu {fmt(analysis.lostPoints)} de{' '}
           {fmt(analysis.maxScore)} pt(s)
@@ -140,6 +144,9 @@ export const SimuladoAnalysis: React.FC<SimuladoAnalysisProps> = ({ analysis, pr
         <section className="card u-stack-10" aria-labelledby={`${uid}-losses`}>
           <h2 id={`${uid}-losses`} className="u-h-105">
             Onde você perdeu ponto
+            {analysis.pointLosses.length > topLosses.length
+              ? ` (${topLosses.length} maiores de ${analysis.pointLosses.length})`
+              : ''}
           </h2>
           <ol style={listStyle} className="u-stack-8">
             {topLosses.map((loss, index) => (
@@ -201,7 +208,7 @@ export const SimuladoAnalysis: React.FC<SimuladoAnalysisProps> = ({ analysis, pr
             Por tópico
           </h2>
           <details>
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+            <summary className="tabular" style={{ cursor: 'pointer', fontWeight: 700 }}>
               Todos os tópicos ({analysis.byTopic.length}), do maior impacto para o menor
             </summary>
             <ul style={{ ...listStyle, marginTop: 10 }} className="u-stack-8">

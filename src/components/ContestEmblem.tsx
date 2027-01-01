@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { ContestThemeKey } from '../data/contestThemes';
 
 interface ContestEmblemProps {
@@ -14,14 +14,22 @@ export const ContestEmblem: React.FC<ContestEmblemProps> = ({
   className,
   label,
 }) => {
-  const title = label ?? `Emblema ${themeKey.toUpperCase()}`;
+  // Decorativo em todos os usos (o nome do concurso está em texto ao lado):
+  // role="img" + aria-label fazia o leitor de tela anunciar o nome 2x.
+  // `label` segue aceito por compatibilidade, mas não é anunciado.
+  void label;
+  // Ids de gradiente únicos por instância: o mesmo emblema aparece várias
+  // vezes na tela (topbar, dashboard, menu) e url(#id) resolvia sempre para
+  // a primeira cópia — se ela desmontasse, o gradiente sumia das demais.
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const grad = (name: string) => `emblem-${name}-${uid}`;
   const props = {
     width: size,
     height: size,
     viewBox: '0 0 64 64',
     className,
-    role: 'img' as const,
-    'aria-label': title,
+    'aria-hidden': true as const,
+    focusable: false as const,
     style: { display: 'block', flexShrink: 0, borderRadius: size >= 40 ? 12 : 9 },
   };
 
@@ -30,12 +38,12 @@ export const ContestEmblem: React.FC<ContestEmblemProps> = ({
     return (
       <svg {...props}>
         <defs>
-          <linearGradient id="emblem-iprev-bg" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={grad('iprev-bg')} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#0f766e" />
             <stop offset="100%" stopColor="#064e3b" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="14" fill="url(#emblem-iprev-bg)" />
+        <rect width="64" height="64" rx="14" fill={`url(#${grad('iprev-bg')})`} />
         <path d="M8 8h48v48H8z" fill="none" stroke="#5eead4" strokeOpacity="0.24" strokeWidth="1.5" strokeDasharray="3 3" />
         <path d="M32 10 L50 18 V33 C50 44 41 51 32 55 C23 51 14 44 14 33 V18 Z" fill="#0d9488" stroke="#fbbf24" strokeWidth="2.5" />
         <path d="M32 19 L41 28 L32 37 L23 28 Z" fill="none" stroke="#fef3c7" strokeWidth="2.2" />
@@ -50,12 +58,12 @@ export const ContestEmblem: React.FC<ContestEmblemProps> = ({
     return (
       <svg {...props}>
         <defs>
-          <linearGradient id="emblem-ibge-bg" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={grad('ibge-bg')} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#0369a1" />
             <stop offset="100%" stopColor="#0c4a6e" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="12" fill="url(#emblem-ibge-bg)" />
+        <rect width="64" height="64" rx="12" fill={`url(#${grad('ibge-bg')})`} />
         <circle cx="32" cy="30" r="18" fill="#0284c7" fillOpacity="0.35" stroke="#7dd3fc" strokeWidth="2" />
         <ellipse cx="32" cy="30" rx="8.5" ry="18" fill="none" stroke="#bae6fd" strokeWidth="1.5" />
         <path d="M14 30h36M17 21h30M17 39h30" stroke="#bae6fd" strokeWidth="1.3" opacity="0.8" />
@@ -73,13 +81,13 @@ export const ContestEmblem: React.FC<ContestEmblemProps> = ({
     return (
       <svg {...props}>
         <defs>
-          <linearGradient id="emblem-enem-bg" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={grad('enem-bg')} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#2563eb" />
             <stop offset="55%" stopColor="#7c3aed" />
             <stop offset="100%" stopColor="#f59e0b" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="16" fill="url(#emblem-enem-bg)" />
+        <rect width="64" height="64" rx="16" fill={`url(#${grad('enem-bg')})`} />
         <polygon points="32,12 52,23 32,34 12,23" fill="#ffffff" fillOpacity="0.95" />
         <path d="M20 28 V40 C20 44 26 47 32 47 C38 47 44 44 44 40 V28" fill="none" stroke="#fef3c7" strokeWidth="3" strokeLinecap="round" />
         <path d="M51 24 V39" stroke="#fde047" strokeWidth="2.6" strokeLinecap="round" />
@@ -109,12 +117,12 @@ export const ContestEmblem: React.FC<ContestEmblemProps> = ({
     return (
       <svg {...props}>
         <defs>
-          <linearGradient id="emblem-oab-bg" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={grad('oab-bg')} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#881337" />
             <stop offset="100%" stopColor="#4c0519" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="10" fill="url(#emblem-oab-bg)" />
+        <rect width="64" height="64" rx="10" fill={`url(#${grad('oab-bg')})`} />
         <rect x="6" y="6" width="52" height="52" rx="7" fill="none" stroke="#f59e0b" strokeOpacity="0.55" strokeWidth="1.5" />
         <path d="M32 14v33M21 48h22M16 21h32" stroke="#fcd34d" strokeWidth="2.6" strokeLinecap="round" />
         <path d="M18 21 L12 34 H24 Z" fill="none" stroke="#fde68a" strokeWidth="1.8" strokeLinejoin="round" />
@@ -191,12 +199,12 @@ export const ContestEmblem: React.FC<ContestEmblemProps> = ({
   return (
     <svg {...props}>
       <defs>
-        <linearGradient id="emblem-bcb-bg" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={grad('bcb-bg')} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#0f4c81" />
           <stop offset="100%" stopColor="#072238" />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="13" fill="url(#emblem-bcb-bg)" />
+      <rect width="64" height="64" rx="13" fill={`url(#${grad('bcb-bg')})`} />
       <rect x="5" y="5" width="54" height="54" rx="10" fill="none" stroke="#f7d16c" strokeOpacity="0.45" strokeWidth="1.4" />
       <polygon points="32,12 52,23 12,23" fill="#f7d16c" />
       <rect x="16" y="26" width="5.5" height="19" rx="1.5" fill="#e0f2fe" />
