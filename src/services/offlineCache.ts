@@ -107,7 +107,14 @@ function planForContest(manifest: OfflineManifest, contestId: string): OfflinePl
     if (asset.isEntry) addWithStaticImports(asset.file);
     if (asset.file.endsWith('.css')) addWithStaticImports(asset.file);
     // Telas de treino (lazy no App) e o motor de questões que elas importam.
-    if (/assets\/(QuestionsView|SimuladosView)-[^/]+\.js$/.test(asset.file)) {
+    // Progressao/Kanban viraram lazy dentro do Painel e o Edital ficou leve
+    // (sem studyLibrary): entram no pacote para não regredir o offline —
+    // antes Progressão/Kanban viajavam dentro do index.
+    if (
+      /assets\/(QuestionsView|SimuladosView|ProgressaoView|KanbanBoardSection|EditalView)-[^/]+\.js$/.test(
+        asset.file
+      )
+    ) {
       addWithStaticImports(asset.file);
     }
   }

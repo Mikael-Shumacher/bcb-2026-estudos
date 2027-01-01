@@ -530,3 +530,14 @@ export function computeProgression(state: UserStudyState, now: number = Date.now
     estimatedDaysToNextLevel,
   };
 }
+
+/** Número de XP formatado em pt-BR (1.234), sem casas decimais. */
+export const formatXpNumber = (value: number): string =>
+  Math.round(value).toLocaleString('pt-BR');
+
+/** "~3 dias no seu ritmo" a partir da estimativa do engine (null = sem ritmo). */
+export const formatEstimatedDays = (days: number | null): string => {
+  if (days === null || !Number.isFinite(days)) return '';
+  const rounded = Math.max(1, Math.round(days));
+  return rounded === 1 ? ' (~1 dia no seu ritmo)' : ` (~${rounded} dias no seu ritmo)`;
+};
