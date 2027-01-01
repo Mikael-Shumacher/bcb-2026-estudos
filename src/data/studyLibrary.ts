@@ -16,6 +16,7 @@ import { IPREV_DEEP_MARANHAO } from './iprevDeepMaranhao';
 import { IPREV_DEEP_TECNOLOGIA } from './iprevDeepTecnologia';
 import { IPREV_DEEP_ESPECIFICOS } from './iprevDeepEspecificos';
 import type { IbgeDeepContentMap } from './ibgeDeepTypes';
+import { IBGE_TOPIC_VIDEOS } from './ibgeTopicVideos';
 
 /**
  * Conteúdo aprofundado por tópico do BCB (45 tópicos) e do IPREV-MA
@@ -759,4 +760,6 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-tr-2', youtubeId: '60f4z_nLpv4', subjectId: 'legislacao_transito', title: 'Código de Trânsito Brasileiro (Lei 9.503/97) — Artigos 7º ao 13', channel: 'Concursos Trânsito', topicTag: 'Órgãos do SNT', durationHint: 'Lei comentada' },
   { id: 'vid-tr-3', youtubeId: 'SSgxbEVhHkI', subjectId: 'legislacao_transito', title: 'Introdução ao CTB que Mais Cai em Prova — DETRAN', channel: 'Trânsito Fácil Online', topicTag: 'Revisão CTB', durationHint: 'Aula prática' },
   { id: 'vid-tr-4', youtubeId: 'onkjfsz1kfw', subjectId: 'legislacao_transito', title: 'Normas Gerais de Circulação e Conduta (Arts. 26 ao 39 do CTB)', channel: 'Direito de Trânsito', topicTag: 'Circulação & Preferência', durationHint: 'Artigos comentados' },
+  // Videoaulas curadas por tópico do IBGE Recenseador (41 vídeos, 41/44 tópicos)
+  ...IBGE_TOPIC_VIDEOS,
 ];

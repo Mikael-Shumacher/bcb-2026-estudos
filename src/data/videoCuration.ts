@@ -16,11 +16,10 @@ export const CURATED_VIDEO_IDS_BY_CONTEST: Record<string, string[]> = {
     'vid-gof-1', 'vid-gof-3', 'vid-gof-4', 'vid-gof-6', 'vid-gof-7', 'vid-gof-8', 'vid-gof-9', 'vid-gof-10',
     'vid-gpe-1', 'vid-gpe-2', 'vid-gpe-3', 'vid-gpe-4',
   ],
-  'ibge-apm-2026': [
-    'vid-pt-1', 'vid-pt-4', 'vid-pt-6',
-    'vid-rlm-1', 'vid-rlm-3', 'vid-rlm-4', 'vid-rlm-5', 'vid-rlm-10',
-    'vid-ibge-1', 'vid-ibge-5', 'vid-ibge-6',
-  ],
+  // IBGE Recenseador: as videoaulas por tópico (contestId ibge-apm-2026)
+  // entram automaticamente; do acervo geral só ficam as de CT/ética do IBGE.
+  // Português/RLM genéricos de FGV saíram da trilha (banca é Cesgranrio).
+  'ibge-apm-2026': ['vid-ibge-1', 'vid-ibge-5', 'vid-ibge-6'],
 };
 
 export const VIDEO_ID_ALIASES: Record<string, string> = {

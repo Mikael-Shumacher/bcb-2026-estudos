@@ -130,6 +130,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
   }, [state.customVideos, contestFilter, selectedContestId, showAllVideos, selectedSubjectIds, selectedContest, curatedVideoIds]);
 
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
+  const [topicFilter, setTopicFilter] = useState<string>('all');
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [search, setSearch] = useState('');
@@ -167,12 +168,13 @@ export const VideosView: React.FC<VideosViewProps> = ({
     const q = normalizeSearch(search.trim());
     return allVideos.filter((v) => {
       if (subjectFilter !== 'all' && v.subjectId !== subjectFilter) return false;
+      if (topicFilter !== 'all' && v.topicId !== topicFilter && !v.alsoTopicIds?.includes(topicFilter)) return false;
       if (onlyUnwatched && state.watchedVideos.includes(v.id)) return false;
       if (onlyFavorites && !state.favoriteVideos.includes(v.id)) return false;
       if (!q) return true;
       return normalizeSearch(`${v.title} ${v.channel} ${v.topicTag}`).includes(q);
     });
-  }, [allVideos, subjectFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
+  }, [allVideos, subjectFilter, topicFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
 
   useEffect(() => {
     if (filtered.length > 0 && !filtered.some((video) => video.id === activeVideo?.id)) {
@@ -325,10 +327,19 @@ export const VideosView: React.FC<VideosViewProps> = ({
       };
     })
     .filter((item) => item.total > 0);
-  const hasActiveFilters = subjectFilter !== 'all' || onlyUnwatched || onlyFavorites || Boolean(search.trim());
+  const hasActiveFilters = subjectFilter !== 'all' || topicFilter !== 'all' || onlyUnwatched || onlyFavorites || Boolean(search.trim());
+
+  const topicOptions = useMemo(() => {
+    if (contestFilter === 'all' || !selectedContest) return [];
+    const withVideo = new Set(allVideos.flatMap((v) => [v.topicId, ...(v.alsoTopicIds ?? [])].filter(Boolean) as string[]));
+    return selectedContest.subjects.flatMap((subj) =>
+      subj.topics.filter((t) => withVideo.has(t.id)).map((t) => ({ id: t.id, label: `[${t.code}] ${t.title}` }))
+    );
+  }, [allVideos, contestFilter, selectedContest]);
 
   const clearFilters = () => {
     setSubjectFilter('all');
+    setTopicFilter('all');
     setOnlyUnwatched(false);
     setOnlyFavorites(false);
     setSearch('');
@@ -743,6 +754,19 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 Prova Discursiva / Redação ({allVideos.filter((v) => v.subjectId === 'redacao').length})
               </option>
             </select>
+            {topicOptions.length > 0 && (
+              <select
+                className="select"
+                value={topicFilter}
+                onChange={(e) => setTopicFilter(e.target.value)}
+                aria-label="Filtrar videoaulas por tópico do edital"
+              >
+                <option value="all">Todos os tópicos com vídeo ({topicOptions.length})</option>
+                {topicOptions.map((t) => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+              </select>
+            )}
              {contestFilter !== 'all' && (
               <button
                 type="button"
