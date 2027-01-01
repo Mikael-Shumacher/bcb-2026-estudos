@@ -9,7 +9,7 @@ import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../
 import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
 import { trailDayFor } from '../data/studyTrail';
 import { VIDEO_TOPIC_ASSIGNMENTS } from '../data/videoTopicMap';
-import { computeTopicMastery, MASTERY_LEVELS, type MasteryLevel } from '../services/topicMastery';
+import { aggregateAnswersByTopic, computeTopicMastery, MASTERY_LEVELS, type MasteryLevel } from '../services/topicMastery';
 import { normalizeSearch } from '../services/shared';
 import { ProgressBar } from './ProgressBar';
 import { SearchInput } from './SearchInput';
@@ -136,17 +136,11 @@ export const EditalView: React.FC<EditalViewProps> = ({
     return ids;
   }, []);
 
-  // Acertos por tópico (topicId exato) para o nível de domínio.
+  // Acertos por tópico para o nível de domínio: resolvedTopicId quando a
+  // questão genérica foi mapeada para este concurso, senão o topicId
+  // original (histórico antigo conta como antes, sem duplicar).
   const answersByTopic = useMemo(() => {
-    const map = new Map<string, { total: number; correct: number }>();
-    for (const ans of Object.values(state.answers)) {
-      if (!contestTopicIds.has(ans.topicId)) continue;
-      const entry = map.get(ans.topicId) ?? { total: 0, correct: 0 };
-      entry.total += 1;
-      if (ans.isCorrect) entry.correct += 1;
-      map.set(ans.topicId, entry);
-    }
-    return map;
+    return aggregateAnswersByTopic(state.answers, contestTopicIds);
     // contestTopicIds é derivado de contestConfig a cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.answers, contestConfig.subjects]);

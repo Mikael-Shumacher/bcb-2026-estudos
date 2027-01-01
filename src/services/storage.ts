@@ -261,6 +261,26 @@ function asRecord<T>(value: unknown): Record<string, T> {
   return out;
 }
 
+/**
+ * Answers vindas de fora: preserva o registro como está, só descarta um
+ * resolvedTopicId com tipo errado (backup corrompido/versão futura) para
+ * ele não vazar para o domínio — ausente, a resposta conta pelo topicId,
+ * como no histórico antigo.
+ */
+function normalizeAnswers(value: unknown): UserStudyState['answers'] {
+  const answers = asRecord<UserStudyState['answers'][string]>(value);
+  for (const [qid, rec] of Object.entries(answers)) {
+    if (
+      rec.resolvedTopicId !== undefined &&
+      (typeof rec.resolvedTopicId !== 'string' || rec.resolvedTopicId.length === 0)
+    ) {
+      const { resolvedTopicId: _invalid, ...rest } = rec;
+      answers[qid] = rest;
+    }
+  }
+  return answers;
+}
+
 function asStringRecord(value: unknown): Record<string, string> {
   if (!isPlainRecord(value)) return {};
   const out: Record<string, string> = {};
@@ -589,7 +609,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
         ? saved.activeContestId
         : BUILTIN_IPREV_MA_CONTEST.id,
     contests,
-    answers: asRecord(saved.answers),
+    answers: normalizeAnswers(saved.answers),
     favorites: asIdArray(saved.favorites),
     topicProgress: asRecord(saved.topicProgress),
     readArticles: asIdArray(saved.readArticles),
@@ -782,14 +802,41 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     const remoteStamp = existing
       ? Math.max(existing.answeredAt, remotePresence[key] ?? 0)
       : 0;
+    // resolvedTopicId: se o vencedor do LWW não tem o campo (aparelho em
+    // versão antiga) mas o perdedor tem, com o mesmo topicId original,
+    // preserva o mapeamento — senão o sync apagaria o crédito de domínio
+    // já conquistado no concurso mapeado. TopicId diferente = resposta de
+    // outro contexto; aí vale só o vencedor, sem transplantar mapeamento.
+    const preservedResolvedTopicId = (
+      winner: UserStudyState['answers'][string],
+      loser: UserStudyState['answers'][string] | undefined
+    ): string | undefined =>
+      winner.resolvedTopicId ||
+      (loser?.resolvedTopicId && loser.topicId === winner.topicId
+        ? loser.resolvedTopicId
+        : undefined);
     if (!existing || localStamp >= remoteStamp) {
+      const resolvedTopicId = preservedResolvedTopicId(rec, existing);
       answers[qid] = {
         ...rec,
+        ...(resolvedTopicId ? { resolvedTopicId } : {}),
         attempts: Math.max(rec.attempts ?? 1, existing?.attempts ?? 0),
       };
-    } else if ((rec.attempts ?? 0) > (existing.attempts ?? 0)) {
-      // Remoto mais novo, mas o local tentou mais vezes: não perder a contagem.
-      answers[qid] = { ...existing, attempts: rec.attempts };
+    } else {
+      // Remoto mais novo, mas o local pode ter tentado mais vezes ou ter o
+      // resolvedTopicId que o remoto não tem: não perder nenhum dos dois.
+      const resolvedTopicId = preservedResolvedTopicId(existing, rec);
+      if (
+        (rec.attempts ?? 0) > (existing.attempts ?? 0) ||
+        resolvedTopicId !== existing.resolvedTopicId
+      ) {
+        answers[qid] = {
+          ...existing,
+          ...(resolvedTopicId ? { resolvedTopicId } : {}),
+          attempts:
+            (rec.attempts ?? 0) > (existing.attempts ?? 0) ? rec.attempts : existing.attempts,
+        };
+      }
     }
   }
 

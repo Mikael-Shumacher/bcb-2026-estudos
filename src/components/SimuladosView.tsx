@@ -340,7 +340,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         totalQuestions: contestConfig.totalQuestions,
         generalQuestions: contestConfig.generalQuestions,
         specificQuestions: contestConfig.specificQuestions,
-      }
+      },
+      undefined,
+      Object.keys(state.answers)
     );
     const title =
       mode === 'completo_80'

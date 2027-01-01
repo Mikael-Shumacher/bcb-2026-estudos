@@ -10,6 +10,7 @@ import {
   Flame,
   Pause,
   Play,
+  Repeat,
   RotateCcw,
   Target,
   TrendingUp,
@@ -29,6 +30,7 @@ import {
   UserStudyState,
 } from '../types';
 import { computeStudyAnalytics, exportAnalyticsCSV } from '../services/analyticsEngine';
+import { effectiveAnswerTopicId } from '../services/topicMastery';
 import { getContestTheme } from '../data/contestThemes';
 import { ContestEmblem } from './ContestEmblem';
 import {
@@ -134,6 +136,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onGenerateWeaknessKanbanTasks,
 }) => {
   const [subTab, setSubTab] = useState<DashboardSubTab>('hoje');
+  const [weekTab, setWeekTab] = useState<'ciclo' | 'metas' | 'calendario'>('ciclo');
   const [calendarSnap, setCalendarSnap] = useState<OnlineCalendarSnapshot | null>(null);
   const [cycleIdx, setCycleIdx] = useState<number>(() => {
     try {
@@ -197,7 +200,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return schedule.map(([day, subjectId]) => {
       const subject = contestConfig.subjects.find((item) => item.id === subjectId) ?? contestConfig.subjects[0];
       const ranked = subject.topics.map((topic) => {
-        const records = answers.filter((answer) => answer.topicId === topic.id);
+        const records = answers.filter((answer) => effectiveAnswerTopicId(answer) === topic.id);
         const correct = records.filter((answer) => answer.isCorrect).length;
         const progress = state.topicProgress[topic.id];
         const due = Boolean(progress?.nextReviewAt && progress.nextReviewAt <= Date.now());
@@ -291,7 +294,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="pill" title="Data histórica do edital anexado">Edital com prova já aplicada</span>
             ) : (
               <span className="pill countdown-pill tabular">
-                <Calendar size={14} /> Faltam {activeDaysToExam} dias
+                <Calendar size={14} /> {activeDaysToExam >= 0 ? `Faltam ${activeDaysToExam} dias` : 'Prova já realizada — aguardando próximo edital'}
               </span>
             )}
           </div>
@@ -339,9 +342,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 1: RESUMO DE HOJE ================= */}
       {subTab === 'hoje' && (
-        <div className="view-stack">
+        <div className="view-stack dash-hoje">
           {/* Próximo Passo Inteligente */}
-          <section className="card hero-card">
+          <section className="card hero-card dash-hero">
             <div className="hero-content">
               <span className="tag hero-tag">{contestTheme.heroEyebrow}</span>
               <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
@@ -368,53 +371,257 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </section>
 
-          {/* 3 KPIs Essenciais */}
-          <section className="grid-3 kpi-grid" aria-label="Progresso e prontidão">
-            <div className="card kpi-card">
-              <div className="stat-label">
-                <Target size={14} /> Prontidão / Pontos Ponderados Projetados
+          {/* KPIs + XP numa faixa única: visíveis sem rolagem no mobile.
+              Funde os 3 cards de KPI e o card de Patente/XP (mesmos dados). */}
+          <section className="card dash-strip" aria-label="Progresso, prontidão e XP">
+            <div className="dash-strip-grid">
+              <div className="dash-stat">
+                <span className="stat-label">
+                  <Target size={14} aria-hidden="true" /> Prontidão
+                </span>
+                <span className="dash-stat-value tabular">
+                  {analytics.projectedScore.toFixed(1)}
+                  <span className="stat-unit"> / {contestConfig.maxScore} pts</span>
+                </span>
+                <span className="kpi-sub">
+                  Acerto <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
+                </span>
               </div>
-              <div className="stat-value tabular">
-                {analytics.projectedScore.toFixed(1)} <span className="stat-unit">/ {contestConfig.maxScore} pts</span>
+              <div className="dash-stat">
+                <span className="stat-label">
+                  <Flame size={14} aria-hidden="true" /> Constância
+                </span>
+                <span className="dash-stat-value tabular">
+                  {analytics.streak}
+                  <span className="stat-unit"> {analytics.streak === 1 ? 'dia' : 'dias'}</span>
+                </span>
+                <span className="kpi-sub">
+                  Hoje <strong>{analytics.todayQuestions}/{state.dailyGoalQuestions}q</strong> •{' '}
+                  <strong>{analytics.todayMinutes} min</strong>
+                </span>
               </div>
-              <div className="kpi-sub">
-                Acerto geral: <strong>{analytics.accuracy}%</strong> ({analytics.totalAnswered}q)
+              <div className="dash-stat">
+                <span className="stat-label">
+                  <Activity size={14} aria-hidden="true" /> Edital visto
+                </span>
+                <span className="dash-stat-value tabular">{analytics.overallProgressPct}%</span>
+                <span className="kpi-sub">
+                  {analytics.editalSeenTopics}/{analytics.editalTotalTopics} tópicos • Revisões{' '}
+                  <strong>{analytics.dueReviewsCount}</strong>
+                </span>
               </div>
-              {contestConfig.id === 'iprev-ma-2026' && (
-                <div className="kpi-sub">
-                  Edital: 50 questões (20 gerais + 30 específicas); nota oficial de 0 a 10, mínimo 6,0.
-                </div>
-              )}
+              <div className="dash-stat">
+                <span className="stat-label">
+                  <Trophy size={14} aria-hidden="true" /> {progression.levelName} · nível {progression.level}
+                </span>
+                <span className="dash-stat-value tabular">
+                  {formatXpNumber(progression.totalXp)}
+                  <span className="stat-unit"> XP</span>
+                </span>
+                <span className="kpi-sub">
+                  Hoje <strong>+{formatXpNumber(progression.todayXp)} XP</strong> • Sequência{' '}
+                  <strong>
+                    {progression.streakDays} {progression.streakDays === 1 ? 'dia' : 'dias'}
+                  </strong>
+                </span>
+              </div>
             </div>
-
-            <div className="card kpi-card">
-              <div className="stat-label">
-                <Flame size={14} /> Constância &amp; Hoje
-              </div>
-              <div className="stat-value tabular">
-                {analytics.streak}{' '}
-                <span className="stat-unit">{analytics.streak === 1 ? 'dia' : 'dias'}</span>
-              </div>
-              <div className="kpi-sub">
-                Hoje: <strong>{analytics.todayQuestions}/{state.dailyGoalQuestions}q</strong> •{' '}
-                <strong>{analytics.todayMinutes} min</strong>
-              </div>
+            <div className="dash-xp-row">
+              <ProgressBar
+                value={progression.nextLevel ? progression.progressPct : 100}
+                label={
+                  progression.nextLevel
+                    ? `Progresso para a patente ${progression.nextLevel.name}`
+                    : 'Patente máxima alcançada'
+                }
+                tone="brand"
+              />
+              <span className="u-note-78 dash-xp-note">
+                {progression.nextLevel
+                  ? `Faltam ${formatXpNumber(progression.xpRemaining)} XP para ${progression.nextLevel.name}${formatEstimatedDays(progression.estimatedDaysToNextLevel)}.`
+                  : 'Patente máxima alcançada! Continue mantendo sua constância.'}
+              </span>
+              <button type="button" className="btn btn-sm dash-xp-link" onClick={() => setSubTab('progressao')}>
+                Ver progressão <ArrowRight size={14} aria-hidden="true" />
+              </button>
             </div>
-
-            <div className="card kpi-card">
-              <div className="stat-label">
-                <Activity size={14} /> Conteúdo Visto &amp; Revisões
-              </div>
-              <div className="stat-value tabular">{analytics.overallProgressPct}%</div>
-              <div className="kpi-sub">
-                Edital: {analytics.editalSeenTopics}/{analytics.editalTotalTopics} • Pendentes hoje:{' '}
-                <strong>{analytics.dueReviewsCount}</strong>
-              </div>
-            </div>
+            {contestConfig.id === 'iprev-ma-2026' && (
+              <p className="kpi-sub dash-strip-note">
+                Edital: 50 questões (20 gerais + 30 específicas); nota oficial de 0 a 10, mínimo 6,0.
+              </p>
+            )}
           </section>
 
-          <OfflineButton contestId={contestConfig.id} contestName={contestConfig.name} />
+          {/* Secundário agrupado: ciclo, metas e calendário em abas leves
+              (antes eram 4 cards empilhados; tudo a ≤1 toque). */}
+          <section className="card dash-week" aria-label="Sua semana">
+            <div className="dash-week-head">
+              <h2 className="section-h2">Sua semana</h2>
+              <div className="tablist-row dash-week-tabs" role="tablist" aria-label="Ciclo, metas e calendário">
+                <button
+                  type="button"
+                  role="tab"
+                  className="tab-item"
+                  aria-selected={weekTab === 'ciclo'}
+                  onClick={() => setWeekTab('ciclo')}
+                >
+                  <Repeat size={14} aria-hidden="true" /> Ciclo
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className="tab-item"
+                  aria-selected={weekTab === 'metas'}
+                  onClick={() => setWeekTab('metas')}
+                >
+                  <Target size={14} aria-hidden="true" /> Metas de hoje
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className="tab-item"
+                  aria-selected={weekTab === 'calendario'}
+                  onClick={() => setWeekTab('calendario')}
+                >
+                  <Calendar size={14} aria-hidden="true" /> Calendário
+                </button>
+              </div>
+            </div>
+            {/* Ciclo de Estudos Automático (XP foi para a faixa de KPIs) */}
+            {weekTab === 'ciclo' && (
+          (() => {
+            const cycleList = [...analytics.bySubject]
+              .sort((a, b) => {
+                const pa = (a.weight * a.examQuestions) * (1 + (100 - (a.accuracy ?? 40)) / 100);
+                const pb = (b.weight * b.examQuestions) * (1 + (100 - (b.accuracy ?? 40)) / 100);
+                return pb - pa;
+              })
+              .map((s) => ({
+                subjectId: s.subjectId,
+                name: s.shortName,
+                color: s.color,
+                accuracy: s.accuracy,
+                minutes: s.weight >= 2 || s.examQuestions >= 15 ? 45 : 30,
+              }));
+            const currentBlock = cycleList[cycleIdx % Math.max(1, cycleList.length)];
 
+            const advanceCycle = (logMinutes: boolean) => {
+              if (logMinutes && currentBlock) {
+                onLogStudyMinutes(currentBlock.minutes, currentBlock.subjectId);
+              }
+              const next = (cycleIdx + 1) % Math.max(1, cycleList.length);
+              setCycleIdx(next);
+              try {
+                localStorage.setItem('concursos_cycle_idx_v1', String(next));
+              } catch {
+                // ignore
+              }
+            };
+
+            return (
+              <div className="dash-panel">
+                {!currentBlock && (
+                  <p className="page-sub">Sem disciplinas para montar o ciclo neste concurso ainda.</p>
+                )}
+                {currentBlock && (
+                  <div className="dash-cycle" style={{ display: 'grid', gap: 8, borderLeft: `4px solid ${themeInk(currentBlock.color)}` }}>
+                    <div className="header-top-row">
+                      <strong className="u-fs-94">
+                        Ciclo Automático: {currentBlock.name} ({currentBlock.minutes} min)
+                      </strong>
+                      <span className="tag">
+                        Bloco {(cycleIdx % cycleList.length) + 1}/{cycleList.length}
+                      </span>
+                    </div>
+                    <div className="u-note-78">
+                      Priorizado pelo peso no edital e sua taxa de acerto ({currentBlock.accuracy !== null ? `${currentBlock.accuracy}%` : 'sem treino ainda'}).
+                    </div>
+                    <div className="btn-row u-wrap">
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => advanceCycle(true)}>
+                        ✓ Concluir Bloco (+{currentBlock.minutes}m)
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => onNavigate('questoes', currentBlock.subjectId)}>
+                        Treinar {currentBlock.name}
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => advanceCycle(false)}>
+                        Pular →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()
+
+            )}
+            {weekTab === 'metas' && (
+            <div className="u-stack-14 dash-panel">
+              <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
+
+              <div className="goal-block">
+                <div className="goal-row">
+                  <span>Questões respondidas</span>
+                  <strong className="tabular">
+                    {analytics.todayQuestions} / {state.dailyGoalQuestions}
+                  </strong>
+                </div>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${todayQProgress}%`,
+                      background: todayQProgress >= 100 ? 'var(--success)' : 'var(--brand)',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="goal-block">
+                <div className="goal-row">
+                  <span>Tempo ativo de estudo</span>
+                  <strong className="tabular">
+                    {analytics.todayMinutes} / {state.dailyGoalMinutes} min
+                  </strong>
+                </div>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${todayMinProgress}%`,
+                      background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent)',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <details className="clean-details">
+                <summary>Ajustar metas diárias</summary>
+                <div className="grid-2" style={{ marginTop: 10 }}>
+                  <label className="field-label">
+                    Questões / dia
+                    <GoalInput
+                      value={state.dailyGoalQuestions}
+                      min={5}
+                      max={300}
+                      onCommit={(v) => onUpdateGoals(v, state.dailyGoalMinutes)}
+                    />
+                  </label>
+                  <label className="field-label">
+                    Minutos / dia
+                    <GoalInput
+                      value={state.dailyGoalMinutes}
+                      min={15}
+                      max={720}
+                      onCommit={(v) => onUpdateGoals(state.dailyGoalQuestions, v)}
+                    />
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            )}
+            {weekTab === 'calendario' && (
+              <>
           {/* Calendário Online + Foco Principal nas 3 Provas */}
           {(() => {
             const todayISO = calendarSnap?.todayISO ?? getTodayISO();
@@ -426,11 +633,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             const priorityContests: ContestProfile[] = [activeContest, ...others].slice(0, 3);
 
             return (
-              <section className="card u-stack-12">
+              <div className="u-stack-12 dash-panel">
                 <div className="header-top-row dashboard-calendar-header">
                   <div>
                     <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Calendar size={18} color="var(--brand)" /> Calendário Online &amp; Foco nas 3 Provas Principais
+                      <Calendar size={18} color="var(--brand)" /> Calendário &amp; foco nas 3 provas principais
                     </h2>
                     <p className="page-sub u-capitalize">
                       Hoje: <strong>{calendarSnap?.formattedToday ?? formatDateBR(todayISO)}</strong>{' '}
@@ -510,13 +717,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     );
                   })}
                 </div>
-              </section>
+              </div>
             );
           })()}
 
           {/* Resumo de Concurso Personalizado (quando usuário ativa um futuro concurso) */}
           {!activeContest.isBuiltin && (
-            <section className="card u-stack-10">
+            <section className="u-stack-10 dash-custom">
               <div className="header-top-row">
                 <div>
                   <h2 className="section-h2">Edital Personalizado: {activeContest.name}</h2>
@@ -541,178 +748,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </section>
           )}
 
-          {/* Patente/XP (engine de progressão) + Ciclo de Estudos Automático */}
-          {(() => {
-            const cycleList = [...analytics.bySubject]
-              .sort((a, b) => {
-                const pa = (a.weight * a.examQuestions) * (1 + (100 - (a.accuracy ?? 40)) / 100);
-                const pb = (b.weight * b.examQuestions) * (1 + (100 - (b.accuracy ?? 40)) / 100);
-                return pb - pa;
-              })
-              .map((s) => ({
-                subjectId: s.subjectId,
-                name: s.shortName,
-                color: s.color,
-                accuracy: s.accuracy,
-                minutes: s.weight >= 2 || s.examQuestions >= 15 ? 45 : 30,
-              }));
-            const currentBlock = cycleList[cycleIdx % Math.max(1, cycleList.length)];
+              </>
+            )}
+          </section>
 
-            const advanceCycle = (logMinutes: boolean) => {
-              if (logMinutes && currentBlock) {
-                onLogStudyMinutes(currentBlock.minutes, currentBlock.subjectId);
-              }
-              const next = (cycleIdx + 1) % Math.max(1, cycleList.length);
-              setCycleIdx(next);
-              try {
-                localStorage.setItem('concursos_cycle_idx_v1', String(next));
-              } catch {
-                // ignore
-              }
-            };
-
-            return (
-              <section className="grid-2 u-gap-12">
-                <div className="card u-grid-8">
-                  <div className="header-top-row">
-                    <strong className="u-fs-94">
-                      <Trophy size={15} color="var(--accent-ink)" aria-hidden="true" className="prog-inline-icon" /> Patente de
-                      Estudo: {progression.levelName}{' '}
-                      <span className="u-note-78">(nível {progression.level})</span>
-                    </strong>
-                    <span className="tag u-ink-brand tabular">
-                      {formatXpNumber(progression.totalXp)} XP
-                    </span>
-                  </div>
-                  <ProgressBar
-                    value={progression.nextLevel ? progression.progressPct : 100}
-                    label={
-                      progression.nextLevel
-                        ? `Progresso para a patente ${progression.nextLevel.name}`
-                        : 'Patente máxima alcançada'
-                    }
-                    tone="brand"
-                  />
-                  <div className="u-note-78">
-                    {progression.nextLevel
-                      ? `Faltam ${formatXpNumber(progression.xpRemaining)} XP para ${progression.nextLevel.name}${formatEstimatedDays(progression.estimatedDaysToNextLevel)}.`
-                      : 'Patente máxima alcançada! Continue mantendo sua constância.'}
-                  </div>
-                  <div className="header-top-row">
-                    <span className="u-note-78">
-                      <Flame size={13} color="var(--accent-ink)" aria-hidden="true" className="prog-inline-icon" /> Sequência:{' '}
-                      <strong className="tabular">
-                        {progression.streakDays} {progression.streakDays === 1 ? 'dia' : 'dias'}
-                      </strong>{' '}
-                      • Hoje: <strong className="tabular">+{formatXpNumber(progression.todayXp)} XP</strong>
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => setSubTab('progressao')}
-                    >
-                      Ver progressão <ArrowRight size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                {currentBlock && (
-                  <div className="card" style={{ display: 'grid', gap: 8, borderLeft: `4px solid ${themeInk(currentBlock.color)}` }}>
-                    <div className="header-top-row">
-                      <strong className="u-fs-94">
-                        Ciclo Automático: {currentBlock.name} ({currentBlock.minutes} min)
-                      </strong>
-                      <span className="tag">
-                        Bloco {(cycleIdx % cycleList.length) + 1}/{cycleList.length}
-                      </span>
-                    </div>
-                    <div className="u-note-78">
-                      Priorizado pelo peso no edital e sua taxa de acerto ({currentBlock.accuracy !== null ? `${currentBlock.accuracy}%` : 'sem treino ainda'}).
-                    </div>
-                    <div className="btn-row u-wrap">
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => advanceCycle(true)}>
-                        ✓ Concluir Bloco (+{currentBlock.minutes}m)
-                      </button>
-                      <button type="button" className="btn btn-sm" onClick={() => onNavigate('questoes', currentBlock.subjectId)}>
-                        Treinar {currentBlock.name}
-                      </button>
-                      <button type="button" className="btn btn-sm" onClick={() => advanceCycle(false)}>
-                        Pular →
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </section>
-            );
-          })()}
-
-          {/* Metas do Dia + Pomodoro */}
-          <section className="grid-2">
-            <div className="card u-stack-14">
-              <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
-
-              <div className="goal-block">
-                <div className="goal-row">
-                  <span>Questões respondidas</span>
-                  <strong className="tabular">
-                    {analytics.todayQuestions} / {state.dailyGoalQuestions}
-                  </strong>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${todayQProgress}%`,
-                      background: todayQProgress >= 100 ? 'var(--success)' : 'var(--brand)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="goal-block">
-                <div className="goal-row">
-                  <span>Tempo ativo de estudo</span>
-                  <strong className="tabular">
-                    {analytics.todayMinutes} / {state.dailyGoalMinutes} min
-                  </strong>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width: `${todayMinProgress}%`,
-                      background: todayMinProgress >= 100 ? 'var(--success)' : 'var(--accent)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <details className="clean-details">
-                <summary>Ajustar metas diárias</summary>
-                <div className="grid-2" style={{ marginTop: 10 }}>
-                  <label className="field-label">
-                    Questões / dia
-                    <GoalInput
-                      value={state.dailyGoalQuestions}
-                      min={5}
-                      max={300}
-                      onCommit={(v) => onUpdateGoals(v, state.dailyGoalMinutes)}
-                    />
-                  </label>
-                  <label className="field-label">
-                    Minutos / dia
-                    <GoalInput
-                      value={state.dailyGoalMinutes}
-                      min={15}
-                      max={720}
-                      onCommit={(v) => onUpdateGoals(state.dailyGoalQuestions, v)}
-                    />
-                  </label>
-                </div>
-              </details>
-            </div>
-
-            <div className="card u-stack-12">
+          {/* Ferramentas: Pomodoro visível + offline recolhível (1 toque) */}
+          <section className="grid-2 dash-tools" aria-label="Ferramentas de foco">
+            <div className="card u-stack-12 dash-pomo">
               <div className="header-top-row">
                 <h2 className="section-h2">
                   <Clock size={16} /> Pomodoro Global{pomoMode === 'break' ? ' (Pausa)' : ''}
@@ -837,6 +879,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
               </div>
             </div>
+            <details className="card dash-offline">
+              <summary>
+                <span className="section-h2">Estudar offline</span>
+                <span className="dash-offline-hint">Baixar o acervo deste concurso para treinar sem internet</span>
+              </summary>
+              <OfflineButton contestId={contestConfig.id} contestName={contestConfig.name} />
+            </details>
           </section>
         </div>
       )}

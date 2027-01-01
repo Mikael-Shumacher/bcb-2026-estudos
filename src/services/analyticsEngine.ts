@@ -4,6 +4,7 @@ import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { ARTICLE_INDEX, BOOK_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { getTodayISO } from './storage';
+import { effectiveAnswerTopicId } from './topicMastery';
 import { DAY_MS } from './shared';
 
 
@@ -255,7 +256,7 @@ export function computeStudyAnalytics(
     // Weakest topic inside this subject
     let weakestTopic: SubjectAnalytics['weakestTopic'] = null;
     for (const t of subj.topics) {
-      const tAns = ans.filter((a) => a.topicId === t.id);
+      const tAns = ans.filter((a) => effectiveAnswerTopicId(a) === t.id);
       if (tAns.length > 0) {
         const tAcc = Math.round((tAns.filter((a) => a.isCorrect).length / tAns.length) * 100);
         if (!weakestTopic || tAcc < weakestTopic.accuracy) {

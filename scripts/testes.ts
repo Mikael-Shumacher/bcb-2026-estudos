@@ -1,0 +1,429 @@
+/**
+ * Testes automatizados leves (node:test, sem dependência nova).
+ *
+ * Rodar: `npm run testar` (esbuild empacota como o `verificar` e o Node
+ * executa). Cobrem as peças puras mais sensíveis a regressão silenciosa:
+ * engine de XP, rotação dos cadernos inéditos, merge de sincronização e
+ * seleção de simulado dos concursos sem caderno exclusivo (ENEM/ITA/OAB…).
+ */
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import { BUILTIN_CONTEST_CONFIGS } from '../src/data/contestEngine';
+import {
+  buildSimuladoQuestions,
+  pickExclusiveExam,
+  questionModelKey,
+  type ExclusiveExam,
+} from '../src/data/questionEngine';
+import { createInitialStudyState, mergeStudyStates } from '../src/services/storage';
+import { computeProgression, formatXpNumber, legacyXpOf, XP_LEVELS } from '../src/services/xpEngine';
+import type { AnswerRecord, SimuladoRecord, UserStudyState } from '../src/types';
+
+const NOW = new Date(2027, 0, 15, 12, 0, 0).getTime();
+
+function answer(partial: Partial<AnswerRecord>): AnswerRecord {
+  return {
+    questionId: 'q',
+    subjectId: 'portugues',
+    topicId: 'pt-1',
+    selectedIndex: 0,
+    isCorrect: true,
+    answeredAt: NOW,
+    timeSpentSec: 30,
+    attempts: 1,
+    ...partial,
+  };
+}
+
+function breakdownXp(state: UserStudyState, id: string): number {
+  return computeProgression(state, NOW).breakdown.find((item) => item.id === id)?.xp ?? 0;
+}
+
+describe('engine de XP', () => {
+  test('estado vazio: nível 1, 0 XP, próxima patente a 300', () => {
+    const progression = computeProgression(createInitialStudyState(), NOW);
+    assert.equal(progression.totalXp, 0);
+    assert.equal(progression.level, 1);
+    assert.equal(progression.xpRemaining, XP_LEVELS[1].minXp);
+    assert.equal(progression.progressPct, 0);
+    assert.equal(progression.streakDays, 0);
+  });
+
+  test('XP por questão: dificuldade, erro e anti-farm nas tentativas', () => {
+    const state = createInitialStudyState();
+    state.answers = {
+      facil: answer({ questionId: 'facil', difficulty: 'facil' }),
+      medio: answer({ questionId: 'medio', difficulty: 'medio' }),
+      dificil: answer({ questionId: 'dificil', difficulty: 'dificil' }),
+      errada: answer({ questionId: 'errada', isCorrect: false }),
+      // Acertar depois de errar paga menos que acertar de primeira.
+      revisada2: answer({ questionId: 'revisada2', difficulty: 'dificil', attempts: 2 }),
+      revisada3: answer({ questionId: 'revisada3', difficulty: 'dificil', attempts: 3 }),
+    };
+    // 5 + 8 + 12 + 2 + 11 + 9
+    assert.equal(breakdownXp(state, 'questoes'), 47);
+    // Nunca regride: a fórmula antiga pagaria 5*15 + 4 = 79 neste histórico.
+    const progression = computeProgression(state, NOW);
+    assert.equal(progression.legacyXp, 79);
+    assert.equal(legacyXpOf(state), 79);
+    assert.equal(progression.totalXp, 79);
+    assert.equal(breakdownXp(state, 'legado-preservado'), 32);
+  });
+
+  test('tópicos, vídeo, artigo, livro e Vade somam uma vez por registro', () => {
+    const state = createInitialStudyState();
+    state.topicProgress = {
+      'pt-1': {
+        theoryDone: true,
+        practiceDone: true,
+        reviewDone: true,
+        notes: '',
+        updatedAt: NOW,
+      },
+    };
+    state.watchedVideos = ['v1', 'v1']; // duplicado não paga duas vezes
+    state.readArticles = ['a1'];
+    state.readBooks = ['b1'];
+    state.readVadeArticles = ['lei-1'];
+    const progression = computeProgression(state, NOW);
+    assert.equal(progression.derivedXp, 90 + 25 + 15 + 50 + 5);
+    assert.equal(progression.totalXp, progression.derivedXp);
+  });
+
+  test('redação conta só o melhor rascunho por tema (FGV e ENEM)', () => {
+    const state = createInitialStudyState();
+    const essay = (id: string, promptId: string, totalScore: number, rubricType: 'fgv' | 'enem') => ({
+      id,
+      promptId,
+      promptTitle: promptId,
+      text: 'texto',
+      lineCount: 25,
+      scores: { abordagem: 0, progressao: 0, vocabulario: 0, normaCulta: 0 },
+      rubricType,
+      totalScore,
+      updatedAt: NOW,
+    });
+    state.essays = [
+      essay('e1', 'tema-fgv', 30, 'fgv'),
+      essay('e2', 'tema-fgv', 60, 'fgv'),
+      essay('e3', 'tema-enem', 1000, 'enem'),
+    ];
+    assert.equal(breakdownXp(state, 'redacoes'), 100 + 100);
+  });
+
+  test('simulado: base + nota proporcional + bônus do completo', () => {
+    const state = createInitialStudyState();
+    const sim = (id: string, mode: SimuladoRecord['mode'], score: number, maxScore: number) =>
+      ({
+        id,
+        title: id,
+        mode,
+        createdAt: NOW,
+        durationSec: 3600,
+        totalQuestions: 80,
+        geraisCorrect: 0,
+        geraisTotal: 0,
+        especificosCorrect: 0,
+        especificosTotal: 0,
+        score,
+        maxScore,
+        passedCutoff: false,
+        bySubject: {},
+      }) satisfies SimuladoRecord;
+    state.simulados = [sim('s1', 'completo_80', 90, 90), sim('s2', 'rapido_20', 0, 20)];
+    assert.equal(breakdownXp(state, 'simulados'), 240 + 80);
+  });
+
+  test('flashcard: nível é limitado a 4 e card sem revisão não paga', () => {
+    const state = createInitialStudyState();
+    state.flashcardProgress = {
+      c1: { cardId: 'c1', level: 99, nextReviewAt: NOW, lastReviewedAt: NOW, reviewsCount: 3 },
+      c2: { cardId: 'c2', level: 4, nextReviewAt: NOW, lastReviewedAt: NOW, reviewsCount: 0 },
+    };
+    assert.equal(breakdownXp(state, 'flashcards'), 11);
+  });
+
+  test('streak, dias ativos e meta diária', () => {
+    const state = createInitialStudyState();
+    state.dailyGoalQuestions = 10;
+    state.dailyGoalMinutes = 0;
+    const day = (offset: number) => {
+      const d = new Date(NOW);
+      d.setDate(d.getDate() - offset);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+      return iso;
+    };
+    const activity = (offset: number, questionsAnswered: number) => ({
+      date: day(offset),
+      questionsAnswered,
+      questionsCorrect: questionsAnswered,
+      studyMinutes: 0,
+    });
+    state.dailyActivity = {
+      [day(0)]: activity(0, 10), // hoje, meta cumprida
+      [day(1)]: activity(1, 3),
+      [day(2)]: activity(2, 3),
+      [day(4)]: activity(4, 3), // buraco no dia 3 quebra a sequência
+    };
+    const progression = computeProgression(state, NOW);
+    assert.equal(progression.streakDays, 3);
+    assert.equal(progression.longestStreak, 3);
+    assert.equal(progression.activeDays, 4);
+    assert.equal(breakdownXp(state, 'dias-ativos'), 80);
+    assert.equal(breakdownXp(state, 'meta-diaria'), 30);
+    assert.equal(progression.todayXp, 50);
+  });
+
+  test('limiar de nível e formatação pt-BR', () => {
+    const state = createInitialStudyState();
+    state.watchedVideos = Array.from({ length: 12 }, (_, i) => `v${i}`); // 300 XP
+    const progression = computeProgression(state, NOW);
+    assert.equal(progression.totalXp, 300);
+    assert.equal(progression.level, 2);
+    assert.equal(progression.xpIntoLevel, 0);
+    assert.equal(formatXpNumber(1234.6), '1.235');
+  });
+});
+
+describe('rotação dos cadernos inéditos', () => {
+  const exams: ExclusiveExam[] = ['A', 'B', 'C'].map((letter) => ({
+    id: `caderno-${letter.toLowerCase()}`,
+    title: `Simulado Inédito — Caderno ${letter}`,
+    questions: [],
+  }));
+
+  test('primeiro caderno nunca feito, na ordem', () => {
+    assert.deepEqual(pickExclusiveExam(exams, []), { exam: exams[0], reused: false });
+    assert.equal(
+      pickExclusiveExam(exams, ['Simulado Inédito — Caderno A (60 questões)']).exam.id,
+      'caderno-b'
+    );
+    assert.equal(
+      pickExclusiveExam(exams, [
+        'Simulado Inédito — Caderno B (60 questões)',
+        'Simulado Inédito — Caderno A (60 questões)',
+      ]).exam.id,
+      'caderno-c'
+    );
+  });
+
+  test('todos feitos: reutiliza o de uso mais antigo', () => {
+    // Histórico do mais recente para o mais antigo: C, B, A -> A é o mais antigo.
+    const picked = pickExclusiveExam(exams, [
+      'Simulado Inédito — Caderno C (60 questões)',
+      'Simulado Inédito — Caderno B (60 questões)',
+      'Simulado Inédito — Caderno A (60 questões)',
+    ]);
+    assert.equal(picked.exam.id, 'caderno-a');
+    assert.equal(picked.reused, true);
+  });
+
+  test('pool vazio não quebra', () => {
+    const picked = pickExclusiveExam([], []);
+    assert.equal(picked.exam.questions.length, 0);
+    assert.equal(picked.reused, false);
+  });
+});
+
+describe('merge de sincronização', () => {
+  const stateAt = (updatedAt: number): UserStudyState => {
+    const state = createInitialStudyState();
+    state.updatedAt = updatedAt;
+    return state;
+  };
+
+  test('resposta: vence o carimbo mais novo, attempts é sempre o maior', () => {
+    const local = stateAt(2000);
+    local.answers = { q1: answer({ questionId: 'q1', answeredAt: 2000, attempts: 1 }) };
+    const remote = stateAt(1000);
+    remote.answers = {
+      q1: answer({ questionId: 'q1', answeredAt: 1000, attempts: 3, isCorrect: false }),
+      q2: answer({ questionId: 'q2', answeredAt: 1000 }),
+    };
+    const merged = mergeStudyStates(local, remote);
+    assert.equal(merged.answers.q1.isCorrect, true);
+    assert.equal(merged.answers.q1.attempts, 3);
+    assert.ok(merged.answers.q2);
+  });
+
+  test('tombstone: desfavoritar num aparelho não ressuscita do outro', () => {
+    const local = stateAt(2000);
+    local.favorites = [];
+    local.syncPresenceAt = { 'favorites:q1': 2000 };
+    const remote = stateAt(1000);
+    remote.favorites = ['q1'];
+    remote.syncPresenceAt = { 'favorites:q1': 1000 };
+    assert.deepEqual(mergeStudyStates(local, remote).favorites, []);
+    // E o caminho inverso: favoritar de novo (carimbo mais novo) vence.
+    const relocal = stateAt(3000);
+    relocal.favorites = ['q1'];
+    relocal.syncPresenceAt = { 'favorites:q1': 3000 };
+    assert.deepEqual(mergeStudyStates(relocal, mergeStudyStates(local, remote)).favorites, ['q1']);
+  });
+
+  test('simulados dos dois aparelhos unem por id, mais recentes primeiro', () => {
+    const sim = (id: string, createdAt: number): SimuladoRecord => ({
+      id,
+      title: id,
+      mode: 'rapido_20',
+      createdAt,
+      durationSec: 60,
+      totalQuestions: 20,
+      geraisCorrect: 0,
+      geraisTotal: 0,
+      especificosCorrect: 0,
+      especificosTotal: 0,
+      score: 10,
+      maxScore: 20,
+      passedCutoff: false,
+      bySubject: {},
+    });
+    const local = stateAt(2000);
+    local.simulados = [sim('s-local', 2000)];
+    const remote = stateAt(1000);
+    remote.simulados = [sim('s-remoto', 1000)];
+    assert.deepEqual(
+      mergeStudyStates(local, remote).simulados.map((item) => item.id),
+      ['s-local', 's-remoto']
+    );
+  });
+
+  test('atividade diária: aparelhos somam, mesmo aparelho entra pelo max (idempotente)', () => {
+    const counters = (questionsAnswered: number) => ({
+      questionsAnswered,
+      questionsCorrect: questionsAnswered,
+      studyMinutes: 0,
+      flashcardsReviewed: 0,
+    });
+    const local = stateAt(2000);
+    local.dailyActivity = {
+      '2027-01-15': {
+        date: '2027-01-15',
+        questionsAnswered: 10,
+        questionsCorrect: 10,
+        studyMinutes: 0,
+        byDevice: { devA: counters(10) },
+      },
+    };
+    const remote = stateAt(1000);
+    remote.dailyActivity = {
+      '2027-01-15': {
+        date: '2027-01-15',
+        questionsAnswered: 13,
+        questionsCorrect: 13,
+        studyMinutes: 0,
+        byDevice: { devA: counters(8), devB: counters(5) },
+      },
+    };
+    const merged = mergeStudyStates(local, remote);
+    assert.equal(merged.dailyActivity['2027-01-15'].questionsAnswered, 15);
+    // Sincronizar de novo com o mesmo remoto não duplica.
+    const again = mergeStudyStates(merged, remote);
+    assert.equal(again.dailyActivity['2027-01-15'].questionsAnswered, 15);
+  });
+
+  test('nota: com os dois lados presentes vence o carimbo mais novo', () => {
+    const local = stateAt(2000);
+    local.questionNotes = { q1: 'nota nova' };
+    local.syncPresenceAt = { 'questionNotes:q1': 2000 };
+    const remote = stateAt(1000);
+    remote.questionNotes = { q1: 'nota velha' };
+    remote.syncPresenceAt = { 'questionNotes:q1': 1000 };
+    assert.equal(mergeStudyStates(local, remote).questionNotes?.q1, 'nota nova');
+  });
+
+  test('concursos embutidos são restaurados e activeContestId inválido cai no padrão', () => {
+    const local = stateAt(2000);
+    local.contests = [];
+    local.activeContestId = 'concurso-que-nao-existe';
+    const merged = mergeStudyStates(local, stateAt(1000));
+    assert.ok(merged.contests.some((contest) => contest.id === 'iprev-ma-2026'));
+    assert.ok(merged.contests.some((contest) => contest.id === 'enem-2026'));
+    assert.equal(merged.activeContestId, 'iprev-ma-2026');
+  });
+});
+
+describe('seleção de simulado (concursos sem caderno exclusivo)', () => {
+  const metaOf = (id: string) => {
+    const config = BUILTIN_CONTEST_CONFIGS[id];
+    return {
+      config,
+      meta: {
+        id: config.id,
+        name: config.name,
+        banca: config.banca,
+        totalQuestions: config.totalQuestions,
+        generalQuestions: config.generalQuestions,
+        specificQuestions: config.specificQuestions,
+      },
+    };
+  };
+  const modelStats = (questions: ReturnType<typeof buildSimuladoQuestions>) => {
+    const keys = questions.map(questionModelKey);
+    const freq = new Map<string, number>();
+    keys.forEach((key) => freq.set(key, (freq.get(key) ?? 0) + 1));
+    let adjacent = 0;
+    for (let i = 1; i < keys.length; i++) if (keys[i] === keys[i - 1]) adjacent++;
+    return { distinct: freq.size, maxMultiplicity: Math.max(...freq.values()), adjacent };
+  };
+
+  test('todos os outros concursos entregam o total oficial sem IDs duplicados', () => {
+    for (const id of [
+      'enem-2026',
+      'ita-2027',
+      'oab-exame-ordem',
+      'tj-ma-tecnico',
+      'mp-ma-tecnico',
+      'tce-ma-tecnico',
+      'detran-ma-assistente',
+      'inss-tecnico',
+      'bb-escriturario',
+    ]) {
+      const { config, meta } = metaOf(id);
+      const questions = buildSimuladoQuestions('completo_80', [], undefined, config.subjects, meta);
+      assert.equal(questions.length, config.totalQuestions, id);
+      assert.equal(new Set(questions.map((q) => q.id)).size, questions.length, id);
+      assert.equal(modelStats(questions).adjacent, 0, `${id}: modelo repetido vizinho`);
+    }
+  });
+
+  test('ENEM 180: repetição de modelo é só a forçada pelo pool (15) e espaçada', () => {
+    const { config, meta } = metaOf('enem-2026');
+    for (let run = 0; run < 3; run++) {
+      const questions = buildSimuladoQuestions('completo_80', [], undefined, config.subjects, meta);
+      const stats = modelStats(questions);
+      assert.equal(questions.length, 180);
+      assert.ok(stats.distinct >= 165, `modelos distintos: ${stats.distinct}`);
+      assert.equal(stats.adjacent, 0);
+    }
+  });
+
+  test('ITA: multiplicidade máxima por modelo limitada a 2', () => {
+    const { config, meta } = metaOf('ita-2027');
+    for (let run = 0; run < 3; run++) {
+      const questions = buildSimuladoQuestions('completo_80', [], undefined, config.subjects, meta);
+      assert.equal(questions.length, 60);
+      assert.ok(modelStats(questions).maxMultiplicity <= 2);
+    }
+  });
+
+  test('preferência por não-vistas quando o histórico é informado', () => {
+    const { config, meta } = metaOf('tj-ma-tecnico');
+    const first = buildSimuladoQuestions('materia', [], 'portugues', config.subjects, meta);
+    const seen = new Set(first.map((q) => q.id));
+    const second = buildSimuladoQuestions(
+      'materia',
+      [],
+      'portugues',
+      config.subjects,
+      meta,
+      undefined,
+      seen
+    );
+    assert.equal(second.length, 20);
+    assert.equal(second.filter((q) => seen.has(q.id)).length, 0);
+  });
+});

@@ -1008,13 +1008,13 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   );
   sameList(
     'vídeos',
-    INITIAL_VIDEOS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`),
-    VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`)
+    INITIAL_VIDEOS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}|${(v.alsoTopicIds ?? []).join(',')}`),
+    VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}|${(v.alsoTopicIds ?? []).join(',')}`)
   );
   sameList(
     'vídeos focados',
-    FOCUSED_VIDEO_LESSONS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`),
-    FOCUSED_VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`)
+    FOCUSED_VIDEO_LESSONS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}|${(v.alsoTopicIds ?? []).join(',')}`),
+    FOCUSED_VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}|${(v.alsoTopicIds ?? []).join(',')}`)
   );
 }
 

@@ -241,7 +241,19 @@ export interface Question {
 export interface AnswerRecord {
   questionId: string;
   subjectId: SubjectId;
+  /** topicId original da questão no banco (ex.: pt-3 genérico). */
   topicId: string;
+  /**
+   * topicId resolvido para o concurso ativo no momento da resposta
+   * (ex.: pt-3 -> ibge-rec-pt-09 no IBGE, -> iprev-pt-base-09 no IPREV;
+   * igual ao topicId quando não há mapeamento). Opcional: histórico
+   * anterior a este campo não o tem e continua contando pelo topicId —
+   * inclusive registros da versão que gravava o resolvido direto no
+   * topicId. Consumidores de domínio devem usar
+   * effectiveAnswerTopicId/aggregateAnswersByTopic (topicMastery.ts),
+   * nunca assumir que o campo existe.
+   */
+  resolvedTopicId?: string;
   difficulty?: Difficulty;
   selectedIndex: number;
   isCorrect: boolean;
