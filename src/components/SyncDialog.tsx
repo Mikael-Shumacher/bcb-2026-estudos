@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Cloud,
   CloudOff,
@@ -166,14 +167,14 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="tablist-row" role="tablist" aria-label="Tipo de backend na nuvem">
-              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_gist'} onClick={() => setMode('github_gist')}>
+            <div className="tablist-row" role="tablist" aria-label="Tipo de backend na nuvem" onKeyDown={handleTablistKeyDown}>
+              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_gist'} tabIndex={mode === 'github_gist' ? 0 : -1} onClick={() => setMode('github_gist')}>
                 GitHub Gist (Grátis)
               </button>
-              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_repo'} onClick={() => setMode('github_repo')}>
+              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'github_repo'} tabIndex={mode === 'github_repo' ? 0 : -1} onClick={() => setMode('github_repo')}>
                 Repo GitHub (Grátis)
               </button>
-              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'custom_api'} onClick={() => setMode('custom_api')}>
+              <button type="button" role="tab" className="tab-item" aria-selected={mode === 'custom_api'} tabIndex={mode === 'custom_api' ? 0 : -1} onClick={() => setMode('custom_api')}>
                 API Node Própria
               </button>
             </div>

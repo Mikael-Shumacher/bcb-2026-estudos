@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Bookmark,
   Brain,
@@ -1201,20 +1202,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
 
         <div className="dialog-body">
-          <div className="tablist-row" role="tablist">
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'law'} onClick={() => setImportTab('law')}>
+          <div className="tablist-row" role="tablist" aria-label="Formas de expandir o banco de questões" onKeyDown={handleTablistKeyDown}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'law'} tabIndex={importTab === 'law' ? 0 : -1} onClick={() => setImportTab('law')}>
               Gerar da Lei (Vade Mecum)
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'api'} onClick={() => setImportTab('api')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'api'} tabIndex={importTab === 'api' ? 0 : -1} onClick={() => setImportTab('api')}>
               API Pública (ENEM Real)
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'pdf'} onClick={() => setImportTab('pdf')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'pdf'} tabIndex={importTab === 'pdf' ? 0 : -1} onClick={() => setImportTab('pdf')}>
               Extrair de PDF (Offline)
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} onClick={() => setImportTab('create')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'create'} tabIndex={importTab === 'create' ? 0 : -1} onClick={() => setImportTab('create')}>
               Criar Questão
             </button>
-            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'bulk'} onClick={() => setImportTab('bulk')}>
+            <button type="button" role="tab" className="tab-item" aria-selected={importTab === 'bulk'} tabIndex={importTab === 'bulk' ? 0 : -1} onClick={() => setImportTab('bulk')}>
               Importar JSON / CSV
             </button>
           </div>

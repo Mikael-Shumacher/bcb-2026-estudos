@@ -2,9 +2,10 @@ import { Question, SubjectId } from '../types';
 import { SUBJECTS } from './syllabus';
 import { BCB_SIM_A_SEEDS, type BcbSimSeed } from './bcbSimCadernoA';
 import { BCB_SIM_B_SEEDS } from './bcbSimCadernoB';
+import { BCB_SIM_C_SEEDS } from './bcbSimCadernoC';
 
 /**
- * Cadernos inéditos exclusivos do BCB Técnico (padrão FGV): 2 cadernos
+ * Cadernos inéditos exclusivos do BCB Técnico (padrão FGV): 3 cadernos
  * completos de 80 questões na distribuição oficial do Edital nº 02/2026
  * (Gerais PT 10 / RLM 6 / Tecnologia 10 / Cidadania 4; Específicos
  * Direito 10 / Gestão Pública 8 / Gestão de Pessoas 8 / Logística 8 /
@@ -12,7 +13,7 @@ import { BCB_SIM_B_SEEDS } from './bcbSimCadernoB';
  *
  * Todas as questões são simuladoOnly: ficam fora do banco de treino e só
  * aparecem nos simulados exclusivos, como os cadernos do IBGE
- * (ibgeExclusiveSimulados.ts). IDs: bcb-sim-a-01..80 e bcb-sim-b-01..80.
+ * (ibgeExclusiveSimulados.ts). IDs: bcb-sim-a-01..80, bcb-sim-b-01..80 e bcb-sim-c-01..80.
  */
 
 const topicTitleById = SUBJECTS.flatMap((subject) => subject.topics).reduce<Record<string, string>>(
@@ -23,7 +24,7 @@ const topicTitleById = SUBJECTS.flatMap((subject) => subject.topics).reduce<Reco
   {},
 );
 
-function buildExam(examKey: 'a' | 'b', seeds: BcbSimSeed[]): Question[] {
+function buildExam(examKey: 'a' | 'b' | 'c', seeds: BcbSimSeed[]): Question[] {
   return seeds.map(([subjectId, topicId, difficulty, statement, options, correctIndex, explanation], index) => ({
     id: `bcb-sim-${examKey}-${String(index + 1).padStart(2, '0')}`,
     subjectId,
@@ -50,6 +51,7 @@ function buildExam(examKey: 'a' | 'b', seeds: BcbSimSeed[]): Question[] {
 export const BCB_EXCLUSIVE_SIMULADOS = [
   { id: 'bcb-caderno-a', title: 'Caderno Inédito BCB — Versão A', questions: buildExam('a', BCB_SIM_A_SEEDS) },
   { id: 'bcb-caderno-b', title: 'Caderno Inédito BCB — Versão B', questions: buildExam('b', BCB_SIM_B_SEEDS) },
+  { id: 'bcb-caderno-c', title: 'Caderno Inédito BCB — Versão C', questions: buildExam('c', BCB_SIM_C_SEEDS) },
 ];
 
 const EXPECTED_DISTRIBUTION: Partial<Record<SubjectId, number>> = {

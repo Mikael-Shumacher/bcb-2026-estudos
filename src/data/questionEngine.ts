@@ -73,6 +73,7 @@ const CURATED_PART_ORDER = [
   'bcbTargeted',
   'contestTargeted',
   'additionalTargeted',
+  'secundarios',
   'focused',
   'ibgeVerticalized',
   'ibgeChallenge',
@@ -309,6 +310,27 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
     },
     loadSyncNode: () => {
       extraSubjectGenerator = require('./extraQuestions').generateExtraSubjectQuestion;
+    },
+  },
+  secundarios: {
+    load: async () => {
+      const [humanasGeo, naturezaIngles, oab] = await Promise.all([
+        import('./enemAutoraisHumanasGeo'),
+        import('./enemItaAutoraisNaturezaIngles'),
+        import('./oabAutorais'),
+      ]);
+      registerCuratedPart('secundarios', [
+        ...humanasGeo.ENEM_AUTORAIS_HUMANAS_GEO,
+        ...naturezaIngles.ENEM_ITA_AUTORAIS_NATUREZA_INGLES,
+        ...oab.OAB_AUTORAIS,
+      ]);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('secundarios', [
+        ...require('./enemAutoraisHumanasGeo').ENEM_AUTORAIS_HUMANAS_GEO,
+        ...require('./enemItaAutoraisNaturezaIngles').ENEM_ITA_AUTORAIS_NATUREZA_INGLES,
+        ...require('./oabAutorais').OAB_AUTORAIS,
+      ]);
     },
   },
 };

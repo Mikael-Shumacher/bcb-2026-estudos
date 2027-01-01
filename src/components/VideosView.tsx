@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   BookOpen,
   CheckCircle2,
@@ -507,12 +508,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
           ) : (
           <>
           <div className="header-top-row video-player-toolbar">
-            <div className="tablist-row" role="tablist" aria-label="Modo de estudo da aula" style={{ borderBottom: 0 }}>
+            <div className="tablist-row" role="tablist" aria-label="Modo de estudo da aula" style={{ borderBottom: 0 }} onKeyDown={handleTablistKeyDown}>
               <button
                 type="button"
                 role="tab"
                 className="tab-item"
-                aria-selected={studyMode === 'video'}
+                aria-selected={studyMode === 'video'} tabIndex={studyMode === 'video' ? 0 : -1}
                 onClick={() => setStudyMode('video')}
               >
                 <Headphones size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
@@ -522,7 +523,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 type="button"
                 role="tab"
                 className="tab-item"
-                aria-selected={studyMode === 'silent_read'}
+                aria-selected={studyMode === 'silent_read'} tabIndex={studyMode === 'silent_read' ? 0 : -1}
                 onClick={() => setStudyMode('silent_read')}
               >
                 <VolumeX size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />

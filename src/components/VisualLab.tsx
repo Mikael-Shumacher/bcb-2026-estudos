@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Archive,
   CheckCircle2,
@@ -541,14 +542,14 @@ export const VisualLab: React.FC<VisualLabProps> = ({ state, contestConfig, onGo
           </button>
         </div>
 
-        <div className="tablist-row" role="tablist" aria-label="Cenas de estudo do laboratório visual">
+        <div className="tablist-row" role="tablist" aria-label="Cenas de estudo do laboratório visual" onKeyDown={handleTablistKeyDown}>
           {LAB_SCENES.map((s) => (
             <button
               key={s.id}
               type="button"
               role="tab"
               className="tab-item u-inline-row-6"
-              aria-selected={sceneId === s.id}
+              aria-selected={sceneId === s.id} tabIndex={sceneId === s.id ? 0 : -1}
               onClick={() => setSceneId(s.id)}
             >
               {s.icon}

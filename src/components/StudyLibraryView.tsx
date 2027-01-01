@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1080,12 +1081,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </p>
         </div>
 
-        <div className="tablist-row" role="tablist" aria-label="Tipo de material de estudo">
+        <div className="tablist-row" role="tablist" aria-label="Tipo de material de estudo" onKeyDown={handleTablistKeyDown}>
           <button
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={tab === 'apostilas'}
+            aria-selected={tab === 'apostilas'} tabIndex={tab === 'apostilas' ? 0 : -1}
             onClick={() => setTab('apostilas')}
           >
             Apostilas ({showAllCatalog ? STUDY_ARTICLES.length : contestScopedArticles.length})
@@ -1094,7 +1095,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={tab === 'livros'}
+            aria-selected={tab === 'livros'} tabIndex={tab === 'livros' ? 0 : -1}
             onClick={() => setTab('livros')}
           >
             Leis &amp; Livros ({scopedBooks.length})
@@ -1103,7 +1104,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={tab === 'vademecum'}
+            aria-selected={tab === 'vademecum'} tabIndex={tab === 'vademecum' ? 0 : -1}
             onClick={() => setTab('vademecum')}
           >
             Vade Mecum ({VADE_MECUM_LAWS.length})
@@ -1112,7 +1113,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={tab === 'pdfs'}
+            aria-selected={tab === 'pdfs'} tabIndex={tab === 'pdfs' ? 0 : -1}
             onClick={() => {
               setTab('pdfs');
               listLocalPdfs().then(setLocalPdfs);
@@ -1124,7 +1125,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item u-inline-row-5"
-            aria-selected={tab === 'drive'}
+            aria-selected={tab === 'drive'} tabIndex={tab === 'drive' ? 0 : -1}
             onClick={() => setTab('drive')}
           >
             <Cloud size={14} /> Drive &amp; Cursos
@@ -1133,7 +1134,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item u-inline-row-5"
-            aria-selected={tab === 'labvisual'}
+            aria-selected={tab === 'labvisual'} tabIndex={tab === 'labvisual' ? 0 : -1}
             onClick={() => setTab('labvisual')}
           >
             <FlaskConical size={14} /> Lab Visual (11)

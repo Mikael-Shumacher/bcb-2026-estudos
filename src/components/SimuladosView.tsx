@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   AlertTriangle,
   Award,
@@ -149,24 +150,6 @@ function saveDraft(draft: SavedSimuladoDraft | null, contestId: string) {
   }
 }
 
-/** Tabs com teclado (ARIA tabs, ativação automática): ←/→, Home/End. */
-function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-  const tabs = Array.from(
-    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])')
-  );
-  const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
-  if (idx < 0 || tabs.length === 0) return;
-  e.preventDefault();
-  const next =
-    e.key === 'Home'
-      ? 0
-      : e.key === 'End'
-        ? tabs.length - 1
-        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-  tabs[next].focus();
-  tabs[next].click();
-}
 
 // Nonce já consumido (módulo, não ref): voltar manualmente à aba
 // não re-rola/re-foca o destino de um deep-link antigo.

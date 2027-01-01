@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { handleTablistKeyDown } from './components/tablistKeyboard';
 import {
   BookOpen,
   Brain,
@@ -58,6 +59,7 @@ import {
   saveCloudAuth,
   saveStudyState,
   saveThemePref,
+  subscribePersistStatus,
 } from './services/storage';
 // githubSync e publicExamApi entram via dynamic import nos handlers/effects
 // que os usam: sync e reparo de imagens só rodam online e fora da primeira
@@ -186,28 +188,6 @@ function resolvedTopicIdForAnswer(
   return previous?.resolvedTopicId || resolved;
 }
 
-/**
- * Tabs com teclado (padrão ARIA tabs, ativação automática): ←/→ circulam,
- * Home/End vão aos extremos; o clique do botão focado ativa a aba.
- * Combinado ao roving tabindex (só a aba selecionada entra no Tab).
- */
-function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-  const tabs = Array.from(
-    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])')
-  );
-  const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
-  if (idx < 0 || tabs.length === 0) return;
-  e.preventDefault();
-  const next =
-    e.key === 'Home'
-      ? 0
-      : e.key === 'End'
-        ? tabs.length - 1
-        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-  tabs[next].focus();
-  tabs[next].click();
-}
 
 export const App: React.FC = () => {
   const { toasts, dismiss, error: toastError, success: toastSuccess, info: toastInfo } = useAppToast();
@@ -258,6 +238,32 @@ export const App: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [characterizationOpen, setCharacterizationOpen] = useState(false);
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(loadThemePref);
+  // Falha total de salvamento local (IndexedDB + localStorage): banner
+  // honesto sem travar o app; some sozinho quando uma gravação volta a
+  // funcionar. Fechar o banner silencia por 10 min (as gravações são
+  // frequentes e ele voltaria na hora), mas a falha continua registrada.
+  const [saveFailed, setSaveFailed] = useState(false);
+  const saveFailedDismissedAtRef = useRef(0);
+  useEffect(
+    () =>
+      subscribePersistStatus(({ failed }) => {
+        if (!failed) {
+          setSaveFailed(false);
+          return;
+        }
+        if (Date.now() - saveFailedDismissedAtRef.current < 10 * 60 * 1000) return;
+        setSaveFailed((was) => {
+          if (!was) {
+            toastError(
+              'Não foi possível salvar neste aparelho',
+              'O armazenamento local falhou (espaço cheio ou modo privado). Exporte um backup para não perder o progresso.'
+            );
+          }
+          return true;
+        });
+      }),
+    [toastError]
+  );
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   // Pomodoro Global Persistente (funciona em qualquer aba, baseado em relógio
@@ -2055,6 +2061,34 @@ export const App: React.FC = () => {
         </header>
 
         <main className="page-wrap">
+          {saveFailed && (
+            <div
+              className="error-banner"
+              role="alert"
+              style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}
+            >
+              <span style={{ flex: '1 1 260px' }}>
+                <strong>Seu progresso não está sendo salvo neste aparelho</strong> (armazenamento
+                local cheio ou modo privado). Você pode continuar estudando, mas feche o app só
+                depois de exportar um backup — ou libere espaço e faça uma nova ação para o
+                salvamento voltar.
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => setSettingsDialogOpen(true)}>
+                <Download size={14} /> Exportar backup
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                aria-label="Entendi, fechar aviso de salvamento"
+                onClick={() => {
+                  saveFailedDismissedAtRef.current = Date.now();
+                  setSaveFailed(false);
+                }}
+              >
+                <X size={14} /> Entendi
+              </button>
+            </div>
+          )}
           <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando módulo...</div>}>
           {/* 1. PAINEL & EVOLUÇÃO */}
           {section === 'painel' && (

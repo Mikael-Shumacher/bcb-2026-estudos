@@ -11,6 +11,7 @@ import {
   IPREV_SIM_ORC_SEEDS,
   IPREV_SIM_PREV_SEEDS,
 } from './iprevSimEspecificos';
+import { IPREV_SIM_C_SEEDS } from './iprevSimCadernoC';
 
 /**
  * Cadernos inéditos IPREV-MA (FCC), fora do banco de treino
@@ -29,8 +30,9 @@ import {
  * Seeds por disciplina em iprevSimPortugues/Matematica/Maranhao/
  * Informatica/Especificos, ordenadas em 2 blocos (A, B); cada caderno
  * monta o bloco correspondente de cada disciplina, na ordem da prova.
- * A integração (questionEngine/SimuladosView/verificar-questoes) é do
- * coordenador da rodada.
+ * O caderno C (iprevSimCadernoC) traz as 50 seeds já na ordem da prova,
+ * na mesma distribuição interna. A rotação (questionEngine) percorre
+ * A → B → C sem repetir até esgotar o pool.
  */
 
 const topicTitleById = buildIprevSubjects()
@@ -40,8 +42,8 @@ const topicTitleById = buildIprevSubjects()
     return acc;
   }, {});
 
-function buildExam(examKey: 'A' | 'B', block: number): Question[] {
-  const seeds: IprevSimSeed[] = [
+function buildExam(examKey: 'A' | 'B' | 'C', block: number): Question[] {
+  const seeds: IprevSimSeed[] = examKey === 'C' ? IPREV_SIM_C_SEEDS : [
     ...IPREV_SIM_LP_SEEDS.slice(block * 5, block * 5 + 5),
     ...IPREV_SIM_MAT_SEEDS.slice(block * 5, block * 5 + 5),
     ...IPREV_SIM_MA_SEEDS.slice(block * 5, block * 5 + 5),
@@ -77,6 +79,7 @@ function buildExam(examKey: 'A' | 'B', block: number): Question[] {
 export const IPREV_EXCLUSIVE_SIMULADOS = [
   { id: 'iprev-caderno-a', title: 'Caderno Inédito IPREV-MA — Versão A', questions: buildExam('A', 0) },
   { id: 'iprev-caderno-b', title: 'Caderno Inédito IPREV-MA — Versão B', questions: buildExam('B', 1) },
+  { id: 'iprev-caderno-c', title: 'Caderno Inédito IPREV-MA — Versão C', questions: buildExam('C', 2) },
 ];
 
 const EXPECTED_COUNTS: Record<string, number> = {

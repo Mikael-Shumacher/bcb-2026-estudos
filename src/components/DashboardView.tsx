@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { handleTablistKeyDown } from './tablistKeyboard';
 import {
   Activity,
   ArrowRight,
@@ -133,25 +134,6 @@ const GoalInput: React.FC<{
 
 /** Aba "semana" e local ao Dashboard: DashboardSubTab (types.ts) segue
  *  intacto e o App nao depende dele (verificado por grep). */
-/** Tabs com teclado (ARIA tabs, ativação automática): ←/→ circulam,
- *  Home/End extremos; combinado ao roving tabindex nas abas. */
-function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-  const tabs = Array.from(
-    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])')
-  );
-  const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
-  if (idx < 0 || tabs.length === 0) return;
-  e.preventDefault();
-  const next =
-    e.key === 'Home'
-      ? 0
-      : e.key === 'End'
-        ? tabs.length - 1
-        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-  tabs[next].focus();
-  tabs[next].click();
-}
 
 type DashTab = DashboardSubTab | 'semana';
 type WeekTab = 'ciclo' | 'metas' | 'calendario';
