@@ -4,6 +4,7 @@ import type {
   SimuladoRecord,
   SubjectId,
 } from '../types';
+import { finiteOr as finite, round2 } from './shared';
 
 /**
  * Cortes oficiais e releitura do selo gravado (passedCutoff) — módulo
@@ -54,14 +55,6 @@ export interface CutoffReading {
   missingQuestionsBestCase: number | null;
   summary: string;
   notes: string[];
-}
-
-function finite(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 /** Detalhe válido do registro, ou null (registro antigo/malformado). */

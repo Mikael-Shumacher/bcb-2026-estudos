@@ -577,9 +577,58 @@ const uniqueCount = (value: string[] | undefined | null): number =>
   new Set(asArray(value).filter((id) => typeof id === 'string' && id.length > 0)).size;
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
+/**
+ * Dia ativo de estudo — fonte única (streak do Dashboard, sequência/
+ * dias ativos/XP de dia ativo da Progressão e heatmap contavam
+ * diferente: dia só de flashcards entrava no streak do Dashboard e no
+ * heatmap, mas quebrava a sequência e não pagava o dia ativo aqui).
+ */
+export function isActiveStudyDay(
+  activity:
+    | { questionsAnswered?: number; studyMinutes?: number; flashcardsReviewed?: number }
+    | undefined
+    | null
+): boolean {
+  return Boolean(
+    activity &&
+      (finite(activity.questionsAnswered) > 0 ||
+        finite(activity.studyMinutes) > 0 ||
+        finite(activity.flashcardsReviewed) > 0)
+  );
+}
+
+/**
+ * Sequência atual de dias ativos (terminando hoje ou ontem, dia local),
+ * sem teto — o analytics limitava a 365 e divergia da Progressão em
+ * streaks maiores. Mesma regra do computeProgression.
+ */
+export function computeStreakDays(
+  dailyActivity: UserStudyState['dailyActivity'] | undefined | null,
+  now: number = Date.now()
+): number {
+  const todayDay = localDayNumber(now);
+  const active = new Set<number>();
+  for (const [date, activity] of Object.entries(asRecord(dailyActivity))) {
+    if (!isActiveStudyDay(activity)) continue;
+    const day = dayNumberOf(date);
+    if (day !== null && day <= todayDay) active.add(day);
+  }
+  const anchor = active.has(todayDay) ? todayDay : active.has(todayDay - 1) ? todayDay - 1 : null;
+  if (anchor === null) return 0;
+  let streak = 0;
+  for (let day = anchor; active.has(day); day--) streak++;
+  return streak;
+}
+
 /** Fórmula antiga exata do DashboardView (antes desta rodada). */
 export function legacyXpOf(state: UserStudyState): number {
-  const answers = uniqueAnswers(state);
+  return legacyXpFromAnswers(state, uniqueAnswers(state));
+}
+
+function legacyXpFromAnswers(
+  state: UserStudyState,
+  answers: ReturnType<typeof uniqueAnswers>
+): number {
   const correctCount = answers.filter((a) => a?.isCorrect).length;
   const wrongCount = answers.length - correctCount;
   // Único e válido, como no derivado: duplicar o mesmo artigo do Vade
@@ -597,7 +646,9 @@ export function legacyXpOf(state: UserStudyState): number {
  */
 function uniqueAnswers(state: UserStudyState) {
   const byId = new Map<string, (typeof state.answers)[string]>();
-  for (const [key, answer] of Object.entries(asRecord(state?.answers))) {
+  const answersRecord = asRecord(state?.answers);
+  for (const key of Object.keys(answersRecord)) {
+    const answer = answersRecord[key];
     if (!answer || typeof answer !== 'object') continue;
     const id =
       typeof answer.questionId === 'string' && answer.questionId.length > 0
@@ -695,7 +746,9 @@ export function computeProgression(
   const simulados = asArray(state?.simulados);
   const essays = asArray(state?.essays);
   const flashcardById = new Map<string, (typeof state.flashcardProgress)[string]>();
-  for (const [key, card] of Object.entries(asRecord(state?.flashcardProgress))) {
+  const flashcardRecord = asRecord(state?.flashcardProgress);
+  for (const key of Object.keys(flashcardRecord)) {
+    const card = flashcardRecord[key];
     if (!card || typeof card !== 'object') continue;
     const id = typeof card.cardId === 'string' && card.cardId.length > 0 ? card.cardId : key;
     const current = flashcardById.get(id);
@@ -720,14 +773,25 @@ export function computeProgression(
   // data por marca), e redação ao updatedAt do melhor rascunho do tema.
   const todayDay = localDayNumber(now);
   const weekStartDay = todayDay - 6;
+  // Fronteiras do dia local calculadas uma vez: classificar cada
+  // timestamp com new Date() (50 mil respostas) era o custo dominante
+  // do todayXp/weekXp. Faixas [início, fim) equivalem ao dia local.
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const todayStartMs = todayStart.getTime();
+  const tomorrowStart = new Date(todayStart);
+  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  const tomorrowStartMs = tomorrowStart.getTime();
+  const weekStart = new Date(todayStart);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const weekStartMs = weekStart.getTime();
   let todayXp = 0;
   let weekXp = 0;
   const addTimed = (xp: number, timestamp: number | undefined | null) => {
     const ts = finite(timestamp);
     if (xp <= 0 || ts <= 0 || ts > now) return;
-    const day = localDayNumber(ts);
-    if (day === todayDay) todayXp += xp;
-    if (day >= weekStartDay && day <= todayDay) weekXp += xp;
+    if (ts >= todayStartMs && ts < tomorrowStartMs) todayXp += xp;
+    if (ts >= weekStartMs && ts < tomorrowStartMs) weekXp += xp;
   };
 
   let questionsXp = 0;
@@ -817,7 +881,7 @@ export function computeProgression(
     if (!activity) continue;
     const questions = finite(activity.questionsAnswered);
     const minutes = finite(activity.studyMinutes);
-    const isActive = questions > 0 || minutes > 0;
+    const isActive = isActiveStudyDay(activity);
     const goalMet =
       (goalQuestions > 0 && questions >= goalQuestions) ||
       (goalMinutes > 0 && minutes >= goalMinutes);
@@ -845,7 +909,9 @@ export function computeProgression(
   addBreakdown('meta-diaria', 'Metas diárias cumpridas', goalDaysXp, goalDaysCount);
 
   const derivedXp = breakdown.reduce((sum, item) => sum + item.xp, 0);
-  const legacyXp = legacyXpOf(state);
+  // Reusa as respostas únicas já deduplicadas (legacyXpOf varria o mapa
+  // inteiro de novo: com 50 mil respostas era metade do custo daqui).
+  const legacyXp = legacyXpFromAnswers(state, answers);
   const totalXp = Math.max(derivedXp, legacyXp);
   if (legacyXp > derivedXp) {
     breakdown.push({

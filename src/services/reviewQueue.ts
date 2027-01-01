@@ -179,6 +179,28 @@ function sanitizeRecord(questionId: string, raw: unknown): QuestionReviewProgres
   const nextReviewAt = Math.min(finiteOr(rec.nextReviewAt, 0), maxNextReviewAt);
   if (nextReviewAt <= 0 || updatedAt <= 0) return null;
   const masteredAt = finiteOr(rec.masteredAt, 0);
+  // Já saneado (caso comum): reusar sem spread — a fila/normalização
+  // saneia dezenas de milhares de registros a cada abertura.
+  if (
+    rec.questionId === questionId &&
+    typeof rec.stage === 'number' &&
+    Number.isInteger(rec.stage) &&
+    rec.stage >= 0 &&
+    rec.stage < QUESTION_REVIEW_INTERVALS_DAYS.length &&
+    rec.nextReviewAt === nextReviewAt &&
+    typeof rec.lastReviewedAt === 'number' &&
+    Number.isFinite(rec.lastReviewedAt) &&
+    rec.lastReviewedAt >= 0 &&
+    typeof rec.reviewsCount === 'number' &&
+    Number.isInteger(rec.reviewsCount) &&
+    rec.reviewsCount >= 0 &&
+    typeof rec.lapses === 'number' &&
+    Number.isInteger(rec.lapses) &&
+    rec.lapses >= 0 &&
+    (rec.masteredAt === undefined || masteredAt > 0)
+  ) {
+    return rec as QuestionReviewProgress;
+  }
   // Campos desconhecidos (versão mais nova do app) atravessam a
   // sanitização: aparelho em versão antiga não apaga o que não conhece
   // ao sincronizar de volta. Os conhecidos são sobrescritos saneados.
@@ -244,17 +266,33 @@ export function normalizeQuestionReview(
 ): Record<string, QuestionReviewProgress> {
   const out: Record<string, QuestionReviewProgress> = {};
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-    for (const [questionId, raw] of Object.entries(saved)) {
-      const rec = sanitizeRecord(questionId, raw);
+    for (const questionId of Object.keys(saved)) {
+      const rec = sanitizeRecord(questionId, saved[questionId]);
       if (rec) out[questionId] = rec;
     }
   }
-  for (const [questionId, answer] of Object.entries(answers ?? {})) {
+  for (const questionId of Object.keys(answers ?? {})) {
+    const answer = (answers ?? {})[questionId];
     if (!answer || typeof answer !== 'object') continue;
-    const effective = effectiveQuestionReview(answer, out[questionId]);
+    const current = out[questionId];
+    // Sem reabertura possível (acerto, ou erro não posterior ao
+    // registro) o efetivo é o próprio registro: sem chamar a
+    // reconciliação p/ cada uma das dezenas de milhares de respostas.
+    if (!current && answer.isCorrect) continue;
+    if (
+      current &&
+      current.questionId === questionId &&
+      (answer.isCorrect || answer.answeredAt <= current.updatedAt)
+    ) {
+      continue;
+    }
+    const effective = effectiveQuestionReview(answer, current);
+    if (!effective) continue;
+    // Registro já efetivo e com a chave certa: reusar sem spread.
+    if (effective === current && effective.questionId === questionId) continue;
     // A chave do mapa manda: answer.questionId divergente (import/sync
     // corrompido) gravava registro com questionId de outra questão.
-    if (effective) out[questionId] = { ...effective, questionId };
+    out[questionId] = { ...effective, questionId };
   }
   return out;
 }
@@ -282,14 +320,35 @@ export function mergeQuestionReview(
   b: Record<string, QuestionReviewProgress> | undefined
 ): Record<string, QuestionReviewProgress> {
   const out: Record<string, QuestionReviewProgress> = {};
-  const ids = new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})]);
-  for (const id of ids) {
+  const processId = (id: string) => {
     const left = a?.[id] ? sanitizeRecord(id, a[id]) : null;
     const right = b?.[id] ? sanitizeRecord(id, b[id]) : null;
     if (!left || !right) {
       const only = left ?? right;
       if (only) out[id] = only;
-      continue;
+      return;
+    }
+    // Lados idênticos (sync do mesmo estado): reusar sem spread.
+    if (
+      left.stage === right.stage &&
+      left.nextReviewAt === right.nextReviewAt &&
+      left.lastReviewedAt === right.lastReviewedAt &&
+      left.reviewsCount === right.reviewsCount &&
+      left.lapses === right.lapses &&
+      left.updatedAt === right.updatedAt &&
+      left.masteredAt === right.masteredAt &&
+      Object.keys(left).length === Object.keys(right).length &&
+      Object.keys(left).every(
+        (key) =>
+          Object.prototype.hasOwnProperty.call(right, key) &&
+          Object.is(
+            (left as unknown as Record<string, unknown>)[key],
+            (right as unknown as Record<string, unknown>)[key]
+          )
+      )
+    ) {
+      out[id] = left;
+      return;
     }
     const rank = (rec: QuestionReviewProgress) =>
       (rec.masteredAt ? QUESTION_REVIEW_INTERVALS_DAYS.length : rec.stage) * 1_000_000 +
@@ -335,6 +394,10 @@ export function mergeQuestionReview(
     // erro novo (sem masteredAt), o do perdedor não pode ressuscitar
     // pelo spread acima.
     if (!winner.masteredAt) delete out[id].masteredAt;
+  };
+  for (const id of Object.keys(a ?? {})) processId(id);
+  for (const id of Object.keys(b ?? {})) {
+    if (!a || !Object.prototype.hasOwnProperty.call(a, id)) processId(id);
   }
   return out;
 }
@@ -447,10 +510,14 @@ export function previewQuestionReviewOutcome(
 function flashcardCatalog(state: UserStudyState): Flashcard[] {
   const seen = new Set<string>();
   const catalog: Flashcard[] = [];
-  for (const card of [...(state.customFlashcards ?? []), ...INITIAL_FLASHCARDS]) {
-    if (!card || typeof card.id !== 'string' || seen.has(card.id)) continue;
-    seen.add(card.id);
-    catalog.push(card);
+  // Sem spread das duas listas (10 mil cartões personalizados copiados
+  // a cada abertura da fila/Dashboard).
+  for (const list of [state.customFlashcards ?? [], INITIAL_FLASHCARDS]) {
+    for (const card of list) {
+      if (!card || typeof card.id !== 'string' || seen.has(card.id)) continue;
+      seen.add(card.id);
+      catalog.push(card);
+    }
   }
   return catalog;
 }
@@ -474,37 +541,45 @@ export function getDueReviews(
   let upcomingCount = 0;
   let nextDueAt: number | null = null;
   let masteredQuestionCount = 0;
+  let questionCount = 0;
+  let overdueCount = 0;
   const noteUpcoming = (dueAt: number) => {
     upcomingCount += 1;
     if (nextDueAt === null || dueAt < nextDueAt) nextDueAt = dueAt;
   };
+  // Início de hoje uma vez só: localDayDiff(now, dueAt) criava 2 Dates
+  // por item (o de `now` repetido 27 mil vezes numa fila grande).
+  const todayStart = localDayStart(now);
+  const overdueDaysOf = (dueAt: number) =>
+    Math.round((todayStart - localDayStart(dueAt)) / DAY_MS);
 
   const answers = state.answers ?? {};
-  const questionIds = new Set([
-    ...Object.keys(answers),
-    ...Object.keys(state.questionReview ?? {}),
-  ]);
-  for (const questionId of questionIds) {
+  const savedReview = state.questionReview ?? {};
+  // União das chaves sem montar Set/generator de dezenas de milhares
+  // de ids: processa as respostas e depois os registros órfãos.
+  const processQuestion = (questionId: string) => {
     const answer = answers[questionId];
     // Registro salvo pode vir corrompido sem passar pela normalização
     // (stage 99, nextReviewAt NaN): sem sanear, entrava na fila com
     // stage/intervalo inválidos e contava como "vence hoje".
-    const saved = state.questionReview?.[questionId];
+    const saved = savedReview[questionId];
     const record = effectiveQuestionReview(
       answer,
       saved ? (sanitizeRecord(questionId, saved) ?? undefined) : undefined
     );
-    if (!record) continue;
-    if (!inScope(answer?.subjectId)) continue;
+    if (!record) return;
+    if (!inScope(answer?.subjectId)) return;
     if (record.masteredAt) {
       masteredQuestionCount += 1;
-      continue;
+      return;
     }
-    const overdueDays = localDayDiff(now, record.nextReviewAt);
+    const overdueDays = overdueDaysOf(record.nextReviewAt);
     if (overdueDays < 0) {
       noteUpcoming(record.nextReviewAt);
-      continue;
+      return;
     }
+    questionCount += 1;
+    if (overdueDays > 0) overdueCount += 1;
     due.push({
       kind: 'question',
       id: questionId,
@@ -520,6 +595,12 @@ export function getDueReviews(
       reviewsCount: record.reviewsCount,
       lastReviewedAt: record.lastReviewedAt || undefined,
     });
+  };
+  for (const questionId of Object.keys(answers)) processQuestion(questionId);
+  for (const questionId of Object.keys(savedReview)) {
+    if (!Object.prototype.hasOwnProperty.call(answers, questionId)) {
+      processQuestion(questionId);
+    }
   }
 
   const progress = state.flashcardProgress ?? {};
@@ -529,11 +610,12 @@ export function getDueReviews(
     // está no catálogo. Só vencido de verdade.
     if (!cardProgress || !inScope(card.subjectId)) continue;
     if (!Number.isFinite(cardProgress.nextReviewAt) || cardProgress.nextReviewAt <= 0) continue;
-    const overdueDays = localDayDiff(now, cardProgress.nextReviewAt);
+    const overdueDays = overdueDaysOf(cardProgress.nextReviewAt);
     if (overdueDays < 0) {
       noteUpcoming(cardProgress.nextReviewAt);
       continue;
     }
+    if (overdueDays > 0) overdueCount += 1;
     due.push({
       kind: 'flashcard',
       id: card.id,
@@ -554,11 +636,11 @@ export function getDueReviews(
       b.overdueDays - a.overdueDays ||
       a.dueAt - b.dueAt ||
       (a.kind === b.kind ? 0 : a.kind === 'question' ? -1 : 1) ||
-      a.id.localeCompare(b.id)
+      // Comparação simples de ids (slugs): localeCompare em dezenas de
+      // milhares de empates era custo visível e a ordem entre aparelhos
+      // continua determinística.
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
-
-  const questionCount = due.filter((item) => item.kind === 'question').length;
-  const overdueCount = due.filter((item) => item.overdueDays > 0).length;
   return {
     items:
       options.limit !== undefined ? due.slice(0, Math.max(0, options.limit)) : due,

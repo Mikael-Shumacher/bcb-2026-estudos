@@ -17,8 +17,10 @@ import {
   type CutoffReading,
   type CutoffRule,
   type StoredCutoffReading,
+  type SimuladoRecordWithDetail,
   type StoredCutoffReason,
 } from './cutoff';
+import { finiteOr as finite, round2 } from './shared';
 
 export {
   effectivePassedCutoff,
@@ -30,6 +32,7 @@ export {
   type CutoffReading,
   type CutoffRule,
   type StoredCutoffReading,
+  type SimuladoRecordWithDetail,
   type StoredCutoffReason,
 };
 
@@ -82,7 +85,6 @@ export {
  */
 
 export type { SimuladoQuestionDetail };
-export type SimuladoRecordWithDetail = SimuladoRecord;
 
 export interface SubjectAnalysis {
   subjectId: SubjectId;
@@ -259,16 +261,8 @@ export interface AnalyzeOptions {
 // Utilidades numéricas (tolerantes a dado externo/legado)
 // ---------------------------------------------------------------------------
 
-function finite(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function pctOf(correct: number, total: number): number {

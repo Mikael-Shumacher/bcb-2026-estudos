@@ -130,8 +130,38 @@ async function baseUrl(): Promise<string> {
   return new URL('./', window.location.href).href;
 }
 
+/**
+ * Fetch com timeout: sem ele, uma requisição pendurada (rede que cai e
+ * volta no meio do download) deixava a barra de progresso travada para
+ * sempre. Arquivos do pacote ganham prazo maior (chunk de biblioteca em
+ * rede lenta); o manifesto, curto.
+ */
+async function fetchWithTimeout(
+  url: URL | string,
+  init: RequestInit = {},
+  timeoutMs = 30_000
+): Promise<Response> {
+  try {
+    const signal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(timeoutMs)
+        : undefined;
+    return await fetch(url, { ...init, ...(signal ? { signal } : {}) });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : '';
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      throw new Error(
+        'Tempo esgotado ao baixar o pacote offline. Verifique a conexão e tente de novo — o que já foi baixado é reaproveitado.'
+      );
+    }
+    throw error;
+  }
+}
+
 async function fetchManifest(base: string): Promise<OfflineManifest> {
-  const response = await fetch(new URL('offline-manifest.json', base), { cache: 'no-cache' });
+  const response = await fetchWithTimeout(new URL('offline-manifest.json', base), {
+    cache: 'no-cache',
+  });
   if (!response.ok) throw new Error(`Manifesto offline indisponível (HTTP ${response.status})`);
   const manifest = (await response.json()) as OfflineManifest;
   if (!manifest || !Array.isArray(manifest.assets) || !Array.isArray(manifest.publicFiles)) {
@@ -448,7 +478,29 @@ export async function getOfflineStatus(
   return { ...baseStatus, state: 'downloaded' };
 }
 
-export async function downloadContestForOffline(
+/**
+ * Fila de downloads desta aba: clique duplo no mesmo tick, troca de
+ * concurso com download em voo ou dois pacotes pedidos juntos
+ * intercalavam fetch/cache/limpeza — a limpeza de um podia apagar
+ * arquivo que o outro acabara de baixar (ainda sem registro) e o
+ * registro final ficava apontando para arquivo ausente. Serializado,
+ * cada download enxerga o registro/cache do anterior já fechado.
+ */
+let downloadQueue: Promise<unknown> = Promise.resolve();
+
+export function downloadContestForOffline(
+  contestId: string,
+  kindOrProgress?: OfflinePackageKind | ((progress: OfflineProgress) => void),
+  maybeProgress?: (progress: OfflineProgress) => void
+): Promise<OfflineStatus> {
+  const run = downloadQueue
+    .catch(() => undefined)
+    .then(() => downloadContestForOfflineOnce(contestId, kindOrProgress, maybeProgress));
+  downloadQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function downloadContestForOfflineOnce(
   contestId: string,
   kindOrProgress?: OfflinePackageKind | ((progress: OfflineProgress) => void),
   maybeProgress?: (progress: OfflineProgress) => void
@@ -488,7 +540,7 @@ export async function downloadContestForOffline(
     // limpeza abaixo apaga, quebrando o offline justo após atualizar.
     const isHashedAsset = entry.file.startsWith('assets/');
     if (!isHashedAsset || !(await cache.match(url))) {
-      const response = await fetch(url, { cache: 'reload' });
+      const response = await fetchWithTimeout(url, { cache: 'reload' }, 120_000);
       if (!response.ok) {
         throw new Error(`Falha ao baixar ${entry.file} (HTTP ${response.status})`);
       }
@@ -519,7 +571,7 @@ export async function downloadContestForOffline(
       'link[href*="fonts.googleapis.com"]'
     );
     if (fontStylesheet?.href && !(await cache.match(fontStylesheet.href))) {
-      const response = await fetch(fontStylesheet.href, { mode: 'no-cors' });
+      const response = await fetchWithTimeout(fontStylesheet.href, { mode: 'no-cors' });
       await cache.put(fontStylesheet.href, response);
     }
   } catch {
