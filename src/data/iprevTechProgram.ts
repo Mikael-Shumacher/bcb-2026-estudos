@@ -28,7 +28,7 @@ const seeds: GeneralSeed[] = [
   simple('G4.13', 'iprev-tech-cloud', 'Armazenamento em rede e nuvem', 'Compartilhamento, permissão, backup e acesso a arquivos na nuvem.'),
   simple('G4.14', 'iprev-tech-ai', 'IA generativa: Copilot e Gemini', 'Uso de IA generativa para pesquisa, documentos e automação administrativa, com supervisão humana.'),
   simple('G4.15', 'iprev-tech-digital-government', 'Transformação digital na Administração Pública', 'Governo digital, processos e documentos eletrônicos, assinaturas e interoperabilidade.'),
-  simple('G4.16', 'iprev-tech-security', 'Segurança, LGPD e uso responsável de IA', 'Confidencialidade, proteção de dados, senhas, incidentes e cuidados com informações pessoais.'),
+  simple('G4.16', 'iprev-tech-security', 'Segurança da informação, LGPD e uso responsável de IA', 'Ameaças digitais, vírus, malware, phishing e engenharia social; antivírus, firewall, senhas seguras, autenticação multifator e procedimentos de backup; Lei Geral de Proteção de Dados Pessoais (LGPD); uso responsável da inteligência artificial e proteção de informações.'),
 ];
 
 export const IPREV_TECH_TOPICS = seeds.map(makeGeneralTopic);

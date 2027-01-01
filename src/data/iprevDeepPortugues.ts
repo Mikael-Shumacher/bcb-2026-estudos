@@ -85,6 +85,15 @@ export const IPREV_DEEP_PORTUGUES: IbgeDeepContentMap = {
           'Entre duas finalistas, compare palavra por palavra com o trecho do texto.',
         ],
       ),
+      sec(
+        '6. O texto e seu contexto histórico',
+        `O edital pede expressamente a "relação do texto com seu contexto histórico": nenhum texto nasce no vácuo. Um manifesto, uma notícia, um discurso oficial ou uma crônica carregam marcas do momento em que foram produzidos — vocabulário da época, instituições citadas, valores pressupostos, conflitos em curso. A FCC explora isso de três formas: (1) pergunta o que um termo ou referência significava naquele contexto (uma palavra pode ter mudado de sentido: "propaganda" já foi neutra; "cidadão" já excluiu mulheres e escravizados); (2) pede a relação entre a posição do autor e o debate da época (defender o voto feminino num texto de 1930 é posição de vanguarda; repetir a mesma frase hoje é lugar-comum); (3) apresenta texto antigo e alternativas que o julgam com valores atuais — anacronismo é o distrator clássico.\n\nO método é situar antes de interpretar: quem escreve, quando, para quem, contra quem. Datas, nomes de instituições extintas, ortografia antiga e formas de tratamento são pistas do contexto. Mas atenção ao limite: o contexto explica o texto, não autoriza inventar informação que ele não traz. Se a alternativa atribui ao autor uma intenção que só o conhecimento externo sustenta, sem apoio em marca textual, ela extrapola — o contexto histórico entra pela porta do texto, não por cima dele.`,
+        [
+          'Situar antes de interpretar: quem escreve, quando, para quem, contra quem.',
+          'Anacronismo — julgar texto antigo com valor atual — é distrator clássico.',
+          'Contexto explica o texto; não autoriza informação sem apoio em marca textual.',
+        ],
+      ),
     ],
     glossary: [
       { term: 'Tese', definition: 'Posição central que o autor defende e procura sustentar com argumentos.', example: '“A digitalização melhora o atendimento” pode ser a tese; os dados de filas são argumentos.' },
@@ -307,6 +316,24 @@ exemplo: por exemplo         | conclusão: em suma, diante disso`,
           'Frase pode não ter verbo; oração gira em torno de um verbo; período termina em ponto.',
           'Parágrafo novo = mudança de foco, tempo ou etapa do argumento.',
           'Dividir período confuso preservando conectivos é reescrita válida.',
+        ],
+      ),
+      sec(
+        '6. Morfossintaxe: os termos da oração e suas funções',
+        `Morfossintaxe é o estudo da palavra na sua função dentro da oração — a mesma palavra muda de função conforme o lugar que ocupa. O esqueleto é sujeito (de quem se declara algo) e predicado (o que se declara). Dentro do predicado, o verbo pode ser intransitivo (não pede complemento: "o segurado chegou"), transitivo direto (pede objeto direto, sem preposição: "o técnico conferiu os documentos"), transitivo indireto (pede objeto indireto, com preposição: "o técnico obedeceu às normas") ou de ligação (liga o sujeito a um predicativo: "o atendimento é digital"). Completam o quadro: adjunto adnominal (caracteriza o substantivo: "os documentos antigos"), adjunto adverbial (circunstância de tempo, lugar, modo: "conferiu ontem, na agência"), complemento nominal (completa nome que pede preposição: "a análise dos pedidos" — repare: "análise" é nome, não verbo), aposto (explica ou especifica: "São Luís, capital do Maranhão, recebe...") e vocativo (chamamento: "Servidor, confira o prazo").\n\nA FCC cobra função, não etiqueta decorada: pergunta que função exerce o termo sublinhado, ou em qual frase o termo exerce a mesma função. O teste é perguntar ao verbo: quem? o quê? a quem? quando/onde/como? E desconfiar da posição: sujeito pode vir depois do verbo ("chegaram os documentos") e objeto pode abrir a frase ("os documentos, o técnico já conferiu"). Quem classifica pela ordem das palavras, e não pela relação com o verbo, cai na inversão plantada pela banca.`,
+        [
+          'Sujeito + predicado é o esqueleto; o verbo manda nos complementos que pede.',
+          'Objeto direto sem preposição; indireto com preposição; predicativo com verbo de ligação.',
+          'Classifique pela relação com o verbo, não pela posição na frase.',
+        ],
+      ),
+      sec(
+        '7. Coordenação e subordinação: o período composto',
+        `No período composto, as orações se ligam de dois modos. Na coordenação, as orações são independentes sintaticamente — cada uma se sustenta sozinha — ligadas por conjunção coordenativa ou justapostas por vírgula: aditivas (e, nem), adversativas (mas, porém, contudo), alternativas (ou... ou, ora... ora), conclusivas (logo, portanto, por isso) e explicativas (pois, porque explicando). Na subordinação, uma oração depende da outra e exerce função dentro dela: substantivas (exercem função de substantivo — sujeito, objeto: "é necessário que o servidor compareça"; "informou que o prazo venceu"), adjetivas (caracterizam um nome, introduzidas por pronome relativo: restritivas, sem vírgula, limitam o sentido — "os servidores que faltaram serão chamados"; explicativas, entre vírgulas, apenas acrescentam informação sobre todos — "os servidores, que faltaram, serão chamados") e adverbiais (circunstância: causa, condição, concessão, finalidade, tempo, consequência — o terreno dos conectivos do tópico G1.19).\n\nDois testes resolvem a maioria das questões. Primeiro: a oração pode ser retirada sem quebrar a gramática da outra? Se sim, tende a ser coordenada ou adjetiva explicativa; se a frase desaba, é subordinada essencial. Segundo: há vírgula em volta da adjetiva? Com vírgula, vale para todos (explicativa); sem vírgula, só para o subconjunto (restritiva) — trocar uma pela outra muda o sentido e é a pegadinha de pontuação mais cobrada. E atenção: "que" nem sempre é pronome relativo; em "informou que o prazo venceu", ele é conjunção integrante, introduzindo oração substantiva objetiva — não retoma nome algum.`,
+        [
+          'Coordenadas são independentes; subordinadas exercem função dentro da outra.',
+          'Adjetiva restritiva (sem vírgula) limita; explicativa (com vírgula) vale para todos.',
+          '"Que" relativo retoma nome; "que" integrante só introduz oração substantiva.',
         ],
       ),
     ],

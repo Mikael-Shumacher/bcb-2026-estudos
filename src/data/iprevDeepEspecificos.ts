@@ -1171,6 +1171,17 @@ Acumulação de benefícios e de proventos com remuneração segue limites const
     readTimeMin: 16,
     sections: [
       {
+        heading: 'Princípios e conceitos da Administração Pública (abertura do item 4)',
+        body: `O item 4 dos específicos abre com "princípios e conceitos da Administração Pública" — a moldura dentro da qual o orçamento existe. Administração Pública, em sentido subjetivo (orgânico), é o conjunto de órgãos, entidades e agentes que exercem a função administrativa; em sentido objetivo (material), é a própria atividade de administrar interesses públicos: prestar serviços, exercer poder de polícia, fomentar e intervir. O art. 37, caput, da CF/88 lista os princípios expressos — legalidade, impessoalidade, moralidade, publicidade e eficiência (LIMPE) — aos quais a doutrina e a lei somam supremacia do interesse público, indisponibilidade do interesse público, razoabilidade, proporcionalidade, motivação e segurança jurídica.
+
+Para o orçamento, três consequências práticas: pela legalidade, só se gasta com autorização em lei (a LOA é essa autorização); pela impessoalidade e moralidade, a despesa atende ao interesse público, não ao gestor ou a beneficiário escolhido; pela publicidade e eficiência, execução orçamentária se divulga e se mede por resultado, não só por cumprimento formal. A FCC cruza os blocos: apresenta gasto sem previsão orçamentária e pergunta o princípio violado (legalidade), ou despesa para favorecer pessoa determinada (impessoalidade/moralidade). Este tópico aprofunda o planejamento; os princípios em si também aparecem no bloco de Direito Administrativo (E2.1) — aqui o foco é o que eles exigem de quem planeja e executa o orçamento.`,
+        keyPoints: [
+          'Sentido subjetivo = órgãos/entidades/agentes; objetivo = a atividade de administrar.',
+          'LIMPE: legalidade, impessoalidade, moralidade, publicidade, eficiência (art. 37, caput).',
+          'No orçamento: legalidade exige autorização na LOA; impessoalidade veda favorecimento.',
+        ],
+      },
+      {
         heading: 'PPA, LDO e LOA: planejar, orientar, autorizar',
         body: `O sistema orçamentário brasileiro, nos arts. 165 a 167 da CF/88, organiza-se em três leis de iniciativa do Poder Executivo. O Plano Plurianual (PPA) estabelece, para quatro anos, diretrizes, objetivos e metas da Administração para despesas de capital e outras delas decorrentes e para programas de duração continuada. A Lei de Diretrizes Orçamentárias (LDO) compreende metas e prioridades para o exercício seguinte, orienta a elaboração da LOA, dispõe sobre alterações na legislação tributária e estabelece a política de aplicação das agências financeiras oficiais de fomento, além de, pela LRF, conter anexo de metas fiscais e de riscos fiscais. A Lei Orçamentária Anual (LOA) estima receitas e fixa despesas do exercício, autorizando a execução.
 

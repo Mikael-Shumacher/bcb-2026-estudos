@@ -4,7 +4,11 @@ import { Difficulty, Question, SubjectId } from '../types';
  * Questões autorais estilo FGV para as disciplinas magras do BCB
  * (Cidadania, Gestão Pública, Gestão de Pessoas e Direito), cujos tópicos
  * tinham apenas 0–5 questões não-geradas no banco. Meta: cada tópico dessas
- * disciplinas com pelo menos 6 questões não-geradas.
+ * disciplinas com pelo menos 6 questões não-geradas. Conferência do edital
+ * (2027-01-01): acrescidas questões para os tópicos então magros de Gestão
+ * Orçamentária e Financeira (gof-3, gof-5), Logística (log-4), Segurança
+ * Institucional (seg-3, seg-4) e Letramento em Tecnologia (tec-3 a tec-5),
+ * sempre ao final da lista para preservar os IDs já gerados.
  *
  * Todas com 5 alternativas, gabarito conferido na lei/doutrina citada,
  * explicação que ensina e examInfo.contestId = 'bcb-2026' (não vazam para
@@ -36,6 +40,14 @@ const GPE3 = 'Gestão de Desempenho e Foco em Resultados';
 const GPE4 = 'TD&E e Sistemas de Informações de Recursos Humanos';
 const DIR3 = 'Atos Administrativos';
 const DIR5 = 'Lei nº 8.112/1990: Regime Disciplinar, Seguridade e Disposições Gerais';
+const GOF3 = 'Gestão Financeira de Despesas Administrativas, Contratos e Lei nº 14.133/2021';
+const GOF5 = 'Análise de Custos, Tomada de Decisão, Controles Gerenciais e Governança';
+const LOG4 = 'Função Documentação: Protocolo, Arquivamento e Temporalidade';
+const SEG3 = 'Prevenção de Fraudes e Delitos Internos';
+const SEG4 = 'Inteligência Competitiva e Segurança da Informação e Comunicações';
+const TEC3 = 'Segurança da Informação, autenticação, ameaças e proteção';
+const TEC4 = 'Armazenamento/transmissão, LGPD e gestão de incidentes';
+const TEC5 = 'Inteligência Artificial (IA), Machine Learning, Deep Learning e LLMs';
 
 const SEEDS: Seed[] = [
   // ---------------- Cidadania / cid-1 (ética, democracia, função pública) ----------------
@@ -606,6 +618,298 @@ const SEEDS: Seed[] = [
     explanation: 'Art. 207 da Lei nº 8.112/1990: 120 dias de licença à gestante com remuneração integral. O Decreto nº 6.690/2008 instituiu a prorrogação por 60 dias (total de 180), mediante requerimento da servidora.',
     lawRef: 'Lei nº 8.112/1990, art. 207; Decreto nº 6.690/2008',
   },
+  // ---------------- Gestão Orçamentária e Financeira / gof-5 (custos, decisão, governança) ----------------
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-5', topicTitle: GOF5, difficulty: 'medio',
+    statement: 'Um órgão reduziu o custo por atendimento mantendo o mesmo padrão de qualidade, mas o programa não alcançou o impacto social pretendido. Na linguagem da gestão orçamentária, houve, respectivamente:',
+    correct: 'Eficiência (melhor relação custo-resultado do processo) sem efetividade (impacto final não alcançado).',
+    distractors: [
+      'Efetividade sem eficiência, pois o custo caiu.',
+      'Economicidade e eficácia plenas, pois houve economia.',
+      'Eficácia sem economicidade, pois a meta física foi cumprida.',
+      'Ineficiência e ineficácia, pois qualquer falha de impacto anula o ganho de custo.',
+    ],
+    explanation: 'Eficiência mede a relação entre insumos e produtos do processo; eficácia, o atingimento da meta programada; efetividade, o impacto real na sociedade; economicidade, a obtenção do insumo pelo menor custo sem perda de qualidade. Cortar custo por atendimento é ganho de eficiência/economicidade, mas não garante efetividade.',
+    lawRef: 'Gestão Orçamentária e Financeira, item 7 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-5', topicTitle: GOF5, difficulty: 'medio',
+    statement: 'Uma unidade de atendimento tem custos fixos mensais de R$ 90 mil, custo variável de R$ 15 por atendimento e valor de referência de R$ 45 por atendimento. O ponto de equilíbrio mensal é de:',
+    correct: '3.000 atendimentos.',
+    distractors: [
+      '2.000 atendimentos.',
+      '6.000 atendimentos.',
+      '1.500 atendimentos.',
+      '4.500 atendimentos.',
+    ],
+    explanation: 'Margem de contribuição por atendimento = 45 − 15 = R$ 30. Ponto de equilíbrio = custos fixos ÷ margem = 90.000 ÷ 30 = 3.000 atendimentos. Dividir 90.000 por 45 (2.000) ignora o custo variável; dividir por 15 (6.000) ignora o valor de referência.',
+    lawRef: 'Gestão Orçamentária e Financeira, item 7 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-5', topicTitle: GOF5, difficulty: 'medio',
+    statement: 'Na análise de desvios entre valores orçados e realizados, uma despesa executada 20% acima do previsto porque o preço unitário contratado subiu, com a quantidade entregue igual à planejada, configura desvio de:',
+    correct: 'Preço, e não de quantidade — a investigação deve recair sobre a estimativa de preços e as condições de contratação.',
+    distractors: [
+      'Quantidade, pois todo estouro orçamentário decorre de consumo maior.',
+      'Prazo, pois o gasto apenas se antecipou.',
+      'Classificação, pois o valor deveria ter sido empenhado em outra natureza de despesa.',
+      'Efetividade, pois gastar mais significa entregar mais impacto.',
+    ],
+    explanation: 'Decompor o desvio em preço × quantidade (e prazo) orienta a correção: quantidade igual e preço maior apontam falha na pesquisa/estimativa de preços ou na negociação, não no consumo da unidade. Tratar todo estouro como “gastou demais” esconde a causa.',
+    lawRef: 'Gestão Orçamentária e Financeira, item 7 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-5', topicTitle: GOF5, difficulty: 'facil',
+    statement: 'O princípio de controle interno segundo o qual quem autoriza um pagamento não deve ser a mesma pessoa que o executa nem a que o registra denomina-se:',
+    correct: 'Segregação de funções.',
+    distractors: [
+      'Desconcentração administrativa.',
+      'Delegação de competência.',
+      'Especialização funcional.',
+      'Autotutela administrativa.',
+    ],
+    explanation: 'A segregação de funções separa autorização, execução, registro e custódia entre agentes distintos, de modo que um erro ou fraude precise da conivência de mais de uma pessoa para prosperar. É controle preventivo clássico da governança orçamentária.',
+    lawRef: 'Gestão Orçamentária e Financeira, item 8 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-5', topicTitle: GOF5, difficulty: 'medio',
+    statement: 'No contexto da governança orçamentária, accountability significa:',
+    correct: 'O dever de os agentes públicos prestarem contas de suas decisões e resultados, com transparência e responsabilização por desvios.',
+    distractors: [
+      'A contabilidade aplicada ao setor público segundo o MCASP.',
+      'A autonomia financeira do Banco Central para executar seu orçamento.',
+      'A obrigação de empenhar toda a dotação até o fim do exercício.',
+      'O controle externo exercido exclusivamente pelo Tribunal de Contas.',
+    ],
+    explanation: 'Accountability combina prestação de contas, transparência e possibilidade de sanção/responsabilização. Não se confunde com contabilidade (accounting), com autonomia orçamentária nem apenas com controle externo: inclui controles internos, sociais e a responsabilização dos gestores.',
+    lawRef: 'Gestão Orçamentária e Financeira, item 8 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  // ---------------- Gestão Orçamentária e Financeira / gof-3 (contratos e Lei 14.133) ----------------
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-3', topicTitle: GOF3, difficulty: 'dificil',
+    statement: 'Sobre a dispensa de licitação por valor na Lei nº 14.133/2021, é correto afirmar que:',
+    correct: 'Os limites do art. 75, I e II, são atualizados anualmente pelo IPCA-E por decreto federal (art. 182); em 2026, valem R$ 130.984,20 para obras/serviços de engenharia e R$ 65.492,11 para outros serviços e compras (Decreto nº 12.807/2025).',
+    distractors: [
+      'Os valores são fixos na lei — R$ 100 mil e R$ 50 mil — e só mudam por nova lei ordinária.',
+      'O limite para compras é o dobro do limite para obras e serviços de engenharia.',
+      'Cada contratação é avaliada isoladamente, sem somatório anual das despesas de mesma natureza.',
+      'A dispensa por valor dispensa também o processo fundamentado e a justificativa de preço.',
+    ],
+    explanation: 'Art. 182: atualização anual em 1º de janeiro pelo IPCA-E, divulgada no PNCP. O teto de engenharia (inciso I) é o dobro do de compras/outros serviços (inciso II), e o § 1º do art. 75 impõe o somatório anual por unidade gestora para evitar fracionamento. Contratação direta continua exigindo fundamentação e justificativa de preço.',
+    lawRef: 'Lei nº 14.133/2021, arts. 75 e 182; Decreto nº 12.807/2025',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-3', topicTitle: GOF3, difficulty: 'medio',
+    statement: 'Na fase de planejamento de uma contratação pública, a sequência lógica dos instrumentos é:',
+    correct: 'Plano de Contratações Anual (PCA) → Estudo Técnico Preliminar (ETP) → Termo de Referência (TR), com pesquisa de preços subsidiando a estimativa.',
+    distractors: [
+      'Termo de Referência → PCA → ETP, pois o TR define a necessidade.',
+      'ETP → PCA → TR, pois o plano anual nasce do estudo de cada objeto.',
+      'Pesquisa de preços → PCA → ETP, dispensado o Termo de Referência em pregão.',
+      'PCA → TR → ETP, pois o estudo técnico apenas valida o termo já elaborado.',
+    ],
+    explanation: 'O PCA consolida as demandas do exercício; o ETP demonstra a necessidade e a viabilidade da solução; o TR (ou projeto básico) detalha o objeto, requisitos e critérios. A pesquisa de preços alimenta a estimativa que acompanha esses documentos.',
+    lawRef: 'Lei nº 14.133/2021, arts. 12, VII, 18 e 6º, XXIII',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-3', topicTitle: GOF3, difficulty: 'medio',
+    statement: 'A contratação de serviço técnico especializado de natureza predominantemente intelectual, prestado por profissional de notória especialização, quando inviável a competição, enquadra-se como:',
+    correct: 'Inexigibilidade de licitação, porque a competição é inviável.',
+    distractors: [
+      'Dispensa de licitação por valor, qualquer que seja o montante.',
+      'Pregão, por se tratar de serviço comum.',
+      'Diálogo competitivo, pois a solução é inovadora.',
+      'Concurso, pois envolve trabalho intelectual.',
+    ],
+    explanation: 'Inexigibilidade (art. 74) pressupõe inviabilidade de competição — fornecedor exclusivo, serviço técnico especializado singular com notória especialização, artista consagrado. Dispensa (art. 75) é hipótese taxativa em que licitar seria possível, mas a lei autoriza não licitar.',
+    lawRef: 'Lei nº 14.133/2021, art. 74, III',
+  },
+  {
+    subjectId: 'orcamentaria_financeira', topicId: 'gof-3', topicTitle: GOF3, difficulty: 'dificil',
+    statement: 'Em contrato de serviço continuado com dedicação exclusiva de mão de obra, a recomposição do preço em razão de nova convenção coletiva de trabalho deve ocorrer por:',
+    correct: 'Repactuação, mediante demonstração analítica da variação dos custos trabalhistas e respeitado o interregno mínimo de um ano.',
+    distractors: [
+      'Reajuste automático pelo IPCA sobre o preço total do contrato.',
+      'Acréscimo quantitativo de até 25% do valor contratual.',
+      'Dispensa de licitação para novo contrato com o mesmo fornecedor.',
+      'Apostilamento sem demonstração de custos, por ser direito adquirido da contratada.',
+    ],
+    explanation: 'Repactuação recompõe custos de mão de obra demonstrados em planilha, com interregno de um ano contado da proposta ou da última repactuação. Reajuste por índice é o instrumento para os demais custos/contratos sem dedicação exclusiva; aplicar índice sobre o preço cheio majora parcela não trabalhista.',
+    lawRef: 'Lei nº 14.133/2021, art. 135',
+  },
+  // ---------------- Logística e Patrimonial / log-4 (documentação) ----------------
+  {
+    subjectId: 'logistica_patrimonial', topicId: 'log-4', topicTitle: LOG4, difficulty: 'medio',
+    statement: 'A tabela de temporalidade de documentos tem por finalidade:',
+    correct: 'Definir prazos de guarda nas fases corrente e intermediária e a destinação final dos documentos — eliminação ou guarda permanente.',
+    distractors: [
+      'Fixar o horário de funcionamento do protocolo.',
+      'Classificar os documentos quanto ao grau de sigilo.',
+      'Ordenar os documentos por data de produção dentro de cada caixa.',
+      'Definir quais documentos podem ser assinados eletronicamente.',
+    ],
+    explanation: 'A tabela de temporalidade, aprovada pela autoridade arquivística competente, estabelece quanto tempo cada série documental fica no arquivo corrente e no intermediário e se, ao fim, será eliminada ou recolhida ao arquivo permanente. Sigilo é classificação de acesso, instrumento distinto.',
+    lawRef: 'Lei nº 8.159/1991; Gestão Logística e Patrimonial, item 7 do Anexo I',
+  },
+  {
+    subjectId: 'logistica_patrimonial', topicId: 'log-4', topicTitle: LOG4, difficulty: 'facil',
+    statement: 'No ciclo documental, o arquivo intermediário caracteriza-se por guardar documentos que:',
+    correct: 'Já não são de uso frequente pela unidade produtora, mas ainda aguardam o cumprimento do prazo de guarda antes da destinação final.',
+    distractors: [
+      'Estão em tramitação diária e consulta constante.',
+      'Possuem valor histórico permanente e não podem ser eliminados.',
+      'Foram digitalizados e aguardam destruição imediata.',
+      'Pertencem a outras instituições e estão apenas emprestados.',
+    ],
+    explanation: 'As três idades: corrente (uso frequente), intermediária (uso eventual, aguardando prazo/destinação) e permanente (valor histórico/probatório, guarda definitiva). Confundir intermediário com permanente é pegadinha clássica.',
+    lawRef: 'Lei nº 8.159/1991, art. 8º',
+  },
+  {
+    subjectId: 'logistica_patrimonial', topicId: 'log-4', topicTitle: LOG4, difficulty: 'medio',
+    statement: 'O serviço de protocolo, na função documentação, é responsável por:',
+    correct: 'Receber, registrar, classificar e distribuir documentos, controlando sua tramitação.',
+    distractors: [
+      'Avaliar o valor histórico dos documentos e autorizar sua eliminação.',
+      'Elaborar a tabela de temporalidade do órgão.',
+      'Guardar definitivamente os documentos de valor permanente.',
+      'Classificar informações quanto ao grau de sigilo ultrassecreto.',
+    ],
+    explanation: 'Protocolo é a porta de entrada e o controle de tramitação: recebimento, registro (número/data), classificação e distribuição às unidades. Avaliação/destinação e tabela de temporalidade são funções da comissão de avaliação de documentos e da gestão arquivística.',
+    lawRef: 'Gestão Logística e Patrimonial, item 7 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  // ---------------- Segurança Institucional / seg-3 (fraudes internas) ----------------
+  {
+    subjectId: 'seguranca_institucional', topicId: 'seg-3', topicTitle: SEG3, difficulty: 'medio',
+    statement: 'Segundo o modelo do Triângulo da Fraude, a ocorrência de fraude interna é favorecida pela combinação de:',
+    correct: 'Pressão ou incentivo, oportunidade e racionalização.',
+    distractors: [
+      'Motivação, capacidade técnica e ausência de auditoria externa.',
+      'Oportunidade, impunidade e reincidência.',
+      'Pressão, hierarquia rígida e sigilo bancário.',
+      'Racionalização, treinamento insuficiente e rotatividade.',
+    ],
+    explanation: 'O Triângulo da Fraude (Cressey) reúne pressão/incentivo, oportunidade (falha de controle) e racionalização (justificativa moral do agente). A prevenção atua sobretudo sobre a oportunidade: segregação de funções, controles e monitoramento. Capacidade é o quarto elemento do Diamante da Fraude.',
+    lawRef: 'Segurança Institucional, item 3 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'seguranca_institucional', topicId: 'seg-3', topicTitle: SEG3, difficulty: 'medio',
+    statement: 'Entre as medidas preventivas contra fraudes e delitos internos, destaca-se:',
+    correct: 'Segregação de funções, rodízio em atividades sensíveis e canal de denúncias com proteção ao denunciante.',
+    distractors: [
+      'Concentrar autorização, execução e registro no servidor mais experiente.',
+      'Eliminar registros de acesso para não constranger os servidores.',
+      'Dispensar férias de quem ocupa função crítica, por ser insubstituível.',
+      'Comunicar previamente ao investigado todas as diligências de apuração.',
+    ],
+    explanation: 'Prevenção reduz oportunidade: segregar funções, rotacionar e impor férias em funções sensíveis (esquemas contínuos aparecem na ausência do agente), monitorar acessos e manter canal de denúncia seguro. Concentração de poderes e ausência de registro são fatores de risco, não controles.',
+    lawRef: 'Segurança Institucional, item 3 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'seguranca_institucional', topicId: 'seg-3', topicTitle: SEG3, difficulty: 'dificil',
+    statement: 'Ao identificar indícios de fraude interna, a conduta adequada do servidor que não é o responsável pela apuração é:',
+    correct: 'Preservar evidências sem alterá-las, registrar os fatos e reportar pelos canais institucionais, sem confrontar o suspeito nem divulgar a suspeita.',
+    distractors: [
+      'Confrontar o colega para obter confissão antes de comunicar a chefia.',
+      'Apagar os registros para evitar exposição da unidade.',
+      'Divulgar o caso aos demais servidores para que todos fiquem alertas.',
+      'Reunir provas acessando sistemas fora de sua autorização funcional.',
+    ],
+    explanation: 'Preservação da cadeia de custódia e sigilo da apuração: não contaminar evidências, não alertar o suspeito e não exceder acessos autorizados. A apuração cabe às instâncias competentes (corregedoria/comissão), com contraditório e ampla defesa.',
+    lawRef: 'Segurança Institucional, item 3 do Anexo I; Lei nº 8.112/1990, art. 116',
+  },
+  // ---------------- Segurança Institucional / seg-4 (inteligência e SIC) ----------------
+  {
+    subjectId: 'seguranca_institucional', topicId: 'seg-4', topicTitle: SEG4, difficulty: 'medio',
+    statement: 'No ciclo de inteligência aplicado à segurança corporativa, a etapa de análise consiste em:',
+    correct: 'Transformar dados coletados em conhecimento acionável, avaliando confiabilidade das fontes e produzindo avaliações para a decisão.',
+    distractors: [
+      'Coletar dados brutos de fontes abertas e fechadas.',
+      'Definir as necessidades de informação dos decisores.',
+      'Disseminar o produto final aos usuários autorizados.',
+      'Arquivar os relatórios produzidos para consulta futura.',
+    ],
+    explanation: 'O ciclo clássico: planejamento/direção (necessidades), coleta (dados brutos), processamento e análise (transforma dado em inteligência), disseminação. Coletar sem analisar gera volume, não conhecimento para decidir.',
+    lawRef: 'Segurança Institucional, item 4 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'seguranca_institucional', topicId: 'seg-4', topicTitle: SEG4, difficulty: 'facil',
+    statement: 'São exemplos de comportamento seguro do usuário no ambiente digital institucional:',
+    correct: 'Não compartilhar credenciais, desconfiar de mensagens que pedem urgência e dados, e bloquear a estação ao se ausentar.',
+    distractors: [
+      'Usar a mesma senha em todos os sistemas para não esquecê-la.',
+      'Instalar programas pessoais no computador de trabalho sem autorização.',
+      'Encaminhar documentos internos para o e-mail pessoal para trabalhar em casa.',
+      'Clicar em links de remetentes desconhecidos para verificar se são legítimos.',
+    ],
+    explanation: 'Comportamento seguro é a primeira linha da SIC: credenciais pessoais e intransferíveis, atenção a phishing/engenharia social, bloqueio de tela e uso apenas de canais oficiais. As demais alternativas são vetores clássicos de incidente.',
+    lawRef: 'Segurança Institucional, item 5 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  // ---------------- Letramento em Tecnologia / tec-3, tec-4, tec-5 ----------------
+  {
+    subjectId: 'tecnologia', topicId: 'tec-3', topicTitle: TEC3, difficulty: 'medio',
+    statement: 'A diferença entre autenticação e autorização, no controle de acesso, é que:',
+    correct: 'Autenticação verifica quem o usuário é; autorização define o que ele pode acessar ou fazer depois de identificado.',
+    distractors: [
+      'Autenticação define permissões; autorização confirma a identidade.',
+      'Ambas são sinônimos de login com senha.',
+      'Autorização só existe em sistemas com biometria.',
+      'Autenticação dispensa senhas quando há autorização prévia.',
+    ],
+    explanation: 'Autenticação = prova de identidade (senha, MFA, biometria). Autorização = concessão de privilégios conforme perfil. MFA reforça a autenticação combinando fatores (algo que sabe, tem ou é); não substitui a definição de permissões.',
+    lawRef: 'Letramento em Tecnologia, itens 2.3 e 2.4 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'tecnologia', topicId: 'tec-4', topicTitle: TEC4, difficulty: 'dificil',
+    statement: 'Confirmado incidente de segurança com dados pessoais capaz de acarretar risco ou dano relevante aos titulares, o controlador deve comunicar a ANPD e os titulares:',
+    correct: 'Em até três dias úteis contados do conhecimento de que o incidente afetou dados pessoais, nos termos da Resolução CD/ANPD nº 15/2024.',
+    distractors: [
+      'Em até 72 horas corridas, por analogia ao GDPR europeu.',
+      'Em até trinta dias, junto ao relatório mensal de conformidade.',
+      'Somente se a ANPD solicitar formalmente a comunicação.',
+      'Apenas aos titulares, pois a ANPD é comunicada pela imprensa.',
+    ],
+    explanation: 'LGPD art. 48 + Regulamento de Comunicação de Incidente de Segurança (Resolução CD/ANPD nº 15/2024, arts. 6º e 9º): 3 dias úteis para ANPD e titulares, com complementação em até 20 dias úteis. As 72 horas são do GDPR, não da regra brasileira.',
+    lawRef: 'Lei nº 13.709/2018, art. 48; Resolução CD/ANPD nº 15/2024',
+  },
+  {
+    subjectId: 'tecnologia', topicId: 'tec-4', topicTitle: TEC4, difficulty: 'medio',
+    statement: 'No tratamento de dados pessoais pelo poder público, a LGPD estabelece que ele deve:',
+    correct: 'Atender à finalidade pública, na persecução do interesse público e no exercício de competências legais, com publicidade das operações de tratamento.',
+    distractors: [
+      'Depender sempre de consentimento expresso do titular, sem exceções.',
+      'Ser sigiloso, pois dados em poder do Estado são automaticamente reservados.',
+      'Seguir as mesmas bases legais de empresas privadas, sem regras próprias.',
+      'Ser vedado para dados sensíveis em qualquer hipótese.',
+    ],
+    explanation: 'O art. 23 da LGPD dá regime próprio ao poder público: finalidade pública, competência legal e transparência, com hipóteses legais de tratamento independentemente de consentimento (arts. 7º e 11). Consentimento não é a única base legal — erro clássico de prova.',
+    lawRef: 'Lei nº 13.709/2018, arts. 7º, 11 e 23',
+  },
+  {
+    subjectId: 'tecnologia', topicId: 'tec-5', topicTitle: TEC5, difficulty: 'medio',
+    statement: 'A “alucinação” de um modelo de linguagem generativo caracteriza-se por:',
+    correct: 'Produzir conteúdo plausível na forma, mas factualmente incorreto ou inventado, o que exige verificação e supervisão humana.',
+    distractors: [
+      'Falha de hardware que interrompe o processamento.',
+      'Recusa do modelo em responder a comandos do usuário.',
+      'Cópia literal de textos protegidos por direitos autorais.',
+      'Lentidão decorrente do tamanho do conjunto de treinamento.',
+    ],
+    explanation: 'LLMs geram texto por probabilidade estatística, sem compromisso com a verdade: podem inventar fatos, citações e referências com aparência convincente. Por isso o edital cobra avaliação crítica dos resultados e supervisão humana antes do uso institucional.',
+    lawRef: 'Letramento em Tecnologia, itens 3.8 e 3.10 do Anexo I (Edital BCB nº 02/2026)',
+  },
+  {
+    subjectId: 'tecnologia', topicId: 'tec-5', topicTitle: TEC5, difficulty: 'medio',
+    statement: 'A diferença central entre aprendizado supervisionado e não supervisionado é que, no supervisionado:',
+    correct: 'O modelo aprende a partir de dados rotulados, com respostas conhecidas, para prever/classificar novos casos.',
+    distractors: [
+      'Um humano aprova cada resposta do modelo em tempo real.',
+      'Os dados não possuem rótulos e o modelo apenas agrupa padrões.',
+      'O aprendizado ocorre por tentativa e erro com recompensas.',
+      'Não há necessidade de dados de treinamento, apenas de regras programadas.',
+    ],
+    explanation: 'Supervisionado: dados rotulados (entrada → saída conhecida), tarefas de classificação/regressão. Não supervisionado: sem rótulos, busca estrutura/agrupamentos. Por reforço: agente aprende por recompensas e penalidades. “Supervisão” aqui é do rótulo, não de um humano aprovando respostas.',
+    lawRef: 'Letramento em Tecnologia, item 3.3 do Anexo I (Edital BCB nº 02/2026)',
+  },
 ];
 
 const SUBJECT_CODE: Partial<Record<SubjectId, string>> = {
@@ -613,6 +917,10 @@ const SUBJECT_CODE: Partial<Record<SubjectId, string>> = {
   gestao_publica: 'GP',
   gestao_pessoas: 'GPE',
   direito: 'DIR',
+  orcamentaria_financeira: 'GOF',
+  logistica_patrimonial: 'LOG',
+  seguranca_institucional: 'SEG',
+  tecnologia: 'TEC',
 };
 
 const counters = new Map<SubjectId, number>();
