@@ -1,5 +1,6 @@
 import {
   buildSimuladoQuestions,
+  pickIbgeExclusiveExam,
   generateQuestionAt,
   getContestTargetedQuestionCount,
   getSubjectQuestionCounts,
@@ -307,7 +308,12 @@ for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
     if (new Set(questions.map((question) => question.id)).size !== questions.length) {
       erros.push(`${contest.id} ${mode}: IDs duplicados`);
     }
-    const invalid = questions.find((question) => question.simuladoOnly || !isQuestionCompatibleWithContest(question, contest.id));
+    // IBGE completo é caderno inédito (simuladoOnly por desenho); os demais
+    // modos/concursos sorteiam do banco e não podem trazer questão reservada.
+    const isIbgeCompleto = contest.id === 'ibge-apm-2026' && mode === 'completo_80';
+    const invalid = isIbgeCompleto
+      ? questions.find((question) => !question.simuladoOnly)
+      : questions.find((question) => question.simuladoOnly || !isQuestionCompatibleWithContest(question, contest.id));
     if (invalid) erros.push(`${contest.id} ${mode}: questão incompatível ${invalid.id}`);
   }
 }
@@ -546,6 +552,103 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   ]) {
     if ((perCesTopic.get(topic.id) ?? 0) < 4) erros.push(`IBGE Cesgranrio ${topic.code}: só ${perCesTopic.get(topic.id) ?? 0} questões nos dois lotes (mínimo 4)`);
     if ((perCes2Topic.get(topic.id) ?? 0) < 2) erros.push(`IBGE Cesgranrio 2 ${topic.code}: só ${perCes2Topic.get(topic.id) ?? 0} questões (mínimo 2)`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Simulados inéditos IBGE: o simulado completo só pode usar questões fora
+// do banco de treino (pool simuladoOnly). Trava: pool disjunto do banco
+// (ID e enunciado normalizado, similaridade >= 0,8 falha), cada caderno
+// 15 LP + 15 MAT + 30 CT, cadernos novos (C+) no padrão Cesgranrio com
+// dificuldade mista, e rotação sem repetir caderno até esgotar o pool.
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const t of a) if (b.has(t)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const pool = IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions);
+  const poolIds = new Set(pool.map((q) => q.id));
+  if (poolIds.size !== pool.length) erros.push('IBGE inéditos: IDs duplicados no pool');
+  if (IBGE_EXCLUSIVE_SIMULADOS.length < 5) {
+    erros.push(`IBGE inéditos: só ${IBGE_EXCLUSIVE_SIMULADOS.length} cadernos (mínimo 5)`);
+  }
+  const bank = runQuery(ibgeConfig, { pageSize: 100000 }).items;
+  const bankIds = new Set(bank.map((q) => q.id));
+  const bankNorms = bank.map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
+  for (const exam of IBGE_EXCLUSIVE_SIMULADOS) {
+    const counts = exam.questions.reduce<Record<string, number>>(
+      (acc, q) => ({ ...acc, [q.subjectId]: (acc[q.subjectId] ?? 0) + 1 }), {}
+    );
+    if (exam.questions.length !== 60 || counts.portugues !== 15 || counts.rlm !== 15 || counts.ibge_tecnicos !== 30) {
+      erros.push(`IBGE inéditos ${exam.id}: distribuição ${JSON.stringify(counts)}, esperado 15/15/30`);
+    }
+  }
+  const seenPool: { id: string; norm: string; tokens: Set<string> }[] = [];
+  for (const q of pool) {
+    const label = `IBGE inéditos/${q.id}`;
+    if (!q.simuladoOnly) erros.push(`${label}: questão do pool sem simuladoOnly (vazaria para o treino)`);
+    if (bankIds.has(q.id)) erros.push(`${label}: ID presente no banco de treino`);
+    if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas`);
+    const norm = normalize(q.statement);
+    const tokens = tokensOf(q.statement);
+    for (const other of [...bankNorms, ...seenPool]) {
+      if (other.norm === norm) {
+        erros.push(`${label}: enunciado repetido (idêntico normalizado a ${other.id})`);
+        break;
+      }
+      if (jaccard(tokens, other.tokens) >= 0.8) {
+        erros.push(`${label}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+        break;
+      }
+    }
+    seenPool.push({ id: q.id, norm, tokens });
+  }
+  // Cadernos C em diante: padrão Cesgranrio e dificuldade mista de prova.
+  for (const exam of IBGE_EXCLUSIVE_SIMULADOS.slice(2)) {
+    const difficulties = new Set(exam.questions.map((q) => q.difficulty));
+    if (difficulties.size < 3) erros.push(`IBGE inéditos ${exam.id}: dificuldade não é mista (${[...difficulties].join(', ')})`);
+    for (const q of exam.questions) {
+      const label = `IBGE inéditos/${q.id}`;
+      if (q.statement.trim().length < 250) erros.push(`${label}: contextualização curta demais para o padrão Cesgranrio`);
+      if (!q.statement.includes('\n\n')) erros.push(`${label}: comando deveria vir em parágrafo próprio (\\n\\n)`);
+      if (q.explanation.trim().length < 300) erros.push(`${label}: explicação curta demais`);
+    }
+  }
+  // Simulado completo IBGE: só pool inédito, rotação sem repetir caderno
+  // até esgotar; depois, reuso do mais antigo.
+  const meta = {
+    id: ibgeConfig.id, name: ibgeConfig.name, banca: ibgeConfig.banca,
+    totalQuestions: ibgeConfig.totalQuestions,
+    generalQuestions: ibgeConfig.generalQuestions,
+    specificQuestions: ibgeConfig.specificQuestions,
+  };
+  const seenTitles: string[] = [];
+  const pickedIds: string[] = [];
+  for (let run = 0; run < IBGE_EXCLUSIVE_SIMULADOS.length + 1; run++) {
+    const questions = buildSimuladoQuestions('completo_80', [], undefined, ibgeConfig.subjects, meta, seenTitles);
+    if (questions.length !== 60) erros.push(`IBGE completo inédito: ${questions.length} questões, esperado 60`);
+    if (questions.some((q) => !q.simuladoOnly || bankIds.has(q.id))) {
+      erros.push('IBGE completo inédito: questão do banco de treino no simulado');
+    }
+    const pick = pickIbgeExclusiveExam(seenTitles);
+    if (run < IBGE_EXCLUSIVE_SIMULADOS.length && pick.reused) {
+      erros.push(`IBGE completo inédito: caderno repetido antes de esgotar o pool (${pick.exam.id})`);
+    }
+    if (run === IBGE_EXCLUSIVE_SIMULADOS.length && (!pick.reused || pick.exam.id !== pickedIds[0])) {
+      erros.push('IBGE completo inédito: após esgotar o pool, deveria refazer o caderno mais antigo');
+    }
+    pickedIds.push(pick.exam.id);
+    seenTitles.unshift(`${pick.exam.title} (60 questões)`);
+  }
+  if (new Set(pickedIds.slice(0, IBGE_EXCLUSIVE_SIMULADOS.length)).size !== IBGE_EXCLUSIVE_SIMULADOS.length) {
+    erros.push('IBGE completo inédito: rotação repetiu caderno dentro do pool');
   }
 }
 

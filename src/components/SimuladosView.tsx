@@ -20,6 +20,7 @@ import {
   getQuestionById,
   isQuestionCompatibleWithContest,
   isQuestionDirectlyTargeted,
+  pickIbgeExclusiveExam,
   reshuffleQuestionOptions,
 } from '../data/questionEngine';
 import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
@@ -238,6 +239,20 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     .filter((q): q is Question => Boolean(q))
     .filter((q) => activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id));
 
+  const isIbge = contestConfig.id === 'ibge-apm-2026';
+  // state.simulados é prependido no App (mais recente primeiro); ordenar por
+  // createdAt desc garante a ordem que a rotação dos cadernos inéditos espera.
+  const seenSimuladoTitles = useMemo(
+    () => [...state.simulados].sort((a, b) => b.createdAt - a.createdAt).map((s) => s.title),
+    [state.simulados]
+  );
+  const ibgeExclusivePick = isIbge ? pickIbgeExclusiveExam(seenSimuladoTitles) : null;
+  const ibgeExclusiveRemaining = isIbge
+    ? IBGE_EXCLUSIVE_SIMULADOS.filter(
+        (exam) => !seenSimuladoTitles.some((title) => title.includes(exam.title))
+      ).length
+    : 0;
+
   const flashcardIdSet = useMemo(
     () => new Set(state.customFlashcards.map((f) => f.id)),
     [state.customFlashcards]
@@ -300,6 +315,12 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   const startSimulado = (mode: SimuladoRecord['mode']) => {
+    // IBGE completo: caderno inédito reservado (fora do banco de treino),
+    // em rotação pelo histórico — nunca sorteia do banco.
+    if (isIbge && mode === 'completo_80') {
+      startExclusiveIbgeSimulado(pickIbgeExclusiveExam(seenSimuladoTitles).exam.id);
+      return;
+    }
     const qs = buildSimuladoQuestions(
       mode,
       state.customQuestions,
@@ -570,9 +591,6 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     const distSummary = hasIndividualDistribution
       ? contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ')
       : 'Distribuição por disciplina não informada no edital; o simulado distribui internamente dentro dos blocos Gerais e Específicos.';
-    const ibgeChallengeCount = contestConfig.id === 'ibge-apm-2026'
-      ? contestConfig.subjects.reduce((total, subject) => total + Math.ceil(subject.examQuestions * 0.2), 0)
-      : 0;
     const relatedPapers = PAST_EXAM_PAPERS.filter((p) => p.contestIds.includes(contestConfig.id));
     const displayPapers = relatedPapers.length > 0 ? relatedPapers : PAST_EXAM_PAPERS.slice(0, 4);
 
@@ -633,33 +651,43 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         <div className="grid-2">
-          {contestConfig.id === 'ibge-apm-2026' && IBGE_EXCLUSIVE_SIMULADOS.map((exam) => (
+          {isIbge && IBGE_EXCLUSIVE_SIMULADOS.map((exam) => {
+            const alreadyDone = seenSimuladoTitles.some((title) => title.includes(exam.title));
+            return (
             <div key={exam.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
-              <span className="tag u-tag-accent">Banco reservado • não aparece no treino</span>
+              <span className="tag u-tag-accent">
+                Banco reservado • não aparece no treino{alreadyDone ? ' • Já feito' : ''}
+              </span>
               <h2 className="u-h-110">{exam.title} (60 questões)</h2>
               <p className="u-p-86">
                 Caderno autoral separado do banco normal, com 15 questões de Português, 15 de Matemática e 30 técnicas.
               </p>
               <button type="button" className="btn btn-outline u-mt-auto" onClick={() => startExclusiveIbgeSimulado(exam.id)}>
-                <Play size={16} /> Iniciar caderno inédito
+                <Play size={16} /> {alreadyDone ? 'Refazer caderno' : 'Iniciar caderno inédito'}
               </button>
             </div>
-          ))}
+            );
+          })}
           <div className="card u-stack-10 sim-primary-card">
-            <span className="tag u-tag-brand">Padrão Completo do Edital</span>
+            <span className="tag u-tag-brand">
+              {isIbge ? 'Questões inéditas • fora do banco de treino' : 'Padrão Completo do Edital'}
+            </span>
             <h2 className="u-h-110">
               Prova Completa {contestConfig.name.split('—')[0].trim()} ({contestConfig.totalQuestions} Questões)
             </h2>
             <p className="u-p-86">
               {distSummary}.
             </p>
-            {ibgeChallengeCount > 0 && (
+            {isIbge && ibgeExclusivePick && (
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--accent-ink)' }}>
-                Inclui {ibgeChallengeCount} questões difíceis distribuídas entre as três disciplinas.
+                Só questões inéditas, fora do banco de treino — quem treinou no banco não reconhece nenhuma.{' '}
+                {ibgeExclusivePick.reused
+                  ? `Você já fez todos os ${IBGE_EXCLUSIVE_SIMULADOS.length} cadernos inéditos; o próximo refaz o mais antigo (${ibgeExclusivePick.exam.title}).`
+                  : `Restam ${ibgeExclusiveRemaining} de ${IBGE_EXCLUSIVE_SIMULADOS.length} cadernos inéditos sem fazer; o próximo é o ${ibgeExclusivePick.exam.title}.`}
               </p>
             )}
             <button type="button" className="btn btn-primary btn-lg u-mt-auto" onClick={() => startSimulado('completo_80')}>
-              <Play size={16} /> Iniciar Simulado Completo ({contestConfig.totalQuestions}q)
+              <Play size={16} /> Iniciar Simulado Completo{isIbge ? ' inédito' : ''} ({contestConfig.totalQuestions}q)
             </button>
           </div>
 
@@ -670,6 +698,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             </h2>
             <p className="u-p-86">
               Questões reais cobradas em provas anteriores da <strong>FGV, FCC, Cebraspe, Cesgranrio e IBFC</strong> com gabarito comentado.
+              {isIbge && <> Treino — questões do banco, não é caderno inédito.</>}
             </p>
             <button type="button" className="btn btn-outline u-mt-auto" onClick={startRealExamSimulado} disabled={contestRealQuestions.length === 0}>
               <Play size={16} /> {contestRealQuestions.length === 0 ? 'Sem Provas Reais Compatíveis' : 'Resolver Provas Reais'}
@@ -681,6 +710,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             <h2 className="u-h-110">Meio Simulado Proporcional ({halfCount} Questões)</h2>
             <p className="u-p-86">
               Metade proporcional das {contestConfig.subjects.length} matérias com os pesos exatos do edital ({contestConfig.banca}).
+              {isIbge && <> Treino — questões do banco, não é caderno inédito.</>}
             </p>
             <button type="button" className="btn u-mt-auto"  onClick={() => startSimulado('meio_40')}>
               <Play size={16} /> Iniciar Meio Simulado ({halfCount}q)
@@ -700,6 +730,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
+            {isIbge && (
+              <p className="u-p-86">Treino — questões do banco, não é caderno inédito.</p>
+            )}
             <button type="button" className="btn u-mt-auto"  onClick={() => startSimulado('materia')}>
               <Play size={16} /> Iniciar Simulado da Matéria (20q)
             </button>
@@ -710,6 +743,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             <h2 className="u-h-110">Simulado Só de Erros ({wrongQuestionPool.length} Disponíveis)</h2>
             <p className="u-p-86">
               Gera uma prova cronometrada apenas com as questões que você errou, já com alternativas reembaralhadas para treinar sem vício de gabarito.
+              {isIbge && <> Treino — questões do banco, não é caderno inédito.</>}
             </p>
             <button
               type="button"
