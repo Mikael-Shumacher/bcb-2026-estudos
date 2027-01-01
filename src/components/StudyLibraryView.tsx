@@ -16,6 +16,7 @@ import {
   GraduationCap,
   HelpCircle,
   Lightbulb,
+  Play,
   Plus,
   RotateCcw,
   Search,
@@ -26,7 +27,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
-import { BOOK_RESOURCES, STUDY_ARTICLES } from '../data/studyLibrary';
+import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
+import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
 import { ALL_SUBJECTS, SUBJECT_MAP, TOPIC_TO_SUBJECT } from '../data/syllabus';
 import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
@@ -66,6 +68,7 @@ interface StudyLibraryViewProps {
   onToggleCompletedDriveId?: (id: string) => void;
   onToggleEnemUnitItem?: (id: string) => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
+  onToggleWatchedVideo?: (videoId: string) => void;
 }
 
 type ReaderTheme = 'default' | 'sepia' | 'oled';
@@ -87,6 +90,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   onToggleCompletedDriveId,
   onToggleEnemUnitItem,
   onGoToQuestions,
+  onToggleWatchedVideo,
 }) => {
   const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'drive' | 'labvisual'>('apostilas');
   const [vadeLawId, setVadeLawId] = useState<string>(VADE_MECUM_LAWS[0].id);
@@ -112,6 +116,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [fontScale, setFontScale] = useState<number>(100);
   const [readerTheme, setReaderTheme] = useState<ReaderTheme>('default');
   const [activityAnswers, setActivityAnswers] = useState<Record<string, number>>({});
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
 
   // Formulário para adicionar livro / apostila pessoal (para concurso ativo ou futuros concursos)
   const [showAddBook, setShowAddBook] = useState(false);
@@ -555,6 +560,73 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </ul>
             </div>
           )}
+
+
+          {openArticle.topicId && (() => {
+            const topicVideos = [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].filter(
+              (v) => v.topicId === openArticle.topicId || v.alsoTopicIds?.includes(openArticle.topicId!)
+            );
+            if (topicVideos.length === 0) return null;
+            return (
+              <section aria-label="Videoaula deste tópico" style={{ display: 'grid', gap: 10 }}>
+                <h2 style={{ margin: 0, fontSize: '1.05em', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Play size={16} /> Videoaula deste tópico
+                </h2>
+                {topicVideos.map((video) => {
+                  const watched = state.watchedVideos.includes(video.id);
+                  return (
+                    <div key={video.id} className="callout-box" style={{ display: 'grid', gap: 8 }}>
+                      {playingVideoId === video.id ? (
+                        <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 10, overflow: 'hidden', background: '#000' }}>
+                          <iframe
+                            title={video.title}
+                            src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?rel=0&autoplay=1&hl=pt`}
+                            allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
+                            allowFullScreen
+                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+                          />
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPlayingVideoId(video.id)}
+                          aria-label={`Assistir: ${video.title}`}
+                          style={{ position: 'relative', padding: 0, border: 0, borderRadius: 10, overflow: 'hidden', cursor: 'pointer', background: '#000', aspectRatio: '16 / 9' }}
+                        >
+                          <img
+                            src={`https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`}
+                            alt=""
+                            loading="lazy"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: 0.85 }}
+                          />
+                          <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                            <span style={{ background: 'rgba(0,0,0,0.65)', color: '#fff', borderRadius: 999, padding: '10px 18px', display: 'inline-flex', gap: 8, alignItems: 'center', fontWeight: 700 }}>
+                              <Play size={18} /> Assistir aqui
+                            </span>
+                          </span>
+                        </button>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ fontSize: '0.9em' }}>{video.title}</strong>
+                          <div style={{ fontSize: '0.8em', color: 'var(--muted)' }}>{video.channel} • {video.topicTag}</div>
+                        </div>
+                        {onToggleWatchedVideo && (
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${watched ? 'btn-success' : ''}`}
+                            onClick={() => onToggleWatchedVideo(video.id)}
+                          >
+                            <CheckCircle2 size={14} /> {watched ? 'Assistido ✓' : 'Marcar assistido'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })()}
 
           {/* Sumário Rápido Clicável */}
           <nav aria-label="Sumário rápido do capítulo" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 10, background: 'var(--surface-2)' }}>

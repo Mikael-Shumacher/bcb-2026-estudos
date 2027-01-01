@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Scale, Search } from 'lucide-react';
+import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Play, Scale, Search } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
+import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
+import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
 import { normalizeSearch } from '../services/shared';
 
 interface EditalViewProps {
@@ -62,6 +64,26 @@ export const EditalView: React.FC<EditalViewProps> = ({
     state.readBooks.filter((id) => bookSet.has(id)).length +
     state.watchedVideos.filter((id) => videoSet.has(id)).length;
   const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
+
+  const topicVideoIds = new Set(
+    [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].flatMap((v) => [v.topicId, ...(v.alsoTopicIds ?? [])].filter(Boolean) as string[])
+  );
+  const planDay = contestConfig.id === 'ibge-apm-2026' ? ibgePlanDayFor(new Date()) : null;
+  const planTopics = (planDay?.topicIds ?? [])
+    .map((id) => {
+      for (const subj of contestConfig.subjects) {
+        const topic = subj.topics.find((t) => t.id === id);
+        if (topic) return { subj, topic };
+      }
+      return null;
+    })
+    .filter(Boolean) as { subj: (typeof contestConfig.subjects)[number]; topic: (typeof contestConfig.subjects)[number]['topics'][number] }[];
+  const nextPending = contestConfig.subjects
+    .flatMap((subj) => subj.topics.map((topic) => ({ subj, topic })))
+    .find(({ topic }) => {
+      const p = state.topicProgress[topic.id];
+      return !(p && p.theoryDone && p.practiceDone);
+    });
 
   const isTopicVisible = (subj: (typeof contestConfig.subjects)[number], topic: (typeof subj.topics)[number]) => {
     const p = state.topicProgress[topic.id];
@@ -166,6 +188,59 @@ export const EditalView: React.FC<EditalViewProps> = ({
           </button>
         </div>
       </div>
+
+
+      {contestConfig.id === 'ibge-apm-2026' && (
+        <section className="card callout-box" aria-label="Trilha de estudos IBGE" style={{ display: 'grid', gap: 10 }}>
+          <strong style={{ color: 'var(--brand)', fontSize: '0.95rem' }}>
+            {planDay
+              ? `Trilha de hoje (${String(planDay.day).padStart(2, '0')}/01): ${planDay.label}`
+              : 'Trilha IBGE até a prova de 31/01'}
+          </strong>
+          {planTopics.length > 0 ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {planTopics.map(({ subj, topic }) => {
+                const p = state.topicProgress[topic.id];
+                const done = Boolean(p && p.theoryDone && p.practiceDone);
+                return (
+                  <div key={topic.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.88rem' }}>
+                      <span style={{ color: 'var(--brand)', fontWeight: 700 }}>[{topic.code}]</span> {topic.title}
+                      {done ? ' ✓' : ''}
+                    </span>
+                    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                      {onOpenStudyLibrary && (
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenStudyLibrary(subj.id, topic.id)}>
+                          <BookOpen size={14} /> Conteúdo + vídeo
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-sm" onClick={() => onGoToQuestions(subj.id, topic.id)}>
+                        <HelpCircle size={14} /> Questões
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--muted)' }}>
+              {planDay
+                ? 'Dia de simulado/revisão no plano — sem tópico novo. '
+                : ''}
+              {nextPending
+                ? `Próximo tópico pendente: [${nextPending.topic.code}] ${nextPending.topic.title}.`
+                : 'Todos os tópicos com leitura e questões concluídas. Reta final!'}
+            </p>
+          )}
+          {planTopics.length === 0 && nextPending && onOpenStudyLibrary && (
+            <div>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenStudyLibrary(nextPending.subj.id, nextPending.topic.id)}>
+                <BookOpen size={14} /> Estudar próximo tópico
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Diretrizes oficiais do conteúdo programático (legislação, doutrina e súmulas) */}
       {contestConfig.editalPreamble && contestConfig.editalPreamble.length > 0 && (
@@ -337,6 +412,16 @@ export const EditalView: React.FC<EditalViewProps> = ({
                               onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
                             >
                               <BookOpen size={14} /> Estudar Tópico
+                            </button>
+                          )}
+                          {onOpenStudyLibrary && topicVideoIds.has(topic.id) && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
+                              title="Abrir o tópico com a videoaula"
+                            >
+                              <Play size={14} /> Vídeo
                             </button>
                           )}
                           <button

@@ -2215,6 +2215,211 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-tr-4",
     "subjectId": "legislacao_transito"
+  },
+  {
+    "id": "vid-ibge-ct01-hml0",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-01"
+  },
+  {
+    "id": "vid-ibge-ct02-py9f",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-02"
+  },
+  {
+    "id": "vid-ibge-ct02-cw6h",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-02"
+  },
+  {
+    "id": "vid-ibge-ct03-gp44",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-03"
+  },
+  {
+    "id": "vid-ibge-ct04-kdd2",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-04"
+  },
+  {
+    "id": "vid-ibge-ct05-btas",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-05"
+  },
+  {
+    "id": "vid-ibge-ct06-h9u1",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-06"
+  },
+  {
+    "id": "vid-ibge-ct07-phs6",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-07"
+  },
+  {
+    "id": "vid-ibge-ct08-1k3o",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-08"
+  },
+  {
+    "id": "vid-ibge-ct09-rq2q",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-09"
+  },
+  {
+    "id": "vid-ibge-ct11-efy2",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-11"
+  },
+  {
+    "id": "vid-ibge-ct12-2r0b",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-12"
+  },
+  {
+    "id": "vid-ibge-ct13-mhzk",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-13"
+  },
+  {
+    "id": "vid-ibge-ct14-5k62",
+    "subjectId": "ibge_tecnicos",
+    "topicId": "ibge-rec-ct-14"
+  },
+  {
+    "id": "vid-ibge-mat01-3uwd",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-01"
+  },
+  {
+    "id": "vid-ibge-mat02-ph20",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-02"
+  },
+  {
+    "id": "vid-ibge-mat03-feee",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-03"
+  },
+  {
+    "id": "vid-ibge-mat04-brss",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-04"
+  },
+  {
+    "id": "vid-ibge-mat05-d_de",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-05"
+  },
+  {
+    "id": "vid-ibge-mat06-alli",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-06"
+  },
+  {
+    "id": "vid-ibge-mat07-gtqx",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-07"
+  },
+  {
+    "id": "vid-ibge-mat08-tlkq",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-08"
+  },
+  {
+    "id": "vid-ibge-mat09-dhr5",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-09"
+  },
+  {
+    "id": "vid-ibge-mat10-fiw_",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-10"
+  },
+  {
+    "id": "vid-ibge-mat11-rglc",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-11"
+  },
+  {
+    "id": "vid-ibge-mat12-xs2b",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-12"
+  },
+  {
+    "id": "vid-ibge-mat13-hvmk",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-13"
+  },
+  {
+    "id": "vid-ibge-mat14--zfh",
+    "subjectId": "rlm",
+    "topicId": "ibge-rec-mat-14"
+  },
+  {
+    "id": "vid-ibge-lp01-q6jx",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-01"
+  },
+  {
+    "id": "vid-ibge-lp02-ehqt",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-02"
+  },
+  {
+    "id": "vid-ibge-lp03-g8st",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-03"
+  },
+  {
+    "id": "vid-ibge-lp04-f1vc",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-04"
+  },
+  {
+    "id": "vid-ibge-lp05-cqol",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-05"
+  },
+  {
+    "id": "vid-ibge-lp06-xygz",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-06"
+  },
+  {
+    "id": "vid-ibge-lp07-ltrz",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-07"
+  },
+  {
+    "id": "vid-ibge-lp08-jdqh",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-08"
+  },
+  {
+    "id": "vid-ibge-lp08-wwk4",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-08"
+  },
+  {
+    "id": "vid-ibge-lp09-1iro",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-09"
+  },
+  {
+    "id": "vid-ibge-lp10-_g8y",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-10"
+  },
+  {
+    "id": "vid-ibge-lp10-xdty",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-10"
+  },
+  {
+    "id": "vid-ibge-lp11-3fyn",
+    "subjectId": "portugues",
+    "topicId": "ibge-rec-pt-11"
   }
 ];
 

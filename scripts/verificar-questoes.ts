@@ -94,6 +94,28 @@ const videos = [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS];
 if (new Set(videos.map((video) => video.id)).size !== videos.length) erros.push('Videoteca: IDs duplicados');
 if (new Set(videos.map((video) => video.youtubeId)).size !== videos.length) erros.push('Videoteca: vídeos do YouTube duplicados');
 
+// Videoaulas por tópico do IBGE: tópico válido do edital, ID do YouTube
+// bem-formado e cobertura mínima de 41/44 tópicos (CT15/CT18/CT19 sem
+// vídeo aceitável na curadoria de 2027-01-01 — não forçar lixo).
+{
+  const ibgeTopicIds = new Set(
+    BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].subjects.flatMap((subj) => subj.topics.map((t) => t.id))
+  );
+  const covered = new Set<string>();
+  for (const video of videos) {
+    if (!/^[\w-]{11}$/.test(video.youtubeId)) {
+      erros.push(`Videoteca/${video.id}: youtubeId malformado ${video.youtubeId}`);
+    }
+    if (video.contestId !== 'ibge-apm-2026') continue;
+    for (const topicId of [video.topicId, ...(video.alsoTopicIds ?? [])]) {
+      if (!topicId) continue;
+      if (!ibgeTopicIds.has(topicId)) erros.push(`Videoteca/${video.id}: tópico IBGE inexistente ${topicId}`);
+      else covered.add(topicId);
+    }
+  }
+  if (covered.size < 41) erros.push(`Videoteca IBGE: cobertura por tópico caiu para ${covered.size}/44 (mínimo 41)`);
+}
+
 for (const question of FOCUSED_PRACTICE_QUESTIONS) {
   const contest = BUILTIN_CONTEST_CONFIGS[question.examInfo?.contestId ?? ''];
   const subject = contest?.subjects.find((item) => item.id === question.subjectId);

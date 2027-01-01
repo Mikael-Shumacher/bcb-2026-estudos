@@ -155,6 +155,8 @@ export interface VideoLesson {
   recommendedContestIds?: string[];
   excludeContestIds?: string[];
   topicId?: string;
+  /** Outros tópicos que a mesma videoaula cobre (ex.: resumo de dois itens). */
+  alsoTopicIds?: string[];
   title: string;
   channel: string;
   topicTag: string;

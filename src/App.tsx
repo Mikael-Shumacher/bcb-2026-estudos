@@ -1741,6 +1741,7 @@ export const App: React.FC = () => {
                   onToggleCompletedDriveId={handleToggleCompletedDriveId}
                   onToggleEnemUnitItem={handleToggleEnemUnitItem}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
+                  onToggleWatchedVideo={handleToggleWatchedVideo}
                 />
               )}
 
