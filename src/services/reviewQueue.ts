@@ -550,8 +550,12 @@ export function getDueReviews(
   // Início de hoje uma vez só: localDayDiff(now, dueAt) criava 2 Dates
   // por item (o de `now` repetido 27 mil vezes numa fila grande).
   const todayStart = localDayStart(now);
+  // Teto de 365 dias no atraso exibido/ordenado: relógio anos
+  // adiantado (ou registro importado antigo) mostrava "Atrasada há
+  // 2.921d". A ordem entre os empatados no teto continua pelo dueAt
+  // (desempate do sort abaixo), então nada muda na prioridade real.
   const overdueDaysOf = (dueAt: number) =>
-    Math.round((todayStart - localDayStart(dueAt)) / DAY_MS);
+    Math.min(365, Math.round((todayStart - localDayStart(dueAt)) / DAY_MS));
 
   const answers = state.answers ?? {};
   const savedReview = state.questionReview ?? {};

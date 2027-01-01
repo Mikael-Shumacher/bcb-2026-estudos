@@ -2,6 +2,7 @@ import {
   QUESTION_BANK_GROUP_CHUNK_PREFIX,
   questionBankGroupsForContest,
 } from '../data/questionBankGroups';
+import { fetchWithTimeout as sharedFetchWithTimeout } from './shared';
 
 /**
  * Download offline por concurso ("Baixar para offline" no painel), em dois
@@ -130,32 +131,15 @@ async function baseUrl(): Promise<string> {
   return new URL('./', window.location.href).href;
 }
 
-/**
- * Fetch com timeout: sem ele, uma requisição pendurada (rede que cai e
- * volta no meio do download) deixava a barra de progresso travada para
- * sempre. Arquivos do pacote ganham prazo maior (chunk de biblioteca em
- * rede lenta); o manifesto, curto.
- */
-async function fetchWithTimeout(
+const OFFLINE_TIMEOUT_MESSAGE =
+  'Tempo esgotado ao baixar o pacote offline. Verifique a conexão e tente de novo — o que já foi baixado é reaproveitado.';
+
+function fetchWithTimeout(
   url: URL | string,
   init: RequestInit = {},
   timeoutMs = 30_000
 ): Promise<Response> {
-  try {
-    const signal =
-      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(timeoutMs)
-        : undefined;
-    return await fetch(url, { ...init, ...(signal ? { signal } : {}) });
-  } catch (error) {
-    const name = error instanceof Error ? error.name : '';
-    if (name === 'TimeoutError' || name === 'AbortError') {
-      throw new Error(
-        'Tempo esgotado ao baixar o pacote offline. Verifique a conexão e tente de novo — o que já foi baixado é reaproveitado.'
-      );
-    }
-    throw error;
-  }
+  return sharedFetchWithTimeout(url, init, timeoutMs, OFFLINE_TIMEOUT_MESSAGE);
 }
 
 async function fetchManifest(base: string): Promise<OfflineManifest> {
@@ -381,11 +365,12 @@ function readMeta(): Record<string, OfflineDownloadMeta> {
   }
 }
 
-function writeMeta(meta: Record<string, OfflineDownloadMeta>): void {
+function writeMeta(meta: Record<string, OfflineDownloadMeta>): boolean {
   try {
     localStorage.setItem(OFFLINE_META_KEY, JSON.stringify(meta));
+    return true;
   } catch {
-    // Sem localStorage o download continua válido; só o estado se perde.
+    return false;
   }
 }
 
@@ -587,7 +572,17 @@ async function downloadContestForOfflineOnce(
     files: plan.files.map((entry) => entry.file),
     kind,
   };
-  writeMeta(allMeta);
+  if (!writeMeta(allMeta)) {
+    // Arquivos em cache sem registro = na próxima abertura o pacote
+    // some como se nunca tivesse baixado (perda silenciosa). Falhar
+    // com orientação: o que já está em cache é reaproveitado ao
+    // tentar de novo depois de liberar espaço.
+    throw new Error(
+      'Os arquivos foram baixados, mas não foi possível registrar o pacote neste ' +
+        'aparelho (armazenamento local cheio ou modo privado). Libere espaço e ' +
+        'toque em baixar de novo — o que já foi baixado é reaproveitado.'
+    );
+  }
   setOfflinePackagePreference(kind);
 
   // Limpeza do registro anterior deste concurso — versão antiga do build

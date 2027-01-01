@@ -99,3 +99,55 @@ export function downloadFile(filename: string, content: BlobPart, mime: string):
   // Revogar na hora pode cancelar o download em alguns navegadores móveis.
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/**
+ * Fetch com timeout (fonte única — antes copiado em githubSync,
+ * offlineCache e publicExamApi, e ausente no calendarService, onde uma
+ * requisição pendurada travava a sincronização de feriados para sempre).
+ * Sem AbortSignal.timeout (Safari antigo) usa AbortController + timer:
+ * antes, nesses navegadores, simplesmente não havia timeout nenhum.
+ * `timeoutMessage` vira o erro pt-BR exibido; sem ela, o erro de abort
+ * original propaga.
+ */
+export async function fetchWithTimeout(
+  url: URL | string,
+  init: RequestInit = {},
+  timeoutMs = 30_000,
+  timeoutMessage?: string
+): Promise<Response> {
+  const controller =
+    typeof AbortController !== 'undefined' && !init.signal ? new AbortController() : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), Math.max(1, timeoutMs))
+    : undefined;
+  try {
+    return await fetch(url, {
+      ...init,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+  } catch (error) {
+    const name = error instanceof Error ? error.name : '';
+    if (timeoutMessage && (name === 'TimeoutError' || name === 'AbortError')) {
+      throw new Error(timeoutMessage);
+    }
+    throw error;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/**
+ * Distância até a prova além da qual o relógio do aparelho é o suspeito
+ * provável (adiantado/atrasado anos), não o edital: nenhum concurso do
+ * app tem horizonte > 5 anos. Countdown/trilha/recomendação degradam
+ * para "confira a data do aparelho" em vez de mostrar "faltam 2.587
+ * dias" ou "a prova passou há 8 anos" como se fosse fato.
+ */
+export const MAX_PLAUSIBLE_EXAM_DISTANCE_DAYS = 1826; // ~5 anos
+
+export function isImplausibleExamDistance(daysToExam: number): boolean {
+  return (
+    Number.isFinite(daysToExam) &&
+    Math.abs(daysToExam) > MAX_PLAUSIBLE_EXAM_DISTANCE_DAYS
+  );
+}

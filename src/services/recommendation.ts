@@ -14,7 +14,8 @@ import {
   type AnswerTopicRef,
   type TopicMastery,
 } from './topicMastery';
-import { DAY_MS } from './shared';
+import { DAY_MS, isImplausibleExamDistance } from './shared';
+import { formatDateBR } from './calendarService';
 import { trailDayFor } from '../data/studyTrail';
 import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
 
@@ -290,11 +291,6 @@ function calendarDaysBetween(from: Date, isoDate: string): number | null {
   return Math.round((target - start) / DAY_MS);
 }
 
-function formatDateBR(isoDate: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : isoDate;
-}
-
 /** Frase da fatia da disciplina, honesta quando o edital só dá o bloco. */
 function sharePhrase(contest: ContestConfig, subject: SubjectInfo, share: SubjectExamShare): string {
   if (!share.estimated) {
@@ -487,26 +483,35 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
   // "aguardando novo edital". Nenhuma regra trata como véspera/hoje e o
   // estudo NÃO trava: os gates de prazo usam `horizonte` (aberto quando
   // não há data futura) e nenhuma frase mostra countdown negativo.
-  const aguardandoEdital = examDateValid && daysToExam < 0;
+  // Relógio do aparelho adiantado/atrasado anos: a distância até a
+  // prova fica absurda ("faltam 2.587 dias" / prova "passou há 8
+  // anos"). Não é countdown nem aguardando-edital: é a data do
+  // aparelho provavelmente errada — horizonte aberto e frase honesta,
+  // sem travar o estudo nem inventar urgência.
+  const relogioSuspeito = examDateValid && isImplausibleExamDistance(daysToExam);
+  const aguardandoEdital = examDateValid && daysToExam < 0 && !relogioSuspeito;
   // Sem countdown honesto: prova vencida ou data inválida/ausente (sem
   // override numérico). Horizonte aberto, nenhuma frase inventa prazo.
   const semCountdown =
     aguardandoEdital ||
+    relogioSuspeito ||
     (!examDateValid && !(input.daysToExam !== undefined && Number.isFinite(input.daysToExam)));
   const horizonte = semCountdown ? Number.POSITIVE_INFINITY : daysToExam;
   const examDateLabel = examDateValid ? formatDateBR(examDate) : 'data a confirmar';
-  const examPhrase = aguardandoEdital
-    ? 'aguardando novo edital (a última prova já foi aplicada, sem nova data registrada)'
-    : semCountdown
-      ? 'sem data de prova válida registrada neste perfil'
-      : daysToExam === 0
-        ? 'a prova é hoje'
-        : daysToExam === 1
-          ? 'a prova é amanhã'
-          : `faltam ${daysToExam} dias para a prova (${examDateLabel})`;
+  const examPhrase = relogioSuspeito
+    ? `a data registrada da prova é ${examDateLabel}, mas o relógio deste aparelho parece estar errado (a distância até ela não é plausível) — confira a data e a hora do aparelho`
+    : aguardandoEdital
+      ? 'aguardando novo edital (a última prova já foi aplicada, sem nova data registrada)'
+      : semCountdown
+        ? 'sem data de prova válida registrada neste perfil'
+        : daysToExam === 0
+          ? 'a prova é hoje'
+          : daysToExam === 1
+            ? 'a prova é amanhã'
+            : `faltam ${daysToExam} dias para a prova (${examDateLabel})`;
 
   // --- 1. Prova hoje / já passou -------------------------------------------
-  if (daysToExam <= 0) {
+  if (daysToExam <= 0 && !relogioSuspeito) {
     push(
       daysToExam === 0
         ? {
