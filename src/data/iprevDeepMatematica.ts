@@ -84,6 +84,17 @@ Pela decomposição: 36 = 2² × 3² e 48 = 2⁴ × 3. Para o MDC, pegue os prim
           'MDC(a,b) × MMC(a,b) = a × b (conferência rápida).',
         ],
       },
+      {
+        heading: '7. Potenciação e expressões numéricas',
+        body: `Potenciação é multiplicação repetida: 2⁵ = 2 × 2 × 2 × 2 × 2 = 32 (base 2, expoente 5). Não confunda com multiplicar base por expoente: 2⁵ não é 10, e 3² = 9, não 6. Todo número elevado a 1 é ele mesmo; elevado a 0, vale 1 (5⁰ = 1); base 10 só acrescenta zeros: 10³ = 1.000. Com base negativa, o sinal depende do expoente: (−2)³ = −8 (expoente ímpar mantém o sinal) e (−2)² = 4 (expoente par o apaga) — e repare nos parênteses: −2² = −4, porque sem parênteses a potência vale só para o 2 e o sinal fica de fora.
+
+Nas expressões numéricas, a fila é: primeiro parênteses, colchetes e chaves (de dentro para fora); depois potências; depois multiplicações e divisões, da esquerda para a direita; por último adições e subtrações. Exemplo: 3 + 2 × 4² − (10 ÷ 5) = 3 + 2 × 16 − 2 = 3 + 32 − 2 = 33. Quem resolve "na ordem em que lê" obtém 5 × 16 − 2 = 78 — exatamente o distrator que a FCC coloca nas alternativas. Propriedades que encurtam conta: multiplicar potências de mesma base soma os expoentes (2³ × 2² = 2⁵ = 32); dividir subtrai (2⁵ ÷ 2² = 2³ = 8). E cuidado com o quadrado de soma: (3 + 2)² = 25, mas 3² + 2² = 13 — potência não se distribui sobre a soma.`,
+        keyPoints: [
+          'aⁿ é multiplicação repetida: 2⁵ = 32, não 10; 5⁰ = 1; 10³ = 1.000.',
+          'Fila da expressão: parênteses → potências → × e ÷ → + e −.',
+          '(−2)² = 4, mas −2² = −4; (3+2)² = 25 ≠ 3² + 2² = 13.',
+        ],
+      },
     ],
     glossary: [
       { term: 'Múltiplo', definition: 'Resultado de multiplicar um número por um natural; a lista é infinita.', example: 'Múltiplos de 9: 0, 9, 18, 27, ...' },
@@ -1133,6 +1144,17 @@ Se sobrarem dois arranjos possíveis e a pergunta for "qual é necessariamente v
         keyPoints: [
           'Escolha a representação: linha, grade ou cadeia de setas.',
           '\'Necessariamente\' exige valer em todos os arranjos restantes.',
+        ],
+      },
+      {
+        heading: '7. Raciocínio sequencial, verbal e orientação espacial e temporal',
+        body: `O edital nomeia ainda três frentes que a FCC cobra em nível médio sem fórmula pesada. Raciocínio sequencial é descobrir a regra que gera uma sequência e aplicá-la ao termo seguinte: números (2, 6, 12, 20, 30 — diferenças 4, 6, 8, 10 crescendo de 2 em 2; o próximo é 42), letras (A, C, F, J — saltos de 2, 3, 4 posições no alfabeto) ou figuras e dias da semana. O método é olhar as diferenças entre termos vizinhos antes de chutar uma fórmula: se a diferença é constante, soma-se sempre o mesmo valor; se cresce regularmente, a regra está no crescimento. Não é progressão formal com termo geral — é padrão reconhecível com poucos termos, e a alternativa errada costuma aplicar a primeira diferença a todos os passos.
+
+Raciocínio verbal é a lógica dentro da linguagem: negar corretamente ("todos os processos foram analisados" nega-se com "algum processo não foi analisado", não com "nenhum foi"), perceber que "algum" em lógica significa "pelo menos um" (pode ser todos), e que trocar a ordem muda o sentido ("todo técnico é servidor" não implica "todo servidor é técnico"). Orientação espacial e temporal pede referencial fixo: numa fila, "à esquerda de" depende de quem olha — desenhe a fila vista de frente e marque a referência do enunciado; num mapa, norte para cima por convenção, leste à direita; virar 90° à direita a partir do norte aponta para o leste. No tempo, conte intervalos, não marcos: de segunda a sexta são 4 dias de diferença, e "daqui a 10 dias" a partir de uma quarta cai num sábado (10 = 7 + 3). Em todas as frentes, o desenho rápido no rascunho — linha, setas, calendário mental — vale mais que a conta de cabeça.`,
+        keyPoints: [
+          'Sequência: olhe as diferenças entre vizinhos antes de extrapolar.',
+          'Negação de "todos" é "algum não"; "algum" = pelo menos um; ordem importa.',
+          'Orientação: fixe o referencial e desenhe; no tempo, conte intervalos, não marcos.',
         ],
       },
     ],

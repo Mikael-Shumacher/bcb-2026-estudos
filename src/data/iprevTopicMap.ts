@@ -289,7 +289,9 @@ const RLM_RULES: SubjectRules = {
     ['análise combinatória fora do G2', /analise combinatoria|permutac|combinac(ao|oes) de|arranjo simples|fatorial|anagrama|quantas maneiras|de quantas (maneiras|formas)|maneiras distintas de|equipes distintas|senhas? (de|com) \d|codigos? (de|com) \d|palavras diferentes, de \w+ letras/],
     ['conjuntos fora do G2', /operacoes com conjuntos|diagrama de venn|conjunto (a|b|universo|s\d)|a ∪ b|a ∩ b|intersecao (de|entre) conjuntos|uniao de conjuntos|pertence ao conjunto|subconjunto|∩|∪|⊂|⊃/],
     ['lógica proposicional formal fora do G2', /valor logico|equivalen(cia|te) logica|logicamente equivalente|negacao (da|de|do) proposic|tabela[- ]verdade|conectivo logico|tautologia|contingencia|proposic(ao|oes) (composta|simples|compostas|simples)|e uma proposicao|nao e (uma )?proposicao|simboliz|contrapositiva|conjunto dos numeros (racionais|irracionais|reais)|∀|∃|→|↔|∧|∨|¬/],
-    ['progressões/sequências fora do G2', /progressao (aritmetica|geometrica)|sequencia numerica|termo geral da/],
+    // PA/PG formal não consta do Anexo V; "raciocínio sequencial" (padrão
+    // reconhecível em poucos termos) consta e cai no G2.10 pela regra abaixo.
+    ['progressões formais fora do G2', /progressao (aritmetica|geometrica)|termo geral da (pa|pg|progressao)|soma dos termos da (pa|pg|progressao)/],
     ['geometria fora do G2', /area (do|da|de) (triangulo|quadrado|retangulo|circulo)|perimetro|volume (do|da)|hipotenusa|circunferencia de raio/],
     ['matemática financeira avançada fora do G2', /juros compostos|sistema de amortizacao|tabela price|\bsac\b|valor presente liquido|\bvpl\b|taxa interna de retorno|desconto racional composto/],
   ],
@@ -304,13 +306,13 @@ const RLM_RULES: SubjectRules = {
     [RLM.razao, /razao entre|proporcao|divisao proporcional|partes proporcionais|escala (de|do mapa) 1|densidade demografica/],
     [RLM.racionais, /fracao|fracoes|numero decimal|parte do todo|terca parte|quarta parte/],
     [RLM.inteiros, /numeros inteiros|saldo negativo|abaixo de zero|temperatura (de|negativa)|numeros negativos/],
-    [RLM.naturais, /multiplos|divisores|numero primo|numeros primos|\bmdc\b|\bmmc\b|divisibilidade|resto da divisao|numeros naturais/],
+    [RLM.naturais, /multiplos|divisores|numero primo|numeros primos|\bmdc\b|\bmmc\b|divisibilidade|resto da divisao|numeros naturais|potencia(cao|s)?\b|expoente|expressao numerica|elevado a/],
     [RLM.problemas, /dividid\w+ igualmente|repartid\w+ (igualmente|entre)|quantos (grupos|pacotes|caixas) (de|com)|sobraram|restaram/],
     // G2.11: classificação por conceitos/quantificadores e falácias.
     [RLM.conceitos, /falacia|formacao de conceitos|caracteristica essencial|classificac\w+ (de|dos) elementos|discriminacao de elementos|\b(nenhum|todo|todos|algum|alguns|existem)\b.{0,80}\b(premissa|conclusao|raciocinio|deduz|infere)\b|\b(premissa|premissas)\b.{0,80}\b(nenhum|todo|todos|algum|existem)\b/],
     // G2.10: dedução de informações e avaliação de condições (FCC), sem a
     // formalização proposicional excluída acima.
-    [RLM.logica, /premissa|conclusao|deducao|deduz|inferir|infere|argumentacao|raciocinio (valido|logico)|diz a verdade|sempre mente|mentiroso|a esquerda de|a direita de|vizinh|quem (e|foi|esta|ocupa)|ordem (de chegada|das pessoas|dos lugares)|posicao (de|do|da) \w+ na fila|condicoes a seguir|avaliacao de condicoes|declaracao de \w+ nao pode ser verdadeira/],
+    [RLM.logica, /premissa|conclusao|deducao|deduz|inferir|infere|argumentacao|raciocinio (valido|logico|sequencial|verbal)|diz a verdade|sempre mente|mentiroso|a esquerda de|a direita de|vizinh|quem (e|foi|esta|ocupa)|ordem (de chegada|das pessoas|dos lugares)|posicao (de|do|da) \w+ na fila|condicoes a seguir|avaliacao de condicoes|declaracao de \w+ nao pode ser verdadeira|sequencia (numerica|de numeros|de letras|logica)|proximo termo|orientacao (espacial|temporal)|pontos cardeais|daqui a \d+ dias|dias da semana/],
   ],
   sourceTopic: (question) => {
     const chapter = /^PDF-RLM-(C\d+)/.exec(question.id)?.[1];
@@ -359,7 +361,7 @@ const MARANHAO: SubjectRules = {
     ['iprev-ma-economy', /matopiba|agronegocio|agricultura|pecuaria|extrativismo|mineracao|atividade economica|economia (do|maranhense)|polo (industrial|de imperatriz)|turismo/],
     ['iprev-ma-population', /populacao|migrac|urbanizacao|dinamica demografica|rede urbana|crescimento populacional/],
     ['iprev-ma-nature', /bacia|itapecuru|mearim|parnaiba|bioma|cocais|babacu|carnauba|clima|relevo|hidrografia|ecossistema|lencois maranhenses|chapada das mesas|solos|recursos naturais|zona de transicao/],
-    ['iprev-ma-territory', /limites (do|com)|divisao (administrativa|politico-administrativa)|municipios (do|maranhenses)|localizacao do maranhao/],
+    ['iprev-ma-territory', /limites (do|com)|divisao (administrativa|politico-administrativa)|municipios (do|maranhenses)|localizacao do maranhao|regionalizacao|formacao territorial|ocupacao do espaco maranhense/],
     ['iprev-ma-republic', /vitorinismo|era vargas|primeira republica|redemocratizacao|seculo xx|industrializacao|grandes projetos|atenas brasileira/],
   ],
 };

@@ -19,17 +19,40 @@ export const EXAM_METADATA = {
   },
   inscricaoInicio: '2027-01-04T16:00:00-03:00',
   inscricaoFim: '2027-02-04T18:00:00-03:00',
+  isencaoInicio: '2027-01-04T16:00:00-03:00',
   isencaoFim: '2027-01-06T18:00:00-03:00',
   pagamentoFim: '2027-02-05',
   taxa: 'R$ 70,00',
   locaisProva: '2027-04-05',
   dataProva: '2027-04-11T08:00:00-03:00',
-  duracaoProvaMin: 330, // 5h30 (8h às 13h30)
+  // Item 9.1: data provável; provas em todas as capitais, incluindo Brasília/DF.
+  dataProvaProvavel: true,
+  cidadesProva: 'Todas as capitais do país, incluindo Brasília/DF',
+  fechamentoPortoes: '2027-04-11T07:30:00-03:00',
+  duracaoProvaMin: 330, // 5h30 (8h às 13h30), objetiva + discursiva no mesmo turno
+  // Item 10.11: mínimos em acertos (não em pontos), cumulativos; sem mínimo por disciplina.
   minAcertosGerais: 15,
   minAcertosEspecificos: 25,
   maxPontosObjetiva: 90,
   maxPontosDiscursiva: 60,
   minPontosDiscursiva: 30,
+  // Item 11.6: grade da redação (20–30 linhas, dissertativo-argumentativa).
+  criteriosDiscursiva: [
+    { criterio: 'Parte 1A — Abordagem do tema', pontos: 21 },
+    { criterio: 'Parte 1B — Progressão textual', pontos: 21 },
+    { criterio: 'Parte 2A — Seleção vocabular (−0,6 por erro)', pontos: 6 },
+    { criterio: 'Parte 2B — Norma culta (−1,2 por erro)', pontos: 12 },
+  ],
+  // Item 11.10: discursivas corrigidas por modalidade de concorrência (empates incluídos).
+  correcaoDiscursivaPorModalidade: 155,
+  fases: [
+    'Prova Objetiva (eliminatória e classificatória)',
+    'Prova Discursiva — redação (eliminatória e classificatória)',
+    'Sindicância da vida pregressa (eliminatória)',
+  ],
+  validadeMeses: 6, // prorrogável uma vez por igual período (item 1.2)
+  desempate:
+    'Idade ≥ 60 anos; maior nota de conhecimentos específicos; mais acertos em conhecimentos gerais; maior nota na discursiva; função de jurado; maior idade (item 14.1).',
   lotacoes: [
     'Belém/PA',
     'Belo Horizonte/MG',

@@ -1,14 +1,36 @@
 import { IBGE_RECENSEADOR_TOPICS } from './ibgeRecenseadorProgram';
 import { GeneralSeed, generalTopic, makeGeneralTopic } from './iprevGeneralTypes';
 
+// Ajustes ao Anexo V do Edital Unificado MA 01/2026 (cargo 38), conferidos
+// contra o edital em 2027-01-01: a base IBGE não nomeia "relação do texto com
+// seu contexto histórico" (G1.1), traz homônimos onde o edital pede só
+// sinonímia e antonímia (G1.2) e não nomeia morfossintaxe nem coordenação e
+// subordinação (G1.4, onde o mapeamento de questões já deposita a sintaxe).
+const baseOverrides: Record<string, { title?: string; details: string }> = {
+  'ibge-rec-pt-01': {
+    details:
+      'Compreensão e interpretação de textos de gêneros variados; relação do texto com seu contexto histórico. Identificar tema, finalidade, informação explícita, inferências autorizadas e sentido global, separando o que o texto afirma do que o leitor apenas supõe e o que só se entende pelo momento histórico em que o texto foi produzido.',
+  },
+  'ibge-rec-pt-02': {
+    title: 'Sinonímia e antonímia',
+    details:
+      'Sinonímia e antonímia: interpretar o sentido de palavras pelo contexto. Sinônimos aproximam sentidos; antônimos expressam oposição. Homônimos e parônimos entram como apoio à precisão vocabular.',
+  },
+  'ibge-rec-pt-04': {
+    title: 'Estrutura do texto e do período: morfossintaxe, coordenação e subordinação',
+    details:
+      'Estrutura e sequência lógica de frases e parágrafos; morfossintaxe (termos da oração e funções sintáticas); coordenação e subordinação no período composto. Reconhecer progressão temática, referência pronominal, conectivos e ordem lógica, e classificar orações coordenadas e subordinadas.',
+  },
+};
+
 const base = IBGE_RECENSEADOR_TOPICS.portugues.map((item, index) =>
   generalTopic(
     'portugues',
     `G1.${index + 1}`,
     `iprev-pt-base-${item.id.split('-').pop()}`,
-    item.title,
-    item.details,
-    item.details,
+    baseOverrides[item.id]?.title ?? item.title,
+    baseOverrides[item.id]?.details ?? item.details,
+    baseOverrides[item.id]?.details ?? item.details,
     `Aplique ${item.title.toLowerCase()} a um texto novo e identifique o conceito pedido.`,
     `Revise o enunciado e justifique cada alternativa sem acrescentar informações.`
   )

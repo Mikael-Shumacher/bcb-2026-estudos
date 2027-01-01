@@ -28,7 +28,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     orgao: 'Banco Central do Brasil',
     cargo: 'Técnico do BCB (Suporte Técnico Administrativo)',
     banca: 'FGV Conhecimento',
-    estado: 'Nacional (10 capitais)',
+    estado: 'Nacional (todas as capitais)',
     escolaridade: 'Nível Médio',
     remuneracao: 'R$ 8.300,00',
     statusLabel: 'Edital Publicado (02/2026)',
@@ -50,6 +50,8 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
       guidance: p.context,
     })),
     editalPreamble: [
+      'Edital nº 02/2026 (FGV) — Técnico do BCB, nível médio, 50 vagas (31 ampla concorrência, 03 PcD, 13 pretas/pardas, 02 indígenas, 01 quilombola) + cadastro de reserva, R$ 8.300,00, 40h. Inscrições de 04/01/2027 (16h) a 04/02/2027 (18h), taxa de R$ 70,00 (GRU até 05/02/2027); isenção até 06/01/2027 (18h). Locais de prova a partir de 05/04/2027; prova provável em 11/04/2027, das 8h às 13h30 (portões fecham às 7h30), em todas as capitais.',
+      'Prova objetiva com 80 questões (90 pontos): 30 de Conhecimentos Gerais (peso 1) + 50 de Conhecimentos Específicos (peso 1,2), com mínimos eliminatórios de 15 acertos nos Gerais E 25 nos Específicos. Prova discursiva: redação dissertativo-argumentativa de 20 a 30 linhas (60 pontos, mínimo de 30), com correção limitada a 155 redações por modalidade. Terceira fase: sindicância da vida pregressa (eliminatória).',
       'O conteúdo programático contempla legislação, jurisprudência e doutrina pertinentes aos temas. As alterações legislativas ocorridas após a publicação do Edital poderão ser exigidas nas provas.',
       'Em todas as matérias deverão ser considerados os enunciados de súmulas, sejam eles vinculantes ou não, recursos repetitivos e entendimento jurisprudencial dominante dos Tribunais Superiores.',
     ],
@@ -83,7 +85,7 @@ export const BUILTIN_CONTEST_CONFIGS: Record<string, ContestConfig> = {
     editalPreamble: [
       'Edital Unificado SEAD-MA nº 01/2026 (FCC) — código 38: Técnico Previdenciário do IPREV-MA, nível médio, 30h, 13 vagas (08 ampla concorrência, 02 para candidatos com deficiência e 03 para candidatos negros) + cadastro de reserva conforme o edital, vencimento inicial de R$ 2.507,00 + GEAP.',
       'Prova prevista para 11/04/2027, pela manhã, com 3h e 50 questões: 20 de Conhecimentos Gerais (peso 1) e 30 de Conhecimentos Específicos (peso 2), equivalentes a 80 pontos ponderados no simulado. O edital divulga apenas os totais por bloco, sem quantidade por disciplina. A nota final de habilitação é em escala de 0 a 10, com mínimo de 6,00. Sem discursiva para nível médio.',
-      'Inscrições de 05/01/2027 a 04/02/2027 (DARE até 05/02/2027). Cidades de prova: Balsas, Barra do Corda, Caxias, Colinas, Imperatriz, Pinheiro e São Luís.',
+      'Inscrições de 05/01/2027 a 04/02/2027 (DARE até 05/02/2027). Cidades de prova: Balsas, Barra do Corda, Caxias, Colinas, Imperatriz, Pinheiro e São Luís. Cronograma: convocação em 23/03/2027, gabarito em 12/04/2027, resultado preliminar em 14/06/2027, definitivo em 20/07/2027 e final em 11/11/2027.',
     ],
     essayPrompts: [],
   },

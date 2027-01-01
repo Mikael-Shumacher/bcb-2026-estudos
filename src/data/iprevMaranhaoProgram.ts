@@ -1,21 +1,37 @@
 import { SUBJECT_MAP } from './syllabus';
 import { GeneralSeed, generalTopic, makeGeneralTopic } from './iprevGeneralTypes';
 
+// Títulos da base alinhados ao Anexo V (cargo 38), conferidos em 2027-01-01:
+// o edital não nomeia Revolta de Beckman nem Vitorinismo (ficam como conteúdo
+// complementar dentro de "economia e sociedade colonial" e "século XX").
+const baseOverrides: Record<string, { title: string; details: string }> = {
+  'ma-1': {
+    title: 'História do Maranhão: povos originários, França Equinocial, colonização e Independência',
+    details:
+      'Formação histórica do Maranhão: povos originários e colonização, França Equinocial e ocupação portuguesa, fundação e formação de São Luís, economia e sociedade colonial, escravidão indígena e africana, Independência e formação da província.',
+  },
+  'ma-2': {
+    title: 'História do Maranhão: Balaiada, algodão, República e contemporaneidade',
+    details:
+      'Produção algodoeira e transformações econômicas; Balaiada (contexto, causas, personagens, desenvolvimento e consequências); Maranhão na Primeira República; transformações do século XX, industrialização, grandes projetos e redemocratização.',
+  },
+};
+
 const base = SUBJECT_MAP.historia_geo_ma.topics.map((item, index) =>
   generalTopic(
     'historia_geo_ma',
     `G3.${index + 1}`,
     `iprev-ma-base-${item.id}`,
-    item.title,
-    item.details,
-    item.details,
+    baseOverrides[item.id]?.title ?? item.title,
+    baseOverrides[item.id]?.details ?? item.details,
+    baseOverrides[item.id]?.details ?? item.details,
     `Relacione ${item.title.toLowerCase()} a um fato ou lugar do Maranhão e justifique a resposta.`,
     `Revise datas, lugares e relações de causa e conséquence em ${item.title.toLowerCase()}.`
   )
 );
 
 const extra: GeneralSeed[] = [
-  generalTopic('historia_geo_ma', 'G3.5', 'iprev-ma-territory', 'Localização, limites e divisão administrativa', 'Localização, limites, municípios e divisão político-administrativa.', 'O Maranhão fica no Nordeste e tem limites com outros estados e com o Atlântico. A divisão administrativa organiza o território em municípios.', 'Localize o município e seu estado antes de analisar a economia regional.', 'Não confunda divisão administrativa com regionalização cultural.'),
+  generalTopic('historia_geo_ma', 'G3.5', 'iprev-ma-territory', 'Formação territorial, localização, limites e regionalização', 'Formação territorial e ocupação do espaço maranhense; localização, limites, divisão político-administrativa e regionalização do Maranhão.', 'O Maranhão fica no Nordeste e tem limites com outros estados e com o Atlântico. A divisão administrativa organiza o território em municípios; a regionalização agrupa municípios por critérios de planejamento e características comuns.', 'Localize o município e seu estado antes de analisar a economia regional.', 'Não confunda divisão administrativa com regionalização.'),
   generalTopic('historia_geo_ma', 'G3.6', 'iprev-ma-nature', 'Solos, ecossistemas e recursos naturais', 'Relevo, solos, biomas, costa, hidrografia e recursos naturais.', 'O territoire reúne planícies, tabuleiros, chapadas e ecossistemas costeiros. Esses elementos influenciam solo, água e produção.', 'Os Lençóis Maranhenses são um ecossistema costeiro importante.', 'Não trate o território como uniforme.'),
   generalTopic('historia_geo_ma', 'G3.7', 'iprev-ma-population', 'População, migrações e urbanização', 'Dinâmica demográfica, migrações, urbanização e rede urbana.', 'A população muda por natalidade, mortalidade e migrações. A urbanização concentra pessoas e serviços em diferentes cidades.', 'Migrações podem alterar a demanda por serviços urbanos.', 'População total não mostra sozinha a distribuição territorial.'),
   generalTopic('historia_geo_ma', 'G3.8', 'iprev-ma-economy', 'Atividades econômicas do Maranhão', 'Agricultura, pecuária, extrativismo, indústria, mineração, comércio, serviços e turismo.', 'As atividades primárias usam recursos naturais; as secundárias transformam; as terciárias prestam serviços. Cada região tem combinação própria.', 'A indústria transforma matéria-prima; o comércio liga produção e consumo.', 'Não reduza a economia a uma única atividade.'),

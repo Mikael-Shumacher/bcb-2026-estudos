@@ -1021,7 +1021,7 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-pt-base-02",
     "subjectId": "portugues",
-    "title": "Significação: sinônimos, antônimos e homônimos",
+    "title": "Sinonímia e antonímia",
     "topicId": "iprev-pt-base-02"
   },
   {
@@ -1033,7 +1033,7 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-pt-base-04",
     "subjectId": "portugues",
-    "title": "Estrutura e sequência lógica de frases e parágrafos",
+    "title": "Estrutura do texto e do período: morfossintaxe, coordenação e subordinação",
     "topicId": "iprev-pt-base-04"
   },
   {
@@ -1141,7 +1141,7 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-rlm-base-01",
     "subjectId": "rlm",
-    "title": "Números naturais: operações, propriedades, múltiplos e divisores",
+    "title": "Números naturais e inteiros: operações, potenciação, expressões, múltiplos e divisores",
     "topicId": "iprev-rlm-base-01"
   },
   {
@@ -1195,7 +1195,7 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-rlm-logic",
     "subjectId": "rlm",
-    "title": "Relações lógicas e dedução de informações",
+    "title": "Relações lógicas, dedução, sequências e orientação",
     "topicId": "iprev-rlm-logic"
   },
   {
@@ -1225,13 +1225,13 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-ma-base-ma-1",
     "subjectId": "historia_geo_ma",
-    "title": "História do Maranhão: Colônia, França Equinocial, Beckman e Independência",
+    "title": "História do Maranhão: povos originários, França Equinocial, colonização e Independência",
     "topicId": "iprev-ma-base-ma-1"
   },
   {
     "id": "guide-iprev-ma-base-ma-2",
     "subjectId": "historia_geo_ma",
-    "title": "História do Maranhão: Balaiada, República, Vitorinismo e Contemporaneidade",
+    "title": "História do Maranhão: Balaiada, algodão, República e contemporaneidade",
     "topicId": "iprev-ma-base-ma-2"
   },
   {
@@ -1249,7 +1249,7 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-ma-territory",
     "subjectId": "historia_geo_ma",
-    "title": "Localização, limites e divisão administrativa",
+    "title": "Formação territorial, localização, limites e regionalização",
     "topicId": "iprev-ma-territory"
   },
   {
@@ -1417,7 +1417,7 @@ export const ARTICLE_INDEX: ArticleIndexEntry[] = [
   {
     "id": "guide-iprev-tech-security",
     "subjectId": "tecnologia",
-    "title": "Segurança, LGPD e uso responsável de IA",
+    "title": "Segurança da informação, LGPD e uso responsável de IA",
     "topicId": "iprev-tech-security"
   }
 ];
