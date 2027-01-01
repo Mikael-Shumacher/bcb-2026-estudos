@@ -8,6 +8,7 @@ import { BCB_TARGETED_QUESTIONS } from './bcbTargetedQuestions';
 import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
 import { IBGE_BULK_QUESTIONS } from './ibgeBulkQuestions';
+import { IBGE_HARD_QUESTIONS } from './ibgeHardQuestions';
 import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
 import { IPREV_VERTICALIZED_QUESTIONS } from './iprevVerticalizedQuestions';
 import { IPREV_TARGETED_QUESTIONS } from './iprevTargetedQuestions';
@@ -54,6 +55,7 @@ const ALL_CURATED_QUESTIONS = [
   ...IBGE_VERTICALIZED_QUESTIONS,
   ...IBGE_CHALLENGE_QUESTIONS,
   ...IBGE_BULK_QUESTIONS,
+  ...IBGE_HARD_QUESTIONS,
   ...IPREV_VERTICALIZED_QUESTIONS,
   ...IPREV_TARGETED_QUESTIONS,
   ...CURATED_QUESTIONS,

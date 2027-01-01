@@ -21,6 +21,7 @@ import { balanceQuestionOptions } from '../src/data/questionBalancer';
 import { CURATED_QUESTIONS } from '../src/data/curatedQuestions';
 import { PORTUGUES_QUESTIONS } from '../src/data/portuguesQuestions';
 import { IBGE_BULK_QUESTIONS } from '../src/data/ibgeBulkQuestions';
+import { IBGE_HARD_QUESTIONS } from '../src/data/ibgeHardQuestions';
 import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
@@ -76,6 +77,7 @@ const staticGroups: [string, Question[]][] = [
   ['livros e apostilas (PDF)', PDF_BOOK_QUESTIONS],
   ['vade mecum', getAllVadeMecumQuestions()],
   ['IBGE bulk', IBGE_BULK_QUESTIONS],
+  ['IBGE difíceis', IBGE_HARD_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
   ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
   ['BCB direcionadas', BCB_TARGETED_QUESTIONS],
@@ -359,6 +361,65 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
       }
       if (act.feedback.trim().length < 60) erros.push(`${label}/${act.id}: feedback curto demais`);
     }
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// IBGE lote DIFÍCIL (ibge-hard-*): anti-repetição é o coração do pedido.
+// Nenhuma questão do lote pode colidir — enunciado normalizado (sem acento,
+// números mascarados) idêntico ou com similaridade de tokens >= 0,8 — com
+// qualquer outra questão do banco IBGE (incl. cadernos exclusivos) nem
+// dentro do próprio lote. Cobertura mínima: CT>=3, MAT>=2, LP>=2 por tópico.
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const t of a) if (b.has(t)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const hardIds = new Set(IBGE_HARD_QUESTIONS.map((q) => q.id));
+  if (hardIds.size !== IBGE_HARD_QUESTIONS.length) erros.push('IBGE difíceis: IDs duplicados no lote');
+  const bank = runQuery(ibgeConfig, { pageSize: 100000 }).items
+    .filter((q) => !hardIds.has(q.id));
+  const others = [
+    ...bank,
+    ...IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions),
+  ].map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
+  const seenHard: { id: string; norm: string; tokens: Set<string> }[] = [];
+  const perHardTopic = new Map<string, number>();
+  for (const q of IBGE_HARD_QUESTIONS) {
+    const label = `IBGE difíceis/${q.id}`;
+    if (!/^ibge-hard-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-hard-*`);
+    if (q.difficulty !== 'dificil') erros.push(`${label}: dificuldade deveria ser 'dificil'`);
+    if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas`);
+    if (q.explanation.trim().length < 150) erros.push(`${label}: explicação curta demais para questão difícil`);
+    if (q.examInfo?.contestId !== 'ibge-apm-2026') erros.push(`${label}: sem examInfo.contestId do IBGE`);
+    perHardTopic.set(q.topicId, (perHardTopic.get(q.topicId) ?? 0) + 1);
+    const norm = normalize(q.statement);
+    const tokens = tokensOf(q.statement);
+    for (const other of [...others, ...seenHard]) {
+      if (other.norm === norm) {
+        erros.push(`${label}: enunciado repetido (idêntico normalizado a ${other.id})`);
+        break;
+      }
+      if (jaccard(tokens, other.tokens) >= 0.8) {
+        erros.push(`${label}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+        break;
+      }
+    }
+    seenHard.push({ id: q.id, norm, tokens });
+  }
+  for (const topic of IBGE_RECENSEADOR_TOPICS.ibge_tecnicos) {
+    if ((perHardTopic.get(topic.id) ?? 0) < 3) erros.push(`IBGE difíceis ${topic.code}: só ${perHardTopic.get(topic.id) ?? 0} questões (mínimo 3)`);
+  }
+  for (const topic of [...IBGE_RECENSEADOR_TOPICS.rlm, ...IBGE_RECENSEADOR_TOPICS.portugues]) {
+    if ((perHardTopic.get(topic.id) ?? 0) < 2) erros.push(`IBGE difíceis ${topic.code}: só ${perHardTopic.get(topic.id) ?? 0} questões (mínimo 2)`);
   }
 }
 
