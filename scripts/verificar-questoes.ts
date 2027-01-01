@@ -1,5 +1,6 @@
 import {
   buildSimuladoQuestions,
+  pickExclusiveExam,
   pickIbgeExclusiveExam,
   generateQuestionAt,
   getContestTargetedQuestionCount,
@@ -29,6 +30,8 @@ import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestio
 import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
 import { IBGE_EXCLUSIVE_SIMULADOS } from '../src/data/ibgeExclusiveSimulados';
+import { BCB_EXCLUSIVE_SIMULADOS } from '../src/data/bcbSimExclusiveSimulados';
+import { IPREV_EXCLUSIVE_SIMULADOS } from '../src/data/iprevSimCadernos';
 import { FOCUSED_PRACTICE_QUESTIONS, FOCUSED_VIDEO_LESSONS } from '../src/data/focusedStudyAdditions';
 import { BCB_TARGETED_QUESTIONS } from '../src/data/bcbTargetedQuestions';
 import { IPREV_TARGETED_QUESTIONS } from '../src/data/iprevTargetedQuestions';
@@ -321,10 +324,13 @@ for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
     if (new Set(questions.map((question) => question.id)).size !== questions.length) {
       erros.push(`${contest.id} ${mode}: IDs duplicados`);
     }
-    // IBGE completo é caderno inédito (simuladoOnly por desenho); os demais
-    // modos/concursos sorteiam do banco e não podem trazer questão reservada.
-    const isIbgeCompleto = contest.id === 'ibge-apm-2026' && mode === 'completo_80';
-    const invalid = isIbgeCompleto
+    // IBGE/BCB/IPREV completo é caderno inédito (simuladoOnly por desenho);
+    // os demais modos/concursos sorteiam do banco e não podem trazer
+    // questão reservada.
+    const isExclusiveCompleto =
+      mode === 'completo_80' &&
+      ['ibge-apm-2026', 'bcb-2026', 'iprev-ma-2026'].includes(contest.id);
+    const invalid = isExclusiveCompleto
       ? questions.find((question) => !question.simuladoOnly)
       : questions.find((question) => question.simuladoOnly || !isQuestionCompatibleWithContest(question, contest.id));
     if (invalid) erros.push(`${contest.id} ${mode}: questão incompatível ${invalid.id}`);
@@ -662,6 +668,128 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   }
   if (new Set(pickedIds.slice(0, IBGE_EXCLUSIVE_SIMULADOS.length)).size !== IBGE_EXCLUSIVE_SIMULADOS.length) {
     erros.push('IBGE completo inédito: rotação repetiu caderno dentro do pool');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Simulados inéditos BCB/IPREV: mesma regra do IBGE — simulado completo só
+// com questões fora do banco de treino (pool simuladoOnly), distribuição
+// oficial, dificuldade mista, pool disjunto do banco (ID e enunciado
+// normalizado, similaridade >= 0,8 falha) e rotação sem repetir caderno
+// até esgotar o pool.
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const t of a) if (b.has(t)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const pools: {
+    label: string;
+    config: ContestConfig;
+    exams: { id: string; title: string; questions: Question[] }[];
+    expected: Record<string, number>;
+  }[] = [
+    {
+      label: 'BCB',
+      config: bcbConfig,
+      exams: BCB_EXCLUSIVE_SIMULADOS,
+      expected: Object.fromEntries(
+        bcbConfig.subjects.filter((sub) => sub.examQuestions > 0).map((sub) => [sub.id, sub.examQuestions])
+      ),
+    },
+    {
+      label: 'IPREV',
+      config: BUILTIN_CONTEST_CONFIGS['iprev-ma-2026'],
+      exams: IPREV_EXCLUSIVE_SIMULADOS,
+      // Edital não distribui por disciplina: distribuição interna do
+      // simulado atual (repartição igual dentro de Gerais/Específicos).
+      expected: {
+        portugues: 5, rlm: 5, historia_geo_ma: 5, tecnologia: 5,
+        direito: 8, previdenciario: 8, orcamentaria_financeira: 7, gestao_pessoas: 7,
+      },
+    },
+  ];
+  for (const { label, config, exams, expected } of pools) {
+    const pool = exams.flatMap((exam) => exam.questions);
+    const poolIds = new Set(pool.map((q) => q.id));
+    if (poolIds.size !== pool.length) erros.push(`${label} inéditos: IDs duplicados no pool`);
+    if (exams.length < 2) erros.push(`${label} inéditos: só ${exams.length} cadernos (mínimo 2)`);
+    const bank = runQuery(config, { pageSize: 100000 }).items;
+    const bankIds = new Set(bank.map((q) => q.id));
+    const bankNorms = bank.map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
+    const validTopicIds = new Set(config.subjects.flatMap((sub) => sub.topics.map((t) => t.id)));
+    for (const exam of exams) {
+      const counts = exam.questions.reduce<Record<string, number>>(
+        (acc, q) => ({ ...acc, [q.subjectId]: (acc[q.subjectId] ?? 0) + 1 }), {}
+      );
+      const total = Object.values(expected).reduce((sum, n) => sum + n, 0);
+      if (exam.questions.length !== total || JSON.stringify(counts) !== JSON.stringify(expected)) {
+        erros.push(`${label} inéditos ${exam.id}: distribuição ${JSON.stringify(counts)}, esperado ${JSON.stringify(expected)}`);
+      }
+      const difficulties = new Set(exam.questions.map((q) => q.difficulty));
+      if (difficulties.size < 3) erros.push(`${label} inéditos ${exam.id}: dificuldade não é mista (${[...difficulties].join(', ')})`);
+    }
+    const seenPool: { id: string; norm: string; tokens: Set<string> }[] = [];
+    for (const q of pool) {
+      const qLabel = `${label} inéditos/${q.id}`;
+      if (!q.simuladoOnly) erros.push(`${qLabel}: questão do pool sem simuladoOnly (vazaria para o treino)`);
+      if (bankIds.has(q.id)) erros.push(`${qLabel}: ID presente no banco de treino`);
+      if (!validTopicIds.has(q.topicId)) erros.push(`${qLabel}: topicId fora do edital (${q.topicId})`);
+      if (q.options.length !== 5) erros.push(`${qLabel}: esperado 5 alternativas`);
+      if (new Set(q.options).size !== q.options.length) erros.push(`${qLabel}: alternativas duplicadas`);
+      if (q.statement.trim().length < 200) erros.push(`${qLabel}: contextualização curta demais`);
+      if (!q.statement.includes('\n\n')) erros.push(`${qLabel}: comando deveria vir em parágrafo próprio (\\n\\n)`);
+      if (q.explanation.trim().length < 300) erros.push(`${qLabel}: explicação curta demais`);
+      const norm = normalize(q.statement);
+      const tokens = tokensOf(q.statement);
+      for (const other of [...bankNorms, ...seenPool]) {
+        if (other.norm === norm) {
+          erros.push(`${qLabel}: enunciado repetido (idêntico normalizado a ${other.id})`);
+          break;
+        }
+        if (jaccard(tokens, other.tokens) >= 0.8) {
+          erros.push(`${qLabel}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+          break;
+        }
+      }
+      seenPool.push({ id: q.id, norm, tokens });
+    }
+    // Simulado completo: só pool inédito, rotação sem repetir até esgotar.
+    const meta = {
+      id: config.id, name: config.name, banca: config.banca,
+      totalQuestions: config.totalQuestions,
+      generalQuestions: config.generalQuestions,
+      specificQuestions: config.specificQuestions,
+    };
+    const seenTitles: string[] = [];
+    const pickedIds: string[] = [];
+    for (let run = 0; run < exams.length + 1; run++) {
+      const questions = buildSimuladoQuestions('completo_80', [], undefined, config.subjects, meta, seenTitles);
+      if (questions.length !== config.totalQuestions) {
+        erros.push(`${label} completo inédito: ${questions.length} questões, esperado ${config.totalQuestions}`);
+      }
+      if (questions.some((q) => !q.simuladoOnly || bankIds.has(q.id))) {
+        erros.push(`${label} completo inédito: questão do banco de treino no simulado`);
+      }
+      const pick = pickExclusiveExam(exams, seenTitles);
+      if (run < exams.length && pick.reused) {
+        erros.push(`${label} completo inédito: caderno repetido antes de esgotar o pool (${pick.exam.id})`);
+      }
+      if (run === exams.length && (!pick.reused || pick.exam.id !== pickedIds[0])) {
+        erros.push(`${label} completo inédito: após esgotar o pool, deveria refazer o caderno mais antigo`);
+      }
+      pickedIds.push(pick.exam.id);
+      seenTitles.unshift(`${pick.exam.title} (${config.totalQuestions} questões)`);
+    }
+    if (new Set(pickedIds.slice(0, exams.length)).size !== exams.length) {
+      erros.push(`${label} completo inédito: rotação repetiu caderno dentro do pool`);
+    }
   }
 }
 

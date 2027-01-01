@@ -30,16 +30,20 @@ const books = BOOK_RESOURCES.map((b) => ({
   chapterCount: b.offlineChapters?.length ?? 0,
 }));
 
+// alsoTopicIds entra no índice para o Edital saber quais tópicos têm
+// videoaula sem importar studyLibrary inteiro (2,7 MB) só para isso.
 const videos = INITIAL_VIDEOS.map((v) => ({
   id: v.id,
   subjectId: v.subjectId,
   ...(v.topicId ? { topicId: v.topicId } : {}),
+  ...(v.alsoTopicIds?.length ? { alsoTopicIds: v.alsoTopicIds } : {}),
 }));
 
 const focusedVideos = FOCUSED_VIDEO_LESSONS.map((v) => ({
   id: v.id,
   subjectId: v.subjectId,
   ...(v.topicId ? { topicId: v.topicId } : {}),
+  ...(v.alsoTopicIds?.length ? { alsoTopicIds: v.alsoTopicIds } : {}),
 }));
 
 const body = `// ARQUIVO GERADO — não edite manualmente.
@@ -64,6 +68,7 @@ export interface VideoIndexEntry {
   id: string;
   subjectId: SubjectId | 'redacao';
   topicId?: string;
+  alsoTopicIds?: string[];
 }
 
 export const ARTICLE_INDEX: ArticleIndexEntry[] = ${JSON.stringify(articles, null, 2)};

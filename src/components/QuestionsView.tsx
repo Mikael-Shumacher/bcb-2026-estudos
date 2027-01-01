@@ -168,7 +168,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setTopicId(navRequest.topicId ?? 'all');
     setFrozenQuestion(null);
     setCursor(0);
-    if (navRequest.topicId) setShowFilters(true);
+    if (navRequest.topicId && window.matchMedia('(min-width: 769px)').matches) {
+      setShowFilters(true);
+    }
   }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId]);
 
   useEffect(() => {
@@ -345,6 +347,21 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     };
   }, [currentQuestion?.id, revealed]);
 
+  useEffect(() => {
+    if (!showFilters) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowFilters(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const isMobileSheet = window.matchMedia('(max-width: 768px)').matches;
+    const prevOverflow = document.body.style.overflow;
+    if (isMobileSheet) document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (isMobileSheet) document.body.style.overflow = prevOverflow;
+    };
+  }, [showFilters]);
+
   const topicsForSubject =
     subjectId === 'all'
       ? []
@@ -361,6 +378,72 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     (onlyWithImages ? 1 : 0) +
     (status !== 'all' ? 1 : 0) +
     (search.trim() ? 1 : 0);
+
+  const STATUS_LABELS: Record<typeof status, string> = {
+    all: 'Todas',
+    unanswered: 'Pendentes',
+    wrong: 'Caderno de Erros',
+    correct: 'Já acertadas',
+    favorites: 'Favoritas',
+  };
+  const DIFFICULTY_LABELS: Record<Difficulty, string> = {
+    facil: 'Fácil',
+    medio: 'Médio',
+    dificil: 'Difícil',
+  };
+  const SOURCE_LABELS: Record<typeof source, string> = {
+    all: 'Todo o acervo',
+    prova_real: 'Provas reais',
+    curada: 'Curadas & Vade Mecum',
+    gerada: 'Motor paramétrico',
+    propria: 'Minhas questões',
+    importada: 'Importadas',
+  };
+  const activeTopic = topicsForSubject.find((t) => t.id === topicId);
+  const filterChips: { key: string; label: string; clear: () => void }[] = [
+    ...(subjectId !== 'all'
+      ? [{
+          key: 'subject',
+          label: contestConfig.subjects.find((subj) => subj.id === subjectId)?.shortName ?? subjectId,
+          clear: () => { setSubjectId('all'); setTopicId('all'); setCursor(0); },
+        }]
+      : []),
+    ...(topicId !== 'all'
+      ? [{
+          key: 'topic',
+          label: activeTopic ? `${activeTopic.code} — ${activeTopic.title}` : topicId,
+          clear: () => { setTopicId('all'); setCursor(0); },
+        }]
+      : []),
+    ...(status !== 'all'
+      ? [{ key: 'status', label: STATUS_LABELS[status], clear: () => { setStatus('all'); setCursor(0); } }]
+      : []),
+    ...(difficulty !== 'all'
+      ? [{ key: 'difficulty', label: DIFFICULTY_LABELS[difficulty], clear: () => { setDifficulty('all'); setCursor(0); } }]
+      : []),
+    ...(source !== 'all'
+      ? [{ key: 'source', label: SOURCE_LABELS[source], clear: () => { setSource('all'); setCursor(0); } }]
+      : []),
+    ...(bancaFilter !== 'all'
+      ? [{ key: 'banca', label: `Banca: ${bancaFilter}`, clear: () => { setBancaFilter('all'); setCursor(0); } }]
+      : []),
+    ...(search.trim()
+      ? [{ key: 'search', label: `Busca: “${search.trim()}”`, clear: () => { setSearch(''); setCursor(0); } }]
+      : []),
+    ...(onlyRealAndLaw
+      ? [{ key: 'realLaw', label: 'Provas reais + lei seca', clear: () => { setOnlyRealAndLaw(false); setCursor(0); } }]
+      : []),
+    ...(onlyTargetedForContest
+      ? [{
+          key: 'targeted',
+          label: `Só ${getShortContestLabel(contestConfig.name)}`,
+          clear: () => { setOnlyTargetedForContest(false); setCursor(0); },
+        }]
+      : []),
+    ...(onlyWithImages
+      ? [{ key: 'images', label: 'Com imagem', clear: () => { setOnlyWithImages(false); setCursor(0); } }]
+      : []),
+  ];
 
   const bumpRetryIfWrongOnLeave = () => {
     const wrongId = lastWrongInSessionRef.current;
@@ -563,6 +646,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               type="button"
               className={`btn btn-sm ${showFilters || activeFilterCount > 0 ? 'btn-outline' : ''}`}
               aria-expanded={showFilters}
+              aria-controls="q-filter-panel"
               onClick={() => setShowFilters((s) => !s)}
             >
               <Filter size={14} /> Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
@@ -573,9 +657,57 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
         </div>
 
-        {/* Filtros avançados recolhíveis */}
+        {filterChips.length > 0 && (
+          <div className="filter-chips" aria-label="Filtros ativos">
+            {filterChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                className="filter-chip"
+                onClick={chip.clear}
+                aria-label={`Remover filtro ${chip.label}`}
+                title={`Remover filtro ${chip.label}`}
+              >
+                <span className="filter-chip-label">{chip.label}</span>
+                <X size={13} aria-hidden="true" />
+              </button>
+            ))}
+            <span className="filter-chips-count tabular" role="status">
+              {queryRes.totalMatched.toLocaleString('pt-BR')}{' '}
+              {queryRes.totalMatched === 1 ? 'questão' : 'questões'}
+            </span>
+          </div>
+        )}
+
+        {/* Filtros avançados: painel inline no desktop, folha inferior
+            (bottom sheet) no mobile — mesmo estado e mesmos controles. */}
         {showFilters && (
-          <div className="filter-panel" role="group" aria-label="Filtros de questões">
+          <>
+          <button
+            type="button"
+            className="filter-sheet-backdrop"
+            aria-label="Fechar filtros"
+            onClick={() => setShowFilters(false)}
+          />
+          <div className="filter-panel" id="q-filter-panel" role="group" aria-label="Filtros de questões">
+            <div className="filter-sheet-head">
+              <span className="filter-sheet-handle" aria-hidden="true" />
+              <div className="filter-sheet-title-row">
+                <strong>Filtros</strong>
+                <span className="tabular" role="status">
+                  {queryRes.totalMatched.toLocaleString('pt-BR')}{' '}
+                  {queryRes.totalMatched === 1 ? 'questão' : 'questões'}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm question-icon-btn"
+                  aria-label="Fechar filtros"
+                  onClick={() => setShowFilters(false)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
             <div className="filter-bar q-filter-bar">
               {topicsForSubject.length > 0 && (
                 <select
@@ -713,13 +845,30 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
 
             {activeFilterCount > 0 && (
-              <div>
+              <div className="filter-panel-clear">
                 <button type="button" className="btn btn-sm" onClick={clearQuestionFilters}>
                   Limpar filtros
                 </button>
               </div>
             )}
+
+            <div className="filter-sheet-foot">
+              {activeFilterCount > 0 && (
+                <button type="button" className="btn" onClick={clearQuestionFilters}>
+                  Limpar
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary filter-sheet-apply"
+                onClick={() => setShowFilters(false)}
+              >
+                Ver {queryRes.totalMatched.toLocaleString('pt-BR')}{' '}
+                {queryRes.totalMatched === 1 ? 'questão' : 'questões'}
+              </button>
+            </div>
           </div>
+          </>
         )}
       </div>
 

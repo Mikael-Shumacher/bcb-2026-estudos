@@ -20,6 +20,7 @@ export interface VideoIndexEntry {
   id: string;
   subjectId: SubjectId | 'redacao';
   topicId?: string;
+  alsoTopicIds?: string[];
 }
 
 export const ARTICLE_INDEX: ArticleIndexEntry[] = [
@@ -2264,12 +2265,18 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-ibge-ct09-rq2q",
     "subjectId": "ibge_tecnicos",
-    "topicId": "ibge-rec-ct-09"
+    "topicId": "ibge-rec-ct-09",
+    "alsoTopicIds": [
+      "ibge-rec-ct-10"
+    ]
   },
   {
     "id": "vid-ibge-ct11-efy2",
     "subjectId": "ibge_tecnicos",
-    "topicId": "ibge-rec-ct-11"
+    "topicId": "ibge-rec-ct-11",
+    "alsoTopicIds": [
+      "ibge-rec-ct-17"
+    ]
   },
   {
     "id": "vid-ibge-ct12-2r0b",
@@ -2284,7 +2291,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-ibge-ct14-5k62",
     "subjectId": "ibge_tecnicos",
-    "topicId": "ibge-rec-ct-14"
+    "topicId": "ibge-rec-ct-14",
+    "alsoTopicIds": [
+      "ibge-rec-ct-16"
+    ]
   },
   {
     "id": "vid-ibge-mat01-3uwd",
@@ -2434,7 +2444,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-bcb-pt-3-clvh",
     "subjectId": "portugues",
-    "topicId": "pt-3"
+    "topicId": "pt-3",
+    "alsoTopicIds": [
+      "pt-5"
+    ]
   },
   {
     "id": "vid-bcb-pt-3-tjj1",
@@ -2459,17 +2472,26 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-bcb-rlm-2-m83j",
     "subjectId": "rlm",
-    "topicId": "rlm-2"
+    "topicId": "rlm-2",
+    "alsoTopicIds": [
+      "rlm-1"
+    ]
   },
   {
     "id": "vid-bcb-rlm-4-qbpt",
     "subjectId": "rlm",
-    "topicId": "rlm-4"
+    "topicId": "rlm-4",
+    "alsoTopicIds": [
+      "rlm-5"
+    ]
   },
   {
     "id": "vid-bcb-tec-2-e0g9",
     "subjectId": "tecnologia",
-    "topicId": "tec-2"
+    "topicId": "tec-2",
+    "alsoTopicIds": [
+      "tec-1"
+    ]
   },
   {
     "id": "vid-bcb-tec-5-5xne",
@@ -2479,7 +2501,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-bcb-cid-1-pjnc",
     "subjectId": "cidadania",
-    "topicId": "cid-1"
+    "topicId": "cid-1",
+    "alsoTopicIds": [
+      "cid-2"
+    ]
   },
   {
     "id": "vid-bcb-gp-2-t_-t",
@@ -2509,7 +2534,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-bcb-gof-5-iv4j",
     "subjectId": "orcamentaria_financeira",
-    "topicId": "gof-5"
+    "topicId": "gof-5",
+    "alsoTopicIds": [
+      "gof-4"
+    ]
   },
   {
     "id": "vid-iprev-iprev-pt-base-01-d_3s",
@@ -2529,12 +2557,18 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-pt-base-04-yvt0",
     "subjectId": "portugues",
-    "topicId": "iprev-pt-base-04"
+    "topicId": "iprev-pt-base-04",
+    "alsoTopicIds": [
+      "iprev-pt-correction"
+    ]
   },
   {
     "id": "vid-iprev-iprev-pt-base-05-qgr5",
     "subjectId": "portugues",
-    "topicId": "iprev-pt-base-05"
+    "topicId": "iprev-pt-base-05",
+    "alsoTopicIds": [
+      "iprev-pt-base-06"
+    ]
   },
   {
     "id": "vid-iprev-iprev-pt-denotative-yyqw",
@@ -2554,7 +2588,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-pt-figures-eiz3",
     "subjectId": "portugues",
-    "topicId": "iprev-pt-figures"
+    "topicId": "iprev-pt-figures",
+    "alsoTopicIds": [
+      "iprev-pt-base-04"
+    ]
   },
   {
     "id": "vid-iprev-iprev-pt-word-formation-gmz5",
@@ -2584,7 +2621,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-rlm-logic-n9ik",
     "subjectId": "rlm",
-    "topicId": "iprev-rlm-logic"
+    "topicId": "iprev-rlm-logic",
+    "alsoTopicIds": [
+      "iprev-rlm-concepts"
+    ]
   },
   {
     "id": "vid-iprev-iprev-rlm-weighted-average-knpl",
@@ -2599,52 +2639,84 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-rlm-graphs-xb1o",
     "subjectId": "rlm",
-    "topicId": "iprev-rlm-graphs"
+    "topicId": "iprev-rlm-graphs",
+    "alsoTopicIds": [
+      "iprev-rlm-base-13"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-colonial-lhm8",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-colonial"
+    "topicId": "iprev-ma-colonial",
+    "alsoTopicIds": [
+      "iprev-ma-base-ma-1"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-balaiada-fndt",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-balaiada"
+    "topicId": "iprev-ma-balaiada",
+    "alsoTopicIds": [
+      "iprev-ma-base-ma-2"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-territory-f4f9",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-territory"
+    "topicId": "iprev-ma-territory",
+    "alsoTopicIds": [
+      "iprev-ma-population"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-culture-nkd0",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-culture"
+    "topicId": "iprev-ma-culture",
+    "alsoTopicIds": [
+      "iprev-ma-nature"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-peoples-pygk",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-peoples"
+    "topicId": "iprev-ma-peoples",
+    "alsoTopicIds": [
+      "iprev-ma-environment"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-republic-cy2r",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-republic"
+    "topicId": "iprev-ma-republic",
+    "alsoTopicIds": [
+      "iprev-ma-base-ma-2"
+    ]
   },
   {
     "id": "vid-iprev-iprev-ma-slavery-kmgo",
     "subjectId": "historia_geo_ma",
-    "topicId": "iprev-ma-slavery"
+    "topicId": "iprev-ma-slavery",
+    "alsoTopicIds": [
+      "iprev-ma-independence"
+    ]
   },
   {
     "id": "vid-iprev-iprev-tech-hardware-5i0h",
     "subjectId": "tecnologia",
-    "topicId": "iprev-tech-hardware"
+    "topicId": "iprev-tech-hardware",
+    "alsoTopicIds": [
+      "iprev-tech-devices",
+      "iprev-tech-utilities",
+      "iprev-tech-files"
+    ]
   },
   {
     "id": "vid-iprev-iprev-tech-windows-pv-r",
     "subjectId": "tecnologia",
-    "topicId": "iprev-tech-windows"
+    "topicId": "iprev-tech-windows",
+    "alsoTopicIds": [
+      "iprev-tech-files"
+    ]
   },
   {
     "id": "vid-iprev-iprev-tech-utilities-qb4s",
@@ -2674,12 +2746,18 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-tech-network-6fnx",
     "subjectId": "tecnologia",
-    "topicId": "iprev-tech-network"
+    "topicId": "iprev-tech-network",
+    "alsoTopicIds": [
+      "iprev-tech-browsers"
+    ]
   },
   {
     "id": "vid-iprev-iprev-tech-cloud-rsuj",
     "subjectId": "tecnologia",
-    "topicId": "iprev-tech-cloud"
+    "topicId": "iprev-tech-cloud",
+    "alsoTopicIds": [
+      "iprev-tech-workspace"
+    ]
   },
   {
     "id": "vid-iprev-iprev-tech-ai-n0ws",
@@ -2699,7 +2777,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-prev-financing-mmcm",
     "subjectId": "previdenciario",
-    "topicId": "iprev-prev-financing"
+    "topicId": "iprev-prev-financing",
+    "alsoTopicIds": [
+      "iprev-prev-regimes"
+    ]
   },
   {
     "id": "vid-iprev-iprev-fin-financial-xpcx",
@@ -2709,7 +2790,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-fin-statements-aag9",
     "subjectId": "orcamentaria_financeira",
-    "topicId": "iprev-fin-statements"
+    "topicId": "iprev-fin-statements",
+    "alsoTopicIds": [
+      "iprev-fin-assets"
+    ]
   },
   {
     "id": "vid-iprev-iprev-gp-selection-vgzn",
@@ -2724,7 +2808,10 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
   {
     "id": "vid-iprev-iprev-gp-work-ccsn",
     "subjectId": "gestao_pessoas",
-    "topicId": "iprev-gp-work"
+    "topicId": "iprev-gp-work",
+    "alsoTopicIds": [
+      "iprev-gp-ethics"
+    ]
   }
 ];
 

@@ -58,11 +58,12 @@ function shuffleCuratedDeterministic(q: Question, idx: number): Question {
   return permuteQuestionOptions(q, (idx + 1) * 2654435761);
 }
 
-export interface IbgeExclusiveExam {
+export interface ExclusiveExam {
   id: string;
   title: string;
   questions: Question[];
 }
+export type IbgeExclusiveExam = ExclusiveExam;
 
 /** Partes do banco curado, na ordem histórica de montagem (a ordem decide
  * desempates de deduplicação e a ordenação dentro de cada camada de
@@ -93,7 +94,9 @@ const curatedParts = new Map<CuratedPartId, Question[]>();
 let realExamQuestions: Question[] = [];
 let pastExamPapers: PastExamPaper[] = [];
 let vadeLawQuestions: Question[] = [];
-let ibgeExclusiveSimulados: IbgeExclusiveExam[] = [];
+let ibgeExclusiveSimulados: ExclusiveExam[] = [];
+let bcbExclusiveSimulados: ExclusiveExam[] = [];
+let iprevExclusiveSimulados: ExclusiveExam[] = [];
 let extraSubjectGenerator: ((subjectId: SubjectId, index: number, rng: () => number) => Question) | null =
   null;
 
@@ -190,16 +193,19 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
   },
   bcb: {
     load: async () => {
-      const [bcbTargeted, curated] = await Promise.all([
+      const [bcbTargeted, curated, exclusive] = await Promise.all([
         import('./bcbTargetedQuestions'),
         import('./curatedQuestions'),
+        import('./bcbSimExclusiveSimulados'),
       ]);
       registerCuratedPart('bcbTargeted', bcbTargeted.BCB_TARGETED_QUESTIONS);
       registerCuratedPart('curated', curated.CURATED_QUESTIONS);
+      bcbExclusiveSimulados = exclusive.BCB_EXCLUSIVE_SIMULADOS;
     },
     loadSyncNode: () => {
       registerCuratedPart('bcbTargeted', require('./bcbTargetedQuestions').BCB_TARGETED_QUESTIONS);
       registerCuratedPart('curated', require('./curatedQuestions').CURATED_QUESTIONS);
+      bcbExclusiveSimulados = require('./bcbSimExclusiveSimulados').BCB_EXCLUSIVE_SIMULADOS;
     },
   },
   ibge: {
@@ -233,16 +239,19 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
   },
   iprev: {
     load: async () => {
-      const [verticalized, targeted] = await Promise.all([
+      const [verticalized, targeted, exclusive] = await Promise.all([
         import('./iprevVerticalizedQuestions'),
         import('./iprevTargetedQuestions'),
+        import('./iprevSimCadernos'),
       ]);
       registerCuratedPart('iprevVerticalized', verticalized.IPREV_VERTICALIZED_QUESTIONS);
       registerCuratedPart('iprevTargeted', targeted.IPREV_TARGETED_QUESTIONS);
+      iprevExclusiveSimulados = exclusive.IPREV_EXCLUSIVE_SIMULADOS;
     },
     loadSyncNode: () => {
       registerCuratedPart('iprevVerticalized', require('./iprevVerticalizedQuestions').IPREV_VERTICALIZED_QUESTIONS);
       registerCuratedPart('iprevTargeted', require('./iprevTargetedQuestions').IPREV_TARGETED_QUESTIONS);
+      iprevExclusiveSimulados = require('./iprevSimCadernos').IPREV_EXCLUSIVE_SIMULADOS;
     },
   },
   'provas-reais': {
@@ -350,8 +359,26 @@ export function getPastExamPapers(): PastExamPaper[] {
 }
 
 /** Cadernos inéditos do IBGE já carregados (grupo 'ibge'). */
-export function getIbgeExclusiveSimulados(): IbgeExclusiveExam[] {
+export function getIbgeExclusiveSimulados(): ExclusiveExam[] {
   return ibgeExclusiveSimulados;
+}
+
+/** Cadernos inéditos do BCB já carregados (grupo 'bcb'). */
+export function getBcbExclusiveSimulados(): ExclusiveExam[] {
+  return bcbExclusiveSimulados;
+}
+
+/** Cadernos inéditos do IPREV já carregados (grupo 'iprev'). */
+export function getIprevExclusiveSimulados(): ExclusiveExam[] {
+  return iprevExclusiveSimulados;
+}
+
+/** Cadernos inéditos do concurso (IBGE/BCB/IPREV), ou [] se não houver pool. */
+export function getExclusiveSimuladosForContest(contestId?: string): ExclusiveExam[] {
+  if (contestId === 'ibge-apm-2026') return ibgeExclusiveSimulados;
+  if (contestId === 'bcb-2026') return bcbExclusiveSimulados;
+  if (contestId === 'iprev-ma-2026') return iprevExclusiveSimulados;
+  return [];
 }
 
 function generateExtraSubjectQuestion(subjectId: SubjectId, index: number, rng: () => number): Question {
@@ -2891,7 +2918,9 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   if (fromPdf) return fromPdf;
   const curated = allCuratedQuestions().find((q) => q.id === id);
   if (curated) return curated;
-  const exclusiveSimQuestion = ibgeExclusiveSimulados.flatMap((exam) => exam.questions).find((q) => q.id === id);
+  const exclusiveSimQuestion = [...ibgeExclusiveSimulados, ...bcbExclusiveSimulados, ...iprevExclusiveSimulados]
+    .flatMap((exam) => exam.questions)
+    .find((q) => q.id === id);
   if (exclusiveSimQuestion) return exclusiveSimQuestion;
 
   const match = /^GEN-([A-Z]+)-(\d{4})$/.exec(id);
@@ -3204,30 +3233,30 @@ const CONTESTS_WITH_FIVE_OPTION_EXAM = new Set(['bcb-2026', 'iprev-ma-2026', 'ib
 const SIMULADO_CURATED_SHARE = 0.7;
 
 /**
- * Rotação dos cadernos inéditos do IBGE (fora do banco de treino).
+ * Rotação dos cadernos inéditos (fora do banco de treino) de um concurso.
  * `seenTitles` são os títulos dos simulados já finalizados, do mais recente
  * para o mais antigo. Escolhe o primeiro caderno (ordem A, B, C...) cujo
  * título não aparece em nenhum título visto; se todos já foram feitos,
  * retorna o de uso mais antigo — aquele cuja ocorrência mais recente está
  * mais atrás na lista — com `reused: true`.
  */
-export function pickIbgeExclusiveExam(seenTitles: string[]): {
-  exam: IbgeExclusiveExam;
-  reused: boolean;
-} {
-  // Grupo 'ibge' ainda baixando: as telas aguardam via useQuestionBank, mas
-  // nunca quebrar a renderização se algo chamar antes da hora.
-  if (ibgeExclusiveSimulados.length === 0) {
+export function pickExclusiveExam(
+  exams: ExclusiveExam[],
+  seenTitles: string[]
+): { exam: ExclusiveExam; reused: boolean } {
+  // Grupo ainda baixando: as telas aguardam via useQuestionBank, mas nunca
+  // quebrar a renderização se algo chamar antes da hora.
+  if (exams.length === 0) {
     return { exam: { id: '', title: '', questions: [] }, reused: false };
   }
-  for (const exam of ibgeExclusiveSimulados) {
+  for (const exam of exams) {
     if (!seenTitles.some((title) => title.includes(exam.title))) {
       return { exam, reused: false };
     }
   }
-  let oldest = ibgeExclusiveSimulados[0];
+  let oldest = exams[0];
   let oldestLastUse = -1;
-  for (const exam of ibgeExclusiveSimulados) {
+  for (const exam of exams) {
     const lastUse = seenTitles.findIndex((title) => title.includes(exam.title));
     if (lastUse > oldestLastUse) {
       oldestLastUse = lastUse;
@@ -3235,6 +3264,27 @@ export function pickIbgeExclusiveExam(seenTitles: string[]): {
     }
   }
   return { exam: oldest, reused: true };
+}
+
+export function pickIbgeExclusiveExam(seenTitles: string[]): {
+  exam: ExclusiveExam;
+  reused: boolean;
+} {
+  return pickExclusiveExam(ibgeExclusiveSimulados, seenTitles);
+}
+
+export function pickBcbExclusiveExam(seenTitles: string[]): {
+  exam: ExclusiveExam;
+  reused: boolean;
+} {
+  return pickExclusiveExam(bcbExclusiveSimulados, seenTitles);
+}
+
+export function pickIprevExclusiveExam(seenTitles: string[]): {
+  exam: ExclusiveExam;
+  reused: boolean;
+} {
+  return pickExclusiveExam(iprevExclusiveSimulados, seenTitles);
 }
 
 export function buildSimuladoQuestions(
@@ -3245,11 +3295,14 @@ export function buildSimuladoQuestions(
   contestMeta?: SimuladoContestMeta,
   seenSimuladoTitles?: string[]
 ): Question[] {
-  // Simulado completo do IBGE é sempre um caderno inédito reservado
-  // (simuladoOnly, fora do banco de treino): quem treinou no banco não
-  // reconhece nenhuma questão. A view embaralha as alternativas.
-  if (contestMeta?.id === 'ibge-apm-2026' && mode === 'completo_80') {
-    return [...pickIbgeExclusiveExam(seenSimuladoTitles ?? []).exam.questions];
+  // Simulado completo de IBGE/BCB/IPREV é sempre um caderno inédito
+  // reservado (simuladoOnly, fora do banco de treino): quem treinou no
+  // banco não reconhece nenhuma questão. A view embaralha as alternativas.
+  if (mode === 'completo_80') {
+    const exclusivePool = getExclusiveSimuladosForContest(contestMeta?.id);
+    if (exclusivePool.length > 0) {
+      return [...pickExclusiveExam(exclusivePool, seenSimuladoTitles ?? []).exam.questions];
+    }
   }
   const seed = Date.now() % 100000;
   const rng = mulberry32(seed);
