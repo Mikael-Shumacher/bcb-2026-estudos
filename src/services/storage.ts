@@ -74,7 +74,10 @@ function normalizeVideoNotes(notes: Record<string, string> | undefined): Record<
   const normalized: Record<string, string> = {};
   for (const [id, note] of Object.entries(notes ?? {})) {
     const canonical = canonicalVideoId(id);
-    if (id === canonical || !(canonical in normalized)) normalized[canonical] = note;
+    if (id === canonical || !(canonical in normalized)) {
+      // assignOwn é definido mais abaixo (function declaration, hoisted).
+      assignOwn(normalized, canonical, note);
+    }
   }
   return normalized;
 }
@@ -91,11 +94,25 @@ export function getOrCreateDeviceInfo(): SyncedDeviceInfo {
   try {
     const raw = localStorage.getItem(DEVICE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as SyncedDeviceInfo;
-      if (parsed && typeof parsed.deviceId === 'string' && parsed.deviceId) {
-        parsed.lastSeenAt = Date.now();
-        localStorage.setItem(DEVICE_KEY, JSON.stringify(parsed));
-        return parsed;
+      const parsed = JSON.parse(raw) as Partial<SyncedDeviceInfo>;
+      // 'legacy' é o balde compartilhado do dailyActivity e '__proto__'
+      // some em atribuições de objeto: nenhum dos dois pode ser deviceId.
+      if (
+        parsed &&
+        typeof parsed.deviceId === 'string' &&
+        parsed.deviceId &&
+        parsed.deviceId.length <= 128 &&
+        parsed.deviceId !== 'legacy' &&
+        parsed.deviceId !== '__proto__'
+      ) {
+        const info: SyncedDeviceInfo = {
+          deviceId: parsed.deviceId,
+          label: typeof parsed.label === 'string' && parsed.label ? parsed.label : 'Web',
+          platform: typeof parsed.platform === 'string' && parsed.platform ? parsed.platform : 'Web',
+          lastSeenAt: Date.now(),
+        };
+        localStorage.setItem(DEVICE_KEY, JSON.stringify(info));
+        return info;
       }
     }
   } catch {
@@ -183,7 +200,11 @@ function openDB(): Promise<IDBDatabase> {
       }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error ?? new Error('Erro ao abrir IndexedDB'));
+    // Outra aba segurando uma versão antiga: sem isto a promise nunca
+    // resolve e o app fica preso no carregamento em vez de cair para o
+    // localStorage (idbGet/idbSet tratam a rejeição).
+    req.onblocked = () => reject(new Error('IndexedDB bloqueado por outra aba'));
   });
 }
 
@@ -198,13 +219,18 @@ async function idbGet<T>(key: string): Promise<T | null> {
   let fromIdb: T | null = null;
   try {
     const db = await openDB();
-    fromIdb = await new Promise<T | null>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(key);
-      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
-      req.onerror = () => reject(req.error);
-    });
+    try {
+      fromIdb = await new Promise<T | null>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get(key);
+        req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+        req.onerror = () => reject(req.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Transação abortada'));
+      });
+    } finally {
+      db.close?.();
+    }
   } catch {
     // Fallback to localStorage below.
   }
@@ -227,20 +253,26 @@ async function idbSet<T>(key: string, value: T): Promise<void> {
   let idbOk = false;
   try {
     const db = await openDB();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      store.put(value, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error('Transação abortada'));
-    });
-    idbOk = true;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error('Transação abortada'));
+      });
+      idbOk = true;
+    } finally {
+      db.close?.();
+    }
   } catch {
     // fallback below
   }
+  let lsOk = false;
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    lsOk = true;
   } catch {
     // Sem espaço no localStorage: remove a cópia antiga para ela não
     // ressuscitar como "mais nova" se o IndexedDB for limpo depois.
@@ -252,46 +284,182 @@ async function idbSet<T>(key: string, value: T): Promise<void> {
       }
     }
   }
+  if (!idbOk && !lsOk) {
+    // As duas cópias falharam (quota/privado): não fingir que salvou.
+    console.error('[storage] não foi possível persistir', key, 'nem no IndexedDB nem no localStorage');
+  }
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * Atribuição que não perde a chave '__proto__' (id/nota/deviceId com esse
+ * valor viraria o protótipo do objeto e sumiria do JSON salvo/sincronizado).
+ */
+function assignOwn<T>(out: Record<string, T>, key: string, value: T): void {
+  if (key === '__proto__') {
+    Object.defineProperty(out, key, { value, writable: true, enumerable: true, configurable: true });
+  } else {
+    out[key] = value;
+  }
+}
+
 function asRecord<T>(value: unknown): Record<string, T> {
   if (!isPlainRecord(value)) return {};
   const out: Record<string, T> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (v !== null && typeof v === 'object') out[k] = v as T;
+    // Array também é objeto: sem excluir, topicProgress: { t: [] } e
+    // answers: { q: [] } atravessavam como "registro".
+    if (isPlainRecord(v)) assignOwn(out, k, v as T);
   }
   return out;
 }
 
+function finiteOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
 /**
- * Answers vindas de fora: preserva o registro como está, só descarta um
- * resolvedTopicId com tipo errado (backup corrompido/versão futura) para
- * ele não vazar para o domínio — ausente, a resposta conta pelo topicId,
- * como no histórico antigo.
+ * Carimbo de evento passado (answeredAt, updatedAt, tombstone...).
+ * Relógio adiantado num aparelho gravava carimbos no futuro que venciam
+ * qualquer edição posterior dos outros aparelhos — um tombstone de
+ * daqui a 1 ano bloqueava re-favoritar por 1 ano. Acima da tolerância
+ * de relógio, o carimbo é limitado a agora: continua vencendo o passado,
+ * mas a próxima edição real volta a vencer. Vencimentos futuros
+ * legítimos (nextReviewAt) NÃO passam por aqui.
+ */
+const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
+function pastStamp(value: unknown, fallback = 0): number {
+  const stamp = finiteOr(value, fallback);
+  if (stamp <= 0) return 0;
+  const now = Date.now();
+  return stamp > now + CLOCK_SKEW_TOLERANCE_MS ? now : stamp;
+}
+
+function nonNegativeInt(value: unknown, fallback = 0): number {
+  return Math.max(0, Math.floor(finiteOr(value, fallback)));
+}
+
+const ERROR_REASONS: ReadonlySet<string> = new Set(['teoria', 'pegadinha', 'desatencao', 'lei_formula']);
+const DIFFICULTIES: ReadonlySet<string> = new Set(['facil', 'medio', 'dificil']);
+
+/**
+ * Answers vindas de fora: campos conhecidos saneados (isCorrect: "false"
+ * é string truthy e contava como acerto; attempts: "muitas" virava NaN
+ * no merge e envenenava o contador), campos desconhecidos preservados.
+ * Um resolvedTopicId com tipo errado é descartado para não vazar para o
+ * domínio — ausente, a resposta conta pelo topicId, como no histórico
+ * antigo.
  */
 function normalizeAnswers(value: unknown): UserStudyState['answers'] {
-  const answers = asRecord<UserStudyState['answers'][string]>(value);
-  for (const [qid, rec] of Object.entries(answers)) {
+  const answers: UserStudyState['answers'] = {};
+  for (const [qid, raw] of Object.entries(asRecord<Record<string, unknown>>(value))) {
+    const rec = { ...raw } as unknown as UserStudyState['answers'][string] &
+      Record<string, unknown>;
+    rec.questionId = qid;
+    if (typeof rec.subjectId !== 'string' || !rec.subjectId) rec.subjectId = 'portugues';
+    if (typeof rec.topicId !== 'string') rec.topicId = '';
+    rec.selectedIndex = nonNegativeInt(rec.selectedIndex);
+    rec.isCorrect = rec.isCorrect === true;
+    rec.answeredAt = pastStamp(rec.answeredAt);
+    rec.timeSpentSec = Math.max(0, finiteOr(rec.timeSpentSec, 0));
+    if (rec.attempts !== undefined) {
+      if (typeof rec.attempts === 'number' && Number.isFinite(rec.attempts) && rec.attempts >= 1) {
+        rec.attempts = Math.floor(rec.attempts);
+      } else {
+        delete rec.attempts;
+      }
+    }
+    if (rec.everCorrect !== true) delete rec.everCorrect;
+    if (typeof rec.errorReason !== 'string' || !ERROR_REASONS.has(rec.errorReason)) {
+      delete rec.errorReason;
+    }
+    if (typeof rec.difficulty !== 'string' || !DIFFICULTIES.has(rec.difficulty)) {
+      delete rec.difficulty;
+    }
     if (
       rec.resolvedTopicId !== undefined &&
       (typeof rec.resolvedTopicId !== 'string' || rec.resolvedTopicId.length === 0)
     ) {
-      const { resolvedTopicId: _invalid, ...rest } = rec;
-      answers[qid] = rest;
+      delete rec.resolvedTopicId;
     }
+    assignOwn(answers, qid, rec);
   }
   return answers;
+}
+
+function normalizeTopicProgress(value: unknown): UserStudyState['topicProgress'] {
+  const out: UserStudyState['topicProgress'] = {};
+  for (const [tid, raw] of Object.entries(asRecord<Record<string, unknown>>(value))) {
+    const rec = { ...raw } as unknown as UserStudyState['topicProgress'][string] &
+      Record<string, unknown>;
+    rec.theoryDone = rec.theoryDone === true;
+    rec.reviewDone = rec.reviewDone === true;
+    rec.practiceDone = rec.practiceDone === true;
+    if (rec.videoDone !== undefined) rec.videoDone = rec.videoDone === true;
+    if (typeof rec.notes !== 'string') rec.notes = '';
+    if (rec.reviewCount !== undefined) rec.reviewCount = nonNegativeInt(rec.reviewCount);
+    if (rec.lastReviewedAt !== undefined) {
+      const stamp = pastStamp(rec.lastReviewedAt);
+      if (stamp > 0) rec.lastReviewedAt = stamp;
+      else delete rec.lastReviewedAt;
+    }
+    if (rec.nextReviewAt !== undefined) {
+      const due = finiteOr(rec.nextReviewAt, 0);
+      if (due > 0) rec.nextReviewAt = due;
+      else delete rec.nextReviewAt;
+    }
+    rec.updatedAt = pastStamp(rec.updatedAt);
+    assignOwn(out, tid, rec);
+  }
+  return out;
+}
+
+function normalizeFlashcardProgress(value: unknown): UserStudyState['flashcardProgress'] {
+  const out: UserStudyState['flashcardProgress'] = {};
+  for (const [cid, raw] of Object.entries(asRecord<Record<string, unknown>>(value))) {
+    const rec = { ...raw } as unknown as UserStudyState['flashcardProgress'][string] &
+      Record<string, unknown>;
+    rec.cardId = cid;
+    rec.level = Math.min(4, nonNegativeInt(rec.level));
+    rec.nextReviewAt = Math.max(0, finiteOr(rec.nextReviewAt, 0));
+    rec.lastReviewedAt = pastStamp(rec.lastReviewedAt);
+    rec.reviewsCount = nonNegativeInt(rec.reviewsCount);
+    if (rec.easeFactor !== undefined && !(typeof rec.easeFactor === 'number' && Number.isFinite(rec.easeFactor) && rec.easeFactor > 0)) {
+      delete rec.easeFactor;
+    }
+    if (rec.intervalDays !== undefined && !(typeof rec.intervalDays === 'number' && Number.isFinite(rec.intervalDays) && rec.intervalDays >= 0)) {
+      delete rec.intervalDays;
+    }
+    assignOwn(out, cid, rec);
+  }
+  return out;
+}
+
+function normalizeBookReadChapters(value: unknown): UserStudyState['bookReadChapters'] {
+  const out: UserStudyState['bookReadChapters'] = {};
+  if (!isPlainRecord(value)) return out;
+  for (const [bookId, chapters] of Object.entries(value)) {
+    if (!Array.isArray(chapters)) continue;
+    const clean = [
+      ...new Set(
+        chapters.filter(
+          (idx): idx is number => typeof idx === 'number' && Number.isInteger(idx) && idx >= 0
+        )
+      ),
+    ].sort((a, b) => a - b);
+    assignOwn(out, bookId, clean);
+  }
+  return out;
 }
 
 function asStringRecord(value: unknown): Record<string, string> {
   if (!isPlainRecord(value)) return {};
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (typeof v === 'string') out[k] = v;
+    if (typeof v === 'string') assignOwn(out, k, v);
   }
   return out;
 }
@@ -300,12 +468,83 @@ function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
+/** Ids: só strings não vazias, sem duplicar (duplicado inflava XP/contadores). */
 function asIdArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((v): v is string => typeof v === 'string' && v.length > 0))];
 }
 
-function finiteOr(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+function itemStamp(item: Record<string, unknown>): number {
+  return Math.max(pastStamp(item.updatedAt), pastStamp(item.createdAt), pastStamp(item.timestamp));
+}
+
+/**
+ * Array de objetos por id vindo de fora: descarta null/tipo errado/sem id
+ * (a UI faz item.id direto e quebrava com null no backup) e deduplica por
+ * id mantendo o registro de carimbo mais novo (simulado duplicado pagava
+ * XP duas vezes). Carimbos conhecidos são limitados ao presente; campos
+ * desconhecidos atravessam.
+ */
+function asObjectArray<T extends { id: string }>(value: unknown): T[] {
+  if (!Array.isArray(value)) return [];
+  const byId = new Map<string, T>();
+  const order: string[] = [];
+  for (const raw of value) {
+    if (!isPlainRecord(raw) || typeof raw.id !== 'string' || !raw.id) continue;
+    const item = { ...raw } as Record<string, unknown>;
+    for (const field of ['updatedAt', 'createdAt', 'timestamp'] as const) {
+      if (item[field] !== undefined) item[field] = pastStamp(item[field]);
+    }
+    const existing = byId.get(raw.id);
+    if (!existing) {
+      byId.set(raw.id, item as T);
+      order.push(raw.id);
+    } else if (itemStamp(item) > itemStamp(existing as Record<string, unknown>)) {
+      byId.set(raw.id, item as T);
+    }
+  }
+  return order.map((id) => byId.get(id)!);
+}
+
+const FONT_SIZES: ReadonlySet<string> = new Set(['sm', 'md', 'lg', 'xl']);
+
+/**
+ * Só as chaves de settings com valor válido — é o que permite ao merge
+ * distinguir "ausente/inválido" de "padrão" e não resetar a preferência
+ * do outro aparelho com um estado parcial/antigo. Chaves desconhecidas
+ * (versão mais nova) atravessam.
+ */
+function validSettingsPatch(value: unknown): Record<string, unknown> {
+  if (!isPlainRecord(value)) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) {
+    switch (key) {
+      case 'fontSize':
+        if (typeof v === 'string' && FONT_SIZES.has(v)) out[key] = v;
+        break;
+      case 'onlyRealAndLawQuestions':
+      case 'autoShowExplanation':
+        if (typeof v === 'boolean') out[key] = v;
+        break;
+      case 'speechRate':
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          out[key] = Math.min(4, Math.max(0.25, v));
+        }
+        break;
+      case 'simuladoMinutesPerQuestion':
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          out[key] = Math.min(10, Math.max(1, v));
+        }
+        break;
+      default:
+        if (v !== undefined) assignOwn(out, key, v);
+    }
+  }
+  return out;
+}
+
+function normalizeSettings(value: unknown): AppSettings {
+  return { ...DEFAULT_SETTINGS, ...validSettingsPatch(value) } as AppSettings;
 }
 
 // ---------------------------------------------------------------------------
@@ -388,15 +627,21 @@ export function pruneSyncPresenceAt(
 ): Record<string, number> {
   const entries = Object.entries(map);
   if (entries.length <= cap) return map;
-  entries.sort((a, b) => b[1] - a[1]);
+  // Empate de carimbo: desempate determinístico pela chave, para os dois
+  // aparelhos podarem o mesmo conjunto.
+  entries.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   return Object.fromEntries(entries.slice(0, cap));
 }
 
 function normalizeSyncPresenceAt(value: unknown): Record<string, number> {
   if (!isPlainRecord(value)) return {};
   const out: Record<string, number> = {};
-  for (const [key, stamp] of Object.entries(value)) {
-    if (typeof stamp !== 'number' || !Number.isFinite(stamp) || stamp <= 0) continue;
+  for (const [key, rawStamp] of Object.entries(value)) {
+    // Tombstone de relógio adiantado é limitado a agora (ver pastStamp):
+    // sem isso ele bloqueava re-marcar o item até a data futura chegar
+    // e ainda ocupava o teto da poda para sempre.
+    const stamp = pastStamp(rawStamp);
+    if (stamp <= 0) continue;
     const parts = splitPresenceKey(key);
     if (!parts) continue;
     const [collection, rawId] = parts;
@@ -426,7 +671,9 @@ function normalizeDailyCounters(value: unknown): DailyActivityCounters {
   // conhecidos são sobrescritos saneados logo abaixo.
   const out = { ...rec, ...zeroDailyCounters() } as DailyActivityCounters;
   for (const field of DAILY_COUNTER_FIELDS) {
-    out[field] = Math.max(0, finiteOr(rec[field], 0));
+    // Teto generoso: contador corrompido perto de 1e308 somava Infinity
+    // no merge e o JSON gravava null, zerando o dia no próximo load.
+    out[field] = Math.min(10_000_000, Math.max(0, finiteOr(rec[field], 0)));
   }
   return out;
 }
@@ -439,15 +686,30 @@ function sumDailyCounters(byDevice: Record<string, DailyActivityCounters>): Dail
   return total;
 }
 
+/** Chave de dia válida de calendário (data futura válida fica: relógio
+ *  adiantado já gravou atividade nela e descartar perderia o dia). */
+function isValidDayKey(date: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return false;
+  const [, y, m, d] = match;
+  const parsed = new Date(Number(y), Number(m) - 1, Number(d));
+  return (
+    parsed.getFullYear() === Number(y) &&
+    parsed.getMonth() === Number(m) - 1 &&
+    parsed.getDate() === Number(d)
+  );
+}
+
 function normalizeDailyActivity(saved: unknown): UserStudyState['dailyActivity'] {
   const dailyActivity: UserStudyState['dailyActivity'] = {};
   for (const [date, act] of Object.entries(asRecord<UserStudyState['dailyActivity'][string]>(saved))) {
+    if (!isValidDayKey(date)) continue;
     const stored = normalizeDailyCounters(act);
     const byDevice: Record<string, DailyActivityCounters> = {};
     if (isPlainRecord(act?.byDevice)) {
       for (const [deviceId, counters] of Object.entries(act.byDevice)) {
         if (typeof deviceId === 'string' && deviceId) {
-          byDevice[deviceId] = normalizeDailyCounters(counters);
+          assignOwn(byDevice, deviceId, normalizeDailyCounters(counters));
         }
       }
     }
@@ -537,9 +799,26 @@ export function recordSyncMeta(
   }
 
   for (const collection of OBJECT_ARRAY_COLLECTIONS) {
-    const before = idSetOf((prev[collection] ?? []).map((item) => item?.id));
-    const after = idSetOf((next[collection] ?? []).map((item) => item?.id));
-    diffIdSets(collection, before, after);
+    const beforeItems = new Map<string, unknown>();
+    for (const item of prev[collection] ?? []) {
+      if (item && typeof item.id === 'string') beforeItems.set(item.id, item);
+    }
+    const afterItems = new Map<string, unknown>();
+    for (const item of next[collection] ?? []) {
+      if (item && typeof item.id === 'string') afterItems.set(item.id, item);
+    }
+    diffIdSets(collection, new Set(beforeItems.keys()), new Set(afterItems.keys()));
+    // Edição de item existente também carimba: customBooks/Videos/
+    // Questions/Flashcards não têm updatedAt próprio, e sem carimbo o
+    // merge empatava e o aparelho velho (local) revertia a edição feita
+    // no outro (ex.: caracterização de questão importada). Referência
+    // igual = item intocado pelos updaters do App, sem custo de comparar.
+    for (const [id, item] of afterItems) {
+      const before = beforeItems.get(id);
+      if (before !== undefined && before !== item && JSON.stringify(before) !== JSON.stringify(item)) {
+        stamp(collection, id);
+      }
+    }
   }
 
   // answers: só carimba mudança sem answeredAt novo (ex.: tirar o
@@ -565,7 +844,7 @@ export function recordSyncMeta(
     if (!hasDelta) continue;
     const byDevice: Record<string, DailyActivityCounters> = {};
     for (const [dev, counters] of Object.entries(act.byDevice ?? prevAct?.byDevice ?? {})) {
-      byDevice[dev] = { ...normalizeDailyCounters(counters) };
+      assignOwn(byDevice, dev, { ...normalizeDailyCounters(counters) });
     }
     if (Object.keys(byDevice).length === 0 && prevAct) {
       // Dia legado ainda sem byDevice: o que já existia não é deste
@@ -577,7 +856,7 @@ export function recordSyncMeta(
     }
     const mine = byDevice[deviceId] ?? zeroDailyCounters();
     for (const field of DAILY_COUNTER_FIELDS) mine[field] += delta[field];
-    byDevice[deviceId] = mine;
+    assignOwn(byDevice, deviceId, mine);
     const total = sumDailyCounters(byDevice);
     if (!dailyDirty) {
       dailyActivity = { ...next.dailyActivity };
@@ -689,8 +968,7 @@ function normalizeSimulados(
   value: unknown,
   contests: UserStudyState['contests']
 ): SimuladoRecord[] {
-  return asArray<SimuladoRecord>(value)
-    .filter((record) => isPlainRecord(record))
+  return asObjectArray<SimuladoRecord>(value)
     .map((record) => {
       const resolved = contestConfigForSimulado(record, contests);
       if (!resolved) return record;
@@ -767,7 +1045,7 @@ const KNOWN_STATE_KEYS: ReadonlySet<string> = new Set([
 function unknownStateFields(state: UserStudyState): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(state as unknown as Record<string, unknown>)) {
-    if (!KNOWN_STATE_KEYS.has(key) && value !== undefined) out[key] = value;
+    if (!KNOWN_STATE_KEYS.has(key) && value !== undefined) assignOwn(out, key, value);
   }
   return out;
 }
@@ -783,9 +1061,26 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
   const saved = (isPlainRecord(savedInput) ? savedInput : {}) as Partial<UserStudyState>;
   const base = createInitialStudyState();
   const dev = getOrCreateDeviceInfo();
-  const savedContests = asArray<UserStudyState['contests'][number]>(saved.contests).filter(
-    (c) => isPlainRecord(c) && typeof c.id === 'string' && c.id.length > 0
-  ).map((c) => ({ ...c, customTopics: asArray<UserStudyState['contests'][number]['customTopics'][number]>(c.customTopics) }));
+  const savedContests = asObjectArray<UserStudyState['contests'][number]>(saved.contests).map((c) => {
+    const contest = { ...c } as UserStudyState['contests'][number] & Record<string, unknown>;
+    for (const field of ['name', 'orgao', 'cargo', 'banca', 'examDate', 'color'] as const) {
+      if (typeof contest[field] !== 'string') contest[field] = '';
+    }
+    if (contest.notes !== undefined && typeof contest.notes !== 'string') delete contest.notes;
+    if (contest.isBuiltin !== undefined) contest.isBuiltin = contest.isBuiltin === true;
+    contest.createdAt = pastStamp(contest.createdAt);
+    const seenTopics = new Set<string>();
+    contest.customTopics = asArray<Record<string, unknown>>(c.customTopics)
+      .filter((t) => isPlainRecord(t) && typeof t.id === 'string' && t.id && !seenTopics.has(t.id) && seenTopics.add(t.id))
+      .map((t) => ({
+        ...t,
+        id: t.id as string,
+        subject: typeof t.subject === 'string' ? t.subject : '',
+        title: typeof t.title === 'string' ? t.title : '',
+        done: t.done === true,
+      }));
+    return contest;
+  });
   let contests = savedContests.length > 0 ? [...savedContests] : [...ALL_BUILTIN_CONTESTS];
   for (const bc of ALL_BUILTIN_CONTESTS) {
     if (!contests.some((c) => c.id === bc.id)) {
@@ -795,11 +1090,41 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
   contests = syncBuiltinContestMetadata(contests);
   const dailyActivity = normalizeDailyActivity(saved.dailyActivity);
   const answers = normalizeAnswers(saved.answers);
+  const devices: UserStudyState['devices'] = {};
+  for (const [deviceId, raw] of Object.entries(asRecord<Record<string, unknown>>(saved.devices))) {
+    assignOwn(devices, deviceId, {
+      ...raw,
+      deviceId,
+      label: typeof raw.label === 'string' && raw.label ? raw.label : 'Web',
+      platform: typeof raw.platform === 'string' && raw.platform ? raw.platform : 'Web',
+      lastSeenAt: pastStamp(raw.lastSeenAt),
+    } as SyncedDeviceInfo);
+  }
+  assignOwn(devices, dev.deviceId, dev);
+  // Carimbos passados da fila também são limitados ao presente (o
+  // sanitize do reviewQueue não faz isso): masteredAt/updatedAt de
+  // relógio adiantado venceria qualquer erro/reabertura posterior.
+  // nextReviewAt é vencimento futuro legítimo e fica como está.
+  const questionReview = normalizeQuestionReview(answers, saved.questionReview);
+  for (const rec of Object.values(questionReview)) {
+    rec.updatedAt = pastStamp(rec.updatedAt);
+    rec.lastReviewedAt = pastStamp(rec.lastReviewedAt);
+    if (rec.masteredAt !== undefined) rec.masteredAt = pastStamp(rec.masteredAt);
+  }
+  const vadeHighlights: NonNullable<UserStudyState['vadeHighlights']> = {};
+  for (const [id, color] of Object.entries(asStringRecord(saved.vadeHighlights))) {
+    if (color === 'yellow' || color === 'green' || color === 'blue') {
+      assignOwn(vadeHighlights, id, color);
+    }
+  }
   return {
     ...base,
     ...saved,
-    version: Math.max(6, finiteOr(saved.version, 6)),
-    updatedAt: finiteOr(saved.updatedAt, base.updatedAt),
+    version: Math.min(1000, Math.max(6, Math.floor(finiteOr(saved.version, 6)))),
+    // Sem carimbo válido o estado é "antigo", não "agora": inventar
+    // Date.now() fazia um backup parcial/antigo vencer settings, metas
+    // e concurso ativo do estado local no merge.
+    updatedAt: pastStamp(saved.updatedAt),
     activeContestId:
       saved.activeContestId && contests.some((c) => c.id === saved.activeContestId)
         ? saved.activeContestId
@@ -807,38 +1132,44 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     contests,
     answers,
     favorites: asIdArray(saved.favorites),
-    topicProgress: asRecord(saved.topicProgress),
+    topicProgress: normalizeTopicProgress(saved.topicProgress),
     readArticles: asIdArray(saved.readArticles),
     articleNotes: asStringRecord(saved.articleNotes),
     questionNotes: asStringRecord(saved.questionNotes),
     readBooks: asIdArray(saved.readBooks),
-    bookReadChapters: asRecord(saved.bookReadChapters),
+    bookReadChapters: normalizeBookReadChapters(saved.bookReadChapters),
     favoriteBooks: asIdArray(saved.favoriteBooks),
-    customBooks: asArray(saved.customBooks),
-    vadeHighlights: asRecord(saved.vadeHighlights),
+    customBooks: asObjectArray(saved.customBooks),
+    vadeHighlights,
     readVadeArticles: asIdArray(saved.readVadeArticles),
     favoriteVadeArticles: asIdArray(saved.favoriteVadeArticles),
     watchedVideos: normalizeVideoIds(asIdArray(saved.watchedVideos)),
     favoriteVideos: normalizeVideoIds(asIdArray(saved.favoriteVideos)),
     videoNotes: normalizeVideoNotes(asStringRecord(saved.videoNotes)),
-    customVideos: asArray(saved.customVideos),
-    customQuestions: asArray(saved.customQuestions),
-    customFlashcards: asArray(saved.customFlashcards),
-    flashcardProgress: asRecord(saved.flashcardProgress),
+    customVideos: asObjectArray(saved.customVideos),
+    customQuestions: asObjectArray(saved.customQuestions),
+    customFlashcards: asObjectArray(saved.customFlashcards),
+    flashcardProgress: normalizeFlashcardProgress(saved.flashcardProgress),
     // Fila "Revisar hoje": sanitiza o salvo e materializa a entrada das
     // questões erradas de estado antigo (vencimento answeredAt + 1 dia).
-    questionReview: normalizeQuestionReview(answers, saved.questionReview),
+    questionReview,
     // Selo de corte antigo recalculado na leitura (ver normalizeSimulados).
     simulados: normalizeSimulados(saved.simulados, contests),
-    essays: asArray(saved.essays),
-    studySessions: asArray(saved.studySessions),
+    essays: asObjectArray(saved.essays),
+    studySessions: asObjectArray(saved.studySessions),
     dailyActivity,
-    eventLog: asArray<UserStudyState['eventLog'][number]>(saved.eventLog).slice(0, 300),
-    devices: { ...asRecord<SyncedDeviceInfo>(saved.devices), [dev.deviceId]: dev },
-    dailyGoalQuestions: Math.max(1, finiteOr(saved.dailyGoalQuestions, base.dailyGoalQuestions)),
-    dailyGoalMinutes: Math.max(1, finiteOr(saved.dailyGoalMinutes, base.dailyGoalMinutes)),
-    settings: { ...base.settings!, ...(isPlainRecord(saved.settings) ? saved.settings : {}) },
-    kanbanTasks: asArray(saved.kanbanTasks),
+    eventLog: asObjectArray<UserStudyState['eventLog'][number]>(saved.eventLog).slice(0, 300),
+    devices,
+    dailyGoalQuestions: Math.min(
+      100_000,
+      Math.max(1, Math.floor(finiteOr(saved.dailyGoalQuestions, base.dailyGoalQuestions)))
+    ),
+    dailyGoalMinutes: Math.min(
+      100_000,
+      Math.max(1, Math.floor(finiteOr(saved.dailyGoalMinutes, base.dailyGoalMinutes)))
+    ),
+    settings: normalizeSettings(saved.settings),
+    kanbanTasks: asObjectArray(saved.kanbanTasks),
     completedDriveIds: asIdArray(saved.completedDriveIds),
     completedEnemUnitItems: asIdArray(saved.completedEnemUnitItems),
     syncPresenceAt: normalizeSyncPresenceAt(saved.syncPresenceAt),
@@ -851,8 +1182,7 @@ export async function loadStudyState(): Promise<UserStudyState> {
   try {
     const rawNotes = localStorage.getItem('concursos_qnotes_v1');
     if (rawNotes) {
-      const parsed = JSON.parse(rawNotes);
-      if (parsed && typeof parsed === 'object') legacyQNotes = parsed as Record<string, string>;
+      legacyQNotes = asStringRecord(JSON.parse(rawNotes));
     }
   } catch {
     // ignore
@@ -870,18 +1200,28 @@ export async function saveStudyState(state: UserStudyState): Promise<void> {
 
 export async function loadCloudAuth(): Promise<CloudBackendConfig | null> {
   const cfg = await idbGet<Partial<CloudBackendConfig>>(AUTH_KEY);
-  if (!cfg || !cfg.token) return null;
+  // Token com tipo errado (backup/edição manual) quebrava o sync depois
+  // em token.trim(); config inválida é tratada como "não conectado".
+  if (!isPlainRecord(cfg) || typeof cfg.token !== 'string' || !cfg.token.trim()) return null;
+  const mode =
+    cfg.mode === 'github_repo' || cfg.mode === 'custom_api' || cfg.mode === 'github_gist'
+      ? cfg.mode
+      : 'github_gist';
+  const username = typeof cfg.username === 'string' && cfg.username ? cfg.username : 'usuario';
   return {
-    mode: cfg.mode ?? 'github_gist',
+    mode,
     token: cfg.token,
-    username: cfg.username ?? 'usuario',
-    avatarUrl: cfg.avatarUrl ?? '',
-    name: cfg.name ?? cfg.username ?? 'Usuário',
-    gistId: cfg.gistId ?? null,
-    repoFullName: cfg.repoFullName,
-    apiBaseUrl: cfg.apiBaseUrl,
-    lastSyncedAt: cfg.lastSyncedAt ?? null,
-    pendingChanges: cfg.pendingChanges ?? 0,
+    username,
+    avatarUrl: typeof cfg.avatarUrl === 'string' ? cfg.avatarUrl : '',
+    name: typeof cfg.name === 'string' && cfg.name ? cfg.name : username,
+    gistId: typeof cfg.gistId === 'string' && cfg.gistId ? cfg.gistId : null,
+    repoFullName: typeof cfg.repoFullName === 'string' && cfg.repoFullName ? cfg.repoFullName : undefined,
+    apiBaseUrl: typeof cfg.apiBaseUrl === 'string' && cfg.apiBaseUrl ? cfg.apiBaseUrl : undefined,
+    lastSyncedAt:
+      typeof cfg.lastSyncedAt === 'number' && Number.isFinite(cfg.lastSyncedAt)
+        ? cfg.lastSyncedAt
+        : null,
+    pendingChanges: nonNegativeInt(cfg.pendingChanges),
   };
 }
 
@@ -889,12 +1229,17 @@ export async function saveCloudAuth(config: CloudBackendConfig | null): Promise<
   if (!config) {
     try {
       const db = await openDB();
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).delete(AUTH_KEY);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
+      try {
+        await new Promise<void>((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(AUTH_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        });
+      } finally {
+        db.close?.();
+      }
     } catch {
       // ignore
     }
@@ -935,16 +1280,24 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   for (const [key, stamp] of Object.entries(localPresence)) {
     if ((mergedPresence[key] ?? 0) < stamp) mergedPresence[key] = stamp;
   }
-  const presenceIdsOf = (collection: string): Set<string> => {
-    const ids = new Set<string>();
-    for (const map of [localPresence, remotePresence]) {
-      for (const key of Object.keys(map)) {
-        const parts = splitPresenceKey(key);
-        if (parts && parts[0] === collection) ids.add(parts[1]);
-      }
+  const presenceIdsByCollection = new Map<string, Set<string>>();
+  for (const map of [localPresence, remotePresence]) {
+    for (const key of Object.keys(map)) {
+      const parts = splitPresenceKey(key);
+      if (!parts) continue;
+      let ids = presenceIdsByCollection.get(parts[0]);
+      if (!ids) presenceIdsByCollection.set(parts[0], (ids = new Set()));
+      ids.add(parts[1]);
     }
-    return ids;
-  };
+  }
+  const presenceIdsOf = (collection: string): Set<string> =>
+    presenceIdsByCollection.get(collection) ?? new Set();
+  // Empate exato de carimbo com conteúdos diferentes: desempate
+  // determinístico pelo conteúdo, igual nos dois sentidos do merge.
+  // Sem isso cada aparelho mantinha o seu valor (local vencia) e o sync
+  // oscilava sem convergir quando os relógios empatavam.
+  const localWinsTie = (localValue: unknown, remoteValue: unknown): boolean =>
+    JSON.stringify(localValue) >= JSON.stringify(remoteValue);
   /**
    * Decide a presença de cada id pelo carimbo mais novo (tombstone).
    * Sem carimbo dos dois lados: união (estado antigo). Empate: presente.
@@ -986,8 +1339,14 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
       idSetOf(remote[collection])
     );
     const ordered: string[] = [];
+    const seen = new Set<string>();
     for (const id of [...(remote[collection] ?? []), ...(local[collection] ?? [])]) {
-      if (present.has(id) && !ordered.includes(id)) ordered.push(id);
+      // Set em vez de includes: estado gigante (backup corrompido com
+      // dezenas de milhares de ids) tornava o merge quadrático.
+      if (present.has(id) && !seen.has(id)) {
+        seen.add(id);
+        ordered.push(id);
+      }
     }
     return ordered;
   };
@@ -1015,29 +1374,33 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
       (loser?.resolvedTopicId && loser.topicId === winner.topicId
         ? loser.resolvedTopicId
         : undefined);
-    if (!existing || localStamp >= remoteStamp) {
+    if (
+      !existing ||
+      localStamp > remoteStamp ||
+      (localStamp === remoteStamp && localWinsTie(rec, existing))
+    ) {
       const resolvedTopicId = preservedResolvedTopicId(rec, existing);
-      answers[qid] = {
+      assignOwn(answers, qid, {
         // Campos desconhecidos do perdedor sobrevivem sob o vencedor.
         ...(existing ?? {}),
         ...rec,
         ...(resolvedTopicId ? { resolvedTopicId } : {}),
-        attempts: Math.max(rec.attempts ?? 1, existing?.attempts ?? 0),
+        attempts: Math.max(1, rec.attempts ?? 0, existing?.attempts ?? 0),
         // everCorrect é monotônico: acerto em qualquer aparelho vale p/ sempre.
         everCorrect: rec.everCorrect || rec.isCorrect || existing?.everCorrect || existing?.isCorrect || undefined,
-      };
+      });
       if (!resolvedTopicId) delete answers[qid].resolvedTopicId;
     } else {
       // Remoto mais novo, mas o local pode ter tentado mais vezes ou ter o
       // resolvedTopicId que o remoto não tem: não perder nenhum dos dois.
       const resolvedTopicId = preservedResolvedTopicId(existing, rec);
-      answers[qid] = {
+      assignOwn(answers, qid, {
         ...rec,
         ...existing,
         ...(resolvedTopicId ? { resolvedTopicId } : {}),
-        attempts: Math.max(rec.attempts ?? 0, existing.attempts ?? 0) || undefined,
+        attempts: Math.max(1, rec.attempts ?? 0, existing.attempts ?? 0),
         everCorrect: rec.everCorrect || rec.isCorrect || existing.everCorrect || existing.isCorrect || undefined,
-      };
+      });
       if (!resolvedTopicId) delete answers[qid].resolvedTopicId;
     }
   }
@@ -1068,14 +1431,17 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     ...Object.keys(remote.bookReadChapters ?? {}),
     ...Object.keys(local.bookReadChapters ?? {}),
   ])) {
-    bookReadChapters[bookId] = [];
+    assignOwn(bookReadChapters, bookId, []);
   }
   for (const chapterId of presentChapters) {
     const sep = chapterId.lastIndexOf('#');
     const bookId = chapterId.slice(0, sep);
     const idx = Number(chapterId.slice(sep + 1));
     if (!bookId || !Number.isFinite(idx)) continue;
-    (bookReadChapters[bookId] ??= []).push(idx);
+    if (!Object.prototype.hasOwnProperty.call(bookReadChapters, bookId)) {
+      assignOwn(bookReadChapters, bookId, []);
+    }
+    bookReadChapters[bookId].push(idx);
   }
   for (const chapters of Object.values(bookReadChapters)) chapters.sort((a, b) => a - b);
 
@@ -1086,33 +1452,41 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   for (const [tid, tp] of Object.entries(local.topicProgress)) {
     const existing = topicProgress[tid];
     if (!existing) {
-      topicProgress[tid] = tp;
+      assignOwn(topicProgress, tid, tp);
       continue;
     }
-    const winner = tp.updatedAt >= existing.updatedAt ? tp : existing;
+    const winner =
+      tp.updatedAt > existing.updatedAt ||
+      (tp.updatedAt === existing.updatedAt && localWinsTie(tp, existing))
+        ? tp
+        : existing;
     const loser = winner === tp ? existing : tp;
-    topicProgress[tid] = {
+    assignOwn(topicProgress, tid, {
       ...loser,
       ...winner,
       reviewCount: Math.max(tp.reviewCount ?? 0, existing.reviewCount ?? 0),
       lastReviewedAt: Math.max(tp.lastReviewedAt ?? 0, existing.lastReviewedAt ?? 0) || undefined,
-    };
+    });
   }
 
   const flashcardProgress = { ...(remote.flashcardProgress ?? {}) };
   for (const [cid, fp] of Object.entries(local.flashcardProgress ?? {})) {
     const existing = flashcardProgress[cid];
     if (!existing) {
-      flashcardProgress[cid] = fp;
+      assignOwn(flashcardProgress, cid, fp);
       continue;
     }
-    const winner = fp.lastReviewedAt >= existing.lastReviewedAt ? fp : existing;
+    const winner =
+      fp.lastReviewedAt > existing.lastReviewedAt ||
+      (fp.lastReviewedAt === existing.lastReviewedAt && localWinsTie(fp, existing))
+        ? fp
+        : existing;
     const loser = winner === fp ? existing : fp;
-    flashcardProgress[cid] = {
+    assignOwn(flashcardProgress, cid, {
       ...loser,
       ...winner,
       reviewsCount: Math.max(fp.reviewsCount ?? 0, existing.reviewsCount ?? 0),
-    };
+    });
   }
 
   // Fila "Revisar hoje": por questão vence o registro mais recente
@@ -1133,11 +1507,12 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
 
   const localNewer = local.updatedAt >= remote.updatedAt;
   // Notas/destaques: presença pelo tombstone; com os dois lados presentes,
-  // vale o valor do carimbo mais novo (empate: comportamento anterior —
-  // local, ou o estado mais novo para questionNotes/vadeHighlights).
+  // vale o valor do carimbo mais novo. Empate de carimbo (nota legada sem
+  // presença): vale o estado mais novo — antes o local vencia sempre em
+  // article/videoNotes e a edição do outro aparelho revertia ao sincronizar
+  // de volta. Empate total: desempate determinístico pelo valor.
   const mergeNoteRecord = <T extends string>(
-    collection: (typeof NOTE_RECORD_COLLECTIONS)[number],
-    tieWinner: 'local' | 'newerState'
+    collection: (typeof NOTE_RECORD_COLLECTIONS)[number]
   ): Record<string, T> => {
     const localRec = (local[collection] ?? {}) as Record<string, T>;
     const remoteRec = (remote[collection] ?? {}) as Record<string, T>;
@@ -1157,43 +1532,108 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
         const pickLocal =
           localStamp !== remoteStamp
             ? localStamp > remoteStamp
-            : tieWinner === 'local' || localNewer;
-        out[id] = pickLocal ? localRec[id] : remoteRec[id];
+            : local.updatedAt !== remote.updatedAt
+              ? local.updatedAt > remote.updatedAt
+              : localRec[id] >= remoteRec[id];
+        assignOwn(out, id, pickLocal ? localRec[id] : remoteRec[id]);
       } else if (inLocal) {
-        out[id] = localRec[id];
+        assignOwn(out, id, localRec[id]);
       } else if (inRemote) {
-        out[id] = remoteRec[id];
+        assignOwn(out, id, remoteRec[id]);
       }
     }
     return out;
   };
-  const videoNotes = normalizeVideoNotes(mergeNoteRecord('videoNotes', 'local'));
-  const articleNotes = mergeNoteRecord('articleNotes', 'local');
-  const questionNotes = mergeNoteRecord('questionNotes', 'newerState');
-  const vadeHighlights = mergeNoteRecord<'yellow' | 'green' | 'blue'>(
-    'vadeHighlights',
-    'newerState'
-  );
+  const videoNotes = normalizeVideoNotes(mergeNoteRecord('videoNotes'));
+  const articleNotes = mergeNoteRecord('articleNotes');
+  const questionNotes = mergeNoteRecord('questionNotes');
+  const vadeHighlights = mergeNoteRecord<'yellow' | 'green' | 'blue'>('vadeHighlights');
   const readVadeArticles = mergeIdArray('readVadeArticles');
   const favoriteVadeArticles = mergeIdArray('favoriteVadeArticles');
-  const defaultSettings = createInitialStudyState().settings!;
-  const settings = localNewer
-    ? { ...defaultSettings, ...(remote.settings ?? {}), ...(local.settings ?? {}) }
-    : { ...defaultSettings, ...(local.settings ?? {}), ...(remote.settings ?? {}) };
-
-  const stampOf = (item: { updatedAt?: number; createdAt?: number }): number =>
-    Math.max(finiteOr(item.updatedAt, 0), finiteOr(item.createdAt, 0));
-  const mergeById = <T extends { id: string; updatedAt?: number; createdAt?: number }>(a: T[], b: T[]): T[] => {
-    const map = new Map<string, T>();
-    for (const item of a) {
-      if (item && typeof item.id === 'string') map.set(item.id, item);
+  // Escalares (settings/metas/concurso ativo): ausência ou valor inválido
+  // num estado parcial/antigo NÃO é "padrão" — a normalização preenche o
+  // padrão, mas o merge olha o estado bruto para saber o que cada lado
+  // realmente tinha. Sem isso, sincronizar com um backup parcial (ou
+  // aparelho em versão sem settings) resetava as preferências locais.
+  const localRaw = (isPlainRecord(localInput) ? localInput : {}) as Record<string, unknown>;
+  const remoteRaw = (isPlainRecord(remoteInput) ? remoteInput : {}) as Record<string, unknown>;
+  const pickScalar = <T,>(
+    localValue: T,
+    remoteValue: T,
+    localValid: boolean,
+    remoteValid: boolean
+  ): T => {
+    if (localValid && remoteValid) {
+      if (local.updatedAt !== remote.updatedAt) {
+        return local.updatedAt > remote.updatedAt ? localValue : remoteValue;
+      }
+      return localWinsTie(localValue, remoteValue) ? localValue : remoteValue;
     }
-    for (const item of b) {
+    if (localValid) return localValue;
+    if (remoteValid) return remoteValue;
+    return localNewer ? localValue : remoteValue;
+  };
+  const localSettingsPatch = validSettingsPatch(localRaw.settings);
+  const remoteSettingsPatch = validSettingsPatch(remoteRaw.settings);
+  const settingsPatch: Record<string, unknown> = {};
+  for (const key of new Set([
+    ...Object.keys(localSettingsPatch),
+    ...Object.keys(remoteSettingsPatch),
+  ])) {
+    assignOwn(
+      settingsPatch,
+      key,
+      pickScalar(
+        localSettingsPatch[key],
+        remoteSettingsPatch[key],
+        key in localSettingsPatch,
+        key in remoteSettingsPatch
+      )
+    );
+  }
+  const settings = normalizeSettings(settingsPatch);
+  const validGoal = (raw: Record<string, unknown>, key: string): boolean =>
+    typeof raw[key] === 'number' && Number.isFinite(raw[key] as number);
+  const dailyGoalQuestions = pickScalar(
+    local.dailyGoalQuestions,
+    remote.dailyGoalQuestions,
+    validGoal(localRaw, 'dailyGoalQuestions'),
+    validGoal(remoteRaw, 'dailyGoalQuestions')
+  );
+  const dailyGoalMinutes = pickScalar(
+    local.dailyGoalMinutes,
+    remote.dailyGoalMinutes,
+    validGoal(localRaw, 'dailyGoalMinutes'),
+    validGoal(remoteRaw, 'dailyGoalMinutes')
+  );
+
+  const stampOf = (item: { updatedAt?: number; createdAt?: number; timestamp?: number }): number =>
+    Math.max(finiteOr(item.updatedAt, 0), finiteOr(item.createdAt, 0), finiteOr(item.timestamp, 0));
+  // Vencedor entre duas versões do mesmo id: carimbo maior; empate,
+  // desempate determinístico pelo conteúdo (converge nos dois sentidos,
+  // em vez de o local sempre reverter a edição do outro aparelho).
+  const pickItem = <T extends { id: string }>(
+    candidate: T,
+    candidateScore: number,
+    existing: T | undefined,
+    existingScore: number
+  ): T =>
+    !existing ||
+    candidateScore > existingScore ||
+    (candidateScore === existingScore && localWinsTie(candidate, existing))
+      ? candidate
+      : existing;
+  const mergeById = <
+    T extends { id: string; updatedAt?: number; createdAt?: number; timestamp?: number },
+  >(
+    a: T[],
+    b: T[]
+  ): T[] => {
+    const map = new Map<string, T>();
+    for (const item of [...(a ?? []), ...(b ?? [])]) {
       if (!item || typeof item.id !== 'string') continue;
       const existing = map.get(item.id);
-      // O item mais novo vence (empate: local, que é o segundo argumento);
-      // antes o local sempre sobrescrevia edições feitas em outro aparelho.
-      if (!existing || stampOf(item) >= stampOf(existing)) map.set(item.id, item);
+      map.set(item.id, pickItem(item, stampOf(item), existing, existing ? stampOf(existing) : 0));
     }
     return Array.from(map.values());
   };
@@ -1208,15 +1648,25 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     remoteItems: T[],
     localItems: T[]
   ): T[] => {
-    const byId = (items: T[]) => {
+    // Pontuação de cada lado: carimbo interno do item OU carimbo de
+    // presença/edição da coleção (recordSyncMeta carimba edição de item
+    // sem updatedAt próprio — customQuestions/Books/Videos/Flashcards).
+    const sideScore = (item: T, presence: Record<string, number>): number =>
+      Math.max(stampOf(item), presence[presenceKey(collection, item.id)] ?? 0);
+    const byId = (items: T[], presence: Record<string, number>) => {
       const map = new Map<string, T>();
       for (const item of items ?? []) {
-        if (item && typeof item.id === 'string') map.set(item.id, item);
+        if (!item || typeof item.id !== 'string') continue;
+        const existing = map.get(item.id);
+        map.set(
+          item.id,
+          pickItem(item, sideScore(item, presence), existing, existing ? sideScore(existing, presence) : 0)
+        );
       }
       return map;
     };
-    const localById = byId(localItems);
-    const remoteById = byId(remoteItems);
+    const localById = byId(localItems, localPresence);
+    const remoteById = byId(remoteItems, remotePresence);
     const present = resolvePresence(
       collection,
       new Set(localById.keys()),
@@ -1226,10 +1676,20 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
         return item ? stampOf(item) : 0;
       }
     );
-    return mergeById(
-      [...remoteById.values()].filter((item) => present.has(item.id)),
-      [...localById.values()].filter((item) => present.has(item.id))
-    );
+    const merged: T[] = [];
+    for (const id of new Set([...remoteById.keys(), ...localById.keys()])) {
+      if (!present.has(id)) continue;
+      const localItem = localById.get(id);
+      const remoteItem = remoteById.get(id);
+      if (localItem && remoteItem) {
+        merged.push(
+          pickItem(localItem, sideScore(localItem, localPresence), remoteItem, sideScore(remoteItem, remotePresence))
+        );
+      } else if (localItem ?? remoteItem) {
+        merged.push((localItem ?? remoteItem)!);
+      }
+    }
+    return merged;
   };
 
   const mergedContests = mergeByIdWithTombstones(
@@ -1245,30 +1705,34 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   }
   contests = syncBuiltinContestMetadata(contests);
 
-  const simulados = mergeByIdWithTombstones('simulados', remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt);
-  const essays = mergeByIdWithTombstones('essays', remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt);
+  const simulados = mergeByIdWithTombstones('simulados', remote.simulados, local.simulados).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1));
+  const essays = mergeByIdWithTombstones('essays', remote.essays, local.essays).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
   const customBooks = mergeByIdWithTombstones('customBooks', remote.customBooks ?? [], local.customBooks ?? []);
   const customVideos = mergeByIdWithTombstones('customVideos', remote.customVideos, local.customVideos);
   const customQuestions = mergeByIdWithTombstones('customQuestions', remote.customQuestions, local.customQuestions);
   const customFlashcards = mergeByIdWithTombstones('customFlashcards', remote.customFlashcards ?? [], local.customFlashcards ?? []);
-  const studySessions = mergeById(remote.studySessions, local.studySessions).sort((a, b) => b.createdAt - a.createdAt);
+  const studySessions = mergeById(remote.studySessions, local.studySessions).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1));
   const eventLog = mergeById(remote.eventLog ?? [], local.eventLog ?? [])
-    .sort((a, b) => b.timestamp - a.timestamp)
+    .sort((a, b) => b.timestamp - a.timestamp || (a.id < b.id ? -1 : 1))
     .slice(0, 300);
 
   const kanbanTasks = mergeByIdWithTombstones(
     'kanbanTasks',
     remote.kanbanTasks ?? [],
     local.kanbanTasks ?? []
-  ).sort((a, b) => b.updatedAt - a.updatedAt);
+  ).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
   const completedDriveIds = mergeIdArray('completedDriveIds');
   const completedEnemUnitItems = mergeIdArray('completedEnemUnitItems');
 
   const devices: UserStudyState['devices'] = { ...(remote.devices ?? {}) };
   for (const [devId, info] of Object.entries(local.devices ?? {})) {
     const ex = devices[devId];
-    if (!ex || info.lastSeenAt >= ex.lastSeenAt) {
-      devices[devId] = info;
+    if (
+      !ex ||
+      info.lastSeenAt > ex.lastSeenAt ||
+      (info.lastSeenAt === ex.lastSeenAt && localWinsTie(info, ex))
+    ) {
+      assignOwn(devices, devId, info);
     }
   }
 
@@ -1287,7 +1751,7 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
         const normalized = normalizeDailyCounters(counters);
         const existing = byDevice[deviceId];
         if (!existing) {
-          byDevice[deviceId] = normalized;
+          assignOwn(byDevice, deviceId, normalized);
         } else {
           // Contadores conhecidos por max; desconhecidos do outro lado
           // sobrevivem (local entra por último neste laço).
@@ -1295,14 +1759,26 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
           for (const field of DAILY_COUNTER_FIELDS) {
             mergedCounters[field] = Math.max(existing[field], normalized[field]);
           }
-          byDevice[deviceId] = mergedCounters;
+          assignOwn(byDevice, deviceId, mergedCounters);
         }
       }
     }
     const total = sumDailyCounters(byDevice);
-    // Campos desconhecidos do dia: união, estado mais novo vence conflito.
-    const olderDay = localNewer ? remote.dailyActivity[date] : local.dailyActivity[date];
-    const newerDay = localNewer ? local.dailyActivity[date] : remote.dailyActivity[date];
+    // Chaves ordenadas: merge(a,b) e merge(b,a) serializam igual.
+    const sortedByDevice: Record<string, DailyActivityCounters> = {};
+    for (const deviceId of Object.keys(byDevice).sort()) {
+      assignOwn(sortedByDevice, deviceId, byDevice[deviceId]);
+    }
+    // Campos desconhecidos do dia: união, estado mais novo vence conflito
+    // (empate de estado: desempate determinístico pelo conteúdo do dia).
+    const localDay = local.dailyActivity[date];
+    const remoteDay = remote.dailyActivity[date];
+    const localDayWins =
+      local.updatedAt !== remote.updatedAt
+        ? local.updatedAt > remote.updatedAt
+        : localWinsTie(localDay ?? null, remoteDay ?? null);
+    const olderDay = localDayWins ? remoteDay : localDay;
+    const newerDay = localDayWins ? localDay : remoteDay;
     dailyActivity[date] = {
       ...((olderDay ?? {}) as unknown as Record<string, unknown>),
       ...((newerDay ?? {}) as unknown as Record<string, unknown>),
@@ -1311,24 +1787,34 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
       questionsCorrect: total.questionsCorrect,
       studyMinutes: total.studyMinutes,
       flashcardsReviewed: total.flashcardsReviewed,
-      ...(Object.keys(byDevice).length > 0 ? { byDevice } : {}),
+      ...(Object.keys(sortedByDevice).length > 0 ? { byDevice: sortedByDevice } : {}),
     } as UserStudyState['dailyActivity'][string];
-    if (Object.keys(byDevice).length === 0) {
+    if (Object.keys(sortedByDevice).length === 0) {
       delete (dailyActivity[date] as unknown as Record<string, unknown>).byDevice;
     }
   }
 
-  const activeContestId = localNewer
-    ? local.activeContestId || BUILTIN_IPREV_MA_CONTEST.id
-    : remote.activeContestId || BUILTIN_IPREV_MA_CONTEST.id;
+  const activeContestId = pickScalar(
+    local.activeContestId,
+    remote.activeContestId,
+    typeof localRaw.activeContestId === 'string' && localRaw.activeContestId.length > 0,
+    typeof remoteRaw.activeContestId === 'string' && remoteRaw.activeContestId.length > 0
+  );
 
   // Campos de topo desconhecidos (versão mais nova): união dos dois
   // lados, conflito pelo estado mais novo. Sem isso, o merge descartava
   // qualquer campo futuro que viesse do remoto — inclusive, na época,
   // a fila de revisão quando um aparelho velho sincronizava por cima.
-  const unknownFields = localNewer
-    ? { ...unknownStateFields(remote), ...unknownStateFields(local) }
-    : { ...unknownStateFields(local), ...unknownStateFields(remote) };
+  const localUnknown = unknownStateFields(local);
+  const remoteUnknown = unknownStateFields(remote);
+  const unknownFields: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(localUnknown), ...Object.keys(remoteUnknown)])) {
+    assignOwn(
+      unknownFields,
+      key,
+      pickScalar(localUnknown[key], remoteUnknown[key], key in localUnknown, key in remoteUnknown)
+    );
+  }
 
   return {
     ...unknownFields,
@@ -1365,8 +1851,8 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     dailyActivity,
     eventLog,
     devices,
-    dailyGoalQuestions: localNewer ? local.dailyGoalQuestions : remote.dailyGoalQuestions,
-    dailyGoalMinutes: localNewer ? local.dailyGoalMinutes : remote.dailyGoalMinutes,
+    dailyGoalQuestions,
+    dailyGoalMinutes,
     settings,
     kanbanTasks,
     completedDriveIds,

@@ -39,7 +39,9 @@ const BUDGET_LABEL: Record<TimeBudgetMin, string> = {
 
 function metaLine(rec: Recommendation): string {
   const parts = [`~${rec.minutosEstimados} min`];
-  if (rec.questoesSugeridas) parts.push(`${rec.questoesSugeridas} questões`);
+  if (rec.questoesSugeridas) {
+    parts.push(`${rec.questoesSugeridas} ${rec.questoesSugeridas === 1 ? 'questão' : 'questões'}`);
+  }
   return parts.join(' • ');
 }
 

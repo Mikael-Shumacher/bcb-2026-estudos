@@ -23,20 +23,6 @@ import { resolveIprevTopicId } from './iprevTopicMap';
  * 5. pt-1 (compreensão/interpretação) → LP1. Sem nenhum sinal → null.
  */
 
-export const IBGE_PORTUGUES_TOPIC_IDS = [
-  'ibge-rec-pt-01',
-  'ibge-rec-pt-02',
-  'ibge-rec-pt-03',
-  'ibge-rec-pt-04',
-  'ibge-rec-pt-05',
-  'ibge-rec-pt-06',
-  'ibge-rec-pt-07',
-  'ibge-rec-pt-08',
-  'ibge-rec-pt-09',
-  'ibge-rec-pt-10',
-  'ibge-rec-pt-11',
-] as const;
-
 const LP = (n: number) => `ibge-rec-pt-${String(n).padStart(2, '0')}`;
 
 function normalize(text: string): string {

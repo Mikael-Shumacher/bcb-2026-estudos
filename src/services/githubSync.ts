@@ -1,6 +1,6 @@
 import { CloudBackendConfig, Question, SubjectId, SyncBackendMode, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { mergeStudyStates, normalizeStudyState } from './storage';
+import { mergeStudyStates } from './storage';
 
 const GIST_FILENAME = 'bcb-2026-estudos-sync.json';
 const REPO_DATA_PATH = 'bcb-2026-estudos-sync.json';
@@ -21,7 +21,14 @@ interface GitHubUserResponse {
 interface GitHubGistItem {
   id: string;
   description: string | null;
-  files: Record<string, { filename: string; content?: string; raw_url?: string; truncated?: boolean }>;
+  files: Record<
+    string,
+    { filename: string; content?: string; raw_url?: string; truncated?: boolean; size?: number }
+  >;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 /** Procura o gist de sincronização paginando (antes só os 100 primeiros:
@@ -34,8 +41,11 @@ async function findSyncGistId(token: string): Promise<string | null> {
     if (!res.ok) {
       throw new Error(`Erro ao listar gists do GitHub (HTTP ${res.status}).`);
     }
-    const gists = (await res.json()) as GitHubGistItem[];
-    const match = gists.find((g) => g.files && Boolean(g.files[GIST_FILENAME]));
+    const gists = (await res.json().catch(() => null)) as GitHubGistItem[] | null;
+    if (!Array.isArray(gists)) {
+      throw new Error('Resposta inesperada do GitHub ao listar gists. Tente novamente.');
+    }
+    const match = gists.find((g) => g && g.files && Boolean(g.files[GIST_FILENAME]));
     if (match) return match.id;
     if (gists.length < 100) return null;
   }
@@ -64,9 +74,12 @@ function ghHeaders(token: string): HeadersInit {
 
 function toBase64Utf8(str: string): string {
   const bytes = new TextEncoder().encode(str);
+  // Em blocos: concatenar byte a byte num estado de vários MB é lento e
+  // pode estourar a pilha com spread; 32 KB por bloco é seguro.
   let bin = '';
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
   }
   return btoa(bin);
 }
@@ -122,7 +135,10 @@ export async function connectCloudBackend(params: {
     }
     throw new Error(`Erro ao autenticar no GitHub (HTTP ${userRes.status}).`);
   }
-  const user = (await userRes.json()) as GitHubUserResponse;
+  const user = (await userRes.json().catch(() => null)) as GitHubUserResponse | null;
+  if (!user || typeof user.login !== 'string' || !user.login) {
+    throw new Error('Resposta inesperada do GitHub ao autenticar. Tente novamente.');
+  }
 
   if (params.mode === 'github_repo') {
     const repo = (params.repoFullName || '').trim() || `${user.login}/bcb-2026-dados`;
@@ -177,12 +193,15 @@ export async function syncWithCloudBackend(
       body: JSON.stringify({ state: localState }),
     });
     if (!res.ok) throw new Error(`Falha ao sincronizar com servidor backend (HTTP ${res.status}).`);
-    const data = (await res.json()) as { state: UserStudyState };
+    const data = (await res.json().catch(() => null)) as { state?: unknown } | null;
+    if (!isPlainRecord(data) || (data.state !== undefined && !isPlainRecord(data.state))) {
+      throw new Error('Servidor backend devolveu uma resposta inválida. Sincronização interrompida.');
+    }
     // Servidor em versão antiga pode devolver o estado sem campos novos
     // (ex.: questionReview): o merge com o local preserva a fila e os
     // campos desconhecidos deste aparelho. O que o servidor gravou por
     // cima lá dentro não é controlável daqui.
-    const mergedState = data?.state ? mergeStudyStates(localState, normalizeStudyState(data.state)) : localState;
+    const mergedState = data.state ? mergeStudyStates(localState, data.state as unknown as UserStudyState) : localState;
     return {
       mergedState,
       updatedAuth: { ...auth, lastSyncedAt: Date.now(), pendingChanges: 0 },
@@ -192,25 +211,42 @@ export async function syncWithCloudBackend(
   // 2) GitHub Private Repository as Versioned Cloud Database
   if (auth.mode === 'github_repo' && auth.repoFullName) {
     const contentsUrl = `https://api.github.com/repos/${auth.repoFullName}/contents/${REPO_DATA_PATH}`;
-    let remoteState: UserStudyState | null = null;
+    let remoteState: Partial<UserStudyState> | null = null;
     let fileSha: string | undefined;
 
     const getRes = await fetch(contentsUrl, { headers: ghHeaders(auth.token) });
     if (getRes.ok) {
-      const json = (await getRes.json()) as { sha: string; content?: string; download_url?: string | null };
+      const json = (await getRes.json().catch(() => null)) as {
+        sha: string;
+        content?: string;
+        download_url?: string | null;
+        size?: number;
+      } | null;
+      if (!isPlainRecord(json) || typeof json.sha !== 'string') {
+        throw new Error('Resposta inesperada do GitHub ao ler o repositório de dados. Sincronização interrompida.');
+      }
       fileSha = json.sha;
       let rawText = '';
       if (json.content) {
-        rawText = fromBase64Utf8(json.content);
+        try {
+          rawText = fromBase64Utf8(json.content);
+        } catch {
+          throw new Error('Os dados salvos no repositório estão corrompidos/ilegíveis. Sincronização interrompida para não sobrescrevê-los.');
+        }
       } else if (json.download_url) {
         // Arquivos > 1 MB voltam sem "content" na Contents API.
         const rawRes = await fetch(json.download_url, { headers: ghHeaders(auth.token) });
         if (!rawRes.ok) throw new Error(`Erro ao baixar dados do repositório (HTTP ${rawRes.status}).`);
         rawText = await rawRes.text();
       }
+      if (!rawText.trim() && typeof json.size === 'number' && json.size > 0) {
+        // Arquivo existe e tem tamanho, mas o conteúdo não veio: gravar
+        // só o local por cima destruiria o progresso do outro aparelho.
+        throw new Error('Não foi possível baixar os dados salvos no repositório. Sincronização interrompida para não sobrescrevê-los.');
+      }
       if (rawText.trim()) {
         try {
-          remoteState = normalizeStudyState(JSON.parse(rawText) as Partial<UserStudyState>);
+          remoteState = JSON.parse(rawText) as Partial<UserStudyState>;
         } catch {
           // Não sobrescrever um remoto ilegível com o estado local:
           // isso destruiria o progresso do outro aparelho sem aviso.
@@ -222,7 +258,7 @@ export async function syncWithCloudBackend(
     }
 
     const mergedState = remoteState
-      ? mergeStudyStates(localState, remoteState)
+      ? mergeStudyStates(localState, remoteState as UserStudyState)
       : { ...localState, updatedAt: Date.now() };
 
     const putRes = await fetch(contentsUrl, {
@@ -246,7 +282,7 @@ export async function syncWithCloudBackend(
 
   // 3) GitHub Private Gist (Default zero-cost cloud database)
   let gistId = auth.gistId;
-  let remoteState: UserStudyState | null = null;
+  let remoteState: Partial<UserStudyState> | null = null;
 
   if (!gistId) {
     gistId = await findSyncGistId(auth.token);
@@ -257,19 +293,26 @@ export async function syncWithCloudBackend(
       headers: ghHeaders(auth.token),
     });
     if (getRes.ok) {
-      const gist = (await getRes.json()) as GitHubGistItem;
+      const gist = (await getRes.json().catch(() => null)) as GitHubGistItem | null;
+      if (!isPlainRecord(gist)) {
+        throw new Error('Resposta inesperada do GitHub ao ler o Gist. Sincronização interrompida.');
+      }
       const file = gist.files?.[GIST_FILENAME];
       let rawText = file?.content ?? '';
-      if (file?.truncated && file.raw_url) {
-        // Arquivos > 1 MB voltam truncados: baixar o conteúdo completo,
-        // senão o parse falhava e o gist era sobrescrito só com o local.
+      if (file && (file.truncated || !rawText) && file.raw_url) {
+        // Arquivos > 1 MB voltam truncados (e content pode vir ausente):
+        // baixar o conteúdo completo, senão o parse falhava — ou pior,
+        // o gist era sobrescrito só com o estado local.
         const rawRes = await fetch(file.raw_url, { headers: ghHeaders(auth.token) });
         if (!rawRes.ok) throw new Error(`Erro ao baixar o gist completo (HTTP ${rawRes.status}).`);
         rawText = await rawRes.text();
       }
+      if (file && !rawText.trim() && ((file.size ?? 0) > 0 || file.truncated)) {
+        throw new Error('Não foi possível baixar os dados salvos no Gist. Sincronização interrompida para não sobrescrevê-los.');
+      }
       if (rawText.trim()) {
         try {
-          remoteState = normalizeStudyState(JSON.parse(rawText) as Partial<UserStudyState>);
+          remoteState = JSON.parse(rawText) as Partial<UserStudyState>;
         } catch {
           throw new Error('Os dados salvos no Gist estão corrompidos/ilegíveis. Sincronização interrompida para não sobrescrevê-los.');
         }
@@ -286,7 +329,7 @@ export async function syncWithCloudBackend(
   }
 
   const mergedState = remoteState
-    ? mergeStudyStates(localState, remoteState)
+    ? mergeStudyStates(localState, remoteState as UserStudyState)
     : { ...localState, updatedAt: Date.now() };
   const payload = serializeStateForSync(mergedState);
 
@@ -331,7 +374,11 @@ export function extractYouTubeId(input: string): string | null {
   try {
     const u = new URL(trimmed);
     const host = u.hostname.toLowerCase();
-    const isYouTube = host === 'youtube.com' || host.endsWith('.youtube.com');
+    const isYouTube =
+      host === 'youtube.com' ||
+      host.endsWith('.youtube.com') ||
+      host === 'youtube-nocookie.com' ||
+      host.endsWith('.youtube-nocookie.com');
     const isShort = host === 'youtu.be' || host.endsWith('.youtu.be');
     if (!isYouTube && !isShort) return null;
     const validId = (id: string | null | undefined): string | null =>
@@ -353,33 +400,59 @@ export function parseImportedQuestions(rawText: string): Question[] {
   if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
     const parsed = JSON.parse(trimmed);
     const arr = Array.isArray(parsed) ? parsed : [parsed];
+    const seenIds = new Set<string>();
     return arr
       .map((item, idx): Question | null => {
-        if (!item || typeof item !== 'object') return null;
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
         const subjectId: SubjectId = SUBJECT_MAP[item.subjectId as SubjectId] ? item.subjectId : 'portugues';
         const subj = SUBJECT_MAP[subjectId];
         const opts = Array.isArray(item.options)
-          ? item.options.slice(0, 5).map((o: unknown) => String(o ?? '').trim())
+          ? item.options
+              .slice(0, 5)
+              .map((o: unknown) =>
+                typeof o === 'string' || typeof o === 'number' ? String(o).trim() : ''
+              )
           : [];
-        if (!item.statement || opts.length < 2 || opts.some((o: string) => !o)) return null;
+        const statement = typeof item.statement === 'string' ? item.statement.trim() : '';
+        if (!statement || opts.length < 2 || opts.some((o: string) => !o)) return null;
+        const realOptions = opts.length;
         while (opts.length < 5) opts.push('Nenhuma das anteriores.');
         const rawCorrect = Number(item.correctIndex ?? 0);
+        // Gabarito dentro das opções reais, não na alternativa de enchimento.
         const correctIndex = Number.isFinite(rawCorrect)
-          ? Math.max(0, Math.min(4, Math.floor(rawCorrect)))
+          ? Math.max(0, Math.min(realOptions - 1, Math.floor(rawCorrect)))
           : 0;
+        // Id sempre string e único no lote: id numérico/duplicado fazia o
+        // merge e o banco tratarem questões distintas como a mesma.
+        let id =
+          typeof item.id === 'string' && item.id
+            ? item.id
+            : typeof item.id === 'number' && Number.isFinite(item.id)
+              ? String(item.id)
+              : `IMP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${idx}`;
+        if (seenIds.has(id)) {
+          let suffix = 2;
+          while (seenIds.has(`${id}-${suffix}`)) suffix++;
+          id = `${id}-${suffix}`;
+        }
+        seenIds.add(id);
         return {
-          id: item.id || `IMP-${Date.now()}-${idx}`,
+          id,
           subjectId,
-          topicId: item.topicId || subj.topics[0].id,
-          topicTitle: item.topicTitle || subj.topics[0].title,
+          topicId: typeof item.topicId === 'string' && item.topicId ? item.topicId : subj.topics[0].id,
+          topicTitle:
+            typeof item.topicTitle === 'string' && item.topicTitle ? item.topicTitle : subj.topics[0].title,
           difficulty: item.difficulty === 'facil' || item.difficulty === 'dificil' ? item.difficulty : 'medio',
           source: 'importada',
-          banca: item.banca || 'Importada pelo Usuário',
-          statement: String(item.statement),
+          banca: typeof item.banca === 'string' && item.banca ? item.banca : 'Importada pelo Usuário',
+          statement,
           options: opts as [string, string, string, string, string],
           correctIndex,
-          explanation: String(item.explanation || 'Questão importada pelo usuário.'),
-          lawRef: item.lawRef ? String(item.lawRef) : undefined,
+          explanation:
+            typeof item.explanation === 'string' && item.explanation
+              ? item.explanation
+              : 'Questão importada pelo usuário.',
+          lawRef: typeof item.lawRef === 'string' && item.lawRef ? item.lawRef : undefined,
         };
       })
       .filter((x): x is Question => x !== null);
@@ -398,7 +471,7 @@ export function parseImportedQuestions(rawText: string): Question[] {
     // Gabarito inválido: pular a linha em vez de marcar "A" silenciosamente.
     if (correctIndex < 0 || !cols[1] || cols.slice(2, 7).some((c) => !c)) continue;
     results.push({
-      id: `IMP-${Date.now()}-${i}`,
+      id: `IMP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${i}`,
       subjectId,
       topicId: subj.topics[0].id,
       topicTitle: subj.topics[0].title,

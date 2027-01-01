@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -35,16 +35,30 @@ import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfM
 import { DriveCatalogSection } from './DriveCatalogSection';
 import { ProgressBar } from './ProgressBar';
 import { SearchInput } from './SearchInput';
-import { LETTERS, normalizeSearch } from '../services/shared';
+import { LETTERS, matchesSearchTokens, normalizeSearch, searchTokens } from '../services/shared';
 
 const VisualLab = lazy(() =>
   import('./VisualLab').then((m) => ({ default: m.VisualLab }))
 );
 
+function readChapterCount(book: BookResource, state: UserStudyState): number {
+  const totalChapters = book.offlineChapters?.length ?? 0;
+  // Índices duplicados/fora da faixa (sync/import) inflavam a contagem:
+  // "5/3 caps" e livro "completo" sem ter lido capítulo nenhum válido.
+  const valid = new Set(
+    (state.bookReadChapters?.[book.id] ?? []).filter(
+      (idx) => Number.isInteger(idx) && idx >= 0 && idx < totalChapters
+    )
+  );
+  return valid.size;
+}
+
 function isBookComplete(book: BookResource, state: UserStudyState): boolean {
   const totalChapters = book.offlineChapters?.length ?? 0;
-  const readChapters = state.bookReadChapters?.[book.id]?.length ?? 0;
-  return state.readBooks.includes(book.id) || (totalChapters > 0 && readChapters >= totalChapters);
+  return (
+    state.readBooks.includes(book.id) ||
+    (totalChapters > 0 && readChapterCount(book, state) >= totalChapters)
+  );
 }
 
 interface StudyLibraryViewProps {
@@ -106,6 +120,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   const [localPdfs, setLocalPdfs] = useState<StoredPdfMeta[]>([]);
   const [activePdfUrl, setActivePdfUrl] = useState<string | null>(null);
   const [activePdfName, setActivePdfName] = useState<string>('');
+  const [activePdfId, setActivePdfId] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>(navRequest?.subjectId ?? 'all');
   const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -134,6 +150,24 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       window.speechSynthesis.cancel();
     }
     setSpeakingId(null);
+  };
+
+  const speakText = (id: string, text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speakingId === id) {
+      stopSpeechGlobal();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'pt-BR';
+    const rate = state.settings?.speechRate;
+    utter.rate = typeof rate === 'number' && Number.isFinite(rate) ? Math.min(2, Math.max(0.5, rate)) : 1.0;
+    // onend/onerror da fala anterior (cancelada) não pode apagar o id da nova.
+    utter.onend = () => setSpeakingId((cur) => (cur === id ? null : cur));
+    utter.onerror = () => setSpeakingId((cur) => (cur === id ? null : cur));
+    setSpeakingId(id);
+    window.speechSynthesis.speak(utter);
   };
 
   useEffect(() => {
@@ -189,8 +223,13 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
     [contestScopedArticles, state.readArticles]
   );
 
+  const lastNavNonceRef = useRef(0);
   useEffect(() => {
     if (!navRequest || navRequest.nonce === 0) return;
+    // contestEffectiveTopicIds muda ao trocar de concurso: sem a guarda de
+    // nonce, o deep-link antigo reabria a apostila e roubava a aba atual.
+    if (lastNavNonceRef.current === navRequest.nonce) return;
+    lastNavNonceRef.current = navRequest.nonce;
     if (navRequest.tab === 'vademecum') {
       setTab('vademecum');
       setOpenArticle(null);
@@ -254,7 +293,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       setSubjectFilter('all');
       setExpandedGroup(contestConfig.subjects[0]?.id ?? null);
     }
-    if (bkSubj !== 'redacao' && !contestConfig.subjects.some((s) => s.id === bkSubj)) {
+    // Com o acervo aberto o formulário oferece ALL_SUBJECTS: validar só
+    // contra o concurso resetava a disciplina escolhida na hora.
+    if (bkSubj !== 'redacao' && !visibleSubjectIds.has(bkSubj)) {
       setBkSubj(contestConfig.subjects[0]?.id ?? 'direito');
     }
   }, [contestConfig, visibleSubjectIds, subjectFilter, bkSubj]);
@@ -265,7 +306,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   );
 
   const { filteredArticles, bodyOnlyMatches } = useMemo(() => {
-    const q = normalizeSearch(search.trim());
+    const tokens = searchTokens(search);
     const matchedBodyOnly = new Set<string>();
     const list = STUDY_ARTICLES.filter((a) => {
       if (!showAllCatalog) {
@@ -278,9 +319,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       }
       if (subjectFilter !== 'all' && a.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readArticles.includes(a.id)) return false;
-      if (!q) return true;
+      if (tokens.length === 0) return true;
       const headerText = normalizeSearch(`${a.title} ${a.subtitle} ${a.editalCode ?? ''}`);
-      if (headerText.includes(q)) return true;
+      if (matchesSearchTokens(headerText, tokens)) return true;
 
       const glossaryText = (a.glossary ?? []).map((g) => `${g.term} ${g.definition}`).join(' ');
       const sectionsText = a.sections
@@ -295,7 +336,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               ?.details ?? ''
           : '';
       const fullBodyText = normalizeSearch(`${a.tags.join(' ')} ${glossaryText} ${sectionsText} ${a.fgvTrap ?? ''} ${exText} ${topicDetails}`);
-      if (fullBodyText.includes(q)) {
+      if (matchesSearchTokens(`${headerText} ${fullBodyText}`, tokens)) {
         matchedBodyOnly.add(a.id);
         return true;
       }
@@ -354,18 +395,22 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   );
 
   const filteredBooks = useMemo(() => {
-    const q = normalizeSearch(search.trim());
+    const tokens = searchTokens(search);
     return scopedBooks.filter((book) => {
       if (subjectFilter !== 'all' && book.subjectId !== subjectFilter) return false;
-      if (onlyUnread && state.readBooks.includes(book.id)) return false;
+      // Livro concluído por capítulos também é "lido" no filtro.
+      if (onlyUnread && isBookComplete(book, state)) return false;
       if (onlyFavBooks && !(state.favoriteBooks ?? []).includes(book.id)) return false;
-      if (!q) return true;
-      return normalizeSearch(`${book.title} ${book.author} ${book.description} ${book.offlineExcerpt}`).includes(q);
+      if (tokens.length === 0) return true;
+      return matchesSearchTokens(
+        normalizeSearch(`${book.title} ${book.author} ${book.description} ${book.offlineExcerpt}`),
+        tokens
+      );
     });
-  }, [scopedBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks]);
+  }, [scopedBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state]);
 
   const getSubjectName = (id: SubjectId | 'redacao') =>
-    id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].name;
+    id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id]?.name ?? id;
 
   const openChapter = (art: StudyArticle) => {
     setOpenArticle(art);
@@ -395,7 +440,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       author: bkAuthor.trim() || 'Minha Biblioteca Pessoal',
       type: 'apostila',
       description: chapters[0]?.content.slice(0, 180) || 'Material pessoal salvo offline e sincronizado no GitHub.',
-      url: bkUrl.trim() || '#',
+      // Só http(s): javascript:/data: colado no formulário viraria link
+      // clicável na biblioteca (e sincronizaria para outros aparelhos).
+      url: /^https?:\/\//i.test(bkUrl.trim()) ? bkUrl.trim() : '#',
       offlineExcerpt: chapters[0]?.content.slice(0, 220) || bkTitle.trim(),
       offlineChapters: chapters.length > 0 ? chapters : [{ title: 'Conteúdo Principal', content: bkTitle.trim() }],
       isCustom: true,
@@ -468,24 +515,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         : undefined;
     const isChapterSpeaking = speakingId === `art-${openArticle.id}`;
     const toggleChapterAudio = () => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      if (isChapterSpeaking) {
-        stopSpeechGlobal();
-        return;
-      }
-      window.speechSynthesis.cancel();
       const fullText = [
         openArticle.title,
         openArticle.subtitle,
         ...openArticle.sections.map((s) => `${s.heading}. ${s.body} ${(s.keyPoints ?? []).join('. ')}`),
       ].join('. ');
-      const utter = new SpeechSynthesisUtterance(fullText);
-      utter.lang = 'pt-BR';
-      utter.rate = state.settings?.speechRate ?? 1.0;
-      utter.onend = () => setSpeakingId(null);
-      utter.onerror = () => setSpeakingId(null);
-      setSpeakingId(`art-${openArticle.id}`);
-      window.speechSynthesis.speak(utter);
+      speakText(`art-${openArticle.id}`, fullText);
     };
     const scrollToSec = (elId: string) => {
       document.getElementById(elId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -924,9 +959,10 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   if (openBook) {
     const readChs = state.bookReadChapters?.[openBook.id] ?? [];
     const totalChs = openBook.offlineChapters?.length ?? 0;
+    const readChCount = readChapterCount(openBook, state);
     const isBookRead = isBookComplete(openBook, state);
     const isFav = (state.favoriteBooks ?? []).includes(openBook.id);
-    const chPct = totalChs > 0 ? Math.round((readChs.length / totalChs) * 100) : isBookRead ? 100 : 0;
+    const chPct = totalChs > 0 ? Math.round((readChCount / totalChs) * 100) : isBookRead ? 100 : 0;
 
     return (
       <div className="view-stack">
@@ -975,7 +1011,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </span>
               {totalChs > 0 && (
                 <span className="tag tabular">
-                  Capítulos lidos: {readChs.length}/{totalChs} ({chPct}%)
+                  Capítulos lidos: {readChCount}/{totalChs} ({chPct}%)
                 </span>
               )}
             </div>
@@ -1034,7 +1070,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           <p className="page-sub">
             <strong>
               {showAllCatalog
-                ? `${state.readArticles.length}/${STUDY_ARTICLES.length}`
+                ? `${STUDY_ARTICLES.filter((a) => state.readArticles.includes(a.id)).length}/${STUDY_ARTICLES.length}`
                 : `${contestReadArticleCount}/${contestScopedArticles.length}`}{' '}
               apostilas
             </strong>{' '}
@@ -1378,7 +1414,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         <div className="grid-2">
           {filteredBooks.map((book) => {
             const chTotal = book.offlineChapters?.length ?? 0;
-            const chRead = (state.bookReadChapters?.[book.id] ?? []).length;
+            const chRead = readChapterCount(book, state);
             const isRead = isBookComplete(book, state);
             const isFav = (state.favoriteBooks ?? []).includes(book.id);
             return (
@@ -1460,7 +1496,8 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {/* ABA 3: VADE MECUM INTERATIVO (LEI SECA + ÁUDIO-AULA + MARCA-TEXTO) */}
       {tab === 'vademecum' && (() => {
         const currentLaw = VADE_MECUM_LAWS.find((l) => l.id === vadeLawId) ?? VADE_MECUM_LAWS[0];
-        const q = normalizeSearch(vadeQuery.trim());
+        const vadeTokens = searchTokens(vadeQuery);
+        const q = vadeTokens.join(' ');
         const readSet = new Set(state.readVadeArticles ?? []);
         const favSet = new Set(state.favoriteVadeArticles ?? []);
         const useGlobalSearch = vadeSearchAllLaws && q.length >= 2;
@@ -1477,8 +1514,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         const filteredEntries = sourceEntries.filter(({ art, lawShort }) => {
           if (vadeOnlyHighYield && !art.highYield) return false;
           if (vadeOnlyFav && !favSet.has(art.id)) return false;
-          if (!q) return true;
-          return normalizeSearch(`${lawShort} ${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`).includes(q);
+          if (vadeTokens.length === 0) return true;
+          return matchesSearchTokens(
+            normalizeSearch(`${lawShort} ${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`),
+            vadeTokens
+          );
         });
         const filteredArts = filteredEntries.map((e) => e.art);
         const readInLaw = currentLaw.articles.filter((a) => readSet.has(a.id)).length;
@@ -1489,27 +1529,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           green: 'rgba(34, 197, 94, 0.16)',
           blue: 'rgba(56, 189, 248, 0.18)',
         };
-        const stopSpeech = () => {
-          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-          }
-          setSpeakingId(null);
-        };
-        const speakText = (id: string, text: string) => {
-          if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-          if (speakingId === id) {
-            stopSpeech();
-            return;
-          }
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = 'pt-BR';
-          utter.rate = state.settings?.speechRate ?? 1.0;
-          utter.onend = () => setSpeakingId(null);
-          utter.onerror = () => setSpeakingId(null);
-          setSpeakingId(id);
-          window.speechSynthesis.speak(utter);
-        };
+        const stopSpeech = stopSpeechGlobal;
         return (
           <div className="view-stack">
             <div className="card u-grid-10">
@@ -1750,15 +1770,23 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   className="file-input-hidden" aria-label="Importar PDF offline"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
-                    if (!f) return;
-                    await saveLocalPdf(f, activeContestId);
-                    setLocalPdfs(await listLocalPdfs());
                     e.target.value = '';
+                    if (!f) return;
+                    setPdfError(null);
+                    try {
+                      await saveLocalPdf(f, activeContestId);
+                      setLocalPdfs(await listLocalPdfs());
+                    } catch {
+                      setPdfError(
+                        'Não foi possível salvar o PDF (armazenamento cheio ou arquivo inválido).'
+                      );
+                    }
                   }}
                 />
               </label>
             </div>
 
+            {pdfError && <div className="error-banner" role="alert">{pdfError}</div>}
             {localPdfs.length === 0 ? (
               <p className="u-p-86">
                 Nenhum PDF importado ainda. Clique em <strong>+ Importar PDF</strong> para guardar editais e provas reais no seu aparelho.
@@ -1779,10 +1807,18 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                           type="button"
                           className="btn btn-primary btn-sm"
                           onClick={async () => {
-                            const url = await getLocalPdfUrl(pdf.id);
-                            if (url) {
-                              setActivePdfUrl(url);
-                              setActivePdfName(pdf.name);
+                            setPdfError(null);
+                            try {
+                              const url = await getLocalPdfUrl(pdf.id);
+                              if (url) {
+                                setActivePdfUrl(url);
+                                setActivePdfName(pdf.name);
+                                setActivePdfId(pdf.id);
+                              } else {
+                                setPdfError('PDF não encontrado neste aparelho. Importe de novo.');
+                              }
+                            } catch {
+                              setPdfError('Não foi possível abrir o PDF salvo.');
                             }
                           }}
                         >
@@ -1792,9 +1828,19 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                           type="button"
                           className="btn btn-danger btn-sm"
                           onClick={async () => {
-                            await deleteLocalPdf(pdf.id);
-                            if (activePdfName === pdf.name) setActivePdfUrl(null);
-                            setLocalPdfs(await listLocalPdfs());
+                            setPdfError(null);
+                            try {
+                              await deleteLocalPdf(pdf.id);
+                              // Por id, não por nome: dois PDFs com o mesmo
+                              // nome fechavam o leitor do outro.
+                              if (activePdfId === pdf.id) {
+                                setActivePdfUrl(null);
+                                setActivePdfId(null);
+                              }
+                              setLocalPdfs(await listLocalPdfs());
+                            } catch {
+                              setPdfError('Não foi possível excluir o PDF.');
+                            }
                           }}
                         >
                           Excluir
@@ -1820,7 +1866,14 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   >
                     <ExternalLink size={13} /> Abrir em Nova Aba
                   </a>
-                  <button type="button" className="btn btn-sm" onClick={() => setActivePdfUrl(null)}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setActivePdfUrl(null);
+                      setActivePdfId(null);
+                    }}
+                  >
                     Fechar Leitor
                   </button>
                 </div>

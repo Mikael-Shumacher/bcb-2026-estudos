@@ -22,7 +22,7 @@ import { BUILTIN_CONTEST_CONFIGS, getContestConfig } from '../data/contestEngine
 import { getCuratedVideoIds } from '../data/videoCuration';
 import { videoAssignedToContest, videoHasTopic, videoTopicIds } from '../data/videoTopicMap';
 import { extractYouTubeId } from '../services/githubSync';
-import { normalizeSearch } from '../services/shared';
+import { matchesSearchTokens, normalizeSearch, searchTokens } from '../services/shared';
 import { ProgressBar } from './ProgressBar';
 import { SearchInput } from './SearchInput';
 
@@ -131,6 +131,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
     );
   }, [state.customVideos, contestFilter, selectedContestId, showAllVideos, selectedSubjectIds, selectedContest, curatedVideoIds]);
 
+  const watchedSet = useMemo(() => new Set(state.watchedVideos), [state.watchedVideos]);
+  const favoriteSet = useMemo(() => new Set(state.favoriteVideos), [state.favoriteVideos]);
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'redacao' | 'all'>('all');
   const [topicFilter, setTopicFilter] = useState<string>('all');
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
@@ -151,6 +153,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
   useEffect(() => {
     setContestFilter('active');
     setSubjectFilter('all');
+    setTopicFilter('all');
   }, [activeContestId]);
 
   useEffect(() => {
@@ -167,16 +170,19 @@ export const VideosView: React.FC<VideosViewProps> = ({
   }, [contestFilter, selectedContest, selectedSubjectIds, subjectFilter, newSubj]);
 
   const filtered = useMemo(() => {
-    const q = normalizeSearch(search.trim());
+    const tokens = searchTokens(search);
     return allVideos.filter((v) => {
       if (subjectFilter !== 'all' && v.subjectId !== subjectFilter) return false;
       if (topicFilter !== 'all' && !videoHasTopic(v, topicFilter)) return false;
-      if (onlyUnwatched && state.watchedVideos.includes(v.id)) return false;
-      if (onlyFavorites && !state.favoriteVideos.includes(v.id)) return false;
-      if (!q) return true;
-      return normalizeSearch(`${v.title} ${v.channel} ${v.topicTag}`).includes(q);
+      if (onlyUnwatched && watchedSet.has(v.id)) return false;
+      if (onlyFavorites && !favoriteSet.has(v.id)) return false;
+      if (tokens.length === 0) return true;
+      return matchesSearchTokens(
+        normalizeSearch(`${v.title} ${v.channel} ${v.topicTag}`),
+        tokens
+      );
     });
-  }, [allVideos, subjectFilter, topicFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
+  }, [allVideos, subjectFilter, topicFilter, onlyUnwatched, onlyFavorites, search, watchedSet, favoriteSet]);
 
   useEffect(() => {
     if (filtered.length > 0 && !filtered.some((video) => video.id === activeVideo?.id)) {
@@ -221,7 +227,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
     [activeVideo]
   );
   const [silentChapterIdx, setSilentChapterIdx] = useState(0);
-  const companionArticle = companionArticles[silentChapterIdx] ?? companionArticles[0] ?? null;
+  useEffect(() => {
+    setSilentChapterIdx(0);
+  }, [activeVideo?.id]);
+  const companionArticle =
+    companionArticles[Math.min(silentChapterIdx, Math.max(0, companionArticles.length - 1))] ?? null;
 
   // Flatten videoGroups into visual playlist order for next/previous navigation
   const visualPlaylist = useMemo(() => {
@@ -255,11 +265,16 @@ export const VideosView: React.FC<VideosViewProps> = ({
       [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS, ...state.customVideos].map((video) => video.youtubeId)
     );
     let duplicateCount = 0;
+    let invalidCount = 0;
 
     lines.forEach((line, idx) => {
-      const [rawUrl, inlineTitle] = line.split('|').map((s) => s.trim());
+      const [rawUrl, ...titleParts] = line.split('|').map((s) => s.trim());
+      const inlineTitle = titleParts.join(' | ');
       const ytId = extractYouTubeId(rawUrl);
-      if (!ytId) return;
+      if (!ytId) {
+        invalidCount += 1;
+        return;
+      }
       if (seenYouTubeIds.has(ytId)) {
         duplicateCount += 1;
         return;
@@ -286,6 +301,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
       setFormErr(`${duplicateCount} link(s) já estão na videoteca ou foram repetidos no lote. Remova-os antes de salvar.`);
       return;
     }
+    if (invalidCount > 0) {
+      // Linha inválida no meio do lote era ignorada em silêncio e a aula
+      // "sumia" sem o usuário saber qual link falhou.
+      setFormErr(`${invalidCount} linha(s) sem link/ID do YouTube válido. Corrija ou remova antes de salvar.`);
+      return;
+    }
     if (created.length === 0) {
       setFormErr('Nenhum link ou ID do YouTube válido encontrado. Ex.: https://www.youtube.com/watch?v=...');
       return;
@@ -299,15 +320,15 @@ export const VideosView: React.FC<VideosViewProps> = ({
   };
 
   const getSubjName = (id: SubjectId | 'redacao') =>
-    id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id].shortName;
+    id === 'redacao' ? 'Prova Discursiva (Redação)' : SUBJECT_MAP[id]?.shortName ?? id;
 
-  const isWatched = activeVideo ? state.watchedVideos.includes(activeVideo.id) : false;
-  const isFav = activeVideo ? state.favoriteVideos.includes(activeVideo.id) : false;
-  const watchedInScope = allVideos.filter((v) => state.watchedVideos.includes(v.id)).length;
+  const isWatched = activeVideo ? watchedSet.has(activeVideo.id) : false;
+  const isFav = activeVideo ? favoriteSet.has(activeVideo.id) : false;
+  const watchedInScope = allVideos.filter((v) => watchedSet.has(v.id)).length;
   const watchedPct = allVideos.length > 0
     ? Math.min(100, Math.max(0, Math.round((watchedInScope / allVideos.length) * 100)))
     : 0;
-  const filteredWatched = filtered.filter((v) => state.watchedVideos.includes(v.id)).length;
+  const filteredWatched = filtered.filter((v) => watchedSet.has(v.id)).length;
   const essentialVideos = contestFilter === 'all'
     ? []
     : allVideos.filter((video) =>
@@ -317,8 +338,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
         video.recommendedContestIds?.includes(selectedContestId) ||
         (curatedVideoIds.size === 0 && !video.contestId)
       );
-  const essentialWatched = essentialVideos.filter((video) => state.watchedVideos.includes(video.id)).length;
-  const nextRecommendedVideo = essentialVideos.find((video) => !state.watchedVideos.includes(video.id)) ?? essentialVideos[0] ?? null;
+  const essentialWatched = essentialVideos.filter((video) => watchedSet.has(video.id)).length;
+  const nextRecommendedVideo = essentialVideos.find((video) => !watchedSet.has(video.id)) ?? essentialVideos[0] ?? null;
   const subjectSummary = (selectedContest?.subjects ?? contestConfig.subjects)
     .map((subject) => {
       const videos = essentialVideos.filter((video) => video.subjectId === subject.id);
@@ -326,10 +347,15 @@ export const VideosView: React.FC<VideosViewProps> = ({
         id: subject.id,
         name: subject.shortName,
         total: videos.length,
-        watched: videos.filter((video) => state.watchedVideos.includes(video.id)).length,
+        watched: videos.filter((video) => watchedSet.has(video.id)).length,
       };
     })
     .filter((item) => item.total > 0);
+  const videoCountBySubject = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const v of allVideos) counts.set(v.subjectId, (counts.get(v.subjectId) ?? 0) + 1);
+    return counts;
+  }, [allVideos]);
   const hasActiveFilters = subjectFilter !== 'all' || topicFilter !== 'all' || onlyUnwatched || onlyFavorites || Boolean(search.trim());
 
   const topicOptions = useMemo(() => {
@@ -339,6 +365,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
       subj.topics.filter((t) => withVideo.has(t.id)).map((t) => ({ id: t.id, label: `[${t.code}] ${t.title}` }))
     );
   }, [allVideos, contestFilter, selectedContest]);
+
+  useEffect(() => {
+    if (topicFilter !== 'all' && !topicOptions.some((t) => t.id === topicFilter)) {
+      setTopicFilter('all');
+    }
+  }, [topicFilter, topicOptions]);
 
   const clearFilters = () => {
     setSubjectFilter('all');
@@ -357,8 +389,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
               <Video size={20} color="var(--brand)" /> Videoaulas por concurso e disciplina
             </h1>
             <p className="page-sub">
-              <strong>{allVideos.length} aulas</strong> · {allVideos.filter((video) => state.watchedVideos.includes(video.id)).length} vistas ·{' '}
-              {allVideos.filter((video) => state.favoriteVideos.includes(video.id)).length} favoritas
+              <strong>{allVideos.length} aulas</strong> · {allVideos.filter((video) => watchedSet.has(video.id)).length} vistas ·{' '}
+              {allVideos.filter((video) => favoriteSet.has(video.id)).length} favoritas
             </p>
             <p className="video-scope-note">
               {contestFilter === 'all'
@@ -728,6 +760,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
               onChange={(e) => {
                 setContestFilter(e.target.value);
                 setSubjectFilter('all');
+                // Tópico do concurso anterior não existe neste: sem reset,
+                // a lista esvaziava com o select parecendo estar em "todos".
+                setTopicFilter('all');
               }}
               aria-label="Filtrar videoaulas por concurso"
             >
@@ -753,11 +788,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
               <option value="all">Todas do Concurso ({allVideos.length})</option>
               {(contestFilter === 'all' ? ALL_SUBJECTS : selectedContest?.subjects ?? contestConfig.subjects).map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({allVideos.filter((v) => v.subjectId === s.id).length})
+                  {s.name} ({videoCountBySubject.get(s.id) ?? 0})
                 </option>
               ))}
               <option value="redacao">
-                Prova Discursiva / Redação ({allVideos.filter((v) => v.subjectId === 'redacao').length})
+                Prova Discursiva / Redação ({videoCountBySubject.get('redacao') ?? 0})
               </option>
             </select>
             {topicOptions.length > 0 && (
@@ -829,11 +864,11 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   <React.Fragment key={subjectId}>
                     <div className="video-subject-head">
                       <strong>{getSubjName(subjectId)}</strong>
-                      <span className="tag tabular">{videos.filter((video) => state.watchedVideos.includes(video.id)).length}/{videos.length} vistas</span>
+                      <span className="tag tabular">{videos.filter((video) => watchedSet.has(video.id)).length}/{videos.length} vistas</span>
                     </div>
                     {videos.map((vid) => {
-              const watched = state.watchedVideos.includes(vid.id);
-              const fav = state.favoriteVideos.includes(vid.id);
+              const watched = watchedSet.has(vid.id);
+              const fav = favoriteSet.has(vid.id);
               const isCurrent = activeVideo !== null && vid.id === activeVideo.id;
               const isEssential = contestFilter !== 'all' && vid.contestId === selectedContestId;
               const isCuratedSupport = contestFilter !== 'all' && !isEssential && curatedVideoIds.has(vid.id);

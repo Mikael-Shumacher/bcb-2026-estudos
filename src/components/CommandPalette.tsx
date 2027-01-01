@@ -27,7 +27,7 @@ import type {
 } from '../types';
 import type { VadeLaw } from '../data/vadeMecum';
 import { ARTICLE_INDEX } from '../data/materialsIndex';
-import { normalizeSearch } from '../services/shared';
+import { matchesSearchTokens, normalizeSearch, searchTokens } from '../services/shared';
 import type { NavigateOptions } from '../services/recommendation';
 
 interface CommandPaletteProps {
@@ -143,7 +143,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       if (!dlg.open) dlg.showModal();
       setQuery('');
       setActiveIdx(0);
-      window.setTimeout(() => inputRef.current?.focus(), 20);
+      const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 20);
+      return () => window.clearTimeout(focusTimer);
     } else if (dlg.open) {
       dlg.close();
     }
@@ -172,7 +173,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const allItems = useMemo<PaletteItem[]>(() => {
     const items: PaletteItem[] = [];
+    const seenIds = new Set<string>();
     const push = (item: Omit<PaletteItem, 'searchText'>) => {
+      // Id repetido (tópico/artigo duplicado no acervo) quebra key do
+      // React e o aria-activedescendant: fica a primeira ocorrência.
+      if (seenIds.has(item.id)) return;
+      seenIds.add(item.id);
       items.push({
         ...item,
         searchText: normalizeSearch(
@@ -394,19 +400,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   ]);
 
   const filtered = useMemo(() => {
-    const q = normalizeSearch(query.trim());
-    if (!q) {
+    const tokens = searchTokens(query);
+    if (tokens.length === 0) {
       return allItems.slice(0, 26);
     }
-    const tokens = q.split(/\s+/).filter(Boolean);
     return allItems
-      .filter((it) => tokens.every((tk) => it.searchText.includes(tk)))
+      .filter((it) => matchesSearchTokens(it.searchText, tokens))
       .slice(0, 35);
   }, [allItems, query]);
 
   useEffect(() => {
     setActiveIdx(0);
   }, [query]);
+
+  // Resultado que some sem a consulta mudar (acervo carrega, concurso
+  // troca): índice ativo nunca pode apontar para fora da lista, senão o
+  // Enter vira no-op e nenhum item aparece selecionado.
+  useEffect(() => {
+    setActiveIdx((i) => (filtered.length === 0 ? 0 : Math.min(i, filtered.length - 1)));
+  }, [filtered.length]);
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${activeIdx}"]`);
@@ -426,6 +438,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((i) => (filtered.length > 0 ? (i - 1 + filtered.length) % filtered.length : 0));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIdx(Math.max(0, filtered.length - 1));
     } else if (e.key === 'Enter' && filtered[activeIdx]) {
       e.preventDefault();
       execute(filtered[activeIdx]);

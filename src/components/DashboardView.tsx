@@ -203,6 +203,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   });
 
+  // Virada de meia-noite com o painel aberto: sem este relógio, countdown,
+  // meta de hoje, fila de revisão e recomendação ficavam presos no dia
+  // anterior (23h59 -> 00h01) até alguma outra ação mudar o estado.
+  const [dayKey, setDayKey] = useState(() => getTodayISO());
+  useEffect(() => {
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    const timer = window.setTimeout(() => setDayKey(getTodayISO()), nextMidnight.getTime() - now.getTime());
+    return () => window.clearTimeout(timer);
+  }, [dayKey]);
+
   useEffect(() => {
     let mounted = true;
     syncOnlineCalendar().then((snap) => {
@@ -211,7 +222,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [dayKey]);
   // Tempo disponível p/ a recomendação "próximo melhor passo" (25min/1h/3h),
   // persistido como o índice do ciclo de estudos.
   const [nextStepMinutes, setNextStepMinutes] = useState<TimeBudgetMin>(() => {
@@ -261,8 +272,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const running = pomodoro?.running ?? localRunning;
   const soundEnabled = pomodoro?.soundEnabled ?? true;
 
-  const analytics = useMemo(() => computeStudyAnalytics(state, contestConfig), [state, contestConfig]);
-  const progression = useMemo(() => computeProgression(state), [state]);
+  const analytics = useMemo(() => computeStudyAnalytics(state, contestConfig), [state, contestConfig, dayKey]);
+  const progression = useMemo(() => computeProgression(state), [state, dayKey]);
   const ibgeWeekPlan = useMemo(() => {
     if (contestConfig.id !== 'ibge-apm-2026') return [];
     const schedule = [
@@ -293,15 +304,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             : 'Resolver 15 questões e registrar as dúvidas.';
       return { day, subject, topic: focus?.topic, action };
     });
-  }, [contestConfig, state.answers, state.topicProgress]);
+  }, [contestConfig, state.answers, state.topicProgress, dayKey]);
 
   const activeDaysToExam = useMemo(() => {
     const target = calendarDayUtc(activeContest.examDate);
     if (target === null) return analytics.daysToExam;
     return Math.max(0, Math.round((target - todayCalendarDayUtc()) / DAY_MS));
-  }, [activeContest.examDate, analytics.daysToExam]);
+  }, [activeContest.examDate, analytics.daysToExam, dayKey]);
   const examCalendarDay = calendarDayUtc(activeContest.examDate);
   const isPastExamDate = examCalendarDay !== null && examCalendarDay < todayCalendarDayUtc();
+  const hasValidExamDate = examCalendarDay !== null;
 
   const radarItems = useMemo(
     () =>
@@ -352,7 +364,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       getDueReviews(state, Date.now(), {
         subjectIds: contestConfig.subjects.map((subject) => subject.id),
       }),
-    [state, contestConfig]
+    [state, contestConfig, dayKey]
   );
   const nextStep = useMemo(
     () =>
@@ -380,6 +392,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       nextStepMinutes,
       analytics.todayQuestions,
       dueReviews,
+      dayKey,
     ]
   );
 
@@ -434,9 +447,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <p className="page-sub dashc-header-meta">
               {activeContest.orgao} • Banca {activeContest.banca} •{' '}
-              {isPastExamDate
-                ? `Aguardando novo edital (última prova ${activeContest.examDate.split('-').reverse().join('/')})`
-                : `Prova ${activeContest.examDate.split('-').reverse().join('/')}`}
+              {!hasValidExamDate
+                ? 'Sem data de prova válida registrada'
+                : isPastExamDate
+                  ? `Aguardando novo edital (última prova ${activeContest.examDate.split('-').reverse().join('/')})`
+                  : `Prova ${activeContest.examDate.split('-').reverse().join('/')}`}
             </p>
           </div>
         </div>
@@ -494,16 +509,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="stat-label">
                   <Calendar size={14} aria-hidden="true" /> Prova
                 </span>
-                <span className={`dash-stat-value tabular${isPastExamDate ? ' refino-stat-aguardando' : ''}`}>
-                  {isPastExamDate ? 'Aguardando edital' : activeDaysToExam === 0 ? 'Hoje' : activeDaysToExam}
-                  {!isPastExamDate && activeDaysToExam > 0 && (
+                <span className={`dash-stat-value tabular${isPastExamDate || !hasValidExamDate ? ' refino-stat-aguardando' : ''}`}>
+                  {!hasValidExamDate
+                    ? 'Sem data válida'
+                    : isPastExamDate
+                      ? 'Aguardando edital'
+                      : activeDaysToExam === 0
+                        ? 'Hoje'
+                        : activeDaysToExam}
+                  {hasValidExamDate && !isPastExamDate && activeDaysToExam > 0 && (
                     <span className="stat-unit"> {activeDaysToExam === 1 ? 'dia' : 'dias'}</span>
                   )}
                 </span>
                 <span className="kpi-sub tabular">
-                  {isPastExamDate
-                    ? `Última prova ${activeContest.examDate.split('-').reverse().join('/')} • sem nova data`
-                    : `${activeContest.examDate.split('-').reverse().join('/')} • Banca ${activeContest.banca}`}
+                  {!hasValidExamDate
+                    ? 'Confira a data em Editar Datas / Editais'
+                    : isPastExamDate
+                      ? `Última prova ${activeContest.examDate.split('-').reverse().join('/')} • sem nova data`
+                      : `${activeContest.examDate.split('-').reverse().join('/')} • Banca ${activeContest.banca}`}
                 </span>
               </div>
               <div className="dash-stat">
@@ -815,8 +838,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="grid-3 dashboard-calendar-grid u-gap-10">
                   {priorityContests.map((c) => {
                     const rawDaysLeft = diffDaysISO(todayISO, c.examDate);
-                    const isPast = rawDaysLeft < 0;
-                    const daysLeft = Math.max(0, rawDaysLeft);
+                    const hasValidDate = Number.isFinite(rawDaysLeft);
+                    const isPast = hasValidDate && rawDaysLeft < 0;
+                    const daysLeft = hasValidDate ? Math.max(0, rawDaysLeft) : 0;
                     const isCurrent = c.id === activeContest.id;
                     const gcalUrl = buildGoogleCalendarUrl({
                       title: `Prova: ${c.name}`,
@@ -838,18 +862,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="header-top-row">
                           <strong className="u-fs-88">{c.name}</strong>
                           <span className="tag" style={{ color: themeInk(c.color) }}>
-                            {isPast ? 'Aguardando edital' : `${daysLeft}d`}
+                            {!hasValidDate ? 'Sem data válida' : isPast ? 'Aguardando edital' : `${daysLeft}d`}
                           </span>
                         </div>
                         <div className="u-note-78">
-                          {isPast ? (
+                          {!hasValidDate ? (
+                            <>Data da prova inválida neste perfil — confira em Editar Datas / Editais</>
+                          ) : isPast ? (
                             <>Última prova: <strong>{formatDateBR(c.examDate)}</strong> • aguardando novo edital, sem nova data</>
                           ) : (
                             <>Prova: <strong>{formatDateBR(c.examDate)}</strong> • Banca {c.banca}</>
                           )}
                         </div>
                         <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                          {!isPast && <a
+                          {hasValidDate && !isPast && <a
                             href={gcalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -858,7 +884,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           >
                             <ExternalLink size={12} /> Google Agenda
                           </a>}
-                          {!isPast && <button
+                          {hasValidDate && !isPast && <button
                             type="button"
                             className="btn btn-sm"
                             onClick={() =>

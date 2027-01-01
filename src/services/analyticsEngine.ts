@@ -4,7 +4,8 @@ import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { ARTICLE_INDEX, BOOK_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { effectivePassedCutoffForRecord, getTodayISO } from './storage';
-import { effectiveAnswerTopicId } from './topicMastery';
+import { answerTopicIdInContest } from './topicMastery';
+import { evaluateCutoff } from './cutoff';
 import { DAY_MS } from './shared';
 
 
@@ -110,10 +111,17 @@ export function computeStudyAnalytics(
   const totalAnswered = contestAnswers.length;
   const totalCorrect = contestAnswers.filter((a) => a.isCorrect).length;
   const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
-  const avgTimeSec =
-    totalAnswered > 0
-      ? Math.round(contestAnswers.reduce((acc, a) => acc + (a.timeSpentSec || 35), 0) / totalAnswered)
+  // Tempo médio só das medições reais (> 0 e finitas): tempo zero ou
+  // ausente virava 35s fabricado por questão (média exibida sem medição).
+  const avgTimeOf = (answers: typeof contestAnswers): number => {
+    const timed = answers.filter(
+      (a) => typeof a.timeSpentSec === 'number' && Number.isFinite(a.timeSpentSec) && a.timeSpentSec > 0
+    );
+    return timed.length > 0
+      ? Math.round(timed.reduce((acc, a) => acc + a.timeSpentSec, 0) / timed.length)
       : 0;
+  };
+  const avgTimeSec = avgTimeOf(contestAnswers);
 
   const totalStudyMinutes = state.studySessions.reduce((acc, s) => acc + s.minutes, 0);
 
@@ -204,21 +212,29 @@ export function computeStudyAnalytics(
     return { reason, label, count, pct };
   });
 
-  // Simulado trend (last 10 chronological)
+  // Simulado trend (last 10 chronological) — só do concurso ativo:
+  // misturava simulados de outros concursos (trocar p/ IBGE mostrava a
+  // evolução do BCB como se fosse do IBGE). Registro antigo sem
+  // contestId fica fora: não dá p/ saber de qual concurso era (o
+  // storage já infere o IBGE inequívoco na normalização).
   const simuladoTrend = [...state.simulados]
+    .filter((sim) => sim && sim.contestId === cfg.id)
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 10)
     .reverse()
     .map((sim, i) => {
       const dt = new Date(sim.createdAt);
-      const pct = sim.maxScore > 0 ? Math.round((sim.score / sim.maxScore) * 100) : 0;
+      const score = typeof sim.score === 'number' && Number.isFinite(sim.score) ? sim.score : 0;
+      const maxScore =
+        typeof sim.maxScore === 'number' && Number.isFinite(sim.maxScore) ? sim.maxScore : 0;
+      const pct = maxScore > 0 ? Math.min(100, Math.max(0, Math.round((score / maxScore) * 100))) : 0;
       return {
         id: sim.id,
         label: `S${i + 1}`,
         dateLabel: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
         pct,
         passed: effectivePassedCutoffForRecord(sim, state.contests),
-        scoreText: `${sim.score.toFixed(1)}/${sim.maxScore.toFixed(1)}`,
+        scoreText: `${score.toFixed(1)}/${maxScore.toFixed(1)}`,
       };
     });
 
@@ -228,16 +244,28 @@ export function computeStudyAnalytics(
   let projectedEspecificosHits = 0;
   let totalGeraisQ = 0;
   let totalEspecificosQ = 0;
+  const projectedBySubject: Partial<Record<SubjectId, { correct: number; total: number }>> = {};
   let editalSeenTopics = 0;
   let editalTotalTopics = 0;
   let dueReviewsCount = 0;
+
+  // Questões por disciplina na prova: edital que só divulga o total
+  // por bloco (IPREV: examQuestions = 0 em todas) distribui o bloco
+  // igualmente entre as disciplinas do módulo — sem isso a projeção
+  // do IPREV era sempre 0 acertos/0 pontos, com qualquer desempenho.
+  const effectiveExamQuestions = (subj: (typeof activeSubjects)[number]): number => {
+    if (subj.examQuestions > 0) return subj.examQuestions;
+    const blockTotal =
+      subj.module === 'gerais' ? (cfg.generalQuestions ?? 0) : (cfg.specificQuestions ?? 0);
+    const blockSubjects = activeSubjects.filter((s) => s.module === subj.module).length;
+    return blockTotal > 0 && blockSubjects > 0 ? blockTotal / blockSubjects : 0;
+  };
 
   const bySubject: SubjectAnalytics[] = activeSubjects.map((subj) => {
     const ans = allAnswers.filter((a) => a.subjectId === subj.id);
     const ok = ans.filter((a) => a.isCorrect).length;
     const acc = ans.length > 0 ? Math.round((ok / ans.length) * 100) : null;
-    const subAvgSec =
-      ans.length > 0 ? Math.round(ans.reduce((a, b) => a + (b.timeSpentSec || 35), 0) / ans.length) : 0;
+    const subAvgSec = avgTimeOf(ans);
 
     let topicsSeen = 0;
     for (const t of subj.topics) {
@@ -253,10 +281,14 @@ export function computeStudyAnalytics(
       }
     }
 
-    // Weakest topic inside this subject
+    // Weakest topic inside this subject. Conta pelo tópico do edital
+    // (resolvido se for deste concurso, senão o original — mesma regra
+    // do mastery): responder no IBGE (resolvido LP) e olhar no BCB
+    // (original pt-*) perdia a resposta do tópico fraco.
+    const subjectTopicIds = new Set(subj.topics.map((t) => t.id));
     let weakestTopic: SubjectAnalytics['weakestTopic'] = null;
     for (const t of subj.topics) {
-      const tAns = ans.filter((a) => effectiveAnswerTopicId(a) === t.id);
+      const tAns = ans.filter((a) => answerTopicIdInContest(a, subjectTopicIds) === t.id);
       if (tAns.length > 0) {
         const tAcc = Math.round((tAns.filter((a) => a.isCorrect).length / tAns.length) * 100);
         if (!weakestTopic || tAcc < weakestTopic.accuracy) {
@@ -265,16 +297,18 @@ export function computeStudyAnalytics(
       }
     }
 
+    const examQuestions = effectiveExamQuestions(subj);
     const effectiveRate = acc !== null ? acc / 100 : 0;
-    const expectedHits = subj.examQuestions * effectiveRate;
+    const expectedHits = examQuestions * effectiveRate;
+    projectedBySubject[subj.id] = { correct: expectedHits, total: examQuestions };
     const projPts = Math.round(expectedHits * subj.weight * 10) / 10;
     projectedScore += projPts;
     if (subj.module === 'gerais') {
       projectedGeraisHits += expectedHits;
-      totalGeraisQ += subj.examQuestions;
+      totalGeraisQ += examQuestions;
     } else {
       projectedEspecificosHits += expectedHits;
-      totalEspecificosQ += subj.examQuestions;
+      totalEspecificosQ += examQuestions;
     }
 
     return {
@@ -283,8 +317,8 @@ export function computeStudyAnalytics(
       shortName: subj.shortName,
       module: subj.module,
       weight: subj.weight,
-      examQuestions: subj.examQuestions,
-      maxPoints: subj.maxPoints,
+      examQuestions,
+      maxPoints: subj.maxPoints > 0 ? subj.maxPoints : Math.round(examQuestions * subj.weight * 10) / 10,
       color: subj.color,
       answered: ans.length,
       correct: ok,
@@ -298,14 +332,24 @@ export function computeStudyAnalytics(
   });
 
   projectedScore = Math.round(projectedScore * 10) / 10;
-  projectedGeraisHits = Math.round(projectedGeraisHits);
-  projectedEspecificosHits = Math.round(projectedEspecificosHits);
-  const minGeraisHits = Math.ceil((totalGeraisQ * cfg.minGeraisPct) / 100);
-  const minEspHits = Math.ceil((totalEspecificosQ * cfg.minEspecificosPct) / 100);
+  // Projeção contra o corte OFICIAL do concurso (evaluateCutoff), com
+  // acertos projetados SEM arredondar: pelos percentuais do config,
+  // IBGE/IPREV (minGeraisPct/minEspecificosPct = 0) projetavam "Acima
+  // do Corte" até com 0% de acerto, e 17,6 projetados viravam 18.
   const projectedCutoffPass =
     totalAnswered >= 20 &&
-    projectedGeraisHits >= minGeraisHits &&
-    projectedEspecificosHits >= minEspHits;
+    evaluateCutoff({
+      contest: cfg,
+      mode: 'completo_80',
+      totalQuestions: totalGeraisQ + totalEspecificosQ,
+      geraisCorrect: projectedGeraisHits,
+      geraisTotal: totalGeraisQ,
+      especificosCorrect: projectedEspecificosHits,
+      especificosTotal: totalEspecificosQ,
+      bySubjectCorrect: projectedBySubject,
+    }).passed === true;
+  projectedGeraisHits = Math.round(projectedGeraisHits);
+  projectedEspecificosHits = Math.round(projectedEspecificosHits);
 
   // Flashcards due & mastered (scoped to active contest)
   const seenCardIds = new Set<string>();
@@ -318,7 +362,9 @@ export function computeStudyAnalytics(
   let masteredFlashcardsCount = 0;
   for (const fc of allFlashcards) {
     const p = state.flashcardProgress[fc.id];
-    if (!p || p.nextReviewAt <= now) dueFlashcardsCount++;
+    // Só cartão já iniciado e vencido (mesma regra da fila unificada):
+    // cartão nunca visto inflava o contador com o catálogo inteiro.
+    if (p && Number.isFinite(p.nextReviewAt) && p.nextReviewAt <= now) dueFlashcardsCount++;
     if (p && p.level >= 3) masteredFlashcardsCount++;
   }
 
@@ -335,12 +381,17 @@ export function computeStudyAnalytics(
   const articleSet = new Set(contestArticles.map((a) => a.id));
   const bookSet = new Set(contestBooks.map((b) => b.id));
   const videoSet = new Set(contestVideos.map((v) => v.id));
+  const uniqueSeen = (ids: string[], allowed: Set<string>) =>
+    new Set(ids.filter((id) => allowed.has(id))).size;
   const seenMaterials =
     editalSeenTopics +
-    state.readArticles.filter((id) => articleSet.has(id)).length +
-    state.readBooks.filter((id) => bookSet.has(id)).length +
-    state.watchedVideos.filter((id) => videoSet.has(id)).length;
-  const overallProgressPct = Math.round((seenMaterials / Math.max(1, totalMaterials)) * 100);
+    uniqueSeen(state.readArticles, articleSet) +
+    uniqueSeen(state.readBooks, bookSet) +
+    uniqueSeen(state.watchedVideos, videoSet);
+  const overallProgressPct = Math.min(
+    100,
+    Math.round((seenMaterials / Math.max(1, totalMaterials)) * 100)
+  );
 
   // Readiness index: 50% accuracy (scaled by confidence), 30% edital coverage, 20% practice volume (up to 400q)
   const volumeFactor = Math.min(1, totalAnswered / 400);
@@ -462,7 +513,7 @@ export function computeStudyAnalytics(
 
 export function exportAnalyticsCSV(state: UserStudyState): string {
   const header = 'Data;QuestaoID;Disciplina;Topico;Acertou;TempoSegundos';
-  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = Object.values(state.answers)
     .sort((a, b) => b.answeredAt - a.answeredAt)
     .map((a) => {

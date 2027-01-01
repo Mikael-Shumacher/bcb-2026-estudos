@@ -1,4 +1,5 @@
 import type { SubjectId } from '../types';
+import { normalizeSearch } from './shared';
 
 /**
  * Serviço de caracterização automática de questões.
@@ -22,7 +23,7 @@ export interface ClassificationSuggestion {
  * Mapa de palavras-chave por disciplina/tópico para o edital do BCB (FGV).
  * Estenda para outros editais conforme necessário.
  */
-const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }> = {
+const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[] }> = {
   portugues: {
     terms: [
       'língua portuguesa', 'português', 'ortografia', 'acentuação', 'cras', 'regência',
@@ -31,7 +32,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'interpretação de texto', 'gênero textual', 'coesão', 'coerência', 'reescrita',
       'significação', 'formalidade', 'leituras', 'texto dissertativo', 'artigo', 'notícia',
     ],
-    weight: 1.0,
   },
   rlm: {
     terms: [
@@ -41,7 +41,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'matemática financeira', 'juros', 'desconto', 'amortização', 'SAC', 'Price', 'SAM',
       'VPL', 'TIR', 'fluxo de caixa', 'sequência', 'progressão', 'orientação espacial',
     ],
-    weight: 1.0,
   },
   tecnologia: {
     terms: [
@@ -51,7 +50,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'malware', 'ransomware', 'phishing', 'autenticação', 'autorização', 'backup',
       'inteligência artificial', 'IA', 'machine learning', 'LLM', 'prompt', 'rede de computadores',
     ],
-    weight: 1.0,
   },
   cidadania: {
     terms: [
@@ -59,7 +57,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'política pública', 'gestão pública', 'transparência', 'acesso à informação', 'LAI',
       'lei de acesso à informação', 'controle social', 'ombudsman', 'conselho',
     ],
-    weight: 1.0,
   },
   direito: {
     terms: [
@@ -68,7 +65,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'mandado de segurança', 'habeas corpus', 'ação civil pública', 'ação direta de inconstitucionalidade',
       'ADI', 'ADPF', 'ARG', 'RE', 'REsp', 'ARE', 'STF', 'STJ', 'TST', 'TSE', 'Tribunal de Contas',
     ],
-    weight: 1.0,
   },
   gestao_publica: {
     terms: [
@@ -77,7 +73,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'pregão', 'concorrência', 'tomada de preços', 'contrato administrativo', 'convênio',
       'convocação', 'servidor público', 'estatuto do servidor', 'CEAM', 'regime jurídico único',
     ],
-    weight: 1.0,
   },
   gestao_pessoas: {
     terms: [
@@ -86,7 +81,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'pensão', 'licença', 'férias', 'falta', 'abençoado', 'avaliação de desempenho',
       'capacitação', 'treinamento', 'curso', 'jornada de trabalho', 'horário',
     ],
-    weight: 1.0,
   },
   logistica_patrimonial: {
     terms: [
@@ -95,7 +89,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'inventário', 'tombamento', 'depreciação', 'baixa', 'desapropriação', 'doação',
       'empréstimo', 'doação de bens', 'suprimento de fundos', 'material permanente',
     ],
-    weight: 1.0,
   },
   orcamentaria_financeira: {
     terms: [
@@ -104,7 +97,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'plano plurianual', 'PPA', 'empenho', 'liquidação', 'pagamento', 'déficit',
       'superávit', 'dívida pública', 'financiamento', 'crédito', 'financiamento externo',
     ],
-    weight: 1.0,
   },
   seguranca_institucional: {
     terms: [
@@ -113,7 +105,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'NR', 'norma regulamentadora', 'EPI', 'CIPA', 'acidente de trabalho',
       'DOE', 'DOU', 'diário oficial',
     ],
-    weight: 1.0,
   },
   previdenciario: {
     terms: [
@@ -123,7 +114,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'salário de contribuição', 'tempo de contribuição', 'idade mínima',
       'regra de transição', 'pedágio',
     ],
-    weight: 1.0,
   },
   historia_geo_ma: {
     terms: [
@@ -133,7 +123,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'inconfidência', 'revolta', 'guerra', 'povos indígenas', 'escravidão',
       'abolição', 'republica velha', 'era vargas', 'ditadura militar',
     ],
-    weight: 1.0,
   },
   conhecimentos_bancarios: {
     terms: [
@@ -142,7 +131,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'open market', 'titulos públicos', 'dívida pública', 'sistema financeiro nacional',
       'SFN', 'BACEN', 'CMN', ' Banco do Brasil', 'CAIXA', 'BNDES', 'fintech',
     ],
-    weight: 1.0,
   },
   penal_processual: {
     terms: [
@@ -152,7 +140,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'execução penal', 'regime fechado', 'semiaberto', 'aberto', 'livramento condicional',
       'progressão de regime', 'temporária', 'preventiva',
     ],
-    weight: 1.0,
   },
   controle_externo: {
     terms: [
@@ -161,7 +148,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'convenio', 'transferencia voluntaria', 'convênio', 'repasse', 'convênio',
       'lei de responsabilidade fiscal', 'LRF', 'lei de diretrizes orçamentárias',
     ],
-    weight: 1.0,
   },
   legislacao_transito: {
     terms: [
@@ -170,7 +156,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'suspensão', 'cassação', 'alcoolteste', 'bafômetro', 'limite de velocidade',
       'faixa de pedestre', 'sinalização', 'faixa', 'faixa exclusiva',
     ],
-    weight: 1.0,
   },
   ibge_tecnicos: {
     terms: [
@@ -178,7 +163,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'agente de pesquisas', 'APM', 'estatística', 'indicador', 'densidade demográfica',
       'população', 'domicílio', 'renda', 'trabalho', 'educação',
     ],
-    weight: 1.0,
   },
   geografia_geral: {
     terms: [
@@ -186,7 +170,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'continente', 'país', 'estado', 'município', 'região', 'latitude', 'longitude',
       'fuso horário', 'mapa', 'cartografia', 'escala', 'projeção',
     ],
-    weight: 1.0,
   },
   fisica: {
     terms: [
@@ -195,7 +178,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'eletricidade', 'magnetismo', 'ondas', 'som', 'luz', 'óptica', 'termologia',
       'calor', 'temperatura', 'termodinâmica',
     ],
-    weight: 1.0,
   },
   quimica: {
     terms: [
@@ -204,7 +186,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'tabela periódica', 'ácido', 'base', 'sal', 'pH', 'solução', 'solução aquosa',
       'estóquiometria', 'mol', 'massa molar', 'oxidação', 'redução',
     ],
-    weight: 1.0,
   },
   biologia: {
     terms: [
@@ -213,7 +194,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'ecossistema', 'cadeia alimentar', 'fotossíntese', 'respiração', 'digestão',
       'circulação', 'excreção', 'imunidade', 'doença', 'vírus', 'bactéria',
     ],
-    weight: 1.0,
   },
   humanas_filosofia: {
     terms: [
@@ -222,7 +202,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'direito natural', 'contrato social', 'ilhéus', 'iluminismo', 'renascimento',
       'século', 'moderna', 'contemporânea', 'antiga', 'medieval',
     ],
-    weight: 1.0,
   },
   ingles: {
     terms: [
@@ -231,7 +210,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'present', 'past', 'future', 'conditional', 'passive voice', 'reported speech',
       'phrasal verb', 'idiom', 'vocabulary', 'reading', 'comprehension', 'translation',
     ],
-    weight: 1.0,
   },
   matematica_ita: {
     terms: [
@@ -241,7 +219,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'cosseno', 'tangente', 'trigonometria', 'vetor', 'matriz', 'determinante',
       'sistema linear', 'derivada', 'integral', 'limite', 'continuidade',
     ],
-    weight: 1.0,
   },
   oab_etica: {
     terms: [
@@ -250,7 +227,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'incompatibilidade', 'impedimento', 'suspeição', 'publicidade', 'captação',
       'clientela', 'concorrência desleal',
     ],
-    weight: 1.0,
   },
   oab_privado: {
     terms: [
@@ -259,7 +235,6 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'usucapião', 'herança', 'sucessão', 'testamento', 'inventário', 'partilha',
       'doação', 'locação', 'compra e venda', 'permuta',
     ],
-    weight: 1.0,
   },
   oab_trabalho_trib: {
     terms: [
@@ -269,9 +244,33 @@ const KEYWORDS_BY_SUBJECT: Record<SubjectId, { terms: string[]; weight: number }
       'horas extras', 'adicional noturno', 'adicional de periculosidade',
       'insalubridade', 'seguro desemprego', 'sindicato', 'greve', 'negociação coletiva',
     ],
-    weight: 1.0,
   },
 };
+
+/**
+ * Termos pré-compilados: normalizados (sem acento/caixa) e com fronteira
+ * de palavra. Substring crua classificava "Maria foi à praia" como
+ * tecnologia ('IA' dentro de Maria/praia) e "assinale a alternativa"
+ * como direito ('RE' dentro de alternativa); e "concordancia" sem acento
+ * não casava com 'concordância'. Termos duplicados na lista (ex.:
+ * 'convênio' 2x) contam uma vez só.
+ */
+const COMPILED_KEYWORDS: { subjectId: SubjectId; terms: { label: string; pattern: RegExp }[] }[] =
+  Object.entries(KEYWORDS_BY_SUBJECT).map(([subjectId, cfg]) => {
+    const seen = new Set<string>();
+    const terms: { label: string; pattern: RegExp }[] = [];
+    for (const rawTerm of cfg.terms) {
+      const term = normalizeSearch(rawTerm.trim());
+      if (!term || seen.has(term)) continue;
+      seen.add(term);
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      terms.push({
+        label: rawTerm.trim(),
+        pattern: new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`),
+      });
+    }
+    return { subjectId: subjectId as SubjectId, terms };
+  });
 
 /**
  * Classifica uma questão com base no enunciado e opcionalmente na explicação.
@@ -282,31 +281,30 @@ export function classifyQuestion(
   explanation?: string,
   allSubjects?: { id: SubjectId; name: string; topics: { id: string; title: string }[] }[]
 ): ClassificationSuggestion | null {
-  const text = `${statement} ${explanation ?? ''}`.toLowerCase();
+  const text = normalizeSearch(
+    `${typeof statement === 'string' ? statement : ''} ${typeof explanation === 'string' ? explanation : ''}`
+  );
+  if (!text.trim()) return null;
 
   let best: ClassificationSuggestion | null = null;
 
-  for (const [subjectId, cfg] of Object.entries(KEYWORDS_BY_SUBJECT)) {
-    const matched = cfg.terms.filter((t) => text.includes(t.toLowerCase()));
+  for (const { subjectId, terms } of COMPILED_KEYWORDS) {
+    const matched = terms.filter((t) => t.pattern.test(text)).map((t) => t.label);
     if (matched.length === 0) continue;
 
-    // Score simples: quantidade de palavras-chave encontradas * peso
-    const score = matched.length * cfg.weight;
-
-    // Para o tópico, escolher o primeiro (poderia ser mais refinado)
-    const subjectTopics = allSubjects?.find((s) => s.id === subjectId)?.topics ?? [];
-    const topic = subjectTopics[0] ?? { id: `${subjectId}-1`, title: 'Geral' };
+    const subject = allSubjects?.find((s) => s.id === subjectId);
+    const topic = subject?.topics?.[0] ?? { id: `${subjectId}-1`, title: 'Geral' };
 
     const candidate: ClassificationSuggestion = {
-      subjectId: subjectId as SubjectId,
-      subjectName: subjectId,
+      subjectId,
+      subjectName: subject?.name ?? subjectId,
       topicId: topic.id,
       topicTitle: topic.title,
       confidence: Math.min(0.95, 0.4 + matched.length * 0.08),
       matchedKeywords: matched,
     };
 
-    if (!best || score > (best.matchedKeywords.length * 1)) {
+    if (!best || matched.length > best.matchedKeywords.length) {
       best = candidate;
     }
   }
@@ -321,7 +319,7 @@ export function isQuestionCharacterized(
   question: { topicId: string; subjectId: SubjectId },
   validTopicIds: Set<string>
 ): boolean {
-  return Boolean(question.topicId && validTopicIds.has(question.topicId));
+  return Boolean(question?.topicId && validTopicIds?.has(question.topicId));
 }
 
 /**
@@ -334,7 +332,8 @@ export function getUncharacterizedQuestions(
 ): Array<{ question: { id: string; statement: string; explanation?: string }; suggestion: ClassificationSuggestion }> {
   const result: Array<{ question: { id: string; statement: string; explanation?: string }; suggestion: ClassificationSuggestion }> = [];
 
-  for (const q of questions) {
+  for (const q of Array.isArray(questions) ? questions : []) {
+    if (!q || typeof q !== 'object') continue;
     if (!isQuestionCharacterized(q, validTopicIds)) {
       const suggestion = classifyQuestion(q.statement, q.explanation, allSubjects);
       if (suggestion) {

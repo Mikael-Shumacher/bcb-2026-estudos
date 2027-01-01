@@ -164,7 +164,7 @@ export default defineConfig({
           if (/\/src\/data\/(bcbTargetedQuestions|curatedQuestions|bcbSimCadernoA|bcbSimCadernoB|bcbSimExclusiveSimulados)\.ts$/.test(id))
             return 'data-questions-bcb';
           if (
-            /\/src\/data\/(ibgeVerticalizedQuestions|ibgeChallengeQuestions|ibgeBulkQuestions|ibgeHardQuestions|ibgeHardTecnicosA|ibgeHardTecnicosB|ibgeHardTecnicosC|ibgeHardMatematicaA|ibgeHardMatematicaB|ibgeHardPortugues|ibgeCesQuestions|ibgeCesTecnicosA|ibgeCesTecnicosB|ibgeCesMatematica|ibgeCesPortugues|ibgeCes2Questions|ibgeCes2Tecnicos|ibgeCes2Matematica|ibgeCes2Portugues|ibgeExclusiveSimulados|ibgeSimTecnicos|ibgeSimMatematica|ibgeSimPortugues)\.ts$/.test(
+            /\/src\/data\/(ibgeVerticalizedQuestions|ibgeChallengeQuestions|ibgeBulkQuestions|ibgeHardQuestions|ibgeHardTecnicosA|ibgeHardTecnicosB|ibgeHardTecnicosC|ibgeHardMatematicaA|ibgeHardMatematicaB|ibgeHardPortugues|ibgeCesQuestions|ibgeCesTecnicosA|ibgeCesTecnicosB|ibgeCesMatematica|ibgeCesPortugues|ibgeCes2Questions|ibgeCes2Tecnicos|ibgeCes2Matematica|ibgeCes2Portugues|ibgeCes3Questions|ibgeCes3Tecnicos|ibgeCes3Matematica|ibgeCes3Portugues|ibgeExclusiveSimulados|ibgeSimTecnicos|ibgeSimMatematica|ibgeSimPortugues)\.ts$/.test(
               id,
             )
           )

@@ -822,3 +822,10 @@ describe('renderizador de questão (parser puro, sem DOM)', () => {
     if (itens[0].kind === 'items') assert.deepEqual(itens[0].items.map((i) => i.marker), ['(A)', '(B)', '(C)']);
   });
 });
+
+// QA adversarial (rodada pós-PR #21): persistência/sync, questões/XP,
+// dashboard/offline e extras — módulos próprios p/ não colidir nomes.
+import './testes-qa-persistencia';
+import './testes-qa-questoes';
+import './testes-qa-dashboard';
+import './testes-qa-extras';

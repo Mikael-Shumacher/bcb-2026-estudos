@@ -16,6 +16,7 @@ import {
 import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import {
+  exclusiveExamWasSeen,
   buildSimuladoQuestions,
   getExclusiveSimuladosForContest,
   getPastExamPapers,
@@ -431,7 +432,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const exclusivePick = hasExclusive ? pickExclusiveExam(exclusiveExams, seenSimuladoTitles) : null;
   const exclusiveRemaining = hasExclusive
     ? exclusiveExams.filter(
-        (exam) => !seenSimuladoTitles.some((title) => title.includes(exam.title))
+        (exam) => !seenSimuladoTitles.some((title) => exclusiveExamWasSeen(exam, title))
       ).length
     : 0;
 
@@ -965,7 +966,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
         <div className="grid-2">
           {hasExclusive && exclusiveExams.map((exam) => {
-            const alreadyDone = seenSimuladoTitles.some((title) => title.includes(exam.title));
+            const alreadyDone = seenSimuladoTitles.some((title) => exclusiveExamWasSeen(exam, title));
             return (
             <div key={exam.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
               <span className="tag u-tag-accent">

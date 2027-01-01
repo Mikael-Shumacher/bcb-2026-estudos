@@ -419,12 +419,6 @@ dialog::backdrop {
   background: rgb(255 255 255 / 0.24);
 }
 
-.countdown-pill {
-  background: color-mix(in srgb, var(--brand) 12%, transparent);
-  color: var(--brand);
-  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
-}
-
 /* Grids */
 .grid-4 {
   display: grid;
@@ -452,12 +446,6 @@ dialog::backdrop {
 }
 
 /* KPI & Stats */
-.kpi-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .stat-label {
   display: flex;
   align-items: center;
@@ -1985,25 +1973,6 @@ code {
   padding: 8px;
 }
 
-.kpi-card {
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.kpi-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  background: linear-gradient(90deg, var(--contest-color), color-mix(in srgb, var(--brand) 60%, var(--accent)));
-}
-
-.kpi-card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--brand) 36%, var(--border));
-  box-shadow: var(--shadow-md);
-}
-
 .subject-row-card {
   background: var(--surface);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
@@ -2141,13 +2110,12 @@ dialog.nav-drawer:modal[open] {
   .pomo-topbar-pill.is-running .pomo-dot {
     animation: none;
   }
-  .btn,
-  .card,
-  .kpi-card,
-  .option-btn,
-  .flashcard-box,
-  .heatmap-cell,
-  .chart-bar {
+.btn,
+.card,
+.option-btn,
+.flashcard-box,
+.heatmap-cell,
+.chart-bar {
     transition: none;
   }
 }
@@ -2649,9 +2617,7 @@ body {
 :root[data-contest="ibge"] body {
   background-size: 20px 20px;
 }
-
-:root[data-contest="ibge"] .tabular,
-:root[data-contest="ibge"] .countdown-pill {
+:root[data-contest="ibge"] .tabular {
   font-family: var(--font-mono);
 }
 
@@ -2812,9 +2778,6 @@ body {
 :root[data-contest="ita"] .hero-card {
   background-size: 22px 22px, 22px 22px, 100% 100%, 100% 100%;
 }
-
-:root[data-contest="ita"] .kpi-value,
-:root[data-contest="ita"] .countdown-pill,
 :root[data-contest="ita"] .hero-tag,
 :root[data-contest="ita"] .tabular {
   font-family: var(--font-mono);
@@ -3283,12 +3246,6 @@ body {
 /* ==========================================================================
    DESIGN POLISH — Melhorias de hierarquia visual e acessibilidade
    ========================================================================== */
-
-/* Hierarquia visual dos cards principais — bordas coloridas por concurso */
-.kpi-card::before {
-  height: 4px;
-  opacity: 0.9;
-}
 
 /* Cards com destaque de interação */
 .card:hover {
@@ -4414,12 +4371,6 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 
 /* --- Dashboard mobile: KPIs numa faixa só, progresso na primeira tela --- */
 @media (max-width: 768px) {
-  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .kpi-grid .kpi-card { padding: 10px; }
-  .kpi-grid .stat-label { font-size: 0.66rem; line-height: 1.3; overflow-wrap: anywhere; }
-  .kpi-grid .stat-value { font-size: 1.02rem; }
-  .kpi-grid .stat-unit { font-size: 0.68rem; }
-  .kpi-grid .kpi-sub { font-size: 0.68rem; line-height: 1.35; overflow-wrap: anywhere; }
   .hero-card .hero-cta { flex: 1 1 100%; min-height: 48px; }
 }
 
@@ -4428,13 +4379,7 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 
 /* ==========================================================================
    PROGRESSÃO (XP/patentes) — aba do Dashboard + card resumido.
-   Identidade navy/dourado do hero; demais superfícies usam os tokens do
-   tema (claro/escuro). Sem animação nova: só a transição já existente da
-   .progress-fill, coberta pelo bloco global de prefers-reduced-motion.
    ========================================================================== */
-.prog-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.prog-inline-icon { vertical-align: -2px; }
-
 /* Hero da patente: navy fixo nos dois temas (como .hero-card), texto claro
    e barra dourada — var(--brand) sumiria sobre o navy no tema claro. */
 .prog-hero {
@@ -4621,7 +4566,6 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 
 /* Mobile: 4 sub-abas do Dashboard, stats 3+2, regras empilhadas */
 @media (max-width: 768px) {
-  .dashboard-header .tablist-row.tabs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .dashboard-header .tab-item { padding-inline: 6px; font-size: 0.8rem; }
   .prog-stat { flex-basis: 28%; }
 }
@@ -4665,7 +4609,6 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .u-grid-6-center { display: grid; gap: 6px; justify-items: center; }
 .u-grid-8-fs82 { display: grid; gap: 8px; font-size: 0.82rem; }
 .u-between-0 { display: flex; justify-content: space-between; align-items: center; }
-.u-between-6 { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 .u-between-8 { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .u-between-10 { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .u-between-8-fs82 { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.82rem; }
@@ -4711,7 +4654,6 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .u-mb-12 { margin-bottom: 12px; }
 .u-ml-4 { margin-left: 4px; }
 .u-ml-auto { margin-left: auto; }
-.u-mr-6 { margin-right: 6px; }
 .u-pt-4 { padding-top: 4px; }
 .u-mb14-muted { margin: 0 0 14px; color: var(--muted); }
 
@@ -4743,14 +4685,11 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .u-note-73 { font-size: 0.73rem; color: var(--muted); }
 .u-note-73-center { font-size: 0.73rem; color: var(--muted); text-align: center; }
 .u-note-74 { font-size: 0.74rem; color: var(--muted); }
-.u-note-74-center { font-size: 0.74rem; color: var(--muted); text-align: center; }
 .u-note-76 { font-size: 0.76rem; color: var(--muted); }
 .u-note-77 { font-size: 0.77rem; color: var(--muted); }
 .u-note-78-600 { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
-.u-note-79-lh { font-size: 0.79rem; color: var(--muted); line-height: 1.5; }
 .u-note-80-600 { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 .u-note-84 { font-size: 0.84rem; color: var(--muted); }
-.u-note-86 { font-size: 0.86rem; color: var(--muted); }
 .u-note76-self-center { font-size: 0.76rem; color: var(--muted); align-self: center; }
 .u-note82-inline { font-size: 0.82rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .u-danger-82-600 { font-size: 0.82rem; color: var(--danger); font-weight: 600; }
@@ -4771,7 +4710,6 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
 .u-surface-box { padding: 12px; border-radius: 10px; background: var(--surface-2); }
 .tag-success { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
 .tag-accent-soft { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.empty-state-pad28 { text-align: center; padding: 28px; color: var(--muted); }
 .empty-state-pad32 { padding: 32px; }
 .empty-state-pad36 { text-align: center; padding: 36px; color: var(--muted); }
 
@@ -5131,7 +5069,6 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 
 /* Hover sem lift pesado: nada de translateY/sombra forte; só a borda
    responde. Vale para KPI, livro, matéria, kanban, flashcard e playlist. */
-.kpi-card,
 .subject-row-card,
 .book-card,
 .kanban-task,
@@ -5139,8 +5076,6 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 .video-playlist-item {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-
-.kpi-card:hover,
 .book-card:hover,
 .subject-row-card:hover,
 .kanban-task:hover,
@@ -5208,12 +5143,6 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 .kpi-sub {
   font-size: 0.78rem;
   line-height: 1.45;
-}
-
-/* Filete do KPI mais fino e discreto (era 4px a 90% de opacidade). */
-.kpi-card::before {
-  height: 2px;
-  opacity: 0.55;
 }
 
 /* --- 5. Hero: navy/dourado intacto, só mais leve ----------------------------
@@ -5539,7 +5468,7 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
   background: #f7d16c;
 }
 
-.pill:not(.online):not(.offline):not(.countdown-pill) {
+.pill:not(.online):not(.offline) {
   padding: var(--space-1) 10px;
   border-color: var(--border-soft);
   background: color-mix(in srgb, var(--surface-2) 60%, transparent);
@@ -5696,7 +5625,6 @@ a.tag:hover { border-color: var(--brand); color: var(--brand); }
 /* --- 11. Estados vazios ------------------------------------------------------
    Respiro maior, texto muted legível e CTA centralizado (só CSS). */
 .empty-state,
-.empty-state-pad28,
 .empty-state-pad32,
 .empty-state-pad36 {
   padding: clamp(var(--space-6), 6vw, 48px) var(--space-5);
@@ -5820,11 +5748,6 @@ dialog:modal {
     gap: var(--space-3);
   }
 
-  /* KPIs continuam numa faixa só, sem estourar a primeira tela. */
-  .kpi-grid {
-    gap: var(--space-2);
-  }
-
   .card {
     padding: var(--space-4);
   }
@@ -5850,11 +5773,9 @@ dialog:modal {
     min-height: 44px;
     padding: var(--space-2) 10px;
   }
-
-  .empty-state,
-  .empty-state-pad28,
-  .empty-state-pad32,
-  .empty-state-pad36 {
+.empty-state,
+.empty-state-pad32,
+.empty-state-pad36 {
     padding: var(--space-6) var(--space-4);
   }
 }
@@ -5876,25 +5797,20 @@ dialog:modal {
   .grid-4 {
     gap: 10px;
   }
-
-  .kpi-grid {
-    gap: var(--space-2);
-  }
 }
 
 /* Movimento reduzido: além do bloco global, as transições desta seção
    são desligadas explicitamente. */
 @media (prefers-reduced-motion: reduce) {
-  .btn,
-  .tab-item,
-  .option-btn,
-  .kpi-card,
-  .subject-row-card,
-  .book-card,
-  .kanban-task,
-  .flashcard-box,
-  .video-playlist-item,
-  .mobile-nav-btn {
+.btn,
+.tab-item,
+.option-btn,
+.subject-row-card,
+.book-card,
+.kanban-task,
+.flashcard-box,
+.video-playlist-item,
+.mobile-nav-btn {
     transition: none;
   }
 
@@ -6239,11 +6155,6 @@ dialog:modal {
   border-radius: 12px;
   padding: 12px 14px;
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
-}
-.dash-custom {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--border);
 }
 
 /* Ferramentas: Pomodoro + offline recolhível lado a lado no desktop */
