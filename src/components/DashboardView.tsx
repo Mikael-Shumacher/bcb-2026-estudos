@@ -263,8 +263,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="header-top-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
             <ContestEmblem themeKey={contestTheme.themeKey} size={48} label={activeContest.name} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="u-minw-0">
+              <div className="u-row-wrap-8">
                 <h1 className="page-h1">{activeContest.name}</h1>
                 <span className="contest-theme-pill">{contestTheme.themeName}</span>
               </div>
@@ -347,134 +347,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </section>
 
-          {/* Calendário Online + Foco Principal nas 3 Provas */}
-          {(() => {
-            const todayISO = calendarSnap?.todayISO ?? getTodayISO();
-            const nextHoliday = (calendarSnap?.holidays ?? []).find((h) => h.date >= todayISO);
-            const others = [...state.contests]
-              .filter((c) => c.id !== activeContest.id)
-              .filter((c) => diffDaysISO(todayISO, c.examDate) >= 0)
-              .sort((a, b) => Math.max(0, diffDaysISO(todayISO, a.examDate)) - Math.max(0, diffDaysISO(todayISO, b.examDate)));
-            const priorityContests: ContestProfile[] = [activeContest, ...others].slice(0, 3);
-
-            return (
-              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div className="header-top-row dashboard-calendar-header">
-                  <div>
-                    <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Calendar size={18} color="var(--brand)" /> Calendário Online &amp; Foco nas 3 Provas Principais
-                    </h2>
-                    <p className="page-sub" style={{ textTransform: 'capitalize' }}>
-                      Hoje: <strong>{calendarSnap?.formattedToday ?? formatDateBR(todayISO)}</strong>{' '}
-                      <span className="tag" style={{ marginLeft: 6, textTransform: 'none' }}>
-                        {calendarSnap?.syncedOnline ? '● Online (BrasilAPI)' : '● Modo Offline'}
-                      </span>
-                      {nextHoliday && (
-                        <span style={{ marginLeft: 8, textTransform: 'none' }}>
-                          • Próx. feriado: <strong>{nextHoliday.name}</strong> ({formatDateBR(nextHoliday.date)})
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <button type="button" className="btn btn-sm" onClick={onOpenContests}>
-                    <Award size={14} /> Editar Datas / Editais
-                  </button>
-                </div>
-
-                <div className="grid-3 dashboard-calendar-grid" style={{ gap: 10 }}>
-                  {priorityContests.map((c) => {
-                    const rawDaysLeft = diffDaysISO(todayISO, c.examDate);
-                    const isPast = rawDaysLeft < 0;
-                    const daysLeft = Math.max(0, rawDaysLeft);
-                    const isCurrent = c.id === activeContest.id;
-                    const gcalUrl = buildGoogleCalendarUrl({
-                      title: `Prova: ${c.name}`,
-                      dateISO: c.examDate,
-                      details: `${c.cargo} • Banca ${c.banca} • ${c.notes ?? ''}`,
-                    });
-                    return (
-                      <div
-                        key={c.id}
-                        className="subject-row-card"
-                        style={{
-                          borderLeft: `4px solid ${themeInk(c.color)}`,
-                          background: isCurrent ? 'color-mix(in srgb, var(--brand) 7%, transparent)' : undefined,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 6,
-                        }}
-                      >
-                        <div className="header-top-row">
-                          <strong style={{ fontSize: '0.88rem' }}>{c.name}</strong>
-                          <span className="tag" style={{ color: themeInk(c.color) }}>
-                            {isPast ? 'Histórico' : `${daysLeft}d`}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                          Prova: <strong>{formatDateBR(c.examDate)}</strong>{isPast ? ' • edital histórico' : ` • Banca ${c.banca}`}
-                        </div>
-                        <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                          {!isPast && <a
-                            href={gcalUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn btn-sm"
-                            title="Adicionar data da prova ao Google Agenda"
-                          >
-                            <ExternalLink size={12} /> Google Agenda
-                          </a>}
-                          {!isPast && <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() =>
-                              downloadExamICS({
-                                title: `Prova: ${c.name}`,
-                                dateISO: c.examDate,
-                                details: `${c.cargo} • Banca ${c.banca}`,
-                              })
-                            }
-                            title="Baixar lembrete de calendário (.ics)"
-                          >
-                            .ics
-                          </button>}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })()}
-
-          {/* Resumo de Concurso Personalizado (quando usuário ativa um futuro concurso) */}
-          {!activeContest.isBuiltin && (
-            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="header-top-row">
-                <div>
-                  <h2 className="section-h2">Edital Personalizado: {activeContest.name}</h2>
-                  <p className="page-sub">
-                    {contestConfig.subjects.length} disciplinas • {contestConfig.totalQuestions} questões na prova ({contestConfig.maxScore} pts) • Banca {contestConfig.banca}
-                    {customTotal > 0 ? ` • ${customDone}/${customTotal} metas pessoais` : ''}
-                  </p>
-                </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={onOpenContests}>
-                  Gerenciar Editais
-                </button>
-              </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : analytics.editalCoveragePct}%`,
-                    background: 'var(--contest-ink, var(--brand))',
-                  }}
-                />
-              </div>
-            </section>
-          )}
-
           {/* 3 KPIs Essenciais */}
-          <section className="grid-3">
+          <section className="grid-3 kpi-grid" aria-label="Progresso e prontidão">
             <div className="card kpi-card">
               <div className="stat-label">
                 <Target size={14} /> Prontidão / Pontos Ponderados Projetados
@@ -517,6 +391,132 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           </section>
+
+          {/* Calendário Online + Foco Principal nas 3 Provas */}
+          {(() => {
+            const todayISO = calendarSnap?.todayISO ?? getTodayISO();
+            const nextHoliday = (calendarSnap?.holidays ?? []).find((h) => h.date >= todayISO);
+            const others = [...state.contests]
+              .filter((c) => c.id !== activeContest.id)
+              .filter((c) => diffDaysISO(todayISO, c.examDate) >= 0)
+              .sort((a, b) => Math.max(0, diffDaysISO(todayISO, a.examDate)) - Math.max(0, diffDaysISO(todayISO, b.examDate)));
+            const priorityContests: ContestProfile[] = [activeContest, ...others].slice(0, 3);
+
+            return (
+              <section className="card u-stack-12">
+                <div className="header-top-row dashboard-calendar-header">
+                  <div>
+                    <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Calendar size={18} color="var(--brand)" /> Calendário Online &amp; Foco nas 3 Provas Principais
+                    </h2>
+                    <p className="page-sub u-capitalize">
+                      Hoje: <strong>{calendarSnap?.formattedToday ?? formatDateBR(todayISO)}</strong>{' '}
+                      <span className="tag" style={{ marginLeft: 6, textTransform: 'none' }}>
+                        {calendarSnap?.syncedOnline ? '● Online (BrasilAPI)' : '● Modo Offline'}
+                      </span>
+                      {nextHoliday && (
+                        <span style={{ marginLeft: 8, textTransform: 'none' }}>
+                          • Próx. feriado: <strong>{nextHoliday.name}</strong> ({formatDateBR(nextHoliday.date)})
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={onOpenContests}>
+                    <Award size={14} /> Editar Datas / Editais
+                  </button>
+                </div>
+
+                <div className="grid-3 dashboard-calendar-grid u-gap-10">
+                  {priorityContests.map((c) => {
+                    const rawDaysLeft = diffDaysISO(todayISO, c.examDate);
+                    const isPast = rawDaysLeft < 0;
+                    const daysLeft = Math.max(0, rawDaysLeft);
+                    const isCurrent = c.id === activeContest.id;
+                    const gcalUrl = buildGoogleCalendarUrl({
+                      title: `Prova: ${c.name}`,
+                      dateISO: c.examDate,
+                      details: `${c.cargo} • Banca ${c.banca} • ${c.notes ?? ''}`,
+                    });
+                    return (
+                      <div
+                        key={c.id}
+                        className="subject-row-card"
+                        style={{
+                          borderLeft: `4px solid ${themeInk(c.color)}`,
+                          background: isCurrent ? 'color-mix(in srgb, var(--brand) 7%, transparent)' : undefined,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                        }}
+                      >
+                        <div className="header-top-row">
+                          <strong className="u-fs-88">{c.name}</strong>
+                          <span className="tag" style={{ color: themeInk(c.color) }}>
+                            {isPast ? 'Histórico' : `${daysLeft}d`}
+                          </span>
+                        </div>
+                        <div className="u-note-78">
+                          Prova: <strong>{formatDateBR(c.examDate)}</strong>{isPast ? ' • edital histórico' : ` • Banca ${c.banca}`}
+                        </div>
+                        <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
+                          {!isPast && <a
+                            href={gcalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-sm"
+                            title="Adicionar data da prova ao Google Agenda"
+                          >
+                            <ExternalLink size={12} /> Google Agenda
+                          </a>}
+                          {!isPast && <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() =>
+                              downloadExamICS({
+                                title: `Prova: ${c.name}`,
+                                dateISO: c.examDate,
+                                details: `${c.cargo} • Banca ${c.banca}`,
+                              })
+                            }
+                            title="Baixar lembrete de calendário (.ics)"
+                          >
+                            .ics
+                          </button>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
+
+          {/* Resumo de Concurso Personalizado (quando usuário ativa um futuro concurso) */}
+          {!activeContest.isBuiltin && (
+            <section className="card u-stack-10">
+              <div className="header-top-row">
+                <div>
+                  <h2 className="section-h2">Edital Personalizado: {activeContest.name}</h2>
+                  <p className="page-sub">
+                    {contestConfig.subjects.length} disciplinas • {contestConfig.totalQuestions} questões na prova ({contestConfig.maxScore} pts) • Banca {contestConfig.banca}
+                    {customTotal > 0 ? ` • ${customDone}/${customTotal} metas pessoais` : ''}
+                  </p>
+                </div>
+                <button type="button" className="btn btn-primary btn-sm" onClick={onOpenContests}>
+                  Gerenciar Editais
+                </button>
+              </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : analytics.editalCoveragePct}%`,
+                    background: 'var(--contest-ink, var(--brand))',
+                  }}
+                />
+              </div>
+            </section>
+          )}
 
           {/* Patente/XP (QConcursos) + Ciclo de Estudos Automático (Estudaqui/Estudei) */}
           {(() => {
@@ -571,16 +571,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             };
 
             return (
-              <section className="grid-2" style={{ gap: 12 }}>
-                <div className="card" style={{ display: 'grid', gap: 8 }}>
+              <section className="grid-2 u-gap-12">
+                <div className="card u-grid-8">
                   <div className="header-top-row">
-                    <strong style={{ fontSize: '0.94rem' }}>Patente de Estudo: {curRank.name}</strong>
-                    <span className="tag" style={{ color: 'var(--brand)' }}>{xp.toLocaleString('pt-BR')} XP</span>
+                    <strong className="u-fs-94">Patente de Estudo: {curRank.name}</strong>
+                    <span className="tag u-ink-brand">{xp.toLocaleString('pt-BR')} XP</span>
                   </div>
-                  <div className="progress-track" style={{ height: 8 }}>
+                  <div className="progress-track u-h-8">
                     <div className="progress-fill" style={{ width: `${rankPct}%`, background: 'var(--brand)' }} />
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                  <div className="u-note-78">
                     {nextRank
                       ? `Faltam ${(nextRank.min - xp).toLocaleString('pt-BR')} XP para ${nextRank.name} (+15 XP/acerto, +10 XP/artigo Vade Mecum).`
                       : 'Patente máxima alcançada! Continue mantendo sua constância.'}
@@ -590,17 +590,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {currentBlock && (
                   <div className="card" style={{ display: 'grid', gap: 8, borderLeft: `4px solid ${themeInk(currentBlock.color)}` }}>
                     <div className="header-top-row">
-                      <strong style={{ fontSize: '0.94rem' }}>
+                      <strong className="u-fs-94">
                         Ciclo Automático: {currentBlock.name} ({currentBlock.minutes} min)
                       </strong>
                       <span className="tag">
                         Bloco {(cycleIdx % cycleList.length) + 1}/{cycleList.length}
                       </span>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                    <div className="u-note-78">
                       Priorizado pelo peso no edital e sua taxa de acerto ({currentBlock.accuracy !== null ? `${currentBlock.accuracy}%` : 'sem treino ainda'}).
                     </div>
-                    <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                    <div className="btn-row u-wrap">
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => advanceCycle(true)}>
                         ✓ Concluir Bloco (+{currentBlock.minutes}m)
                       </button>
@@ -619,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Metas do Dia + Pomodoro */}
           <section className="grid-2">
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="card u-stack-14">
               <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
 
               <div className="goal-block">
@@ -683,7 +683,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </details>
             </div>
 
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="card u-stack-12">
               <div className="header-top-row">
                 <h2 className="section-h2">
                   <Clock size={16} /> Pomodoro Global{pomoMode === 'break' ? ' (Pausa)' : ''}
@@ -816,7 +816,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {subTab === 'evolucao' && (
         <div className="view-stack">
           {/* Projeção de Nota + Barras de Evolução por Disciplina */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <section className="card u-stack-14">
             <div className="header-top-row">
               <div>
                 <h2 className="section-h2">Mapa de Evolução &amp; Projeção de Nota</h2>
@@ -835,11 +835,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
               <div style={{ display: 'grid', gap: 8, padding: 14, borderRadius: 12, background: 'var(--surface-2)' }}>
-                <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                <div className="u-note-82">
                   Domínio por disciplina (acertos + cobertura do edital): <strong>{analytics.overallProgressPct}% geral</strong>
                 </div>
                 {radarItems.map((it) => (
-                  <div key={it.label} style={{ display: 'grid', gap: 4 }}>
+                  <div key={it.label} className="u-grid-4">
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
                       <span>{it.label}</span>
                       <strong className="tabular">{it.pct}%</strong>
@@ -900,7 +900,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </section>
 
           {/* Gráfico 14 dias */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <section className="card u-stack-12">
             <div className="header-top-row">
               <h2 className="section-h2">
                 <TrendingUp size={16} /> Evolução dos Últimos 14 Dias
@@ -957,7 +957,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </section>
 
           {/* Heatmap 12 Semanas (Mapa de Constância estilo GitHub) */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <section className="card u-stack-12">
             <div className="header-top-row">
               <div>
                 <h2 className="section-h2">
@@ -992,17 +992,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Raio-X: Acerto por Dificuldade & Causas de Erro */}
           <section className="grid-2">
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="card u-stack-12">
               <h2 className="section-h2">Desempenho por Dificuldade</h2>
               {analytics.accuracyByDifficulty.map((row) => (
-                <div key={row.difficulty} style={{ display: 'grid', gap: 4 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                <div key={row.difficulty} className="u-grid-4">
+                  <div className="u-between-84">
                     <strong>{row.label}</strong>
                     <span className="tabular" style={{ color: 'var(--muted)' }}>
                       {row.accuracy !== null ? `${row.accuracy}% (${row.correct}/${row.answered}q)` : 'Sem treino'}
                     </span>
                   </div>
-                  <div className="progress-track" style={{ height: 8 }}>
+                  <div className="progress-track u-h-8">
                     <div
                       className="progress-fill"
                       style={{
@@ -1022,7 +1022,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
 
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="card u-stack-12">
               <div className="header-top-row">
                 <h2 className="section-h2">Principais Motivos de Erro</h2>
                 <button
@@ -1039,12 +1039,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </p>
               ) : (
                 analytics.errorReasonStats.map((r) => (
-                  <div key={r.reason} style={{ display: 'grid', gap: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                  <div key={r.reason} className="u-grid-4">
+                    <div className="u-between-84">
                       <span>{r.label}</span>
                       <strong className="tabular">{r.count} ({r.pct}%)</strong>
                     </div>
-                    <div className="progress-track" style={{ height: 7 }}>
+                    <div className="progress-track u-h-7">
                       <div
                         className="progress-fill"
                         style={{
@@ -1061,7 +1061,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Evolução nos Simulados */}
           {analytics.simuladoTrend.length > 0 && (
-            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <section className="card u-stack-12">
               <div className="header-top-row">
                 <h2 className="section-h2">
                   <Award size={16} color="var(--brand)" /> Evolução nos Simulados (Últimos {analytics.simuladoTrend.length})
@@ -1091,7 +1091,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
 
           {/* Desempenho por Disciplina */}
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <section className="card u-stack-12">
             <div className="header-top-row">
               <h2 className="section-h2">Raio-X por Disciplina</h2>
               <div className="btn-row">
@@ -1114,7 +1114,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 .map((s) => (
                   <div key={s.subjectId} className="subject-row-card">
                     <div className="header-top-row">
-                      <strong style={{ fontSize: '0.9rem' }}>{s.shortName}</strong>
+                      <strong className="u-fs-90">{s.shortName}</strong>
                       <span className="tag tabular">
                         {s.accuracy !== null ? `${s.accuracy}%` : 'Novo'} • {s.projectedPoints.toFixed(1)}/
                         {s.maxPoints} pts
@@ -1136,7 +1136,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         }}
                       />
                     </div>
-                    <div className="header-top-row" style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                    <div className="header-top-row u-note-78">
                       <span>
                         {s.correct}/{s.answered}q • Edital {s.topicsSeen}/{s.topicsTotal}
                         {s.avgTimeSec > 0 ? ` • ${s.avgTimeSec}s/q` : ''}
@@ -1174,7 +1174,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onGenerateWeaknessKanbanTasks={onGenerateWeaknessKanbanTasks}
           />
 
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <section className="card u-stack-12">
             <div className="header-top-row">
               <div>
                 <h2 className="section-h2">Plano Semanal Automático (Baseado nos seus Pontos Fracos)</h2>
@@ -1193,7 +1193,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span className="tag">{day.subject.shortName}</span>
                   </div>
                   {day.topic && <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{day.topic.title}</div>}
-                  <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{day.action}</div>
+                  <div className="u-note-82">{day.action}</div>
                 </div>
               )) : analytics.weeklyPlan.map((day) => (
                 <div key={day.dayLabel} className="subject-row-card">
@@ -1203,20 +1203,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {day.primarySubject.shortName} + {day.secondarySubject.shortName}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{day.focusAction}</div>
+                  <div className="u-note-82">{day.focusAction}</div>
                 </div>
               ))}
             </div>
           </section>
 
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <section className="card u-stack-10">
             <h2 className="section-h2">Simulados Realizados ({state.simulados.length})</h2>
             {state.simulados.length === 0 ? (
               <p className="page-sub">
                 Nenhum simulado concluído ainda. Acesse Questões → Simulados Oficiais para seu diagnóstico inicial.
               </p>
             ) : (
-              <div style={{ display: 'grid', gap: 8 }}>
+              <div className="u-grid-8">
                 {[...state.simulados].sort((a, b) => b.createdAt - a.createdAt).slice(0, 8).map((sim) => (
                   <div key={sim.id} className="subject-row-card">
                     <div className="header-top-row">
@@ -1228,7 +1228,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {sim.score.toFixed(1)}/{sim.maxScore.toFixed(1)} pts
                       </span>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+                    <div className="u-note-78">
                       {new Date(sim.createdAt).toLocaleDateString('pt-BR')} • Gerais {sim.geraisCorrect}/
                       {sim.geraisTotal} • Específicos {sim.especificosCorrect}/{sim.especificosTotal}
                     </div>
@@ -1238,7 +1238,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </section>
 
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <section className="card u-stack-10">
             <h2 className="section-h2">Atividades Recentes Capturadas ({state.eventLog.length})</h2>
             {state.eventLog.length === 0 ? (
               <p className="page-sub">

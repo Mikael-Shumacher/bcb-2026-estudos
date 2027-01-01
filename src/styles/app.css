@@ -1450,14 +1450,10 @@ input[type='search']::-webkit-search-results-decoration {
   }
 }
 
-/* ========== FOCUS RING & MICRO-POLISH ========== */
-.btn:focus-visible,
-.nav-btn:focus-visible,
-.tab-item:focus-visible,
-.option-btn:focus-visible,
-.input:focus-visible,
-.select:focus-visible,
-.textarea:focus-visible,
+/* ========== FOCUS RING & MICRO-POLISH ==========
+   .btn/.nav-btn/.tab-item/.option-btn/.input/.select/.textarea têm regra
+   :focus-visible idêntica em especificidade mais abaixo (outline 3px), que
+   já vencia esta; removidos daqui sem mudança visual. .cmd-item fica. */
 .cmd-item:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
@@ -4352,3 +4348,80 @@ button.tag:hover { border-color: var(--brand); color: var(--brand); }
   .reader-video-play > span { padding: 8px 14px; font-size: 0.85rem; }
   .edital-preamble .btn { width: 100%; }
 }
+
+/* ==========================================================================
+   RODADA DESIGN — hierarquia Dashboard/Simulados, utilitárias (ex-inline)
+   Utilitárias ficam no fim do arquivo: mesma especificidade (0,1,0) das
+   regras que substituíam via style inline e ordem posterior a todas elas,
+   logo o resultado computado é o mesmo de antes da conversão.
+   ========================================================================== */
+.u-stack-8 { display: flex; flex-direction: column; gap: 8px; }
+.u-stack-10 { display: flex; flex-direction: column; gap: 10px; }
+.u-stack-12 { display: flex; flex-direction: column; gap: 12px; }
+.u-stack-14 { display: flex; flex-direction: column; gap: 14px; }
+.u-grid-4 { display: grid; gap: 4px; }
+.u-grid-8 { display: grid; gap: 8px; }
+.u-gap-8 { gap: 8px; }
+.u-gap-10 { gap: 10px; }
+.u-gap-12 { gap: 12px; }
+.u-wrap { flex-wrap: wrap; }
+.u-row-wrap-8 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.u-between-84 { display: flex; justify-content: space-between; font-size: 0.84rem; }
+.u-mt-auto { margin-top: auto; }
+.u-minw-0 { min-width: 0; }
+.u-self-start { align-self: flex-start; }
+.u-tag-accent { align-self: flex-start; color: var(--accent-ink); }
+.u-tag-brand { align-self: flex-start; color: var(--brand); }
+.u-ink-brand { color: var(--brand); }
+.u-capitalize { text-transform: capitalize; }
+.u-h-7 { height: 7px; }
+.u-h-8 { height: 8px; }
+.u-h-105 { margin: 0; font-size: 1.05rem; }
+.u-h-110 { margin: 0; font-size: 1.1rem; }
+.u-p-82 { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.u-p-86 { margin: 0; font-size: 0.86rem; color: var(--muted); }
+.u-p-90 { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.u-note-78 { font-size: 0.78rem; color: var(--muted); }
+.u-note-80 { font-size: 0.8rem; color: var(--muted); }
+.u-note-82 { font-size: 0.82rem; color: var(--muted); }
+.u-fs-88 { font-size: 0.88rem; }
+.u-fs-90 { font-size: 0.9rem; }
+.u-fs-94 { font-size: 0.94rem; }
+
+/* --- Simulados: uma ação primária (prova completa oficial), resto recuado --- */
+.btn-lg { min-height: 48px; padding: 10px 18px; font-size: 0.95rem; }
+.sim-primary-card {
+  border-left: 4px solid var(--accent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent) 8%, var(--surface)),
+    var(--surface) 58%);
+}
+
+/* --- Estados de botão que faltavam (hover/active/disabled consistentes) --- */
+.btn:active:not(:disabled) { background: var(--surface-2); }
+.btn-primary:active:not(:disabled) { background: var(--brand); }
+.btn-success:active:not(:disabled) { background: var(--success); filter: brightness(0.94); }
+.btn-danger:active:not(:disabled) { background: color-mix(in srgb, var(--danger) 26%, transparent); }
+.btn-ghost:active:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.btn:disabled { box-shadow: none; filter: none; transform: none; }
+.hero-card .hero-cta:active:not(:disabled) { background: #f7d16c; filter: brightness(0.95); }
+.hero-card .hero-ghost:active:not(:disabled) { background: rgb(255 255 255 / 0.24); color: #ffffff; }
+
+/* --- Alvos de toque ≥40px também nos controles pequenos (pointer coarse) --- */
+@media (pointer: coarse) {
+  .btn-sm, .check-chip { min-height: 40px; }
+}
+
+/* --- Dashboard mobile: KPIs numa faixa só, progresso na primeira tela --- */
+@media (max-width: 768px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .kpi-grid .kpi-card { padding: 10px; }
+  .kpi-grid .stat-label { font-size: 0.66rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .kpi-grid .stat-value { font-size: 1.02rem; }
+  .kpi-grid .stat-unit { font-size: 0.68rem; }
+  .kpi-grid .kpi-sub { font-size: 0.68rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .hero-card .hero-cta { flex: 1 1 100%; min-height: 48px; }
+}
+
+/* --- Deep-link de vídeo: seção não fica escondida sob a topbar --- */
+.reader-video { scroll-margin-top: 76px; }
