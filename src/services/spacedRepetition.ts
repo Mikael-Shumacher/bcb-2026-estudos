@@ -1,4 +1,5 @@
 import { FlashcardProgress } from '../types';
+import { DAY_MS } from './shared';
 
 export type Sm2Rating = 'again' | 'hard' | 'good' | 'easy';
 
@@ -49,6 +50,31 @@ export function computeNextSm2(cur: FlashcardProgress | undefined, rating: Sm2Ra
     level: 4,
     intervalDays: nextInterval,
     easeFactor: Math.round(Math.min(3.0, ef + 0.15) * 100) / 100,
+  };
+}
+
+/**
+ * Aplica uma avaliação SM-2 e devolve o FlashcardProgress completo.
+ * 'again' vence de novo agora (intervalo 0: reaprender na mesma sessão);
+ * os demais ratings vencem em now + intervalDays. Usado pela fila
+ * unificada (reviewQueue.ts); o handleRateFlashcard do App pode adotar
+ * este helper para não duplicar a montagem do registro.
+ */
+export function buildFlashcardProgress(
+  cur: FlashcardProgress | undefined,
+  cardId: string,
+  rating: Sm2Rating,
+  now: number = Date.now()
+): FlashcardProgress {
+  const { level, intervalDays, easeFactor } = computeNextSm2(cur, rating);
+  return {
+    cardId,
+    level,
+    lastReviewedAt: now,
+    nextReviewAt: intervalDays === 0 ? now : now + intervalDays * DAY_MS,
+    reviewsCount: (cur?.reviewsCount ?? 0) + 1,
+    easeFactor,
+    intervalDays,
   };
 }
 

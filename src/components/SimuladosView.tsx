@@ -25,7 +25,16 @@ import {
   isQuestionDirectlyTargeted,
   pickExclusiveExam,
   reshuffleQuestionOptions,
+  resolveQuestionTopicIdForContest,
 } from '../data/questionEngine';
+import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
+import {
+  analyzeSimulado,
+  buildQuestionDetails,
+  evaluateCutoff,
+  type SimuladoRecordWithDetail,
+} from '../services/simuladoAnalysis';
+import { SimuladoAnalysis } from './SimuladoAnalysis';
 import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { FormattedText } from './FormattedText';
@@ -34,7 +43,12 @@ import { LETTERS } from '../services/shared';
 interface SimuladosViewProps {
   state: UserStudyState;
   contestConfig: ContestConfig;
-  onFinishSimulado: (record: SimuladoRecord, answers: { question: Question; selectedIndex: number }[]) => void;
+  onFinishSimulado: (
+    record: SimuladoRecord,
+    // timeSpentSec: tempo medido por questão (coordenador pode gravar no
+    // AnswerRecord em vez da média duração÷respostas de hoje).
+    answers: { question: Question; selectedIndex: number; timeSpentSec?: number }[]
+  ) => void;
   onCreateFlashcardFromQuestion?: (question: Question) => void;
 }
 
@@ -46,6 +60,9 @@ interface SavedSimuladoDraft {
   selections: Record<string, number>;
   markedForReview: Record<string, boolean>;
   optionSeeds?: Record<string, number>;
+  /** Tempo de exposição acumulado por questão (segundos) e exibições. */
+  questionTimesSec?: Record<string, number>;
+  questionVisits?: Record<string, number>;
   elapsedSec: number;
   currentIdx: number;
   savedAt: number;
@@ -71,10 +88,21 @@ function loadDraft(contestId: string): SavedSimuladoDraft | null {
     for (const [id, sel] of Object.entries(parsed.selections ?? {})) {
       if (Number.isInteger(sel) && sel >= 0 && sel <= 4) cleanSelections[id] = sel;
     }
+    const cleanTimes = (raw: unknown): Record<string, number> => {
+      const out: Record<string, number> = {};
+      if (raw && typeof raw === 'object') {
+        for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+          if (typeof value === 'number' && Number.isFinite(value) && value > 0) out[id] = value;
+        }
+      }
+      return out;
+    };
     return {
       ...parsed,
       questionIds,
       selections: cleanSelections,
+      questionTimesSec: cleanTimes(parsed.questionTimesSec),
+      questionVisits: cleanTimes(parsed.questionVisits),
       markedForReview: parsed.markedForReview ?? {},
       elapsedSec:
         typeof parsed.elapsedSec === 'number' && Number.isFinite(parsed.elapsedSec)
@@ -129,7 +157,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const [markedForReview, setMarkedForReview] = useState<Record<string, boolean>>({});
   const [activeOptionSeeds, setActiveOptionSeeds] = useState<Record<string, number>>({});
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
+  const [finishedResult, setFinishedResult] = useState<SimuladoRecordWithDetail | null>(null);
+  const [historyAnalysisId, setHistoryAnalysisId] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SavedSimuladoDraft | null>(() => loadDraft(contestConfig.id));
   const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
   const [answerSheetOpen, setAnswerSheetOpen] = useState(
@@ -174,6 +203,77 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeQuestions, finishedResult]);
 
+
+  // Tempo por questão: exposição acumulada enquanto a questão está na tela.
+  // Não mexe no cronômetro oficial nem no foco: só carimba ao exibir e
+  // acumula ao trocar de questão/finalizar; aba oculta pausa a contagem.
+  const [questionTimes, setQuestionTimes] = useState<Record<string, number>>({});
+  const [questionVisits, setQuestionVisits] = useState<Record<string, number>>({});
+  const questionTimesRef = useRef<Record<string, number>>({});
+  const questionVisitsRef = useRef<Record<string, number>>({});
+  const shownQuestionRef = useRef<{ id: string; since: number } | null>(null);
+  const runStateRef = useRef({ activeQuestions, currentIdx, finishedResult });
+  runStateRef.current = { activeQuestions, currentIdx, finishedResult };
+
+  const applyQuestionTimes = (next: Record<string, number>) => {
+    questionTimesRef.current = next;
+    setQuestionTimes(next);
+  };
+  const applyQuestionVisits = (next: Record<string, number>) => {
+    questionVisitsRef.current = next;
+    setQuestionVisits(next);
+  };
+  /** Fecha o segmento da questão exibida e devolve o mapa atualizado. */
+  const flushQuestionTime = (): Record<string, number> => {
+    const shown = shownQuestionRef.current;
+    if (!shown) return questionTimesRef.current;
+    shownQuestionRef.current = null;
+    const sec = (Date.now() - shown.since) / 1000;
+    if (sec < 0.5) return questionTimesRef.current;
+    const next = {
+      ...questionTimesRef.current,
+      [shown.id]: (questionTimesRef.current[shown.id] ?? 0) + sec,
+    };
+    applyQuestionTimes(next);
+    return next;
+  };
+
+  useEffect(() => {
+    if (!activeQuestions || finishedResult) {
+      flushQuestionTime();
+      return;
+    }
+    const question = activeQuestions[Math.min(currentIdx, activeQuestions.length - 1)];
+    if (!question) return;
+    if (shownQuestionRef.current?.id !== question.id) {
+      flushQuestionTime();
+      shownQuestionRef.current = { id: question.id, since: Date.now() };
+      applyQuestionVisits({
+        ...questionVisitsRef.current,
+        [question.id]: (questionVisitsRef.current[question.id] ?? 0) + 1,
+      });
+    }
+    // flush/apply são estáveis o bastante (refs + setState); deps reais abaixo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeQuestions, currentIdx, finishedResult]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushQuestionTime();
+        return;
+      }
+      const run = runStateRef.current;
+      if (run.activeQuestions && !run.finishedResult && !shownQuestionRef.current) {
+        const question = run.activeQuestions[Math.min(run.currentIdx, run.activeQuestions.length - 1)];
+        if (question) shownQuestionRef.current = { id: question.id, since: Date.now() };
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Save meaningful changes immediately and the timer at most every five seconds.
   useEffect(() => {
     if (!activeQuestions || finishedResult) return;
@@ -187,6 +287,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       markedForReview,
       activeOptionSeeds,
       currentIdx,
+      questionTimes,
+      questionVisits,
     ]);
     const timerDue = elapsedSec === 0 || elapsedSec % 5 === 0;
     if (content === lastDraftContentRef.current && !timerDue) return;
@@ -199,6 +301,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       selections: Object.fromEntries(Object.entries(selections).filter(([id]) => activeIds.has(id))),
       markedForReview: Object.fromEntries(Object.entries(markedForReview).filter(([id]) => activeIds.has(id))),
       optionSeeds: Object.fromEntries(Object.entries(activeOptionSeeds).filter(([id]) => activeIds.has(id))),
+      questionTimesSec: Object.fromEntries(Object.entries(questionTimes).filter(([id]) => activeIds.has(id))),
+      questionVisits: Object.fromEntries(Object.entries(questionVisits).filter(([id]) => activeIds.has(id))),
       elapsedSec,
       currentIdx,
       savedAt: Date.now(),
@@ -206,7 +310,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     draftRef.current = draft;
     saveDraft(draft, contestConfig.id);
     setPendingDraft(draft);
-  }, [activeQuestions, finishedResult, contestConfig.id, simMode, simTitle, selections, markedForReview, activeOptionSeeds, elapsedSec, currentIdx]);
+  }, [activeQuestions, finishedResult, contestConfig.id, simMode, simTitle, selections, markedForReview, activeOptionSeeds, elapsedSec, currentIdx, questionTimes, questionVisits]);
 
   useEffect(() => {
     const flushDraft = () => {
@@ -298,6 +402,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     setCurrentIdx(0);
     setSelections({});
     setMarkedForReview({});
+    shownQuestionRef.current = null;
+    applyQuestionTimes({});
+    applyQuestionVisits({});
+    setHistoryAnalysisId(null);
     setElapsedSec(0);
     setFinishedResult(null);
     setConfirmFinishOpen(false);
@@ -399,6 +507,17 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     setMarkedForReview(Object.fromEntries(
       Object.entries(pendingDraft.markedForReview ?? {}).filter(([id]) => rebuiltIds.has(id))
     ));
+    shownQuestionRef.current = null;
+    applyQuestionTimes(
+      Object.fromEntries(
+        Object.entries(pendingDraft.questionTimesSec ?? {}).filter(([id]) => rebuiltIds.has(id))
+      )
+    );
+    applyQuestionVisits(
+      Object.fromEntries(
+        Object.entries(pendingDraft.questionVisits ?? {}).filter(([id]) => rebuiltIds.has(id))
+      )
+    );
     finalizedRef.current = false;
     startedAtRef.current = Date.now() - (pendingDraft.elapsedSec ?? 0) * 1000;
     setElapsedSec(pendingDraft.elapsedSec ?? 0);
@@ -423,7 +542,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     let score = 0;
     let maxScore = 0;
     const bySubject: SimuladoRecord['bySubject'] = {};
-    const answerPairs: { question: Question; selectedIndex: number }[] = [];
+    const answerPairs: { question: Question; selectedIndex: number; timeSpentSec?: number }[] = [];
 
     for (const q of activeQuestions) {
       const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId] ?? {
@@ -453,18 +572,34 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       if (sel !== undefined) answerPairs.push({ question: q, selectedIndex: sel });
     }
 
-    const passedGerais = geraisTotal === 0 || geraisCorrect >= Math.ceil((geraisTotal * contestConfig.minGeraisPct) / 100);
-    const passedEsp = espTotal === 0 || espCorrect >= Math.ceil((espTotal * contestConfig.minEspecificosPct) / 100);
-    // IPREV (Edital Unificado MA 01/2026): habilitação pela média ponderada
-    // (Gerais peso 1 + Específicos peso 2) >= 6,00, sem mínimo por bloco.
-    // Vale proporcionalmente também nos modos reduzidos, para o corte do
-    // treino não aprovar sempre (minGeraisPct/minEspecificosPct = 0).
-    const isIprevExam = contestConfig.id === 'iprev-ma-2026' && geraisTotal > 0 && espTotal > 0;
-    const iprevOfficialGrade = isIprevExam
-      ? ((geraisCorrect / geraisTotal) * 10 + ((espCorrect / espTotal) * 10 * 2)) / 3
-      : 0;
+    // Corte oficial centralizado em simuladoAnalysis (IBGE ≥18 e ≥1 por
+    // disciplina; BCB 15/25; IPREV média ponderada ≥6,00; demais pelos
+    // percentuais do config). Antes o IBGE, com mínimos 0/0 no config,
+    // aprovava sempre.
+    const cutoff = evaluateCutoff({
+      contest: contestConfig,
+      mode: simMode,
+      totalQuestions: activeQuestions.length,
+      geraisCorrect,
+      geraisTotal,
+      especificosCorrect: espCorrect,
+      especificosTotal: espTotal,
+      bySubjectCorrect: bySubject,
+    });
+    const questionDetails = buildQuestionDetails({
+      questions: activeQuestions,
+      selections,
+      markedForReview,
+      timeByQuestionId: flushQuestionTime(),
+      visitsByQuestionId: questionVisitsRef.current,
+      subjects: contestConfig.subjects,
+      resolveTopicId: (q) => resolveQuestionTopicIdForContest(q, contestConfig.id),
+    });
 
-    const record: SimuladoRecord = {
+    const timeById = new Map(questionDetails.map((d) => [d.questionId, d.timeSpentSec]));
+    for (const pair of answerPairs) pair.timeSpentSec = timeById.get(pair.question.id);
+
+    const record: SimuladoRecordWithDetail = {
       id: `SIM-${Date.now()}`,
       title: simTitle,
       mode: simMode,
@@ -477,8 +612,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       especificosTotal: espTotal,
       score: Math.round(score * 100) / 100,
       maxScore: Math.round(maxScore * 100) / 100,
-      passedCutoff: isIprevExam ? iprevOfficialGrade >= 6 : passedGerais && passedEsp,
+      // Sem corte aplicável (treino de um bloco só), não reprova.
+      passedCutoff: cutoff.passed ?? true,
       bySubject,
+      contestId: contestConfig.id,
+      questionDetails,
     };
 
     draftRef.current = null;
@@ -589,8 +727,87 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
+  const reviewSectionRef = useRef<HTMLDivElement | null>(null);
+
+  // Análise de um registro (recém-finalizado ou do histórico). Comparativo
+  // prefere simulados do mesmo concurso; sem nenhum, cai para os antigos
+  // sem contestId com aviso na tela (usedLegacyRecords).
+  const analysisFor = (record: SimuladoRecordWithDetail) => {
+    const contest =
+      (record.contestId ? BUILTIN_CONTEST_CONFIGS[record.contestId] : undefined) ?? contestConfig;
+    const history = state.simulados as SimuladoRecordWithDetail[];
+    const analysis = analyzeSimulado(record, contest, history);
+    if (
+      analysis.comparison &&
+      analysis.comparison.previousCount === 0 &&
+      history.some((item) => item.id !== record.id && !item.contestId && item.createdAt < record.createdAt)
+    ) {
+      return analyzeSimulado(record, contest, history, { includeLegacyInComparison: true });
+    }
+    return analysis;
+  };
+
   if (!bankReady && !activeQuestions) {
     return <QuestionBankLoading contestName={contestConfig.name} />;
+  }
+
+
+  // Análise de simulado passado (histórico)
+  if (!activeQuestions && historyAnalysisId) {
+    const record = (state.simulados as SimuladoRecordWithDetail[]).find(
+      (item) => item.id === historyAnalysisId
+    );
+    if (record) {
+      const analysis = analysisFor(record);
+      const missed = analysis.wrong + analysis.blank;
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="card hero-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+              <div>
+                <span className="tag" style={{ background: 'rgb(255 255 255 / 0.16)', color: '#fff' }}>
+                  Análise do histórico • {new Date(record.createdAt).toLocaleString('pt-BR')}
+                </span>
+                <h1 style={{ margin: '8px 0 4px', fontSize: '1.4rem' }}>{record.title}</h1>
+                <div className="muted-on-hero u-fs-90">
+                  Tempo total: {formatDuration(record.durationSec)} • Gerais: {record.geraisCorrect}/
+                  {record.geraisTotal} • Específicos: {record.especificosCorrect}/{record.especificosTotal}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div className="stat-value tabular" style={{ color: '#f7d16c' }}>
+                  {record.score.toFixed(1)} / {record.maxScore.toFixed(1)} pts
+                </div>
+                <div style={{ fontWeight: 700, marginTop: 4, color: record.passedCutoff ? '#6ee7b7' : '#fca5a5' }}>
+                  {record.passedCutoff ? 'APROVADO NO CRITÉRIO DE CORTE DO EDITAL' : 'ABAIXO DO MÍNIMO ELIMINATÓRIO'}
+                </div>
+              </div>
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <button type="button" className="btn hero-ghost" onClick={() => setHistoryAnalysisId(null)}>
+                <RotateCcw size={15} /> Voltar aos Simulados
+              </button>
+            </div>
+          </div>
+          <SimuladoAnalysis
+            analysis={analysis}
+            primaryAction={
+              missed > 0 &&
+              wrongQuestionPool.length > 0 &&
+              (!record.contestId || record.contestId === contestConfig.id)
+                ? {
+                    label: `Treinar questões erradas (${Math.min(30, wrongQuestionPool.length)}q)`,
+                    onClick: startErrorsSimulado,
+                  }
+                : {
+                    label: `Fazer novo simulado completo (${contestConfig.totalQuestions}q)`,
+                    onClick: () => startSimulado('completo_80'),
+                  }
+            }
+          />
+        </div>
+      );
+    }
   }
 
   // Tela inicial de seleção de simulado
@@ -650,7 +867,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <p className="u-p-90">
             Distribuição oficial: <strong>{geraisCount} Gerais</strong> + <strong>{espCount} Específicos</strong> ={' '}
             <strong>{contestConfig.totalQuestions} questões</strong>
-            {contestConfig.minGeraisPct === 0 && contestConfig.minEspecificosPct === 0 ? (
+            {contestConfig.id === 'ibge-apm-2026' ? (
+              <> • Habilitação: <strong>mínimo de 18 acertos</strong> e <strong>pelo menos 1 por disciplina</strong></>
+            ) : contestConfig.minGeraisPct === 0 && contestConfig.minEspecificosPct === 0 ? (
               <> • Habilitação: <strong>média ponderada ≥ 6,00</strong>, sem mínimo por bloco</>
             ) : (
               <>
@@ -817,8 +1036,19 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                       {new Date(s.createdAt).toLocaleString('pt-BR')} • Duração: {formatDuration(s.durationSec)}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <strong className="tabular">{s.score.toFixed(1)} / {s.maxScore.toFixed(1)} pts</strong>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline"
+                      onClick={() => {
+                        setHistoryAnalysisId(s.id);
+                        window.scrollTo({ top: 0 });
+                      }}
+                      aria-label={`Ver análise de ${s.title}`}
+                    >
+                      Ver análise
+                    </button>
                     <span
                       className="tag"
                       style={{
@@ -843,6 +1073,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   // Resultado pós-simulado com gráfico por disciplina, filtros e gabarito comentado
   if (finishedResult) {
     const presentSubjects = Object.keys(finishedResult.bySubject) as SubjectId[];
+    const finishedAnalysis = analysisFor(finishedResult);
+    const finishedMissed = finishedAnalysis.wrong + finishedAnalysis.blank;
     const filteredReview = activeQuestions
       .map((q, idx) => ({ q, idx, sel: selections[q.id], isMarked: Boolean(markedForReview[q.id]) }))
       .filter((item) => {
@@ -880,47 +1112,33 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </div>
 
           <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
-            <button type="button" className="btn" style={{ background: '#fff', color: '#071b2e' }} onClick={() => setActiveQuestions(null)}>
+            <button type="button" className="btn hero-ghost" onClick={() => setActiveQuestions(null)}>
               <RotateCcw size={15} /> Voltar aos Simulados
             </button>
           </div>
         </div>
 
-        {/* Desempenho por Disciplina */}
-        <div className="card" style={{ display: 'grid', gap: 10 }}>
-          <h2 className="u-h-105">Desempenho por Disciplina</h2>
-          <div className="grid-2 u-gap-10">
-            {presentSubjects.map((sid) => {
-              const info = finishedResult.bySubject[sid];
-              if (!info) return null;
-              const s = contestSubjMap[sid] ?? SUBJECT_MAP[sid] ?? { shortName: sid, weight: 1, color: '#888' };
-              const pct = info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0;
-              const pts = Math.round(info.correct * s.weight * 10) / 10;
-              const maxPts = Math.round(info.total * s.weight * 10) / 10;
-              return (
-                <div key={sid} className="subject-row-card">
-                  <div className="header-top-row">
-                    <strong className="u-fs-88">{s.shortName}</strong>
-                    <span className="tag tabular">
-                      {info.correct}/{info.total} ({pct}%) • {pts}/{maxPts} pts
-                    </span>
-                  </div>
-                  <div className="progress-track u-h-7">
-                    <div
-                      className="progress-fill"
-                      style={{
-                        width: `${pct}%`,
-                        background: pct >= 70 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)',
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        {/* Relatório de análise: corte, perdas, tópicos, tempo, evolução */}
+        <SimuladoAnalysis
+          analysis={finishedAnalysis}
+          primaryAction={
+            finishedMissed > 0
+              ? {
+                  label: finishedAnalysis.nextStep.label,
+                  onClick: () => {
+                    setReviewFilter(finishedAnalysis.wrong > 0 ? 'wrong' : 'blank');
+                    setReviewSubjectFilter('all');
+                    reviewSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  },
+                }
+              : {
+                  label: 'Voltar aos simulados',
+                  onClick: () => setActiveQuestions(null),
+                }
+          }
+        />
 
-        <div className="card u-stack-12">
+        <div className="card u-stack-12" ref={reviewSectionRef}>
           <div className="header-top-row">
             <h2 className="u-h-105">
               Revisão Comentada ({filteredReview.length} / {activeQuestions.length})

@@ -69,6 +69,11 @@ import {
 import { DAY_MS } from './services/shared';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { computeProgression } from './services/xpEngine';
+import {
+  applyAnswerToReviewQueue,
+  applyReviewResult,
+  type ReviewResultInput,
+} from './services/reviewQueue';
 import { resolveQuestionTopicIdForContest } from './data/ibgePortuguesTopicMap';
 import { repairExistingEnemImages } from './services/publicExamApi';
 // Índice leve de metadados: o conteúdo completo das apostilas/livros/vídeos
@@ -626,7 +631,7 @@ export const App: React.FC = () => {
             studyMinutes: 0,
           };
           const prevAns = prev.answers[question.id];
-          return {
+          return applyAnswerToReviewQueue({
             ...prev,
             answers: {
               ...prev.answers,
@@ -653,7 +658,7 @@ export const App: React.FC = () => {
                 questionsCorrect: prevAct.questionsCorrect + (isCorrect ? 1 : 0),
               },
             },
-          };
+          }, { questionId: question.id, isCorrect });
         },
         {
           type: 'answer',
@@ -668,14 +673,14 @@ export const App: React.FC = () => {
   );
 
   const handleFinishSimulado = useCallback(
-    (record: SimuladoRecord, pairs: { question: Question; selectedIndex: number }[]) => {
+    (record: SimuladoRecord, pairs: { question: Question; selectedIndex: number; timeSpentSec?: number }[]) => {
       const today = getTodayISO();
       const minutes = Math.max(1, Math.round(record.durationSec / 60));
       mutateState(
         (prev) => {
           const nextAnswers = { ...prev.answers };
           let correctAdded = 0;
-          for (const { question, selectedIndex } of pairs) {
+          for (const { question, selectedIndex, timeSpentSec } of pairs) {
             const isCorrect = selectedIndex === question.correctIndex;
             if (isCorrect) correctAdded++;
             const previousAnswer = nextAnswers[question.id];
@@ -689,7 +694,7 @@ export const App: React.FC = () => {
               selectedIndex,
               isCorrect,
               answeredAt: Date.now(),
-              timeSpentSec: Math.max(5, Math.round(record.durationSec / Math.max(1, pairs.length))),
+              timeSpentSec: timeSpentSec ?? Math.max(5, Math.round(record.durationSec / Math.max(1, pairs.length))),
               attempts: (previousAnswer?.attempts ?? 0) + 1,
               errorReason: isCorrect ? undefined : previousAnswer?.errorReason,
             };
@@ -700,7 +705,7 @@ export const App: React.FC = () => {
             questionsCorrect: 0,
             studyMinutes: 0,
           };
-          return {
+          let nextState: UserStudyState = {
             ...prev,
             answers: nextAnswers,
             simulados: [record, ...prev.simulados],
@@ -718,6 +723,13 @@ export const App: React.FC = () => {
               },
             },
           };
+          for (const { question, selectedIndex } of pairs) {
+            nextState = applyAnswerToReviewQueue(nextState, {
+              questionId: question.id,
+              isCorrect: selectedIndex === question.correctIndex,
+            });
+          }
+          return nextState;
         },
         {
           type: 'simulado',
@@ -725,6 +737,36 @@ export const App: React.FC = () => {
           label: `Concluiu ${record.title} — ${record.score.toFixed(1)}/${record.maxScore.toFixed(1)} pts`,
           value: record.score,
           success: record.passedCutoff,
+        }
+      );
+    },
+    [mutateState]
+  );
+
+  const handleApplyReviewResult = useCallback(
+    (input: ReviewResultInput) => {
+      mutateState(
+        (prev) =>
+          applyReviewResult(
+            prev,
+            input.kind === 'question'
+              ? {
+                  ...input,
+                  resolvedTopicId: resolvedTopicIdForAnswer(
+                    input.question,
+                    prev.activeContestId,
+                    prev.answers[input.question.id]
+                  ),
+                }
+              : input
+          ),
+        {
+          type: input.kind === 'question' ? 'answer' : 'flashcard',
+          subjectId: input.kind === 'question' ? input.question.subjectId : 'geral',
+          label:
+            input.kind === 'question'
+              ? `Revisou questão ${input.question.id}`
+              : `Revisou flashcard ${input.cardId}`,
         }
       );
     },
@@ -2085,6 +2127,7 @@ export const App: React.FC = () => {
                   state={state}
                   contestConfig={contestConfig}
                   onRateFlashcard={handleRateFlashcard}
+                  onApplyReviewResult={handleApplyReviewResult}
                   onAddFlashcard={handleAddFlashcard}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}

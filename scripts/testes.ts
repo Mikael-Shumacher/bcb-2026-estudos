@@ -18,6 +18,13 @@ import {
 } from '../src/data/questionEngine';
 import { createInitialStudyState, mergeStudyStates } from '../src/services/storage';
 import { computeProgression, formatXpNumber, legacyXpOf, XP_LEVELS } from '../src/services/xpEngine';
+import {
+  applyAnswerToReviewQueue,
+  getDueReviews,
+  QUESTION_REVIEW_INTERVALS_DAYS,
+} from '../src/services/reviewQueue';
+import { recommendNextStep } from '../src/services/recommendation';
+import { analyzeSimulado } from '../src/services/simuladoAnalysis';
 import type { AnswerRecord, SimuladoRecord, UserStudyState } from '../src/types';
 
 const NOW = new Date(2027, 0, 15, 12, 0, 0).getTime();
@@ -425,5 +432,164 @@ describe('seleção de simulado (concursos sem caderno exclusivo)', () => {
     );
     assert.equal(second.length, 20);
     assert.equal(second.filter((q) => seen.has(q.id)).length, 0);
+  });
+});
+
+
+describe('fila de revisão espaçada unificada', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const t0 = new Date(2027, 0, 1, 12, 0, 0).getTime();
+
+  test('erro entra vencendo amanhã e escada 1→3→7→15 termina dominada', () => {
+    assert.deepEqual([...QUESTION_REVIEW_INTERVALS_DAYS], [1, 3, 7, 15]);
+    let state = createInitialStudyState();
+    state.answers = {
+      q1: answer({ questionId: 'q1', isCorrect: false, answeredAt: t0 }),
+    };
+    state = applyAnswerToReviewQueue(state, { questionId: 'q1', isCorrect: false }, t0);
+    assert.equal(getDueReviews(state, t0).total, 0, 'não vence no mesmo dia');
+    let now = t0 + DAY;
+    assert.equal(getDueReviews(state, now).questionCount, 1);
+    for (const interval of [3, 7, 15]) {
+      state = applyAnswerToReviewQueue(state, { questionId: 'q1', isCorrect: true }, now);
+      now += interval * DAY;
+      assert.equal(getDueReviews(state, now).questionCount, 1, `degrau ${interval}d`);
+    }
+    state = applyAnswerToReviewQueue(state, { questionId: 'q1', isCorrect: true }, now);
+    const due = getDueReviews(state, now + 30 * DAY);
+    assert.equal(due.questionCount, 0, 'dominada sai da fila');
+    assert.equal(due.masteredQuestionCount, 1);
+  });
+
+  test('acerto antecipado não avança e erro na revisão reseta', () => {
+    let state = createInitialStudyState();
+    state.answers = { q1: answer({ questionId: 'q1', isCorrect: false, answeredAt: t0 }) };
+    state = applyAnswerToReviewQueue(state, { questionId: 'q1', isCorrect: false }, t0);
+    const early = applyAnswerToReviewQueue(state, { questionId: 'q1', isCorrect: true }, t0 + 1000);
+    assert.equal(getDueReviews(early, t0 + DAY).questionCount, 1, 'antecipado não sai nem avança');
+    const reset = applyAnswerToReviewQueue(state, { questionId: 'q1', isCorrect: false }, t0 + DAY);
+    assert.equal(reset.questionReview?.q1.stage, 0);
+    assert.equal(getDueReviews(reset, t0 + 2 * DAY).questionCount, 1, 'reset vence no dia seguinte');
+  });
+});
+
+describe('recomendação próximo melhor passo', () => {
+  const ibge = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'];
+
+  test('usuário novo IBGE recebe diagnóstico na disciplina mais pesada', () => {
+    const result = recommendNextStep({
+      contest: ibge,
+      topicProgress: {},
+      answers: {},
+      today: new Date(2027, 0, 1, 12),
+      timeBudgetMin: 60,
+    });
+    assert.equal(result.principal.regra, 'diagnostico');
+    assert.equal(result.principal.subjectId, 'ibge_tecnicos');
+    assert.ok(result.alternativas.length <= 2);
+  });
+
+  test('revisões vencidas em atraso viram principal no modo 25min', () => {
+    const answers: Record<string, AnswerRecord> = {};
+    for (let i = 0; i < 40; i++) {
+      answers[`q${i}`] = answer({ questionId: `q${i}`, subjectId: 'ibge_tecnicos', topicId: 'ibge-rec-ct-01' });
+    }
+    const result = recommendNextStep({
+      contest: ibge,
+      topicProgress: {},
+      answers,
+      today: new Date(2027, 0, 15, 12),
+      timeBudgetMin: 25,
+      dueReviews: { count: 12, overdue: 3 },
+    });
+    assert.equal(result.principal.regra, 'revisoes-vencidas');
+    assert.ok(result.principal.minutosEstimados <= 25);
+  });
+
+  test('véspera tem teto de 50min mesmo no modo 3h e sem tópico novo', () => {
+    const result = recommendNextStep({
+      contest: ibge,
+      topicProgress: {},
+      answers: {},
+      today: new Date(2027, 0, 30, 12),
+      timeBudgetMin: 180,
+      dueReviews: { count: 20, overdue: 5 },
+    });
+    assert.equal(result.principal.regra, 'vespera');
+    assert.ok(result.principal.minutosEstimados <= 50);
+    assert.ok(result.alternativas.every((alt) => alt.regra !== 'topico-novo-pesado'));
+  });
+});
+
+describe('análise pós-simulado', () => {
+  const ibge = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'];
+  const record = (partial: Partial<SimuladoRecord>): SimuladoRecord => ({
+    id: 'sim-1',
+    title: 'Simulado IBGE',
+    mode: 'completo_80',
+    createdAt: NOW,
+    durationSec: 7200,
+    totalQuestions: 60,
+    geraisCorrect: 15,
+    geraisTotal: 30,
+    especificosCorrect: 12,
+    especificosTotal: 30,
+    score: 27,
+    maxScore: 60,
+    passedCutoff: true,
+    bySubject: {},
+    contestId: ibge.id,
+    ...partial,
+  });
+
+  test('IBGE zerado numa disciplina reprova mesmo acima de 18', () => {
+    const analysis = analyzeSimulado(
+      record({
+        geraisCorrect: 20,
+        bySubject: {
+          portugues: { correct: 15, total: 15 },
+          rlm: { correct: 0, total: 15 },
+          ibge_tecnicos: { correct: 12, total: 30 },
+        },
+      }),
+      ibge
+    );
+    assert.equal(analysis.cutoff.passed, false);
+    assert.equal(analysis.hasDetail, false, 'registro legado sem detalhe');
+  });
+
+  test('com detalhe: perda ponderada e fila de revisão ordenada', () => {
+    const detail = (
+      questionId: string,
+      subjectId: SimuladoRecord['bySubject'] extends never ? never : 'portugues' | 'ibge_tecnicos',
+      topicId: string,
+      isCorrect: boolean
+    ) => ({
+      questionId,
+      subjectId,
+      topicId,
+      module: subjectId === 'ibge_tecnicos' ? ('especificos' as const) : ('gerais' as const),
+      weight: 1,
+      selectedIndex: isCorrect ? 0 : 1,
+      correctIndex: 0,
+      isCorrect,
+      timeSpentSec: 120,
+    });
+    const analysis = analyzeSimulado(
+      record({
+        questionDetails: [
+          detail('a', 'ibge_tecnicos', 'ibge-rec-ct-01', false),
+          detail('b', 'ibge_tecnicos', 'ibge-rec-ct-01', false),
+          detail('c', 'portugues', 'ibge-rec-pt-01', false),
+          detail('d', 'portugues', 'ibge-rec-pt-01', true),
+        ],
+      }),
+      ibge
+    );
+    assert.equal(analysis.hasDetail, true);
+    assert.ok(analysis.reviewNext.length > 0);
+    const priorities = analysis.reviewNext.map((item) => item.priority);
+    assert.deepEqual(priorities, [...priorities].sort((x, y) => y - x));
+    assert.equal(analysis.time.source, 'por-questao');
   });
 });

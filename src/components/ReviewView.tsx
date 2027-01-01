@@ -3,18 +3,36 @@ import {
   Brain,
   CalendarClock,
   CheckCircle2,
+  ChevronRight,
   Eye,
   Layers,
+  ListChecks,
   Plus,
   RotateCcw,
+  SkipForward,
   Sparkles,
   TableProperties,
+  XCircle,
 } from 'lucide-react';
-import { ContestConfig, Flashcard, SubjectId, UserStudyState } from '../types';
+import { ContestConfig, Flashcard, Question, SubjectId, UserStudyState } from '../types';
 import { CHEAT_SHEETS, INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { computeNextSm2, formatIntervalLabel } from '../services/spacedRepetition';
-import { DAY_MS } from '../services/shared';
+import { getQuestionById, reshuffleQuestionOptions } from '../data/questionEngine';
+import { computeNextSm2, formatIntervalLabel, type Sm2Rating } from '../services/spacedRepetition';
+import {
+  getDueReviews,
+  previewQuestionReviewOutcome,
+  REVIEW_SESSION_LIMIT,
+  type DueReviews,
+  type QuestionReviewOutcome,
+  type ReviewQueueItem,
+  type ReviewResultInput,
+} from '../services/reviewQueue';
+import { DAY_MS, LETTERS } from '../services/shared';
+import { FormattedText } from './FormattedText';
+import { ProgressBar } from './ProgressBar';
+import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
+import { useQuestionBank } from './QuestionBankGate';
 
 interface ReviewViewProps {
   state: UserStudyState;
@@ -24,7 +42,496 @@ interface ReviewViewProps {
   onMarkTopicReviewedToday: (topicId: string) => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
   onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
+  /**
+   * Aplica o resultado de um item da fila "Revisar hoje" (questão ou
+   * flashcard) via applyReviewResult (reviewQueue.ts) dentro do
+   * mutateState do App. Sem ele, flashcard cai no onRateFlashcard e
+   * questão da fila não é salva (integração pendente no App).
+   */
+  onApplyReviewResult?: (input: ReviewResultInput) => void;
 }
+
+const ERROR_REASON_LABELS: Record<string, string> = {
+  teoria: 'Falta de teoria',
+  pegadinha: 'Pegadinha da banca',
+  desatencao: 'Desatenção',
+  lei_formula: 'Esqueci lei/fórmula',
+};
+
+function formatDueDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleDateString('pt-BR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+  });
+}
+
+interface SessionItem {
+  item: ReviewQueueItem;
+  /** Questão como apresentada (alternativas embaralhadas p/ a sessão). */
+  question?: Question;
+  card?: Flashcard;
+}
+
+/**
+ * Sessão focada da fila unificada: snapshot dos vencidos ao começar
+ * (até REVIEW_SESSION_LIMIT), um item por vez — questão errada com
+ * alternativas e banner de veredito, flashcard vencido com
+ * virar/avaliar (SM-2). Cada resultado é aplicado na hora pelo
+ * onApplyReviewResult; pular não registra nada e o item continua
+ * vencido para a próxima sessão.
+ */
+const ReviewTodaySession: React.FC<{
+  state: UserStudyState;
+  contestConfig: ContestConfig;
+  due: DueReviews;
+  allCards: Flashcard[];
+  onApplyReviewResult?: (input: ReviewResultInput) => void;
+  onRateFlashcard: ReviewViewProps['onRateFlashcard'];
+}> = ({ state, contestConfig, due, allCards, onApplyReviewResult, onRateFlashcard }) => {
+  const bankReady = useQuestionBank(contestConfig.id);
+  const [phase, setPhase] = useState<'idle' | 'running' | 'done'>('idle');
+  const [queue, setQueue] = useState<SessionItem[]>([]);
+  const [index, setIndex] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [outcome, setOutcome] = useState<QuestionReviewOutcome | null>(null);
+  const [flipped, setFlipped] = useState(false);
+  const [unresolved, setUnresolved] = useState(0);
+  const [tally, setTally] = useState({ correct: 0, wrong: 0, cards: 0, mastered: 0 });
+  const requeuedRef = useRef<Set<string>>(new Set());
+  const itemStartedAtRef = useRef(0);
+
+  const current = phase === 'running' ? queue[index] : undefined;
+
+  const startSession = () => {
+    const startedAt = Date.now();
+    const sessionItems: SessionItem[] = [];
+    let missing = 0;
+    for (const item of due.items.slice(0, REVIEW_SESSION_LIMIT)) {
+      if (item.kind === 'flashcard') {
+        const card = allCards.find((c) => c.id === item.id);
+        if (card) sessionItems.push({ item, card });
+        else missing += 1;
+      } else {
+        const question = getQuestionById(item.id, state.customQuestions);
+        if (!question) {
+          missing += 1;
+          continue;
+        }
+        // Embaralha as alternativas com semente da sessão: revisar não
+        // pode virar decorar a letra do gabarito.
+        let seed = startedAt % 2147483647;
+        for (const ch of item.id) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+        sessionItems.push({ item, question: reshuffleQuestionOptions(question, seed) });
+      }
+    }
+    setQueue(sessionItems);
+    setUnresolved(missing);
+    setIndex(0);
+    setSelected(null);
+    setRevealed(false);
+    setOutcome(null);
+    setFlipped(false);
+    setTally({ correct: 0, wrong: 0, cards: 0, mastered: 0 });
+    requeuedRef.current = new Set();
+    itemStartedAtRef.current = startedAt;
+    setPhase(sessionItems.length > 0 ? 'running' : 'done');
+  };
+
+  const advance = (total: number) => {
+    setSelected(null);
+    setRevealed(false);
+    setOutcome(null);
+    setFlipped(false);
+    itemStartedAtRef.current = Date.now();
+    if (index + 1 >= total) setPhase('done');
+    else setIndex(index + 1);
+  };
+
+  const confirmQuestion = () => {
+    if (!current?.question || selected === null || revealed) return;
+    const isCorrect = selected === current.question.correctIndex;
+    const result = previewQuestionReviewOutcome(state, current.item.id, isCorrect);
+    setOutcome(result);
+    setTally((t) => ({
+      ...t,
+      correct: t.correct + (isCorrect ? 1 : 0),
+      wrong: t.wrong + (isCorrect ? 0 : 1),
+      mastered: t.mastered + (result.mastered ? 1 : 0),
+    }));
+    onApplyReviewResult?.({
+      kind: 'question',
+      question: current.question,
+      selectedIndex: selected,
+      timeSpentSec: Math.max(1, Math.round((Date.now() - itemStartedAtRef.current) / 1000)),
+    });
+    setRevealed(true);
+  };
+
+  const rateCard = (rating: Sm2Rating) => {
+    if (!current?.card) return;
+    if (onApplyReviewResult) {
+      onApplyReviewResult({ kind: 'flashcard', cardId: current.card.id, rating });
+    } else {
+      onRateFlashcard(current.card.id, rating);
+    }
+    setTally((t) => ({ ...t, cards: t.cards + 1 }));
+    // 'Errei' reaprende na mesma sessão: volta uma vez ao fim da fila.
+    const requeue = rating === 'again' && !requeuedRef.current.has(current.card.id);
+    if (requeue) {
+      requeuedRef.current.add(current.card.id);
+      setQueue((q) => [...q, current]);
+    }
+    advance(queue.length + (requeue ? 1 : 0));
+  };
+
+  // Atalhos: questão 1-5 seleciona, Enter confirma/avança; flashcard
+  // Espaço/Enter vira, 1-4 avalia (mesmo padrão da aba Flashcards).
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (phase !== 'running' || !current) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tag === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+    if (current.question) {
+      if (!revealed && /^[1-9]$/.test(e.key)) {
+        const optionIndex = Number(e.key) - 1;
+        if (optionIndex < current.question.options.length) {
+          e.preventDefault();
+          setSelected(optionIndex);
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (revealed) advance(queue.length);
+        else confirmQuestion();
+      }
+    } else if (current.card) {
+      if (!flipped && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        setFlipped(true);
+      } else if (flipped && ['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault();
+        rateCard((['again', 'hard', 'good', 'easy'] as Sm2Rating[])[Number(e.key) - 1]);
+      }
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (phase === 'idle') {
+    if (due.total === 0) {
+      return (
+        <div className="card empty-state-pad32 u-center">
+          <CheckCircle2 size={34} color="var(--success)" />
+          <h2 className="u-m-10-6">Nada vencido por hoje</h2>
+          <p className="u-mb14-muted">
+            {due.nextDueAt
+              ? `Próxima revisão vence ${formatDueDate(due.nextDueAt)} (${due.upcomingCount} item(ns) agendado(s)). Questões erradas voltam em 1 → 3 → 7 → 15 dias até dominar.`
+              : 'Quando você errar uma questão, ela entra aqui vencendo no dia seguinte (1 → 3 → 7 → 15 dias até dominar). Flashcards já iniciados entram quando vencem.'}
+          </p>
+          {due.masteredQuestionCount > 0 && (
+            <span className="tag">{due.masteredQuestionCount} questão(ões) já dominada(s)</span>
+          )}
+        </div>
+      );
+    }
+    const sessionSize = Math.min(due.total, REVIEW_SESSION_LIMIT);
+    return (
+      <div className="card u-stack-12">
+        <div className="u-between-10">
+          <div>
+            <h2 className="u-h-105">
+              <ListChecks size={18} color="var(--brand)" /> Revisar hoje: {due.total} item(ns)
+            </h2>
+            <p className="u-p-86">
+              {due.questionCount} questão(ões) errada(s) e {due.flashcardCount} flashcard(s)
+              vencido(s)
+              {due.overdueCount > 0
+                ? ` — ${due.overdueCount} atrasado(s), ${due.dueTodayCount} vencendo hoje`
+                : ' — todos vencendo hoje'}
+              . Um por vez, mais atrasados primeiro.
+            </p>
+          </div>
+        </div>
+        {due.total > REVIEW_SESSION_LIMIT && (
+          <p className="u-note-82">
+            Sessão focada de {sessionSize} itens; o restante continua na fila para a próxima
+            sessão, sem perder o vencimento.
+          </p>
+        )}
+        {!onApplyReviewResult && due.questionCount > 0 && (
+          <div className="callout-box">
+            Integração pendente no App: sem <code>onApplyReviewResult</code>, o resultado das
+            questões desta sessão ainda não é salvo (flashcards já salvam).
+          </div>
+        )}
+        <div>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            disabled={due.questionCount > 0 && !bankReady}
+            onClick={startSession}
+          >
+            {due.questionCount > 0 && !bankReady
+              ? 'Carregando banco de questões…'
+              : `Começar revisão (${sessionSize})`}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'done' || !current) {
+    return (
+      <div className="card u-stack-12">
+        <div className="u-center">
+          <CheckCircle2 size={34} color="var(--success)" />
+          <h2 className="u-m-10-6">Sessão concluída</h2>
+          <p className="u-mb14-muted">
+            {tally.correct} acerto(s), {tally.wrong} erro(s) e {tally.cards} flashcard(s)
+            revisado(s).
+            {tally.mastered > 0 && ` ${tally.mastered} questão(ões) dominada(s) nesta sessão.`}
+            {due.total > 0
+              ? ` Ainda há ${due.total} item(ns) vencido(s) na fila.`
+              : due.nextDueAt
+                ? ` Próxima revisão vence ${formatDueDate(due.nextDueAt)}.`
+                : ' Fila zerada.'}
+          </p>
+          {unresolved > 0 && (
+            <p className="u-note-82">
+              {unresolved} item(ns) vencido(s) não foi(ram) encontrado(s) no banco atual e
+              continua(m) na fila.
+            </p>
+          )}
+          {due.total > 0 && (
+            <button type="button" className="btn btn-primary" onClick={startSession}>
+              Revisar mais {Math.min(due.total, REVIEW_SESSION_LIMIT)}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const { item } = current;
+  const subject = item.subjectId ? SUBJECT_MAP[item.subjectId] : undefined;
+
+  return (
+    <div className="u-stack-14">
+      <div className="card u-stack-10">
+        <div className="u-between-8">
+          <span className="tag tabular" aria-live="polite">
+            Item {index + 1} de {queue.length}
+          </span>
+          <span className="u-note-82 tabular">
+            {tally.correct} acerto(s) · {tally.wrong} erro(s) · {tally.cards} flashcard(s)
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => advance(queue.length)}>
+            <SkipForward size={14} /> Pular
+          </button>
+        </div>
+        <ProgressBar
+          value={(index / queue.length) * 100}
+          label={`Progresso da sessão de revisão: item ${index + 1} de ${queue.length}`}
+        />
+      </div>
+
+      {current.question ? (
+        <div className="card u-stack-12">
+          <div className="u-flex-wrap-6">
+            {subject && <span className="tag">{subject.shortName}</span>}
+            <span className="tag">
+              Revisão · degrau {item.stage + 1} de 4 ({item.intervalDays}d)
+            </span>
+            {item.overdueDays > 0 ? (
+              <span className="tag u-ink-danger">Atrasada há {item.overdueDays}d</span>
+            ) : (
+              <span className="tag">Vence hoje</span>
+            )}
+            {item.errorReason && (
+              <span className="tag">{ERROR_REASON_LABELS[item.errorReason] ?? item.errorReason}</span>
+            )}
+          </div>
+          <div className="u-note-78-600">{current.question.topicTitle}</div>
+          <p className="question-statement">
+            <FormattedText text={current.question.statement} />
+          </p>
+          <QuestionImagesBlock images={current.question.images} label={current.question.id} />
+
+          <div className="options-stack" role="group" aria-label="Alternativas da questão em revisão">
+            {current.question.options.map((opt, optionIndex) => {
+              let cls = 'option-btn';
+              if (revealed) {
+                if (optionIndex === current.question!.correctIndex) cls += ' correct';
+                else if (optionIndex === selected) cls += ' wrong';
+              } else if (selected === optionIndex) {
+                cls += ' selected';
+              }
+              const optImg = current.question!.optionImages?.[optionIndex];
+              return (
+                <div key={optionIndex} className="option-row">
+                  <button
+                    type="button"
+                    className={`${cls} option-flex`}
+                    aria-pressed={!revealed ? selected === optionIndex : undefined}
+                    aria-disabled={revealed || undefined}
+                    onClick={() => {
+                      if (!revealed) setSelected(optionIndex);
+                    }}
+                  >
+                    <span className="option-letter">{LETTERS[optionIndex]}</span>
+                    <div className="u-flex1-minw0">
+                      <span className="u-fs-92">
+                        <FormattedText text={opt} />
+                      </span>
+                      {optImg && (
+                        <QuestionOptionMedia
+                          src={optImg}
+                          alt={`Figura da alternativa ${LETTERS[optionIndex]}`}
+                        />
+                      )}
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {!revealed ? (
+            <div className="question-footer-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-lg u-flex-200"
+                disabled={selected === null}
+                onClick={confirmQuestion}
+              >
+                Confirmar Resposta
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="verdict-row">
+                {selected === current.question.correctIndex ? (
+                  <span className="verdict-success" role="status">
+                    <CheckCircle2 size={18} />
+                    {outcome?.mastered
+                      ? 'Acertou — questão dominada, saiu da fila!'
+                      : `Acertou! Volta em ${outcome?.intervalDays ?? ''} dia(s)`}
+                  </span>
+                ) : (
+                  <span className="verdict-danger" role="status">
+                    <XCircle size={18} />
+                    Não foi dessa vez — gabarito {LETTERS[current.question.correctIndex]}. Volta
+                    amanhã (1 dia)
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg u-ml-auto"
+                  autoFocus
+                  onClick={() => advance(queue.length)}
+                >
+                  {index + 1 >= queue.length ? 'Concluir sessão' : 'Próxima'}
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              {current.question.explanation && (
+                <div className="explanation-box">
+                  <FormattedText text={current.question.explanation} />
+                  {current.question.lawRef && (
+                    <div className="u-note-82">Base: {current.question.lawRef}</div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ) : current.card ? (
+        <div className="card flashcard-stage">
+          <div className="u-flex-wrap-6">
+            {subject && <span className="tag">{subject.shortName}</span>}
+            <span className="tag">{current.card.tag}</span>
+            {item.overdueDays > 0 ? (
+              <span className="tag u-ink-danger">Atrasado há {item.overdueDays}d</span>
+            ) : (
+              <span className="tag">Vence hoje</span>
+            )}
+          </div>
+          <button
+            type="button"
+            className={`flashcard-box ${flipped ? 'is-flipped' : ''}`}
+            aria-pressed={flipped}
+            aria-label={
+              flipped
+                ? 'Cartão virado: resposta visível. Toque para voltar à pergunta'
+                : 'Cartão: pergunta visível. Toque para revelar a resposta'
+            }
+            onClick={() => setFlipped((f) => !f)}
+          >
+            <span className="tag u-self-center">
+              {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
+            </span>
+            <div className="flashcard-text">{flipped ? current.card.back : current.card.front}</div>
+            {!flipped && (
+              <span className="u-note82-inline">
+                <Eye size={14} /> Toque no cartão para revelar a resposta
+              </span>
+            )}
+          </button>
+          {flipped ? (
+            <div className="u-grid-8">
+              <div className="flashcard-actions">
+                <button type="button" className="btn btn-danger" onClick={() => rateCard('again')}>
+                  <RotateCcw size={14} /> Errei (
+                  {formatIntervalLabel(
+                    computeNextSm2(state.flashcardProgress[current.card.id], 'again').intervalDays
+                  )}
+                  )
+                </button>
+                <button type="button" className="btn" onClick={() => rateCard('hard')}>
+                  Difícil (
+                  {formatIntervalLabel(
+                    computeNextSm2(state.flashcardProgress[current.card.id], 'hard').intervalDays
+                  )}
+                  )
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => rateCard('good')}>
+                  Bom (
+                  {formatIntervalLabel(
+                    computeNextSm2(state.flashcardProgress[current.card.id], 'good').intervalDays
+                  )}
+                  )
+                </button>
+                <button type="button" className="btn btn-success" onClick={() => rateCard('easy')}>
+                  <Sparkles size={14} /> Fácil (
+                  {formatIntervalLabel(
+                    computeNextSm2(state.flashcardProgress[current.card.id], 'easy').intervalDays
+                  )}
+                  )
+                </button>
+              </div>
+              <div className="u-note-73-center">
+                Atalhos: <code>1</code> Errei • <code>2</code> Difícil • <code>3</code> Bom •{' '}
+                <code>4</code> Fácil
+              </div>
+            </div>
+          ) : (
+            <div className="u-grid-6-center">
+              <button type="button" className="btn btn-primary" onClick={() => setFlipped(true)}>
+                <Eye size={16} /> Mostrar Resposta
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
 export const ReviewView: React.FC<ReviewViewProps> = ({
   state,
@@ -34,8 +541,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   onMarkTopicReviewedToday,
   onGoToQuestions,
   onOpenStudyLibrary,
+  onApplyReviewResult,
 }) => {
-  const [subTab, setSubTab] = useState<'flashcards' | 'agenda' | 'decorebas'>('flashcards');
+  const [subTab, setSubTab] = useState<'hoje' | 'flashcards' | 'agenda' | 'decorebas'>('hoje');
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
   const [onlyDue, setOnlyDue] = useState(false);
   const [showAllCheatSheets, setShowAllCheatSheets] = useState(false);
@@ -76,6 +584,13 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
   const now = Date.now();
 
+  // Fila unificada "Revisar hoje" (questões erradas + flashcards
+  // vencidos), restrita às matérias do concurso ativo.
+  const due = useMemo(
+    () => getDueReviews(state, now, { subjectIds: activeSubjectIds }),
+    [state, now, activeSubjectIds]
+  );
+
   const filteredCards = useMemo(() => {
     return allCards.filter((c) => {
       if (subjectFilter !== 'all' && c.subjectId !== subjectFilter) return false;
@@ -91,11 +606,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   const activeCard = filteredCards[safeIdx] ?? null;
 
   const stats = useMemo(() => {
-    let dueCount = 0;
     let masteredCount = 0;
     for (const c of allCards) {
       const p = state.flashcardProgress[c.id];
-      if (!p || p.nextReviewAt <= now) dueCount++;
       if (p && p.level >= 3) masteredCount++;
     }
 
@@ -135,7 +648,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     dueTopics.sort((a, b) => a.nextReviewAt - b.nextReviewAt);
     upcomingTopics.sort((a, b) => a.nextReviewAt - b.nextReviewAt);
 
-    return { dueCount, masteredCount, dueTopics, upcomingTopics };
+    return { masteredCount, dueTopics, upcomingTopics };
   }, [allCards, state.flashcardProgress, state.topicProgress, now]);
 
   const handleRate = (rating: 'again' | 'hard' | 'good' | 'easy') => {
@@ -204,7 +717,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
               <Brain size={20} color="var(--brand)" /> Central de Revisão, Flashcards &amp; Memorização (Sem Áudio)
             </h1>
             <p className="u-p-86">
-              Ideal para estudar em silêncio no celular ou computador: flashcards com <strong>repetição espaçada (1–7–15–30 dias)</strong>, agenda automática de revisões do edital e tabelas de decoreba 100% offline.
+              <strong>Revisar hoje</strong> junta questões erradas (voltam em <strong>1 → 3 → 7 → 15 dias</strong> até dominar) e flashcards vencidos (SM-2) numa sessão só. Agenda do edital e decorebas continuam nas outras abas, 100% offline.
             </p>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreate((s) => !s)}>
@@ -214,9 +727,10 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 
         <div className="grid-3 review-stats">
           <div className="u-surface-box">
-            <div className="stat-label">Flashcards para Revisar</div>
-            <div className="u-stat-125 tabular">
-              {stats.dueCount} / {allCards.length}
+            <div className="stat-label">Revisar Hoje (fila)</div>
+            <div className="u-stat-125 tabular">{due.total}</div>
+            <div className="u-note-78 tabular">
+              {due.overdueCount} atrasado(s) · {due.dueTodayCount} hoje
             </div>
           </div>
           <div className="u-surface-box">
@@ -234,6 +748,16 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         </div>
 
         <div className="tablist-row" role="tablist" aria-label="Modos de revisão">
+          <button
+            type="button"
+            role="tab"
+            className="tab-item"
+            aria-selected={subTab === 'hoje'}
+            onClick={() => setSubTab('hoje')}
+          >
+            <ListChecks size={14} className="u-tab-icon" />
+            Revisar hoje ({due.total})
+          </button>
           <button
             type="button"
             role="tab"
@@ -306,6 +830,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <button type="submit" className="btn btn-primary btn-sm">Salvar Flashcard</button>
           </div>
         </form>
+      )}
+
+      {/* ABA 0: REVISAR HOJE (fila unificada) */}
+      {subTab === 'hoje' && (
+        <ReviewTodaySession
+          state={state}
+          contestConfig={contestConfig}
+          due={due}
+          allCards={allCards}
+          onApplyReviewResult={onApplyReviewResult}
+          onRateFlashcard={onRateFlashcard}
+        />
       )}
 
       {/* ABA 1: FLASHCARDS */}

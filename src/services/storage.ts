@@ -6,6 +6,7 @@ import {
   UserStudyState,
 } from '../types';
 import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
+import { mergeQuestionReview, normalizeQuestionReview } from './reviewQueue';
 import {
   BUILTIN_BCB_CONTEST,
   BUILTIN_ENEM_CONTEST,
@@ -144,6 +145,7 @@ export function createInitialStudyState(): UserStudyState {
     customQuestions: [],
     customFlashcards: [],
     flashcardProgress: {},
+    questionReview: {},
     simulados: [],
     essays: [],
     studySessions: [],
@@ -311,8 +313,10 @@ function finiteOr(value: unknown, fallback: number): number {
 // - capítulos lidos por livro (id = `${bookId}#${indice}`);
 // - registros de notas/destaques (excluir a nota ressuscitava);
 // - arrays de objetos por id (excluir redação/tarefa/concurso ressuscitava).
-// topicProgress/flashcardProgress/answers já têm carimbo próprio
-// (updatedAt/lastReviewedAt/answeredAt) e merge LWW; answers ganha carimbo
+// topicProgress/flashcardProgress/answers/questionReview já têm carimbo
+// próprio (updatedAt/lastReviewedAt/answeredAt) e merge LWW —
+// questionReview nunca é excluído (dominada é tombstone), então não
+// precisa de presença; answers ganha carimbo
 // de presença só quando muda sem answeredAt novo (alternar errorReason).
 // studySessions/eventLog são logs append-only com teto: fora, de propósito
 // (podar o log não é exclusão do usuário).
@@ -599,6 +603,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
   }
   contests = syncBuiltinContestMetadata(contests);
   const dailyActivity = normalizeDailyActivity(saved.dailyActivity);
+  const answers = normalizeAnswers(saved.answers);
   return {
     ...base,
     ...saved,
@@ -609,7 +614,7 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
         ? saved.activeContestId
         : BUILTIN_IPREV_MA_CONTEST.id,
     contests,
-    answers: normalizeAnswers(saved.answers),
+    answers,
     favorites: asIdArray(saved.favorites),
     topicProgress: asRecord(saved.topicProgress),
     readArticles: asIdArray(saved.readArticles),
@@ -629,6 +634,9 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     customQuestions: asArray(saved.customQuestions),
     customFlashcards: asArray(saved.customFlashcards),
     flashcardProgress: asRecord(saved.flashcardProgress),
+    // Fila "Revisar hoje": sanitiza o salvo e materializa a entrada das
+    // questões erradas de estado antigo (vencimento answeredAt + 1 dia).
+    questionReview: normalizeQuestionReview(answers, saved.questionReview),
     simulados: asArray(saved.simulados),
     essays: asArray(saved.essays),
     studySessions: asArray(saved.studySessions),
@@ -893,6 +901,18 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     }
   }
 
+  // Fila "Revisar hoje": por questão vence o registro mais recente
+  // (updatedAt; empate prefere o mais avançado/dominado) e os
+  // contadores entram pelo max — nunca regride. A reconciliação com
+  // as respostas já mescladas reabre a entrada se um erro mais novo
+  // que o registro veio do outro aparelho (ex.: dominou aqui, errou
+  // lá depois). Registro dominado é o tombstone: sem erro novo, a
+  // questão não volta para a fila.
+  const questionReview = normalizeQuestionReview(
+    answers,
+    mergeQuestionReview(local.questionReview, remote.questionReview)
+  );
+
   const localNewer = local.updatedAt >= remote.updatedAt;
   // Notas/destaques: presença pelo tombstone; com os dois lados presentes,
   // vale o valor do carimbo mais novo (empate: comportamento anterior —
@@ -1099,6 +1119,7 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     customQuestions,
     customFlashcards,
     flashcardProgress,
+    questionReview,
     simulados,
     essays,
     studySessions,
