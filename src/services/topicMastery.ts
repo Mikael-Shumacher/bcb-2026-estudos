@@ -1,18 +1,81 @@
-import type { TopicProgress } from '../types';
+import type { AnswerRecord, TopicProgress } from '../types';
 
 /**
  * Níveis de domínio por tópico do edital verticalizado (estilo Khan
  * mastery), derivados SOMENTE do progresso já salvo — nenhum estado novo:
  * etapas do checklist (leitura/vídeo/revisão/questões), contagem de
- * revisões e acertos registrados com o topicId exato do tópico.
+ * revisões e acertos registrados no tópico.
  *
- * Limite honesto: respostas a questões genéricas mapeadas para o tópico
- * (ex.: Português genérico -> LP do IBGE) guardam o topicId original da
- * questão, então não entram aqui sem carregar o banco de questões na
- * tela do edital. O nível nunca regride por isso: as etapas do checklist
- * sozinhas já levam até "Proficiente", e "Dominado" também é alcançável
- * só com revisões repetidas (reviewCount >= 2).
+ * Questões genéricas mapeadas (ex.: Português pt-* -> LP do IBGE ou
+ * iprev-pt-* no IPREV) contam pelo resolvedTopicId gravado no
+ * AnswerRecord no momento da resposta (concurso ativo então); o topicId
+ * original continua no registro e também conta no concurso cujo edital
+ * usa o id genérico (ex.: BCB). Histórico antigo sem resolvedTopicId
+ * conta só pelo topicId, exatamente como antes — inclusive registros da
+ * versão que gravava o tópico resolvido direto no topicId.
+ *
+ * Sem derivação retroativa na leitura: o registro antigo não diz qual
+ * concurso estava ativo, e resolver exigiria carregar o banco de
+ * questões (enunciado/explicação) na tela do edital. Registros novos já
+ * nascem com o campo; os antigos entram no domínio ao serem refeitos.
  */
+
+/** Forma mínima de resposta aceita pelos helpers (tolera estado externo). */
+export type AnswerTopicRef = Pick<AnswerRecord, 'topicId' | 'resolvedTopicId' | 'isCorrect'>;
+
+function validTopicId(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/**
+ * Tópico efetivo da resposta: resolvedTopicId quando presente e válido,
+ * senão o topicId original. É o substituto direto de `ans.topicId` para
+ * quem compara com um tópico do concurso ativo.
+ */
+export function effectiveAnswerTopicId(ans: AnswerTopicRef): string {
+  return validTopicId(ans?.resolvedTopicId) ?? validTopicId(ans?.topicId) ?? '';
+}
+
+/**
+ * Sob qual tópico do concurso a resposta conta, ou null se nenhum dos
+ * dois ids pertence ao edital: prefere o resolvido; se ele for de outro
+ * concurso, cai para o original (ex.: respondida no IBGE, contando no
+ * BCB pelo pt-*). Nunca conta nos dois ao mesmo tempo.
+ */
+export function answerTopicIdInContest(
+  ans: AnswerTopicRef,
+  contestTopicIds: ReadonlySet<string>
+): string | null {
+  const resolved = validTopicId(ans?.resolvedTopicId);
+  if (resolved && contestTopicIds.has(resolved)) return resolved;
+  const original = validTopicId(ans?.topicId);
+  if (original && contestTopicIds.has(original)) return original;
+  return null;
+}
+
+/**
+ * Acertos por tópico do concurso para o nível de domínio. Cada resposta
+ * entra no máximo uma vez (ver answerTopicIdInContest): sem duplicar
+ * quando original e resolvido coexistem no mesmo edital, e sem perder o
+ * crédito ao trocar de concurso.
+ */
+export function aggregateAnswersByTopic(
+  answers: Record<string, AnswerTopicRef> | AnswerTopicRef[],
+  contestTopicIds: ReadonlySet<string>
+): Map<string, { total: number; correct: number }> {
+  const map = new Map<string, { total: number; correct: number }>();
+  const list = Array.isArray(answers) ? answers : Object.values(answers ?? {});
+  for (const ans of list) {
+    if (!ans) continue;
+    const topicId = answerTopicIdInContest(ans, contestTopicIds);
+    if (!topicId) continue;
+    const entry = map.get(topicId) ?? { total: 0, correct: 0 };
+    entry.total += 1;
+    if (ans.isCorrect) entry.correct += 1;
+    map.set(topicId, entry);
+  }
+  return map;
+}
 
 export type MasteryLevel = 0 | 1 | 2 | 3 | 4;
 

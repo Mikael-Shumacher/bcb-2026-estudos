@@ -9,15 +9,23 @@ import {
  * O build emite dist/offline-manifest.json (plugin no vite.config.ts) com
  * cada asset, seu tamanho e o grafo de imports. Aqui calculamos o
  * fechamento necessário para estudar sem rede no concurso ativo:
- * shell (index, ícones, CSS, JS inicial) + telas de Questões/Simulados e
- * suas dependências estáticas + chunks dos grupos de questões do concurso
+ * shell (index, ícones, CSS, JS inicial) + todas as telas de estudo
+ * (Questões/Simulados, Revisão/Flashcards, Biblioteca/Vídeos/Redação,
+ * Edital, Progressão/Kanban e a busca rápida Ctrl+K) e suas dependências
+ * estáticas + chunks dos grupos de questões do concurso
  * (questionBankGroups) + imagens públicas de questões. Os arquivos vão para
  * um Cache Storage próprio, que o service worker preserva entre versões e
  * consulta antes da rede (cacheFirst usa caches.match global).
  *
- * Fora do pacote, de propósito: apostilas/biblioteca (studyLibrary, ~2,7 MB),
- * importador de PDF (pdf.js + worker, ~1,7 MB) e acervos dos outros
- * concursos — quem quiser, baixa trocando o concurso ativo.
+ * A biblioteca (studyLibrary, ~2,7 MB) entrou no pacote: sem ela, a aba
+ * Estudar inteira quebrava offline ao tentar baixar o chunk lazy, e a
+ * busca rápida ficava sem livros/vídeos/leis. O tamanho total é mostrado
+ * no botão antes de baixar.
+ *
+ * Fora do pacote, de propósito: importador de PDF (pdf.js + worker,
+ * ~1,7 MB), o laboratório visual decorativo (VisualLab, dynamic import da
+ * biblioteca) e acervos de questões dos outros concursos — quem quiser,
+ * baixa trocando o concurso ativo.
  */
 export const OFFLINE_CACHE_NAME = 'bcb-2026-offline-v1';
 const OFFLINE_META_KEY = 'bcb-offline-download-v1';
@@ -91,6 +99,39 @@ interface OfflinePlan {
   totalBytes: number;
 }
 
+/**
+ * Telas de estudo lazy (App) que precisam funcionar sem rede. O fechamento
+ * segue os imports estáticos de cada uma, então os acervos que elas usam
+ * (studyLibrary, vade-mecum, drive, focado…) entram junto automaticamente.
+ * ReviewView cobre Revisão inteira: checklist, flashcards (SM-2), agenda e
+ * decorebas — os dados de flashcards já viajam no chunk inicial.
+ * CommandPalette, após sair do import estático da biblioteca, é um chunk
+ * leve; o acervo que ela busca via dynamic import já está no pacote pelas
+ * telas de estudo.
+ */
+const OFFLINE_STUDY_SCREENS = [
+  'QuestionsView',
+  'SimuladosView',
+  'ReviewView',
+  'StudyLibraryView',
+  'VideosView',
+  'EssayView',
+  'EditalView',
+  'ProgressaoView',
+  'KanbanBoardSection',
+  'CommandPalette',
+  'ContestDialog',
+  'SettingsDialog',
+  'SyncDialog',
+] as const;
+
+const OFFLINE_STUDY_SCREEN_PATTERN = new RegExp(
+  `assets\\/(${OFFLINE_STUDY_SCREENS.join('|')})-[^/]+\\.js$`
+);
+
+/** Telas já avisadas como ausentes do manifesto (evita repetir o aviso). */
+const warnedMissingScreens = new Set<string>();
+
 function planForContest(manifest: OfflineManifest, contestId: string): OfflinePlan {
   const byFile = new Map(manifest.assets.map((asset) => [asset.file, asset]));
   const selected = new Set<string>();
@@ -103,19 +144,26 @@ function planForContest(manifest: OfflineManifest, contestId: string): OfflinePl
     for (const dependency of asset.imports) addWithStaticImports(dependency);
   };
 
+  const foundScreens = new Set<string>();
   for (const asset of manifest.assets) {
     if (asset.isEntry) addWithStaticImports(asset.file);
     if (asset.file.endsWith('.css')) addWithStaticImports(asset.file);
-    // Telas de treino (lazy no App) e o motor de questões que elas importam.
-    // Progressao/Kanban viraram lazy dentro do Painel e o Edital ficou leve
-    // (sem studyLibrary): entram no pacote para não regredir o offline —
-    // antes Progressão/Kanban viajavam dentro do index.
-    if (
-      /assets\/(QuestionsView|SimuladosView|ProgressaoView|KanbanBoardSection|EditalView)-[^/]+\.js$/.test(
-        asset.file
-      )
-    ) {
+    const screen = OFFLINE_STUDY_SCREEN_PATTERN.exec(asset.file);
+    if (screen) {
+      foundScreens.add(screen[1]);
       addWithStaticImports(asset.file);
+    }
+  }
+  // Se uma tela for renomeada/fundida num chunk compartilhado, o regex
+  // acima passa a ignorá-la em silêncio e ela quebra offline. Avisar no
+  // console para o problema aparecer no primeiro teste, não no uso real.
+  for (const screen of OFFLINE_STUDY_SCREENS) {
+    if (!foundScreens.has(screen) && !warnedMissingScreens.has(screen)) {
+      warnedMissingScreens.add(screen);
+      console.warn(
+        `[offline] Tela ${screen} não encontrada no manifesto do build; ` +
+          'ela não entrará no pacote offline. Confira OFFLINE_STUDY_SCREENS em offlineCache.ts.'
+      );
     }
   }
   for (const group of questionBankGroupsForContest(contestId)) {
