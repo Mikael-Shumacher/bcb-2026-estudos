@@ -26,6 +26,7 @@ import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
 import { IBGE_EXCLUSIVE_SIMULADOS } from '../data/ibgeExclusiveSimulados';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { FormattedText } from './FormattedText';
+import { LETTERS } from '../services/shared';
 
 interface SimuladosViewProps {
   state: UserStudyState;
@@ -47,7 +48,6 @@ interface SavedSimuladoDraft {
   savedAt: number;
 }
 
-const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 const DRAFT_KEY = 'concursos_active_simulado_v1';
 
 function draftKey(contestId: string): string {
@@ -104,6 +104,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   const [finishedResult, setFinishedResult] = useState<SimuladoRecord | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SavedSimuladoDraft | null>(() => loadDraft(contestConfig.id));
   const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
+  const [answerSheetOpen, setAnswerSheetOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth > 768
+  );
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'blank' | 'marked' | 'correct'>('all');
   const [reviewSubjectFilter, setReviewSubjectFilter] = useState<SubjectId | 'all'>('all');
   const draftRef = useRef<SavedSimuladoDraft | null>(pendingDraft);
@@ -525,7 +528,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             }}
           >
             <div>
-              <span className="tag" style={{ color: 'var(--accent)', marginBottom: 4 }}>
+              <span className="tag" style={{ color: 'var(--accent-ink)', marginBottom: 4 }}>
                 Simulado em andamento detectado
               </span>
               <div style={{ fontWeight: 800, fontSize: '0.98rem' }}>{pendingDraft.simTitle}</div>
@@ -560,7 +563,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         <div className="grid-2">
           {contestConfig.id === 'ibge-apm-2026' && IBGE_EXCLUSIVE_SIMULADOS.map((exam) => (
             <div key={exam.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
-              <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent)' }}>Banco reservado • não aparece no treino</span>
+              <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent-ink)' }}>Banco reservado • não aparece no treino</span>
               <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{exam.title} (60 questões)</h2>
               <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
                 Caderno autoral separado do banco normal, com 15 questões de Português, 15 de Matemática e 30 técnicas.
@@ -579,7 +582,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               {distSummary}.
             </p>
             {ibgeChallengeCount > 0 && (
-              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--accent)' }}>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--accent-ink)' }}>
                 Inclui {ibgeChallengeCount} questões difíceis distribuídas entre as três disciplinas.
               </p>
             )}
@@ -589,7 +592,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           </div>
 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent)' }}>★ Questões Oficiais Anteriores</span>
+            <span className="tag" style={{ alignSelf: 'flex-start', color: 'var(--accent-ink)' }}>★ Questões Oficiais Anteriores</span>
             <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
               Caderno de Provas Reais ({contestRealQuestions.length} Questões Reais)
             </h2>
@@ -860,7 +863,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                         <span className="tag">
                           #{idx + 1} • {s.shortName} • {q.id}
                         </span>
-                        {isMarked && <span className="tag" style={{ color: 'var(--accent)' }}>⚑ Marcada</span>}
+                        {isMarked && <span className="tag" style={{ color: 'var(--accent-ink)' }}>⚑ Marcada</span>}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         {ok ? (
@@ -884,7 +887,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                         )}
                       </div>
                     </div>
-                    <p style={{ margin: '0 0 8px', fontSize: '0.92rem', fontWeight: 500 }}>{q.statement}</p>
+                    <p className="question-statement" style={{ margin: '0 0 8px', fontSize: '0.92rem' }}>{q.statement}</p>
                     <QuestionImagesBlock images={q.images} label={q.id} lazy />
                     <div className="explanation-box" style={{ marginTop: 6 }}>
                       <strong>Comentário:</strong> {q.explanation}
@@ -914,6 +917,55 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Barra compacta sticky: questão, timer e finalizar sempre à vista */}
+      <div className="simulado-sticky">
+        <div className="simulado-sticky-bar">
+          <span className="simulado-sticky-q tabular">
+            Questão {currentIdx + 1}/{activeQuestions.length}
+          </span>
+          <span className="simulado-sticky-meta">
+            {answeredCount} respondidas{markedCount > 0 ? ` • ${markedCount} marcada(s) ⚑` : ''}
+          </span>
+          <span
+            className={`pill tabular ${isOvertime ? 'simulado-timer-over' : isLow ? 'simulado-timer-warn' : ''}`}
+            title={isOvertime ? 'Tempo regulamentar esgotado' : 'Tempo restante estimado'}
+          >
+            <Clock size={14} /> {isOvertime ? `+${formatDuration(Math.abs(diffSec))}` : formatDuration(diffSec)}
+          </span>
+          <button type="button" className="btn btn-success btn-sm" onClick={requestFinish}>
+            <Flag size={14} /> Finalizar
+          </button>
+        </div>
+        {confirmFinishOpen && (
+          <div className="callout-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+              <AlertTriangle size={16} color="var(--warning)" />
+              Antes de finalizar: {blankCount > 0 ? `${blankCount} em branco` : ''}
+              {blankCount > 0 && markedCount > 0 ? ' e ' : ''}
+              {markedCount > 0 ? `${markedCount} marcada(s) para revisão` : ''}.
+            </div>
+            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+              {blankCount > 0 && (
+                <button type="button" className="btn btn-sm" onClick={jumpToNextBlank}>
+                  Ir para próxima em branco
+                </button>
+              )}
+              {markedCount > 0 && (
+                <button type="button" className="btn btn-sm" onClick={jumpToNextMarked}>
+                  Ir para próxima marcada ⚑
+                </button>
+              )}
+              <button type="button" className="btn btn-success btn-sm" onClick={finalizeNow}>
+                <Flag size={13} /> Confirmar e Corrigir Agora
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setConfirmFinishOpen(false)}>
+                Continuar Prova
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
@@ -947,40 +999,19 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <div className="simulado-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>
 
-        {confirmFinishOpen && (
-          <div className="callout-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-              <AlertTriangle size={16} color="var(--warning)" />
-              Antes de finalizar: {blankCount > 0 ? `${blankCount} em branco` : ''}
-              {blankCount > 0 && markedCount > 0 ? ' e ' : ''}
-              {markedCount > 0 ? `${markedCount} marcada(s) para revisão` : ''}.
-            </div>
-            <div className="btn-row" style={{ flexWrap: 'wrap' }}>
-              {blankCount > 0 && (
-                <button type="button" className="btn btn-sm" onClick={jumpToNextBlank}>
-                  Ir para próxima em branco
-                </button>
-              )}
-              {markedCount > 0 && (
-                <button type="button" className="btn btn-sm" onClick={jumpToNextMarked}>
-                  Ir para próxima marcada ⚑
-                </button>
-              )}
-              <button type="button" className="btn btn-success btn-sm" onClick={finalizeNow}>
-                <Flag size={13} /> Confirmar e Corrigir Agora
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => setConfirmFinishOpen(false)}>
-                Continuar Prova
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Cartão-Resposta Rápido (com marcação de revisão) */}
-      <div className="card" style={{ padding: '12px 14px', display: 'grid', gap: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '0.78rem', color: 'var(--muted)' }}>
+      {/* Cartão-Resposta Rápido recolhível (fechado por padrão no mobile) */}
+      <details
+        className="card answer-sheet"
+        style={{ padding: '12px 14px' }}
+        open={answerSheetOpen}
+        onToggle={(e) => setAnswerSheetOpen(e.currentTarget.open)}
+      >
+        <summary>
           <span>Cartão-Resposta ({answeredCount}/{activeQuestions.length} respondidas • auto-salvo)</span>
+        </summary>
+        <div>
           <div className="btn-row">
             {blankCount > 0 && (
               <button type="button" className="btn btn-sm" onClick={jumpToNextBlank} title="Atalho: U">
@@ -1027,18 +1058,18 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             );
           })}
         </div>
-      </div>
+      </details>
 
       {/* Questão atual */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span className="tag" style={{ background: `color-mix(in srgb, ${subj.color} 15%, transparent)`, color: subj.color }}>
+          <span className="tag" style={{ background: `color-mix(in srgb, ${subj.color} 15%, transparent)`, color: `color-mix(in srgb, ${subj.color} 62%, var(--text))` }}>
             {subj.name} (peso {subj.weight.toFixed(1)})
           </span>
           <span className="tag">{q.topicTitle}</span>
         </div>
 
-        <p style={{ margin: 0, fontSize: '1rem', fontWeight: 500, lineHeight: 1.6 }}>
+        <p className="question-statement" style={{ fontSize: '1rem' }}>
           <strong>{currentIdx + 1}.</strong> <FormattedText text={q.statement} />
         </p>
 

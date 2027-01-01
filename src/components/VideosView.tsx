@@ -22,6 +22,7 @@ import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS, getContestConfig } from '../data/contestEngine';
 import { getCuratedVideoIds } from '../data/videoCuration';
 import { extractYouTubeId } from '../services/githubSync';
+import { normalizeSearch } from '../services/shared';
 
 type VideoSubjectId = SubjectId | 'redacao';
 
@@ -163,13 +164,13 @@ export const VideosView: React.FC<VideosViewProps> = ({
   }, [contestFilter, selectedContest, selectedSubjectIds, subjectFilter, newSubj]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearch(search.trim());
     return allVideos.filter((v) => {
       if (subjectFilter !== 'all' && v.subjectId !== subjectFilter) return false;
       if (onlyUnwatched && state.watchedVideos.includes(v.id)) return false;
       if (onlyFavorites && !state.favoriteVideos.includes(v.id)) return false;
       if (!q) return true;
-      return `${v.title} ${v.channel} ${v.topicTag}`.toLowerCase().includes(q);
+      return normalizeSearch(`${v.title} ${v.channel} ${v.topicTag}`).includes(q);
     });
   }, [allVideos, subjectFilter, onlyUnwatched, onlyFavorites, search, state.watchedVideos, state.favoriteVideos]);
 

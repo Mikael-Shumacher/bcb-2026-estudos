@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Award,
   Calendar,
@@ -16,6 +16,7 @@ import { BUILTIN_CONTEST_CONFIGS, inferSubjectFromLabel } from '../data/contestE
 import { getContestTheme } from '../data/contestThemes';
 import { ContestEmblem } from './ContestEmblem';
 import { SUBJECT_MAP } from '../data/syllabus';
+import { useModalDialog } from './useModalDialog';
 
 interface ContestDialogProps {
   open: boolean;
@@ -42,7 +43,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   onToggleContestTopic,
   onAddContestTopic,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(open);
   const [tab, setTab] = useState<'meus' | 'modelos' | 'radar' | 'novo'>('meus');
 
   // Form Novo Concurso Personalizado
@@ -59,13 +60,6 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   // Adicionar tópico rápido em concurso customizado
   const [quickSubject, setQuickSubject] = useState('');
   const [quickTitle, setQuickTitle] = useState('');
-
-  useEffect(() => {
-    const dlg = dialogRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    else if (!open && dlg.open) dlg.close();
-  }, [open]);
 
   const activeContest = contests.find((c) => c.id === activeContestId) ?? contests[0];
 
@@ -175,7 +169,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
 
       <div className="dialog-body">
         <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
-          Cada concurso selecionado adapta <strong>toda a plataforma</strong>: disciplinas, apostilas, livros, videoaulas, banco de questões, simulado oficial, flashcards e gráficos 3D. Foco regional no <strong>Maranhão (IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA)</strong> e carreiras Nível Médio / Direito.
+          Cada concurso selecionado adapta <strong>toda a plataforma</strong>: disciplinas, apostilas, livros, videoaulas, banco de questões, simulado oficial, flashcards e laboratório visual. Foco regional no <strong>Maranhão (IPREV-MA, TJ-MA, MP-MA, TCE-MA, DETRAN-MA)</strong> e carreiras Nível Médio / Direito.
         </p>
 
         <div className="tablist-row" role="tablist" aria-label="Seções de concursos">

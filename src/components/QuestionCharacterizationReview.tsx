@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { CheckCircle2, Edit3, RefreshCw, Save, X } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Save, X } from 'lucide-react';
 import type { SubjectId } from '../types';
 import {
   getUncharacterizedQuestions,
@@ -128,7 +128,7 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
               {uncharacterized.length} questao(oes) sem disciplina/topico definidos. Revise e salve a sugerencia da IA.
             </p>
           </div>
-          <span className="pill" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}>
+          <span className="pill" style={{ background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent-ink)' }}>
             {savedCount} salvas
           </span>
         </div>
@@ -169,7 +169,7 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                       className="select"
                       value={cur.subjectId}
                       onChange={(e) => handleSelectSubject(question.id, e.target.value as SubjectId)}
-                      style={{ width: 220, minHeight: 36, fontSize: '0.85rem' }}
+                      style={{ width: '100%', maxWidth: 320, flex: '1 1 220px', minHeight: 36, fontSize: '0.85rem' }}
                     >
                       {subjectOptions.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -198,7 +198,7 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                       className="select"
                       value={cur.topicId}
                       onChange={(e) => handleSelectTopic(question.id, e.target.value)}
-                      style={{ width: 260, minHeight: 36, fontSize: '0.85rem' }}
+                      style={{ width: '100%', maxWidth: 380, flex: '1 1 260px', minHeight: 36, fontSize: '0.85rem' }}
                     >
                       {topicOptions.map((t) => (
                         <option key={t.id} value={t.id}>

@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Award,
   BookOpen,
   Brain,
   Cloud,
@@ -46,6 +45,7 @@ import {
 } from './types';
 import {
   createInitialStudyState,
+  DEFAULT_SETTINGS,
   getOrCreateDeviceInfo,
   getTodayISO,
   loadCloudAuth,
@@ -57,6 +57,7 @@ import {
   saveThemePref,
 } from './services/storage';
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
+import { DAY_MS } from './services/shared';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { resolveQuestionTopicIdForContest } from './data/ibgePortuguesTopicMap';
 import { repairExistingEnemImages } from './services/publicExamApi';
@@ -143,7 +144,6 @@ const MAIN_PILLARS: { id: MainSection; label: string; shortLabel: string; icon: 
   { id: 'revisar', label: 'Revisão & Checklist', shortLabel: 'Revisar', icon: <Brain size={20} /> },
 ];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const REVIEW_INTERVALS_DAYS = [1, 7, 15, 30];
 
 export const App: React.FC = () => {
@@ -1412,12 +1412,7 @@ export const App: React.FC = () => {
         dailyGoalQuestions: goals?.dailyGoalQuestions ?? prev.dailyGoalQuestions,
         dailyGoalMinutes: goals?.dailyGoalMinutes ?? prev.dailyGoalMinutes,
         settings: {
-          fontSize: 'md',
-          onlyRealAndLawQuestions: false,
-          autoShowExplanation: true,
-          speechRate: 1.0,
-          enable3DEffects: true,
-          simuladoMinutesPerQuestion: 3,
+          ...DEFAULT_SETTINGS,
           ...(prev.settings || {}),
           ...patch,
         },
@@ -1649,7 +1644,7 @@ export const App: React.FC = () => {
               <kbd className="kbd-hint hide-xs">Ctrl K</kbd>
             </button>
 
-            <span className={`pill ${isOnline ? 'online' : 'offline'}`} title={isOnline ? 'Conectado' : 'Modo Offline Ativo'}>
+            <span className={`pill topbar-online-pill ${isOnline ? 'online' : 'offline'}`} title={isOnline ? 'Conectado' : 'Modo Offline Ativo'}>
               {isOnline ? <Cloud size={13} /> : <CloudOff size={13} />}
               <span className="hide-xs">{isOnline ? 'Online' : 'Offline'}</span>
             </span>
@@ -1745,7 +1740,6 @@ export const App: React.FC = () => {
                   onToggleFavoriteVadeArticle={handleToggleFavoriteVadeArticle}
                   onToggleCompletedDriveId={handleToggleCompletedDriveId}
                   onToggleEnemUnitItem={handleToggleEnemUnitItem}
-                  onLogStudyMinutes={(m, subj) => handleLogStudyMinutes(m, subj ?? 'geral')}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
                 />
               )}

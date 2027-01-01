@@ -10,7 +10,6 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       output: {
-        // Só o Three.js vira chunk manual (cache estável entre deploys).
         // Os arquivos de dados pesados (apostilas, questões, Vade Mecum...)
         // NÃO devem ser listados aqui: com manualChunks, o Rollup hospeda
         // os módulos compartilhados (syllabus, contestEngine etc.) dentro
@@ -19,7 +18,6 @@ export default defineConfig({
         // Sem a lista, o code-splitting natural mantém cada acervo no
         // chunk lazy da tela que o usa.
         manualChunks(id) {
-          if (id.includes('node_modules/three/')) return 'three';
           // Acervos de questões em chunks próprios: cache estável e
           // download só ao abrir Questões/Simulados. (Apostilas ficam
           // fora da lista pelo motivo explicado acima.)

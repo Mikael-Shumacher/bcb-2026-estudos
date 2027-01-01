@@ -472,15 +472,7 @@ export function buildIprevSubjects(): SubjectInfo[] {
   return [...gerais, ...buildIprevSpecificSubjects()];
 }
 
-const SUBJECT_LABELS: Partial<Record<SubjectId, string>> = {
-  direito: 'Direito Constitucional e Administrativo',
-  previdenciario: 'Direito Previdenciário',
-  orcamentaria_financeira: 'Administração Pública, Orçamentária, Financeira e Contabilidade',
-  gestao_pessoas: 'Gestão de Pessoas',
-};
-
 export const IPREV_VERTICALIZED_GUIDES: StudyArticle[] = [...IPREV_VERTICALIZED_TOPICS, ...IPREV_GENERAL_TOPICS].map((topic, index) => {
-  const subjectLabel = SUBJECT_LABELS[topic.subjectId] ?? SUBJECT_MAP[topic.subjectId]?.name ?? topic.subjectId;
   const activities: StudyActivity[] = [
     {
       id: `act-${topic.id}-1`,

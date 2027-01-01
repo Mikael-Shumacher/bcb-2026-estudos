@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Scale, Search } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
+import { normalizeSearch } from '../services/shared';
 
 interface EditalViewProps {
   state: UserStudyState;
@@ -35,7 +36,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
   }, [contestConfig, openSubjectId]);
 
   const now = Date.now();
-  const queryNorm = editalQuery.trim().toLowerCase();
+  const queryNorm = normalizeSearch(editalQuery.trim());
   const activeSubjectIds = new Set<string>(contestConfig.subjects.map((s) => s.id));
   const totalTopics = contestConfig.subjects.reduce((acc, s) => acc + s.topics.length, 0);
   const contestTopicIds = new Set(contestConfig.subjects.flatMap((s) => s.topics.map((t) => t.id)));
@@ -61,6 +62,25 @@ export const EditalView: React.FC<EditalViewProps> = ({
     state.readBooks.filter((id) => bookSet.has(id)).length +
     state.watchedVideos.filter((id) => videoSet.has(id)).length;
   const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
+
+  const isTopicVisible = (subj: (typeof contestConfig.subjects)[number], topic: (typeof subj.topics)[number]) => {
+    const p = state.topicProgress[topic.id];
+    const isStarted = Boolean(p && (p.theoryDone || p.videoDone || p.reviewDone || p.practiceDone));
+    const isFull = Boolean(p && p.theoryDone && p.reviewDone && p.practiceDone);
+    const isDue = Boolean(isStarted && p?.nextReviewAt && p.nextReviewAt <= now);
+    if (statusFilter === 'pending' && isStarted) return false;
+    if (statusFilter === 'started' && !(isStarted && !isFull)) return false;
+    if (statusFilter === 'done' && !isFull) return false;
+    if (statusFilter === 'review_due' && !isDue) return false;
+    if (queryNorm) {
+      const hay = normalizeSearch(`${subj.name} ${topic.code} ${topic.title} ${topic.details}`);
+      if (!hay.includes(queryNorm)) return false;
+    }
+    return true;
+  };
+  const hasVisibleTopics = contestConfig.subjects.some((subj) =>
+    subj.topics.some((topic) => isTopicVisible(subj, topic))
+  );
 
   const handleToggleAllDetails = () => {
     const next = !expandAllDetails;
@@ -177,25 +197,24 @@ export const EditalView: React.FC<EditalViewProps> = ({
       )}
 
       {/* Acordeões limpos */}
+      {!hasVisibleTopics && (
+        <div className="card empty-state">
+          <span>Nenhum tópico encontrado para esse filtro.</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setStatusFilter('all');
+              setEditalQuery('');
+            }}
+          >
+            Limpar filtros
+          </button>
+        </div>
+      )}
       <div className="view-stack" style={{ gap: 10 }}>
         {contestConfig.subjects.map((subj) => {
-          const visibleTopics = subj.topics.filter((topic) => {
-            const p = state.topicProgress[topic.id];
-            const isStarted = Boolean(p && (p.theoryDone || p.videoDone || p.reviewDone || p.practiceDone));
-            const isFull = Boolean(p && p.theoryDone && p.reviewDone && p.practiceDone);
-            const isDue = Boolean(isStarted && p?.nextReviewAt && p.nextReviewAt <= now);
-
-            if (statusFilter === 'pending' && isStarted) return false;
-            if (statusFilter === 'started' && !(isStarted && !isFull)) return false;
-            if (statusFilter === 'done' && !isFull) return false;
-            if (statusFilter === 'review_due' && !isDue) return false;
-
-            if (queryNorm) {
-              const hay = `${subj.name} ${topic.code} ${topic.title} ${topic.details}`.toLowerCase();
-              if (!hay.includes(queryNorm)) return false;
-            }
-            return true;
-          });
+          const visibleTopics = subj.topics.filter((topic) => isTopicVisible(subj, topic));
 
           if (visibleTopics.length === 0) return null;
 
@@ -216,7 +235,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
               >
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
-                    <span className="tag" style={{ color: subj.color, background: `color-mix(in srgb, ${subj.color} 14%, transparent)` }}>
+                    <span className="tag" style={{ color: `color-mix(in srgb, ${subj.color} 62%, var(--text))`, background: `color-mix(in srgb, ${subj.color} 14%, transparent)` }}>
                       {subj.module === 'gerais' ? 'Gerais' : 'Específicos'} • {subj.examQuestions > 0 ? `${subj.examQuestions}q` : 'quantidade não detalhada'}
                     </span>
                     <span className="tag tabular">{doneInSubj}/{subj.topics.length} vistos ({pctSubj}%)</span>

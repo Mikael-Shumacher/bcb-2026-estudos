@@ -19,7 +19,7 @@ import { REAL_EXAM_QUESTIONS } from './realExams';
 import { PDF_BOOK_QUESTIONS } from './pdfBookQuestions';
 import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { balanceQuestionOptions } from './questionBalancer';
-import { ALL_SUBJECTS, SUBJECT_MAP } from './syllabus';
+import { ALL_SUBJECTS } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
 import { resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
 
@@ -240,7 +240,6 @@ function contextualizeGeneratedQuestion(
  * + questões editoriais curadas + questões de Provas Reais (FGV, FCC, Cebraspe, Cesgranrio, IBFC, ENEM, ITA, OAB) + próprias.
  */
 export const GENERATED_PER_SUBJECT = 1200;
-export const TOTAL_GENERATED_COUNT = GENERATED_PER_SUBJECT * ALL_SUBJECTS.length;
 
 const SUBJECT_PREFIX: Record<SubjectId, string> = {
   portugues: 'PT',
@@ -2576,14 +2575,6 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
   return null;
 }
 
-export function getTotalBankSize(
-  customQuestions: Question[] = [],
-  contestSubjects?: SubjectInfo[],
-  contestId?: string
-): number {
-  return getBankQuestions(customQuestions, contestSubjects, contestId).length;
-}
-
 export interface QuestionFilter {
   subjectId: SubjectId | 'all';
   topicId: string | 'all';
@@ -3068,6 +3059,3 @@ export function getContestTargetedQuestionCount(
     .filter((question) => isQuestionDirectlyTargeted(question, contestId)).length;
 }
 
-export function getSubjectLabel(subjectId: SubjectId): string {
-  return SUBJECT_MAP[subjectId]?.name ?? subjectId;
-}

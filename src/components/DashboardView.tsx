@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -39,18 +39,7 @@ import {
   syncOnlineCalendar,
 } from '../services/calendarService';
 import { KanbanBoardSection } from './KanbanBoardSection';
-
-const ThreeHeroScene = lazy(() =>
-  import('./ThreeHeroScene').then((m) => ({ default: m.ThreeHeroScene }))
-);
-const ThreeProgressGlobe = lazy(() =>
-  import('./ThreeProgressGlobe').then((m) => ({ default: m.ThreeProgressGlobe }))
-);
-const ThreeFocusOrb = lazy(() =>
-  import('./ThreeFocusOrb').then((m) => ({ default: m.ThreeFocusOrb }))
-);
-
-const CALENDAR_DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS, downloadFile } from '../services/shared';
 
 function calendarDayUtc(dateString: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
@@ -184,20 +173,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const activeDaysToExam = useMemo(() => {
     const target = calendarDayUtc(activeContest.examDate);
     if (target === null) return analytics.daysToExam;
-    return Math.max(0, Math.round((target - todayCalendarDayUtc()) / CALENDAR_DAY_MS));
+    return Math.max(0, Math.round((target - todayCalendarDayUtc()) / DAY_MS));
   }, [activeContest.examDate, analytics.daysToExam]);
   const examCalendarDay = calendarDayUtc(activeContest.examDate);
   const isPastExamDate = examCalendarDay !== null && examCalendarDay < todayCalendarDayUtc();
-
-  const subjectMasteryVec = useMemo(
-    () =>
-      analytics.bySubject.map((s) => {
-        const acc = s.accuracy !== null ? s.accuracy / 100 : 0;
-        const cov = s.topicsTotal > 0 ? s.topicsSeen / s.topicsTotal : 0;
-        return Math.max(0.15, Math.min(1, acc * 0.65 + cov * 0.35));
-      }),
-    [analytics.bySubject]
-  );
 
   const radarItems = useMemo(
     () =>
@@ -214,14 +193,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   const handleExportCSV = () => {
-    const csv = exportAnalyticsCSV(state);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `concursos-relatorio-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`concursos-relatorio-${new Date().toISOString().slice(0, 10)}.csv`, exportAnalyticsCSV(state), 'text/csv;charset=utf-8');
   };
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
@@ -240,7 +212,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     Math.round((analytics.todayMinutes / Math.max(1, state.dailyGoalMinutes)) * 100)
   );
 
-  const enable3D = state.settings?.enable3DEffects ?? true;
   // Raw contest/subject hex colors can be unreadable on dark surfaces; mixing
   // toward the theme text color keeps the hue while adapting to light/dark themes.
   const themeInk = (rawColor: string) => `color-mix(in srgb, ${rawColor} 62%, var(--text))`;
@@ -295,7 +266,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             aria-selected={subTab === 'evolucao'}
             onClick={() => setSubTab('evolucao')}
           >
-            Evolução {enable3D ? '& 3D' : '& Notas'}
+            Evolução &amp; Notas
           </button>
           <button
             type="button"
@@ -312,13 +283,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ================= ABA 1: RESUMO DE HOJE ================= */}
       {subTab === 'hoje' && (
         <div className="view-stack">
-          {/* Próximo Passo Inteligente + Constelação 3D Dinâmica (Three.js) */}
+          {/* Próximo Passo Inteligente */}
           <section className="card hero-card">
-            {enable3D && (
-              <Suspense fallback={null}>
-                <ThreeHeroScene subjectMastery={subjectMasteryVec} themeScene={contestTheme.threeScene} />
-              </Suspense>
-            )}
             <div className="hero-content">
               <span className="tag hero-tag">{contestTheme.heroEyebrow}</span>
               <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
@@ -339,7 +305,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   Começar Agora <ArrowRight size={16} />
                 </button>
                 <button type="button" className="btn hero-ghost" onClick={() => onNavigate('estudar')}>
-                  Apostilas &amp; {enable3D ? 'Lab 3D' : 'Vade Mecum'}
+                  Apostilas &amp; Lab Visual
                 </button>
               </div>
             </div>
@@ -615,7 +581,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             );
           })()}
 
-          {/* Metas do Dia + Pomodoro com Orbe 3D Respiratório */}
+          {/* Metas do Dia + Pomodoro */}
           <section className="grid-2">
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
@@ -692,7 +658,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="header-top-row">
                 <h2 className="section-h2">
-                  <Clock size={16} /> Pomodoro Global {pomoMode === 'break' ? '(Pausa)' : enable3D ? '3D' : '2D'}
+                  <Clock size={16} /> Pomodoro Global{pomoMode === 'break' ? ' (Pausa)' : ''}
                 </h2>
                 <div className="btn-row">
                   {[25, 50].map((m) => (
@@ -757,13 +723,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </select>
 
               <div className="pomo-hero-row">
-                {enable3D ? (
-                  <Suspense fallback={<div className="three-focus-orb pomo-orb-static" aria-hidden="true" />}>
-                    <ThreeFocusOrb active={running} />
-                  </Suspense>
-                ) : (
-                  <div className="three-focus-orb pomo-orb-static" aria-hidden="true" />
-                )}
+                <div className={`pomo-orb-static${running ? ' pomo-orb-running' : ''}`} aria-hidden="true" />
                 <div>
                   <div className="pomo-display tabular" style={{ textAlign: 'left', padding: 0 }}>
                     {mm}:{ss}
@@ -824,16 +784,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* ================= ABA 2: EVOLUÇÃO & RADAR 3D ================= */}
+      {/* ================= ABA 2: EVOLUÇÃO & NOTAS ================= */}
       {subTab === 'evolucao' && (
         <div className="view-stack">
-          {/* Projeção de Nota + Radar 3D Interativo */}
+          {/* Projeção de Nota + Barras de Evolução por Disciplina */}
           <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="header-top-row">
               <div>
-                <h2 className="section-h2">Mapa 3D de Evolução &amp; Projeção de Nota</h2>
+                <h2 className="section-h2">Mapa de Evolução &amp; Projeção de Nota</h2>
                 <p className="page-sub">
-                  Cada torre 3D cresce em tempo real conforme seus acertos e cobertura do edital (pesos 1,0 e 1,2)
+                  Cada barra cresce em tempo real conforme seus acertos e cobertura do edital (pesos 1,0 e 1,2)
                 </p>
               </div>
               <span
@@ -846,20 +806,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             </div>
 
-            {enable3D ? (
-              <Suspense
-                fallback={
-                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
-                    Carregando Radar 3D...
-                  </div>
-                }
-              >
-                <ThreeProgressGlobe items={radarItems} overallPct={analytics.overallProgressPct} />
-              </Suspense>
-            ) : (
               <div style={{ display: 'grid', gap: 8, padding: 14, borderRadius: 12, background: 'var(--surface-2)' }}>
                 <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
-                  Modo econômico 2D ativo (gráficos WebGL 3D pausados nas Configurações): <strong>{analytics.overallProgressPct}% geral</strong>
+                  Domínio por disciplina (acertos + cobertura do edital): <strong>{analytics.overallProgressPct}% geral</strong>
                 </div>
                 {radarItems.map((it) => (
                   <div key={it.label} style={{ display: 'grid', gap: 4 }}>
@@ -873,7 +822,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 ))}
               </div>
-            )}
 
             {(() => {
               const geraisTotalQ = contestConfig.subjects

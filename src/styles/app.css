@@ -15,6 +15,9 @@
   --brand: #0b3b60;
   --brand-contrast: #ffffff;
   --accent: #c4840d;
+  /* Accent escurecido/clareado em direção ao texto: legível como TEXTO
+     (tags, hover) em qualquer tema; o accent puro fica p/ bordas/fundos. */
+  --accent-ink: color-mix(in srgb, var(--accent) 62%, var(--text));
   --success: #047857;
   --danger: #b91c1c;
   --warning: #b45309;
@@ -200,35 +203,6 @@ dialog::backdrop {
   padding: 4px 8px;
 }
 
-.brand-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-.brand-copy {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-}
-
-.brand-title {
-  font-weight: 800;
-  font-size: 0.98rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.brand-sub {
-  font-size: 0.74rem;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .nav-list {
   display: flex;
   flex-direction: column;
@@ -268,16 +242,6 @@ dialog::backdrop {
 .nav-btn[aria-current="page"] {
   background: color-mix(in srgb, var(--brand) 14%, transparent);
   color: var(--brand);
-}
-
-.nav-badge {
-  margin-left: auto;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
 }
 
 .sidebar-footer {
@@ -418,14 +382,6 @@ dialog::backdrop {
   background: linear-gradient(135deg, #0b3b60 0%, #071f36 62%, #0e3b55 100%);
   color: #f4f8fc;
   border: 1px solid rgb(255 255 255 / 0.14);
-}
-
-.three-hero-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  opacity: 0.72;
-  pointer-events: none;
 }
 
 .hero-content {
@@ -1148,55 +1104,64 @@ input[type='search']::-webkit-search-results-decoration {
   gap: 10px;
 }
 
-/* Laboratório 3D Three.js */
-.three-lab-layout {
+/* Laboratório Visual (diagramas 2D) */
+.visual-lab-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 16px;
   align-items: start;
 }
 
-.three-lab-stage-wrap {
-  position: relative;
+.visual-lab-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
   border-radius: 14px;
-  overflow: hidden;
   border: 1px solid var(--border);
-  background: #071526;
+  background: var(--surface-2);
+  min-width: 0;
 }
 
-.three-lab-stage {
-  width: 100%;
-  height: clamp(270px, 42vw, 410px);
-  cursor: grab;
-  touch-action: none;
+.visual-lab-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
 }
 
-.three-lab-stage:active {
-  cursor: grabbing;
+.visual-lab-stage-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
-.three-lab-badge {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.72rem;
+.visual-lab-blocks {
+  display: grid;
+  gap: 8px;
+}
+
+.visual-lab-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  font: inherit;
+  font-size: 0.86rem;
   font-weight: 700;
-  color: #e0f2fe;
-  background: rgb(7 21 38 / 0.78);
-  border: 1px solid rgb(56 189 248 / 0.35);
-  pointer-events: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
 }
 
-.three-lab-fallback {
-  padding: 28px 18px;
-  text-align: center;
-  color: #cbd5e1;
-  font-size: 0.88rem;
-}
-
-.three-lab-legend {
+.visual-lab-legend {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1221,26 +1186,6 @@ input[type='search']::-webkit-search-results-decoration {
   flex-shrink: 0;
 }
 
-/* Radar 3D de Evolução & Orbe 3D Pomodoro */
-.three-radar-wrap {
-  position: relative;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: #071526;
-}
-
-.three-radar-canvas {
-  width: 100%;
-  height: clamp(230px, 34vw, 310px);
-  cursor: grab;
-  touch-action: none;
-}
-
-.three-radar-canvas:active {
-  cursor: grabbing;
-}
-
 .pomo-hero-row {
   display: flex;
   align-items: center;
@@ -1249,46 +1194,82 @@ input[type='search']::-webkit-search-results-decoration {
   padding: 4px 0;
 }
 
-.three-focus-orb {
+/* Orbe estático do Pomodoro (pulsa via CSS enquanto o foco está ativo) */
+.pomo-orb-static {
   width: 78px;
   height: 78px;
   flex-shrink: 0;
-}
-
-/* Static orb fallback when 3D effects are disabled or WebGL is unavailable */
-.pomo-orb-static {
   border-radius: 999px;
   background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--brand) 45%, var(--surface)) 0%, var(--brand) 78%);
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
+@keyframes pomo-orb-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.pomo-orb-running {
+  animation: pomo-orb-pulse 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pomo-orb-running {
+    animation: none;
+  }
+}
+
 /* Temas Confortáveis de Leitura (Sépia & Noturno OLED) */
 .reader-theme-sepia {
-  background: #f8f1e3 !important;
-  color: #3a2d1b !important;
-  border-color: #dfd1b6 !important;
+  --surface: #f8f1e3;
+  --surface-2: #efe5d1;
+  --border: #dfd1b6;
+  --text: #3a2d1b;
+  --muted: #6b5638;
+  --brand: #7c4a12;
+  --brand-contrast: #fff8ec;
+  --accent: #b45309;
+  --accent-ink: color-mix(in srgb, var(--accent) 62%, var(--text));
+  --success: #166534;
+  --danger: #991b1b;
+  --warning: #92400e;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
 }
 
 .reader-theme-sepia .glossary-card,
 .reader-theme-sepia .activity-card,
 .reader-theme-sepia .explanation-box {
-  background: #efe5d1 !important;
+  background: var(--surface-2) !important;
   border-color: #dac8a8 !important;
-  color: #3a2d1b !important;
+  color: var(--text) !important;
 }
 
 .reader-theme-oled {
-  background: #000000 !important;
-  color: #e8eef5 !important;
-  border-color: #1f2937 !important;
+  --surface: #000000;
+  --surface-2: #0b111a;
+  --border: #263242;
+  --text: #e8eef5;
+  --muted: #9fb0c3;
+  --brand: #38bdf8;
+  --brand-contrast: #04121f;
+  --accent: #fbbf24;
+  --accent-ink: color-mix(in srgb, var(--accent) 62%, var(--text));
+  --success: #34d399;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
 }
 
 .reader-theme-oled .glossary-card,
 .reader-theme-oled .activity-card,
 .reader-theme-oled .explanation-box {
-  background: #0b111a !important;
-  border-color: #1f2937 !important;
-  color: #e8eef5 !important;
+  background: var(--surface-2) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
 }
 
 .error-banner {
@@ -1361,9 +1342,7 @@ input[type='search']::-webkit-search-results-decoration {
     align-items: center;
   }
 
-  .brand-copy,
-  .nav-label,
-  .nav-badge {
+  .nav-label {
     display: none;
   }
 
@@ -1382,7 +1361,7 @@ input[type='search']::-webkit-search-results-decoration {
   }
 
   .video-layout,
-  .three-lab-layout {
+  .visual-lab-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -1414,7 +1393,7 @@ input[type='search']::-webkit-search-results-decoration {
   .grid-3,
   .grid-2,
   .video-layout,
-  .three-lab-layout,
+  .visual-lab-layout,
   .glossary-grid {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -1873,7 +1852,6 @@ body {
 .hero-title,
 .section-h2,
 .stat-value,
-.brand-title,
 .dialog-head h1,
 .pomo-display {
   font-family: var(--font-display);
@@ -1963,21 +1941,6 @@ code {
   border-radius: 14px;
   padding: 10px;
   box-shadow: var(--shadow-sm);
-}
-
-.brand-logo {
-  box-shadow: 0 6px 16px -8px rgb(5 25 48 / 0.45);
-}
-
-.contest-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--contest-color);
-  margin-right: 6px;
-  vertical-align: 1px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--contest-color) 22%, transparent);
 }
 
 .nav-btn {
@@ -2288,7 +2251,6 @@ body {
 .page-h1,
 .hero-title,
 .section-h2,
-.brand-title,
 .topbar-title {
   font-family: var(--font-display);
 }
@@ -2321,14 +2283,6 @@ body {
   border-bottom-color: var(--sidebar-border);
 }
 
-.sidebar .brand-title {
-  color: var(--sidebar-text);
-}
-
-.sidebar .brand-sub {
-  color: var(--sidebar-muted);
-}
-
 .sidebar .nav-btn {
   color: var(--sidebar-muted);
 }
@@ -2356,71 +2310,6 @@ body {
 
 .sidebar .sidebar-footer .btn:hover {
   background: var(--sidebar-hover);
-}
-
-/* Quick Contest Visual Switcher Strip & Targeting Bar */
-.contest-switcher-strip {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 2px 4px;
-  scrollbar-width: thin;
-}
-
-.contest-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px 7px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  white-space: nowrap;
-  font-size: 0.8rem;
-  font-weight: 600;
-  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-  flex-shrink: 0;
-}
-
-.contest-chip:hover {
-  transform: translateY(-1px);
-  border-color: var(--chip-color, var(--brand));
-  box-shadow: var(--shadow-sm);
-}
-
-.contest-chip.is-active {
-  background: color-mix(in srgb, var(--chip-color, var(--brand)) 13%, var(--surface));
-  border-color: var(--chip-color, var(--brand));
-  color: var(--text);
-  box-shadow: 0 4px 14px -8px var(--chip-color, var(--brand));
-}
-
-/* Seletor rápido de concurso (desktop sidebar) */
-.sidebar-contest-switcher .contest-switcher-item:hover {
-  background: color-mix(in srgb, var(--brand) 8%, transparent);
-  border-color: var(--brand);
-  transform: translateX(2px);
-}
-
-.sidebar-contest-switcher .contest-switcher-list {
-  max-height: 240px;
-  overflow-y: auto;
-  padding-right: 4px;
-  scrollbar-width: thin;
-}
-
-/* Seletor compacto (mobile drawer) */
-.contest-switcher-compact {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 6px 8px;
-}
-
-.contest-switcher-compact .btn.btn-sm:hover {
-  background: color-mix(in srgb, var(--brand) 18%, transparent);
 }
 
 /* Seletor de concurso no topo da sidebar, recolhido até ser acionado. */
@@ -2626,54 +2515,9 @@ body {
   border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
-.targeting-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--brand) 7%, var(--surface-2));
-  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border));
-}
-
-.targeting-bar-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.targeting-toggle {
-  display: inline-flex;
-  padding: 3px;
-  gap: 3px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-
-.targeting-toggle button {
-  border: 0;
-  background: transparent;
-  padding: 5px 11px;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--muted);
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.targeting-toggle button.is-active {
-  background: var(--brand);
-  color: var(--brand-contrast);
-}
-
 .tag-targeted {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--warning);
+  color: var(--accent-ink);
   border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
   font-weight: 700;
 }
@@ -2841,7 +2685,7 @@ body {
     linear-gradient(135deg, #0369a1 0%, #082f49 62%, #075985 100%);
   --hero-border: rgb(56 189 248 / 0.3);
   --hero-cta-bg: linear-gradient(135deg, #fb923c, #ea580c);
-  --hero-cta-text: #ffffff;
+  --hero-cta-text: #331a00;
 }
 
 :root[data-contest="ibge"] body {
@@ -3014,7 +2858,6 @@ body {
 :root[data-contest="ita"] .kpi-value,
 :root[data-contest="ita"] .countdown-pill,
 :root[data-contest="ita"] .hero-tag,
-:root[data-contest="ita"] .nav-badge,
 :root[data-contest="ita"] .tabular {
   font-family: var(--font-mono);
   letter-spacing: 0.01em;
@@ -3195,8 +3038,27 @@ body {
   --surface: #0f1e3d;
   --surface-2: #172b54;
   --border: #254078;
+  --text: #e8f0fe;
+  --muted: #93b4e0;
   --brand: #60a5fa;
+  --brand-contrast: #061a38;
   --accent: #2dd4bf;
+  --warning: #fbbf24;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="controle"]:not([data-theme="light"]) {
+    --bg: #071226;
+    --surface: #0f1e3d;
+    --surface-2: #172b54;
+    --border: #254078;
+    --text: #e8f0fe;
+    --muted: #93b4e0;
+    --brand: #60a5fa;
+    --brand-contrast: #061a38;
+    --accent: #2dd4bf;
+    --warning: #fbbf24;
+  }
 }
 
 /* 9. Trânsito (DETRAN-MA) — Azul Rodoviário & Âmbar Sinalização */
@@ -3217,6 +3079,34 @@ body {
   --sidebar-btn-text: #f0f9ff;
   --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(251 191 36 / 0.3), transparent 60%),
     linear-gradient(135deg, #0284c7 0%, #082f49 62%, #0369a1 100%);
+}
+
+:root[data-contest="transito"][data-theme="dark"] {
+  --bg: #051a29;
+  --surface: #0a2a3f;
+  --surface-2: #103a55;
+  --border: #1c4f6e;
+  --text: #e6f4fc;
+  --muted: #8fc3dd;
+  --brand: #38bdf8;
+  --brand-contrast: #04202f;
+  --accent: #fbbf24;
+  --warning: #fcd34d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="transito"]:not([data-theme="light"]) {
+    --bg: #051a29;
+    --surface: #0a2a3f;
+    --surface-2: #103a55;
+    --border: #1c4f6e;
+    --text: #e6f4fc;
+    --muted: #8fc3dd;
+    --brand: #38bdf8;
+    --brand-contrast: #04202f;
+    --accent: #fbbf24;
+    --warning: #fcd34d;
+  }
 }
 
 /* 10. Bancário (Banco do Brasil) — Azul & Ouro BB */
@@ -3240,6 +3130,34 @@ body {
     linear-gradient(135deg, #1e40af 0%, #0f1c45 62%, #1d4ed8 100%);
 }
 
+:root[data-contest="bancario"][data-theme="dark"] {
+  --bg: #0a1128;
+  --surface: #121c3f;
+  --surface-2: #1a2852;
+  --border: #2b3d75;
+  --text: #f5f7ff;
+  --muted: #a8bce0;
+  --brand: #93c5fd;
+  --brand-contrast: #0a1a3d;
+  --accent: #fde047;
+  --warning: #fde68a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="bancario"]:not([data-theme="light"]) {
+    --bg: #0a1128;
+    --surface: #121c3f;
+    --surface-2: #1a2852;
+    --border: #2b3d75;
+    --text: #f5f7ff;
+    --muted: #a8bce0;
+    --brand: #93c5fd;
+    --brand-contrast: #0a1a3d;
+    --accent: #fde047;
+    --warning: #fde68a;
+  }
+}
+
 /* 11. Previdência Federal (INSS) — Verde Institucional & Turquesa */
 :root[data-contest="previdencia"] {
   --bg: #eef7f3;
@@ -3258,6 +3176,34 @@ body {
   --sidebar-btn-text: #ecfdf5;
   --hero-gradient: radial-gradient(ellipse 65% 80% at 86% 20%, rgb(45 212 191 / 0.26), transparent 62%),
     linear-gradient(135deg, #047857 0%, #022c22 62%, #065f46 100%);
+}
+
+:root[data-contest="previdencia"][data-theme="dark"] {
+  --bg: #04150f;
+  --surface: #0a241b;
+  --surface-2: #103329;
+  --border: #1d4d3a;
+  --text: #e6faf2;
+  --muted: #8ac7ae;
+  --brand: #34d399;
+  --brand-contrast: #03251a;
+  --accent: #2dd4bf;
+  --warning: #fcd34d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-contest="previdencia"]:not([data-theme="light"]) {
+    --bg: #04150f;
+    --surface: #0a241b;
+    --surface-2: #103329;
+    --border: #1d4d3a;
+    --text: #e6faf2;
+    --muted: #8ac7ae;
+    --brand: #34d399;
+    --brand-contrast: #03251a;
+    --accent: #2dd4bf;
+    --warning: #fcd34d;
+  }
 }
 
 /* ==========================================================================
@@ -3418,7 +3364,7 @@ a {
 }
 
 a:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
@@ -3438,10 +3384,7 @@ a:hover {
 
 /* Títulos de seção com gradiente sutil por concurso */
 .section-h2 {
-  background: linear-gradient(90deg, currentColor 70%, color-mix(in srgb, var(--brand) 40%, transparent));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--text);
   font-weight: 700;
 }
 
@@ -3509,12 +3452,6 @@ dialog:modal {
   box-shadow: 0 32px 80px rgb(0 0 0 / 0.45);
 }
 
-/* Utilitário: texto com contorno para leitura sobre imagens/gradientes */
-.text-outline {
-  -webkit-text-stroke: 0.5px color-mix(in srgb, #000 30%, transparent);
-  text-stroke: 0.5px color-mix(in srgb, #000 30%, transparent);
-}
-
 /* Melhoria de contraste em telas pequenas */
 @media (max-width: 480px) {
   .card {
@@ -3531,9 +3468,8 @@ dialog:modal {
 }
 
 /* Animação suave de entrada para cards */
-.card {
-  animation: cardFadeIn 0.3s ease-out forwards;
-  opacity: 0;
+.view-stack > .card {
+  animation: cardFadeIn 0.3s ease-out backwards;
   animation-delay: 0.05s;
 }
 
@@ -3569,12 +3505,9 @@ dialog:modal {
   padding-right: 34px;
 }
 
-/* Input de busca com ícone integrado */
+/* Input de busca: sem lupa via background (os componentes já renderizam
+   o ícone <Search> absoluto); só reserva o espaço à esquerda dele. */
 .input[type="search"] {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2352677f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'%3E%3C/circle%3E%3Cpath d='M21 21l-4.3-4.3'%3E%3C/path%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: left 10px center;
-  background-size: 16px;
   padding-left: 34px;
 }
 
@@ -4073,6 +4006,217 @@ summary:focus-visible,
   .nav-btn,
   .tab-item,
   .option-btn {
+    min-height: 40px;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 3 — Correções de design (contraste, mobile, alvos de toque)
+   ========================================================================== */
+
+/* Topbar respeita o notch (PWA standalone) */
+.topbar {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+
+/* Títulos longos em flex encolhem/quebram em vez de estourar a linha */
+.header-top-row > * {
+  min-width: 0;
+}
+.page-h1,
+.section-h2,
+.hero-title,
+.dialog-head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Menu "trocar concurso" inline dentro do drawer mobile: o portal fixed
+   ficava atrás do <dialog> modal (top layer). No desktop segue portal. */
+.contest-switcher-menu.is-inline {
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin-top: 6px;
+  box-shadow: none;
+}
+.contest-switcher-menu.is-inline .contest-switcher-options {
+  max-height: min(46vh, 340px);
+}
+
+/* Pista visual de rolagem horizontal nas abas (fade à direita) */
+.tablist-row {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+}
+
+/* Estado vazio padrão (Edital, Vade Mecum, Livros, Questões) */
+.empty-state {
+  text-align: center;
+  padding: 28px;
+  color: var(--muted);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+/* Simulado ativo: barra compacta sticky abaixo da topbar */
+.simulado-sticky {
+  position: sticky;
+  top: calc(61px + env(safe-area-inset-top, 0px));
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.simulado-sticky-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: var(--shadow-md);
+}
+.simulado-sticky-q {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.simulado-sticky-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.simulado-sticky-bar .pill {
+  margin-left: auto;
+}
+.simulado-sticky .callout-box {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: var(--shadow-md);
+}
+
+/* Cartão-resposta recolhível */
+.answer-sheet {
+  display: grid;
+  gap: 8px;
+}
+.answer-sheet > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.answer-sheet > summary::-webkit-details-marker {
+  display: none;
+}
+.answer-sheet > summary::after {
+  content: "▾";
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.answer-sheet[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+/* Topbar mobile: sem estouro com Pomodoro ativo (pill Online/Offline sai,
+   título trunca, alvos de 40px) */
+@media (max-width: 768px) {
+  .topbar {
+    flex-wrap: nowrap;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .topbar-title {
+    min-width: 0;
+  }
+  .topbar-actions {
+    flex-wrap: nowrap;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .topbar-actions .topbar-online-pill {
+    display: none;
+  }
+  .topbar-actions .btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .pomo-topbar-pill {
+    padding: 2px 4px;
+    gap: 4px;
+  }
+  .pomo-topbar-pill > svg {
+    display: none;
+  }
+  .pomo-pill-btn {
+    width: 40px;
+    height: 40px;
+  }
+  /* Abas que viram grade no mobile não rolam: sem fade */
+  .dashboard-header .tablist-row,
+  .compact-subnav .tablist-row {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  /* Topbar mobile com Pomodoro mede ~62px; sticky cola logo abaixo */
+  .simulado-sticky {
+    top: calc(63px + env(safe-area-inset-top, 0px));
+  }
+  .simulado-sticky-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Com Pomodoro ativo, o emblema sai para o título caber sem truncar */
+  .mobile-brand-icon {
+    display: none;
+  }
+}
+
+/* Toque: inputs a 16px (sem zoom automático do iOS) e alvos ≥40px */
+@media (pointer: coarse) {
+  .input,
+  .select,
+  .textarea,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .btn-sm,
+  .reason-chip,
+  .check-chip,
+  button.tag {
+    min-height: 40px;
+  }
+  summary {
+    min-height: 40px;
+    padding-block: 8px;
+  }
+  .answer-sheet > summary {
+    padding-block: 0;
+  }
+  .pomo-pill-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .toast-dismiss {
+    min-width: 40px;
     min-height: 40px;
   }
 }

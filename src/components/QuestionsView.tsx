@@ -24,13 +24,13 @@ import {
   queryQuestionPage,
   reshuffleQuestionOptions,
 } from '../data/questionEngine';
-import { getContestTheme, getShortContestLabel } from '../data/contestThemes';
+import { getShortContestLabel } from '../data/contestThemes';
 import { resolveQuestionTopicIdForContest } from '../data/ibgePortuguesTopicMap';
-import { ContestEmblem } from './ContestEmblem';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
+import { LETTERS } from '../services/shared';
 
 const ERROR_REASONS: { id: ErrorReason; label: string }[] = [
   { id: 'teoria', label: 'Falta de Teoria' },
@@ -51,8 +51,6 @@ interface QuestionsViewProps {
   onAddCustomQuestions: (questions: Question[]) => void;
   onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   state,
@@ -89,10 +87,6 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [onlyRealAndLaw, setOnlyRealAndLaw] = useState<boolean>(Boolean(state.settings?.onlyRealAndLawQuestions));
   const [onlyWithImages, setOnlyWithImages] = useState<boolean>(false);
   const [onlyTargetedForContest, setOnlyTargetedForContest] = useState<boolean>(true);
-  const contestTheme = useMemo(
-    () => getContestTheme({ id: contestConfig.id, name: contestConfig.name, orgao: contestConfig.orgao, banca: contestConfig.banca }),
-    [contestConfig.id, contestConfig.name, contestConfig.orgao, contestConfig.banca]
-  );
   // Modal de importação / criação / gerador por lei / API Pública / PDF
   const importDialogRef = useRef<HTMLDialogElement>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -380,6 +374,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     }
   };
 
+  const clearQuestionFilters = () => {
+    setSubjectId('all');
+    setTopicId('all');
+    setDifficulty('all');
+    setSource('all');
+    setBancaFilter('all');
+    setOnlyRealAndLaw(false);
+    setOnlyTargetedForContest(contestTargetedCount > 0);
+    setOnlyWithImages(false);
+    setStatus('all');
+    setSearch('');
+    setCursor(0);
+  };
+
   return (
     <div className="view-stack">
       <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
@@ -580,23 +588,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
             {activeFilterCount > 0 && (
               <div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    setSubjectId('all');
-                    setTopicId('all');
-                    setDifficulty('all');
-                    setSource('all');
-                    setBancaFilter('all');
-                    setOnlyRealAndLaw(false);
-                    setOnlyTargetedForContest(contestTargetedCount > 0);
-                    setOnlyWithImages(false);
-                    setStatus('all');
-                    setSearch('');
-                    setCursor(0);
-                  }}
-                >
+                <button type="button" className="btn btn-sm" onClick={clearQuestionFilters}>
                   Limpar filtros
                 </button>
               </div>
@@ -607,8 +599,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
       {/* Card Único em Modo Foco (1 questão por vez — limpo e confortável em qualquer tela) */}
       {!currentQuestion ? (
-        <div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>
-          Nenhuma questão encontrada para esses filtros. Clique em <strong>Filtros</strong> para ajustar.
+        <div className="card empty-state" style={{ padding: 32 }}>
+          <span>Nenhuma questão encontrada para esses filtros.</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
+            Limpar filtros e ver todas
+          </button>
         </div>
       ) : (
         <article className="card focus-question-card">
@@ -618,7 +613,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 className="tag"
                 style={{
                   background: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId].color} 15%, transparent)`,
-                  color: SUBJECT_MAP[currentQuestion.subjectId].color,
+                  color: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId].color} 62%, var(--text))`,
                 }}
               >
                 {SUBJECT_MAP[currentQuestion.subjectId].shortName}

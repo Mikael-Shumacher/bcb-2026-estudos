@@ -1,3 +1,5 @@
+import { DAY_MS, downloadFile } from './shared';
+
 export interface BrazilHoliday {
   date: string; // YYYY-MM-DD
   name: string;
@@ -24,7 +26,7 @@ export function formatDateBR(iso: string): string {
 export function diffDaysISO(fromISO: string, toISO: string): number {
   const a = new Date(`${fromISO}T12:00:00Z`).getTime();
   const b = new Date(`${toISO}T12:00:00Z`).getTime();
-  return Math.round((b - a) / (24 * 60 * 60 * 1000));
+  return Math.round((b - a) / DAY_MS);
 }
 
 export function buildGoogleCalendarUrl(params: {
@@ -60,13 +62,7 @@ export function downloadExamICS(params: { title: string; dateISO: string; detail
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
-  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `prova-${params.dateISO}.ics`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadFile(`prova-${params.dateISO}.ics`, ics, 'text/calendar;charset=utf-8');
 }
 
 export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {

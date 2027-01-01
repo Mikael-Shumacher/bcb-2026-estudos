@@ -17,6 +17,7 @@ import {
 import { ContestConfig, ContestProfile, MainSection, SubjectId } from '../types';
 import { STUDY_ARTICLES } from '../data/studyLibrary';
 import { VADE_MECUM_LAWS } from '../data/vadeMecum';
+import { normalizeSearch } from '../services/shared';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -45,13 +46,6 @@ interface PaletteItem {
   keywords: string;
   icon: React.ReactNode;
   run: () => void;
-}
-
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -259,14 +253,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   ]);
 
   const filtered = useMemo(() => {
-    const q = normalize(query.trim());
+    const q = normalizeSearch(query.trim());
     if (!q) {
       return allItems.slice(0, 26);
     }
     const tokens = q.split(/\s+/).filter(Boolean);
     return allItems
       .filter((it) => {
-        const hay = normalize(`${it.category} ${it.title} ${it.subtitle ?? ''} ${it.keywords}`);
+        const hay = normalizeSearch(`${it.category} ${it.title} ${it.subtitle ?? ''} ${it.keywords}`);
         return tokens.every((tk) => hay.includes(tk));
       })
       .slice(0, 35);

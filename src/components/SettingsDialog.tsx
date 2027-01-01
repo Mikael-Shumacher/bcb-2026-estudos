@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -12,6 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { AppSettings, UserStudyState } from '../types';
+import { DEFAULT_SETTINGS } from '../services/storage';
+import { downloadFile } from '../services/shared';
+import { useModalDialog } from './useModalDialog';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -24,15 +27,6 @@ interface SettingsDialogProps {
   onResetState: () => void;
 }
 
-const DEFAULT_SETTINGS: AppSettings = {
-  fontSize: 'md',
-  onlyRealAndLawQuestions: false,
-  autoShowExplanation: true,
-  speechRate: 1.0,
-  enable3DEffects: true,
-  simuladoMinutesPerQuestion: 3,
-};
-
 export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   open,
   onClose,
@@ -44,18 +38,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   onResetState,
 }) => {
   const settings: AppSettings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(open);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-
-  useEffect(() => {
-    const dlg = dialogRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    else if (!open && dlg.open) dlg.close();
-  }, [open]);
 
   if (!open) return null;
 
@@ -71,13 +58,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       schemaVersion: state.version,
       state,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `concursos-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`concursos-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
     setFeedback('Backup completo exportado em .json com sucesso!');
   };
 
@@ -87,13 +68,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       count: (state.customQuestions || []).length,
       questions: state.customQuestions || [],
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `questoes-personalizadas-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`questoes-personalizadas-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
     setFeedback(`${payload.count} questão(ões) própria(s)/importada(s) exportada(s)!`);
   };
 
@@ -208,14 +183,6 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               </select>
             </div>
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, cursor: 'pointer', fontSize: '0.88rem' }}>
-            <input
-              type="checkbox"
-              checked={settings.enable3DEffects}
-              onChange={(e) => onUpdateSettings({ enable3DEffects: e.target.checked })}
-            />
-            <span>Ativar gráficos e cenários 3D interativos (Three.js) — desative para economizar bateria</span>
-          </label>
         </section>
 
         {/* Questões, Vade Mecum e Áudio */}

@@ -23,6 +23,7 @@ import {
   TOTAL_ENEM_UNIT_ITEMS,
 } from '../data/driveCatalog';
 import { SUBJECT_MAP } from '../data/syllabus';
+import { normalizeSearch } from '../services/shared';
 
 interface DriveCatalogSectionProps {
   state: UserStudyState;
@@ -116,14 +117,14 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
   const completedDrive = useMemo(() => new Set(state.completedDriveIds ?? []), [state.completedDriveIds]);
   const completedEnem = useMemo(() => new Set(state.completedEnemUnitItems ?? []), [state.completedEnemUnitItems]);
 
-  const q = query.trim().toLowerCase();
+  const q = normalizeSearch(query.trim());
 
   const filteredPersonal = useMemo(
     () =>
       PERSONAL_DRIVE_ITEMS.filter((item) => {
         if (track !== 'all' && item.track !== track) return false;
         if (!q) return true;
-        const hay = `${item.title} ${item.collection} ${item.studySummary} ${SUBJECT_MAP[item.subjectId]?.name ?? ''}`.toLowerCase();
+        const hay = normalizeSearch(`${item.title} ${item.collection} ${item.studySummary} ${SUBJECT_MAP[item.subjectId]?.name ?? ''}`);
         return hay.includes(q);
       }),
     [track, q]
@@ -134,7 +135,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
       GDC_STUDY_COURSES.filter((c) => {
         if (track !== 'all' && c.track !== track) return false;
         if (!q) return true;
-        const hay = `${c.title} ${c.driveName} ${c.category} ${SUBJECT_MAP[c.subjectId]?.name ?? ''}`.toLowerCase();
+        const hay = normalizeSearch(`${c.title} ${c.driveName} ${c.category} ${SUBJECT_MAP[c.subjectId]?.name ?? ''}`);
         return hay.includes(q);
       }),
     [track, q]
@@ -148,7 +149,7 @@ export const DriveCatalogSection: React.FC<DriveCatalogSectionProps> = ({
           if (enemTag !== 'all' && it.tag !== enemTag) return false;
           if (enemOnlyPending && completedEnem.has(it.id)) return false;
           if (!q) return true;
-          return `${it.subjectLabel} ${it.topic} ${it.tag}`.toLowerCase().includes(q);
+          return normalizeSearch(`${it.subjectLabel} ${it.topic} ${it.tag}`).includes(q);
         }),
       })).filter((u) => u.items.length > 0),
     [enemTag, enemOnlyPending, completedEnem, q]

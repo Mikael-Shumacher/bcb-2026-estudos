@@ -1,4 +1,5 @@
 import { Question, SubjectId } from '../types';
+import { LETTERS } from './shared';
 
 export interface EnemApiAlternative {
   letter: string;
@@ -27,8 +28,6 @@ export type EnemDisciplineFilter =
   | 'ciencias-humanas'
   | 'ciencias-natureza'
   | 'matematica';
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 
 function mapEnemDiscipline(
   discipline: string,

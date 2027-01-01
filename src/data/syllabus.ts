@@ -511,11 +511,6 @@ export const MA_STATUTE_TOPIC = {
 
 export const ALL_SUBJECTS: SubjectInfo[] = [...SUBJECTS, ...EXTRA_SUBJECTS];
 
-export const ALL_VALID_TOPIC_IDS: Set<string> = new Set([
-  ...ALL_SUBJECTS.flatMap((s) => s.topics.map((t) => t.id)),
-  MA_STATUTE_TOPIC.id,
-]);
-
 export const TOPIC_TO_SUBJECT: Record<string, SubjectId> = {
   ...(Object.fromEntries(
     ALL_SUBJECTS.flatMap((s) => s.topics.map((t) => [t.id, s.id]))

@@ -1,4 +1,4 @@
-import { CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
+import { AppSettings, CloudBackendConfig, SyncedDeviceInfo, UserStudyState } from '../types';
 import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
 import {
   BUILTIN_BCB_CONTEST,
@@ -8,6 +8,14 @@ import {
   BUILTIN_ITA_CONTEST,
   BUILTIN_OAB_CONTEST,
 } from '../data/contestTemplates';
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  fontSize: 'md',
+  onlyRealAndLawQuestions: false,
+  autoShowExplanation: true,
+  speechRate: 1.0,
+  simuladoMinutesPerQuestion: 3,
+};
 
 const ALL_BUILTIN_CONTESTS = [
   BUILTIN_IPREV_MA_CONTEST,
@@ -139,14 +147,7 @@ export function createInitialStudyState(): UserStudyState {
     devices: { [dev.deviceId]: dev },
     dailyGoalQuestions: 25,
     dailyGoalMinutes: 90,
-    settings: {
-      fontSize: 'md',
-      onlyRealAndLawQuestions: false,
-      autoShowExplanation: true,
-      speechRate: 1.0,
-      enable3DEffects: true,
-      simuladoMinutesPerQuestion: 3,
-    },
+    settings: { ...DEFAULT_SETTINGS },
     kanbanTasks: [],
     completedDriveIds: [],
     completedEnemUnitItems: [],

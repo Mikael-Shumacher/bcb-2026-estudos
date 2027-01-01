@@ -125,6 +125,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
         />
         <select
           className="select"
+          style={{ flex: '1 1 140px', width: 'auto' }}
           value={priority}
           onChange={(e) => setPriority(e.target.value as KanbanTaskItem['priority'])}
           aria-label="Prioridade da tarefa"
@@ -135,6 +136,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
         </select>
         <select
           className="select"
+          style={{ flex: '1 1 140px', width: 'auto' }}
           value={subj}
           onChange={(e) => setSubj(e.target.value as SubjectId | 'redacao' | 'geral')}
           aria-label="Disciplina da tarefa"
@@ -156,6 +158,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
       <div
         style={{
           overflowX: 'auto',
+          scrollSnapType: 'x proximity',
           WebkitOverflowScrolling: 'touch',
           paddingBottom: 6,
           maxWidth: '100%',
@@ -199,6 +202,7 @@ export const KanbanBoardSection: React.FC<KanbanBoardSectionProps> = ({
                   flexDirection: 'column',
                   gap: 8,
                   minHeight: 210,
+                  scrollSnapAlign: 'start',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
