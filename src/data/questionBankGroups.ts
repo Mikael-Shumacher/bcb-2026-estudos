@@ -24,7 +24,8 @@ export type QuestionBankGroupId =
   | 'pdf-portugues'
   | 'pdf-rlm'
   | 'vade-mecum'
-  | 'geradores-extras';
+  | 'geradores-extras'
+  | 'secundarios';
 
 export const ALL_QUESTION_BANK_GROUPS: QuestionBankGroupId[] = [
   'comum',
@@ -37,6 +38,7 @@ export const ALL_QUESTION_BANK_GROUPS: QuestionBankGroupId[] = [
   'pdf-rlm',
   'vade-mecum',
   'geradores-extras',
+  'secundarios',
 ];
 
 /**
@@ -53,6 +55,8 @@ export const ALL_QUESTION_BANK_GROUPS: QuestionBankGroupId[] = [
  * - 'focado' (focusedStudyAdditions): só BCB/IPREV/IBGE têm itens.
  * - 'geradores-extras' (motor paramétrico das disciplinas fora do núcleo
  *   BCB): todos exceto BCB, cujas 10 disciplinas são geradas no núcleo.
+ * - 'secundarios' (lotes autorais ENEM Humanas/Geografia/Natureza/Inglês,
+ *   Matemática ITA e OAB): só ENEM/ITA/OAB, cujos gargalos eles preenchem.
  */
 const GROUPS_BY_CONTEST: Record<string, QuestionBankGroupId[]> = {
   'bcb-2026': ['comum', 'focado', 'bcb', 'provas-reais', 'pdf-portugues', 'pdf-rlm', 'vade-mecum'],
@@ -80,9 +84,9 @@ const GROUPS_BY_CONTEST: Record<string, QuestionBankGroupId[]> = {
   ],
   'inss-tecnico': ['comum', 'provas-reais', 'pdf-portugues', 'pdf-rlm', 'vade-mecum', 'geradores-extras'],
   'bb-escriturario': ['comum', 'provas-reais', 'pdf-portugues', 'pdf-rlm', 'vade-mecum', 'geradores-extras'],
-  'enem-2026': ['comum', 'provas-reais', 'pdf-portugues', 'pdf-rlm', 'geradores-extras'],
-  'ita-2027': ['comum', 'provas-reais', 'pdf-portugues', 'geradores-extras'],
-  'oab-exame-ordem': ['comum', 'provas-reais', 'vade-mecum', 'geradores-extras'],
+  'enem-2026': ['comum', 'provas-reais', 'pdf-portugues', 'pdf-rlm', 'geradores-extras', 'secundarios'],
+  'ita-2027': ['comum', 'provas-reais', 'pdf-portugues', 'geradores-extras', 'secundarios'],
+  'oab-exame-ordem': ['comum', 'provas-reais', 'vade-mecum', 'geradores-extras', 'secundarios'],
 };
 
 export function questionBankGroupsForContest(contestId?: string): QuestionBankGroupId[] {
@@ -106,4 +110,5 @@ export const QUESTION_BANK_GROUP_CHUNK_PREFIX: Record<QuestionBankGroupId, strin
   'pdf-rlm': 'data-pdf-rlm',
   'vade-mecum': 'data-vade-mecum',
   'geradores-extras': 'data-geradores-extras',
+  secundarios: 'data-questions-secundarios',
 };
