@@ -60,6 +60,7 @@ import {
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { DAY_MS } from './services/shared';
 import { computeNextSm2 } from './services/spacedRepetition';
+import { computeProgression } from './services/xpEngine';
 import { resolveQuestionTopicIdForContest } from './data/ibgePortuguesTopicMap';
 import { repairExistingEnemImages } from './services/publicExamApi';
 // Índice leve de metadados: o conteúdo completo das apostilas/livros/vídeos
@@ -148,7 +149,7 @@ const MAIN_PILLARS: { id: MainSection; label: string; shortLabel: string; icon: 
 const REVIEW_INTERVALS_DAYS = [1, 7, 15, 30];
 
 export const App: React.FC = () => {
-  const { toasts, dismiss, error: toastError } = useAppToast();
+  const { toasts, dismiss, error: toastError, success: toastSuccess, info: toastInfo } = useAppToast();
   const [section, setSection] = useState<MainSection>('painel');
   const [studyTab, setStudyTab] = useState<StudySubTab>('livros');
   const [questionsTab, setQuestionsTab] = useState<QuestionsSubTab>('treino');
@@ -324,6 +325,62 @@ export const App: React.FC = () => {
       performSync();
     }
   }, [isOnline, loaded, performSync]);
+
+  // Feedback de XP: toast discreto ao ganhar XP e toast de sucesso ao subir
+  // de patente. Anti-spam: ganhos são agrupados com debounce de 3s e só
+  // viram toast se o acumulado da janela for >= 5 XP (ganhos menores são
+  // descartados em silêncio). Subida de patente é imediata e absorve o
+  // acumulado pendente. Não dispara na carga inicial nem no sync de abertura
+  // (janela de graça de 8s após o load só atualiza a linha de base), nem em
+  // sync que restaura estado igual (ganho 0) ou reduz o XP (reset/import).
+  const xpBaselineRef = useRef<{ totalXp: number; level: number } | null>(null);
+  const xpGraceUntilRef = useRef(0);
+  const xpPendingRef = useRef(0);
+  const xpTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!loaded) return;
+    const progression = computeProgression(state);
+    const prev = xpBaselineRef.current;
+    xpBaselineRef.current = { totalXp: progression.totalXp, level: progression.level };
+    if (!prev) {
+      xpGraceUntilRef.current = Date.now() + 8000;
+      return;
+    }
+    if (Date.now() < xpGraceUntilRef.current) return;
+    const gained = progression.totalXp - prev.totalXp;
+    if (gained < 0) {
+      xpPendingRef.current = 0;
+      return;
+    }
+    if (progression.level > prev.level) {
+      if (xpTimerRef.current) window.clearTimeout(xpTimerRef.current);
+      xpTimerRef.current = null;
+      xpPendingRef.current = 0;
+      toastSuccess(
+        `Subiu de patente: ${progression.levelName}!`,
+        `${progression.totalXp.toLocaleString('pt-BR')} XP no total. Veja a escada em Painel → Progressão.`,
+        6000
+      );
+      return;
+    }
+    if (gained === 0) return;
+    xpPendingRef.current += gained;
+    if (xpTimerRef.current) window.clearTimeout(xpTimerRef.current);
+    xpTimerRef.current = window.setTimeout(() => {
+      xpTimerRef.current = null;
+      const pending = xpPendingRef.current;
+      xpPendingRef.current = 0;
+      if (pending >= 5) {
+        toastInfo(`+${pending.toLocaleString('pt-BR')} XP`, undefined, 3500);
+      }
+    }, 3000);
+  }, [loaded, state, toastInfo, toastSuccess]);
+  useEffect(
+    () => () => {
+      if (xpTimerRef.current) window.clearTimeout(xpTimerRef.current);
+    },
+    []
+  );
 
   // Auto-repair missing images on previously imported ENEM questions once when online
   const enemRepairDoneRef = useRef(false);

@@ -37,7 +37,8 @@ import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../src/data/stud
 import { VIDEO_TOPIC_ASSIGNMENTS, videoTopicIdsForContest } from '../src/data/videoTopicMap';
 import { interleavedTopicIds, trailDayFor } from '../src/data/studyTrail';
 import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../src/data/materialsIndex';
-import type { ContestConfig, Question } from '../src/types';
+import type { ContestConfig, Question, UserStudyState } from '../src/types';
+import { computeProgression, legacyXpOf, XP_LEVELS, XP_RULES } from '../src/services/xpEngine';
 
 const erros: string[] = [];
 let totalVariantes = 0;
@@ -875,6 +876,126 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     FOCUSED_VIDEO_LESSONS.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`),
     FOCUSED_VIDEO_INDEX.map((v) => `${v.id}|${v.subjectId}|${v.topicId ?? ''}`)
   );
+}
+
+// ---------------------------------------------------------------------------
+// Gamificação (xpEngine): escada de níveis íntegra, regras legíveis sem ID
+// repetido, estado vazio zerado, anti-farm (errar e acertar depois nunca
+// rende mais que acertar de primeira) e totalXp nunca abaixo do XP legado.
+// ---------------------------------------------------------------------------
+{
+  if (XP_LEVELS.length !== 18) erros.push(`XP: escada com ${XP_LEVELS.length} níveis, esperado 18`);
+  if (XP_LEVELS[0]?.minXp !== 0 || XP_LEVELS[0]?.level !== 1) {
+    erros.push('XP: escada deveria começar no nível 1 com 0 XP');
+  }
+  for (let i = 0; i < XP_LEVELS.length; i++) {
+    if (XP_LEVELS[i].level !== i + 1) erros.push(`XP: nível fora de sequência em ${XP_LEVELS[i].name}`);
+    if (!XP_LEVELS[i].name.trim()) erros.push(`XP: nível ${XP_LEVELS[i].level} sem nome`);
+    if (i > 0 && XP_LEVELS[i].minXp <= XP_LEVELS[i - 1].minXp) {
+      erros.push(`XP: minXp não é estritamente crescente no nível ${XP_LEVELS[i].level}`);
+    }
+  }
+  if (XP_RULES.length === 0) erros.push('XP: XP_RULES vazia');
+  if (new Set(XP_RULES.map((rule) => rule.id)).size !== XP_RULES.length) {
+    erros.push('XP: XP_RULES com IDs duplicados');
+  }
+  for (const rule of XP_RULES) {
+    if (!rule.label.trim() || !rule.xp.trim() || !rule.description.trim()) {
+      erros.push(`XP: regra ${rule.id} incompleta (label/xp/description)`);
+    }
+  }
+
+  const emptyState = {
+    answers: {},
+    topicProgress: {},
+    readArticles: [],
+    readBooks: [],
+    readVadeArticles: [],
+    watchedVideos: [],
+    flashcardProgress: {},
+    simulados: [],
+    essays: [],
+    dailyActivity: {},
+    dailyGoalQuestions: 25,
+    dailyGoalMinutes: 90,
+  } as unknown as UserStudyState;
+  const empty = computeProgression(emptyState, Date.UTC(2027, 0, 15, 12));
+  if (empty.totalXp !== 0 || empty.derivedXp !== 0 || empty.legacyXp !== 0 || empty.level !== 1) {
+    erros.push(`XP: estado vazio deveria ser 0 XP nível 1, veio ${empty.totalXp} XP nível ${empty.level}`);
+  }
+  if (empty.breakdown.length !== 0) erros.push('XP: estado vazio com breakdown não vazio');
+  if (empty.achievements.some((a) => a.unlocked)) erros.push('XP: estado vazio com conquista desbloqueada');
+
+  const stateWithAnswer = (difficulty: 'facil' | 'medio' | 'dificil', attempts: number, isCorrect = true) =>
+    ({
+      ...emptyState,
+      answers: {
+        q1: {
+          questionId: 'q1',
+          subjectId: 'portugues',
+          topicId: 'pt-1',
+          difficulty,
+          selectedIndex: 0,
+          isCorrect,
+          answeredAt: Date.UTC(2027, 0, 10, 12),
+          timeSpentSec: 30,
+          attempts,
+        },
+      },
+    }) as unknown as UserStudyState;
+  const now = Date.UTC(2027, 0, 15, 12);
+  for (const difficulty of ['facil', 'medio', 'dificil'] as const) {
+    const firstTry = computeProgression(stateWithAnswer(difficulty, 1), now).derivedXp;
+    const secondTry = computeProgression(stateWithAnswer(difficulty, 2), now).derivedXp;
+    const thirdTry = computeProgression(stateWithAnswer(difficulty, 3), now).derivedXp;
+    const wrong = computeProgression(stateWithAnswer(difficulty, 1, false), now).derivedXp;
+    if (!(secondTry < firstTry)) {
+      erros.push(`XP anti-farm ${difficulty}: acertar na 2ª (${secondTry}) deveria render menos que de primeira (${firstTry})`);
+    }
+    if (!(thirdTry < secondTry)) {
+      erros.push(`XP anti-farm ${difficulty}: acertar na 3ª (${thirdTry}) deveria render menos que na 2ª (${secondTry})`);
+    }
+    if (!(wrong < thirdTry)) {
+      erros.push(`XP anti-farm ${difficulty}: errar (${wrong}) deveria render menos que revisar e acertar (${thirdTry})`);
+    }
+  }
+
+  // Nunca regride: histórico que o sistema antigo pagava mais (muitos
+  // acertos fáceis = 15 XP legados contra 5 derivados) mantém o total
+  // legado, com a diferença itemizada no breakdown.
+  const legacyHeavy = {
+    ...emptyState,
+    answers: Object.fromEntries(
+      Array.from({ length: 100 }, (_, i) => [
+        `q${i}`,
+        {
+          questionId: `q${i}`,
+          subjectId: 'portugues',
+          topicId: 'pt-1',
+          difficulty: 'facil',
+          selectedIndex: 0,
+          isCorrect: true,
+          answeredAt: Date.UTC(2027, 0, 10, 12),
+          timeSpentSec: 30,
+          attempts: 1,
+        },
+      ])
+    ),
+  } as unknown as UserStudyState;
+  const legacyProg = computeProgression(legacyHeavy, now);
+  if (legacyXpOf(legacyHeavy) !== 1500) {
+    erros.push(`XP: legacyXpOf divergiu da fórmula antiga (${legacyXpOf(legacyHeavy)}, esperado 1500)`);
+  }
+  if (legacyProg.totalXp < legacyProg.legacyXp) {
+    erros.push(`XP: totalXp ${legacyProg.totalXp} abaixo do legado ${legacyProg.legacyXp}`);
+  }
+  const breakdownSum = legacyProg.breakdown.reduce((sum, item) => sum + item.xp, 0);
+  if (breakdownSum !== legacyProg.totalXp) {
+    erros.push(`XP: soma do breakdown ${breakdownSum} difere do totalXp ${legacyProg.totalXp}`);
+  }
+  if (!legacyProg.breakdown.some((item) => item.id === 'legado-preservado' && item.xp === 1000)) {
+    erros.push('XP: diferença legada não itemizada como XP preservado do sistema antigo');
+  }
 }
 
 console.log(`Total de variantes: ${totalVariantes} | Erros: ${erros.length}`);

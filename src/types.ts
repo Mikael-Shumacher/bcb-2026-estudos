@@ -417,4 +417,4 @@ export type MainSection = 'painel' | 'estudar' | 'questoes' | 'revisar';
 export type StudySubTab = 'livros' | 'videos' | 'redacao';
 export type QuestionsSubTab = 'treino' | 'simulados';
 export type ReviewSubTab = 'checklist' | 'flashcards' | 'agenda' | 'decorebas';
-export type DashboardSubTab = 'hoje' | 'evolucao' | 'plano';
+export type DashboardSubTab = 'hoje' | 'evolucao' | 'progressao' | 'plano';
