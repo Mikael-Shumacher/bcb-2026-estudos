@@ -17,6 +17,9 @@ import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { balanceQuestionOptions } from './questionBalancer';
 import { ALL_SUBJECTS, SUBJECT_MAP } from './syllabus';
 import { generateExtraSubjectQuestion } from './extraQuestions';
+import { resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
+
+export { mapIbgePortuguesQuestion, resolveIbgePortuguesTopicId, resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
 
 function permuteQuestionOptions(q: Question, seed: number): Question {
   const indices = q.options.map((_, i) => i);
@@ -2359,7 +2362,9 @@ export function queryQuestionPage(
     if (filter.onlyTargetedForContest && filter.contestId && !isQuestionDirectlyTargeted(q, filter.contestId)) {
       return false;
     }
-    if (filter.topicId !== 'all' && q.topicId !== filter.topicId) return false;
+    // No IBGE, Português genérico (pt-*) filtra pelo tópico LP mapeado
+    // (ibgePortuguesTopicMap); nos demais concursos, pelo topicId original.
+    if (filter.topicId !== 'all' && resolveQuestionTopicIdForContest(q, filter.contestId) !== filter.topicId) return false;
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
     if (filter.source !== 'all' && q.source !== filter.source) return false;
     if (bancaLower !== 'all' && !q.banca.toLowerCase().includes(bancaLower)) return false;
