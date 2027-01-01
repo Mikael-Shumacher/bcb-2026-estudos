@@ -4,31 +4,47 @@ import {
 } from '../data/questionBankGroups';
 
 /**
- * Download offline por concurso ("Baixar para offline" no painel).
+ * Download offline por concurso ("Baixar para offline" no painel), em dois
+ * pacotes à escolha do usuário:
+ *
+ * - **Essencial** (~4,2 MB): o núcleo de estudo do concurso ativo — painel
+ *   (chunk inicial), Questões, Simulados, Revisão/Flashcards, Progressão,
+ *   Kanban, Edital e os diálogos do painel (concurso/configurações/sync,
+ *   que custam ~30 KB e sem os quais botões do painel quebrariam offline),
+ *   mais os grupos de questões do concurso e as imagens públicas.
+ * - **Completo** (~7,1 MB): o Essencial + biblioteca de estudos/apostilas
+ *   (studyLibrary, ~2,7 MB — é quase toda a diferença), Vídeos, Redação e
+ *   a busca rápida Ctrl+K (que busca na biblioteca).
  *
  * O build emite dist/offline-manifest.json (plugin no vite.config.ts) com
- * cada asset, seu tamanho e o grafo de imports. Aqui calculamos o
- * fechamento necessário para estudar sem rede no concurso ativo:
- * shell (index, ícones, CSS, JS inicial) + todas as telas de estudo
- * (Questões/Simulados, Revisão/Flashcards, Biblioteca/Vídeos/Redação,
- * Edital, Progressão/Kanban e a busca rápida Ctrl+K) e suas dependências
- * estáticas + chunks dos grupos de questões do concurso
- * (questionBankGroups) + imagens públicas de questões. Os arquivos vão para
- * um Cache Storage próprio, que o service worker preserva entre versões e
- * consulta antes da rede (cacheFirst usa caches.match global).
+ * cada asset, seu tamanho e o grafo de imports; os tamanhos exibidos na UI
+ * vêm daí, medidos por concurso, nunca estimados. Aqui calculamos o
+ * fechamento de imports estáticos das telas de cada pacote. Os arquivos vão
+ * para um Cache Storage próprio, que o service worker preserva entre
+ * versões e consulta antes da rede (cacheFirst usa caches.match global).
  *
- * A biblioteca (studyLibrary, ~2,7 MB) entrou no pacote: sem ela, a aba
- * Estudar inteira quebrava offline ao tentar baixar o chunk lazy, e a
- * busca rápida ficava sem livros/vídeos/leis. O tamanho total é mostrado
- * no botão antes de baixar.
+ * Compatibilidade: downloads antigos (sem campo `kind` no registro) são o
+ * pacote Completo e continuam válidos/detectados; o padrão para quem nunca
+ * escolheu é Completo. A escolha fica em localStorage e é lembrada.
  *
- * Fora do pacote, de propósito: importador de PDF (pdf.js + worker,
+ * Troca de pacote: baixar o novo tipo reaproveita o que já está em cache
+ * (Essencial ⊂ Completo, então Completo→Essencial não baixa nada e só
+ * libera o excedente; Essencial→Completo baixa só a diferença) e remove os
+ * arquivos do registro anterior que nenhum concurso baixado usa mais.
+ *
+ * Fora dos dois pacotes, de propósito: importador de PDF (pdf.js + worker,
  * ~1,7 MB), o laboratório visual decorativo (VisualLab, dynamic import da
- * biblioteca) e acervos de questões dos outros concursos — quem quiser,
- * baixa trocando o concurso ativo.
+ * biblioteca), a revisão de caracterização de questões e acervos de
+ * questões dos outros concursos — quem quiser, baixa trocando o concurso
+ * ativo. No Essencial, gerar questões a partir de texto de lei colado
+ * (chunk data-vade-mecum) também fica de fora para concursos sem Direito
+ * (IBGE); para BCB/IPREV esse chunk já entra pelo grupo de questões.
  */
 export const OFFLINE_CACHE_NAME = 'bcb-2026-offline-v1';
 const OFFLINE_META_KEY = 'bcb-offline-download-v1';
+const OFFLINE_KIND_PREFERENCE_KEY = 'bcb-offline-package-kind-v1';
+
+export type OfflinePackageKind = 'essencial' | 'completo';
 
 interface OfflineManifestAsset {
   file: string;
@@ -49,6 +65,8 @@ interface OfflineDownloadMeta {
   bytes: number;
   downloadedAt: number;
   files: string[];
+  /** Ausente em downloads anteriores à escolha de pacote = 'completo'. */
+  kind?: OfflinePackageKind;
 }
 
 export type OfflineStatusState =
@@ -59,7 +77,13 @@ export type OfflineStatusState =
 
 export interface OfflineStatus {
   state: OfflineStatusState;
-  /** Tamanho do pacote do concurso (bytes, pelo manifesto atual). */
+  /** Pacote selecionado (preferência lembrada; padrão 'completo'). */
+  kind: OfflinePackageKind;
+  /** Pacote efetivamente baixado neste concurso, se houver registro. */
+  downloadedKind?: OfflinePackageKind;
+  /** Tamanhos reais dos dois pacotes deste concurso (manifesto atual). */
+  sizes?: Record<OfflinePackageKind, number>;
+  /** Tamanho do pacote selecionado (bytes, pelo manifesto atual). */
   totalBytes?: number;
   /** Tamanho registrado no último download deste concurso. */
   downloadedBytes?: number;
@@ -75,6 +99,24 @@ export interface OfflineProgress {
 
 function isSupported(): boolean {
   return typeof window !== 'undefined' && 'caches' in window && 'serviceWorker' in navigator;
+}
+
+/** Escolha lembrada do usuário; null = nunca escolheu (vale o padrão). */
+export function getOfflinePackagePreference(): OfflinePackageKind | null {
+  try {
+    const raw = localStorage.getItem(OFFLINE_KIND_PREFERENCE_KEY);
+    return raw === 'essencial' || raw === 'completo' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setOfflinePackagePreference(kind: OfflinePackageKind): void {
+  try {
+    localStorage.setItem(OFFLINE_KIND_PREFERENCE_KEY, kind);
+  } catch {
+    // Sem localStorage a escolha vale só nesta sessão (estado do botão).
+  }
 }
 
 async function baseUrl(): Promise<string> {
@@ -95,50 +137,59 @@ async function fetchManifest(base: string): Promise<OfflineManifest> {
 
 interface OfflinePlan {
   buildId: string;
+  kind: OfflinePackageKind;
   files: { file: string; size: number }[];
   totalBytes: number;
 }
 
 /**
- * Telas de estudo lazy (App) que precisam funcionar sem rede. O fechamento
- * segue os imports estáticos de cada uma, então os acervos que elas usam
- * (studyLibrary, vade-mecum, drive, focado…) entram junto automaticamente.
+ * Telas lazy (App/Dashboard) de cada pacote. O fechamento segue os imports
+ * estáticos de cada uma, então os acervos que elas usam entram junto
+ * automaticamente (no Completo: studyLibrary, vade-mecum, drive…).
  * ReviewView cobre Revisão inteira: checklist, flashcards (SM-2), agenda e
  * decorebas — os dados de flashcards já viajam no chunk inicial.
- * CommandPalette, após sair do import estático da biblioteca, é um chunk
- * leve; o acervo que ela busca via dynamic import já está no pacote pelas
- * telas de estudo.
+ * ProgressaoView/KanbanBoardSection são lazy a partir do Dashboard, então
+ * fazem parte do "painel funciona offline" do Essencial.
+ * CommandPalette só entra no Completo: ela busca livros/vídeos/leis via
+ * dynamic import da biblioteca, que o Essencial não baixa.
+ * githubSync/publicExamApi são dynamic imports do App/QuestionsView:
+ * pequenos, e sem eles o primeiro sync sem rede falharia ao buscar o chunk.
  */
-const OFFLINE_STUDY_SCREENS = [
+const OFFLINE_ESSENCIAL_SCREENS = [
   'QuestionsView',
   'SimuladosView',
   'ReviewView',
-  'StudyLibraryView',
-  'VideosView',
-  'EssayView',
-  'EditalView',
   'ProgressaoView',
   'KanbanBoardSection',
-  'CommandPalette',
+  'EditalView',
   'ContestDialog',
   'SettingsDialog',
   'SyncDialog',
-  // Serviços que o App carrega via dynamic import (fora do chunk inicial):
-  // sem entrar aqui, o fechamento (só imports estáticos) os deixaria fora do
-  // pacote offline e o primeiro sync/reparo sem rede falharia ao buscar o
-  // chunk. São pequenos e preservam o comportamento anterior ao lazy.
   'githubSync',
   'publicExamApi',
 ] as const;
 
-const OFFLINE_STUDY_SCREEN_PATTERN = new RegExp(
-  `assets\\/(${OFFLINE_STUDY_SCREENS.join('|')})-[^/]+\\.js$`
-);
+const OFFLINE_COMPLETO_EXTRA_SCREENS = [
+  'StudyLibraryView',
+  'VideosView',
+  'EssayView',
+  'CommandPalette',
+] as const;
+
+const OFFLINE_ALL_SCREENS = [...OFFLINE_ESSENCIAL_SCREENS, ...OFFLINE_COMPLETO_EXTRA_SCREENS];
+
+function screensForKind(kind: OfflinePackageKind): readonly string[] {
+  return kind === 'completo' ? OFFLINE_ALL_SCREENS : OFFLINE_ESSENCIAL_SCREENS;
+}
 
 /** Telas já avisadas como ausentes do manifesto (evita repetir o aviso). */
 const warnedMissingScreens = new Set<string>();
 
-function planForContest(manifest: OfflineManifest, contestId: string): OfflinePlan {
+function planForContest(
+  manifest: OfflineManifest,
+  contestId: string,
+  kind: OfflinePackageKind
+): OfflinePlan {
   const byFile = new Map(manifest.assets.map((asset) => [asset.file, asset]));
   const selected = new Set<string>();
 
@@ -150,11 +201,13 @@ function planForContest(manifest: OfflineManifest, contestId: string): OfflinePl
     for (const dependency of asset.imports) addWithStaticImports(dependency);
   };
 
+  const screens = screensForKind(kind);
+  const screenPattern = new RegExp(`assets\\/(${screens.join('|')})-[^/]+\\.js$`);
   const foundScreens = new Set<string>();
   for (const asset of manifest.assets) {
     if (asset.isEntry) addWithStaticImports(asset.file);
     if (asset.file.endsWith('.css')) addWithStaticImports(asset.file);
-    const screen = OFFLINE_STUDY_SCREEN_PATTERN.exec(asset.file);
+    const screen = screenPattern.exec(asset.file);
     if (screen) {
       foundScreens.add(screen[1]);
       addWithStaticImports(asset.file);
@@ -163,12 +216,12 @@ function planForContest(manifest: OfflineManifest, contestId: string): OfflinePl
   // Se uma tela for renomeada/fundida num chunk compartilhado, o regex
   // acima passa a ignorá-la em silêncio e ela quebra offline. Avisar no
   // console para o problema aparecer no primeiro teste, não no uso real.
-  for (const screen of OFFLINE_STUDY_SCREENS) {
+  for (const screen of screens) {
     if (!foundScreens.has(screen) && !warnedMissingScreens.has(screen)) {
       warnedMissingScreens.add(screen);
       console.warn(
         `[offline] Tela ${screen} não encontrada no manifesto do build; ` +
-          'ela não entrará no pacote offline. Confira OFFLINE_STUDY_SCREENS em offlineCache.ts.'
+          'ela não entrará no pacote offline. Confira as listas de telas em offlineCache.ts.'
       );
     }
   }
@@ -187,6 +240,7 @@ function planForContest(manifest: OfflineManifest, contestId: string): OfflinePl
 
   return {
     buildId: manifest.buildId,
+    kind,
     files,
     totalBytes: files.reduce((sum, entry) => sum + entry.size, 0),
   };
@@ -209,6 +263,28 @@ function writeMeta(meta: Record<string, OfflineDownloadMeta>): void {
   }
 }
 
+function metaKind(meta: OfflineDownloadMeta | undefined): OfflinePackageKind | undefined {
+  if (!meta) return undefined;
+  return meta.kind === 'essencial' ? 'essencial' : 'completo';
+}
+
+/**
+ * Pacote selecionado para exibição/download: escolha explícita > preferência
+ * lembrada > pacote já baixado neste concurso > padrão 'completo' (quem já
+ * tinha o pacote antigo continua vendo Completo baixado, sem quebrar).
+ */
+function resolveKind(
+  contestId: string,
+  explicit?: OfflinePackageKind
+): OfflinePackageKind {
+  return (
+    explicit ??
+    getOfflinePackagePreference() ??
+    metaKind(readMeta()[contestId]) ??
+    'completo'
+  );
+}
+
 async function missingFiles(base: string, files: string[]): Promise<string[]> {
   const cache = await caches.open(OFFLINE_CACHE_NAME);
   const missing: string[] = [];
@@ -218,47 +294,82 @@ async function missingFiles(base: string, files: string[]): Promise<string[]> {
   return missing;
 }
 
-export async function getOfflineStatus(contestId: string): Promise<OfflineStatus> {
-  if (!isSupported()) return { state: 'unsupported' };
+export async function getOfflineStatus(
+  contestId: string,
+  explicitKind?: OfflinePackageKind
+): Promise<OfflineStatus> {
+  const kind = resolveKind(contestId, explicitKind);
+  if (!isSupported()) return { state: 'unsupported', kind };
   const meta = readMeta()[contestId];
+  const downloadedKind = metaKind(meta);
   const base = await baseUrl();
-  let plan: OfflinePlan | null = null;
+  let plans: Record<OfflinePackageKind, OfflinePlan>;
   try {
-    plan = planForContest(await fetchManifest(base), contestId);
+    const manifest = await fetchManifest(base);
+    plans = {
+      essencial: planForContest(manifest, contestId, 'essencial'),
+      completo: planForContest(manifest, contestId, 'completo'),
+    };
   } catch {
     // Offline ou manifesto inacessível: vale o registro local, se completo.
+    // Sem manifesto não há tamanhos novos nem detecção de atualização.
     if (meta && (await missingFiles(base, meta.files)).length === 0) {
-      return { state: 'downloaded', downloadedBytes: meta.bytes, downloadedAt: meta.downloadedAt };
+      return {
+        state: 'downloaded',
+        kind,
+        downloadedKind,
+        downloadedBytes: meta.bytes,
+        downloadedAt: meta.downloadedAt,
+      };
     }
-    return { state: 'not-downloaded' };
+    return { state: 'not-downloaded', kind, downloadedKind };
   }
-  if (!meta) return { state: 'not-downloaded', totalBytes: plan.totalBytes };
+  const plan = plans[kind];
+  const sizes = { essencial: plans.essencial.totalBytes, completo: plans.completo.totalBytes };
+  const baseStatus: OfflineStatus = {
+    state: 'not-downloaded',
+    kind,
+    downloadedKind,
+    sizes,
+    totalBytes: plan.totalBytes,
+    downloadedBytes: meta?.bytes,
+    downloadedAt: meta?.downloadedAt,
+  };
+  if (!meta) return baseStatus;
+  if (downloadedKind !== kind) {
+    // Outro pacote está baixado: o selecionado ainda não é o registro
+    // vigente. Baixar troca o pacote (reaproveitando o cache) e limpa o
+    // excedente — a UI explica a troca a partir de downloadedKind.
+    return baseStatus;
+  }
   const missing = await missingFiles(base, plan.files.map((entry) => entry.file));
   if (missing.length > 0) {
-    return meta.buildId === plan.buildId
-      ? { state: 'not-downloaded', totalBytes: plan.totalBytes }
-      : {
-          state: 'update-available',
-          totalBytes: plan.totalBytes,
-          downloadedBytes: meta.bytes,
-          downloadedAt: meta.downloadedAt,
-        };
+    return {
+      ...baseStatus,
+      state: meta.buildId === plan.buildId ? 'not-downloaded' : 'update-available',
+    };
   }
-  return {
-    state: 'downloaded',
-    totalBytes: plan.totalBytes,
-    downloadedBytes: meta.bytes,
-    downloadedAt: meta.downloadedAt,
-  };
+  return { ...baseStatus, state: 'downloaded' };
 }
 
 export async function downloadContestForOffline(
   contestId: string,
-  onProgress?: (progress: OfflineProgress) => void
+  kindOrProgress?: OfflinePackageKind | ((progress: OfflineProgress) => void),
+  maybeProgress?: (progress: OfflineProgress) => void
 ): Promise<OfflineStatus> {
-  if (!isSupported()) return { state: 'unsupported' };
+  const kind = resolveKind(
+    contestId,
+    typeof kindOrProgress === 'string' ? kindOrProgress : undefined
+  );
+  const onProgress = typeof kindOrProgress === 'function' ? kindOrProgress : maybeProgress;
+  if (!isSupported()) return { state: 'unsupported', kind };
   const base = await baseUrl();
-  const plan = planForContest(await fetchManifest(base), contestId);
+  const manifest = await fetchManifest(base);
+  const plan = planForContest(manifest, contestId, kind);
+  const sizes = {
+    essencial: planForContest(manifest, contestId, 'essencial').totalBytes,
+    completo: planForContest(manifest, contestId, 'completo').totalBytes,
+  };
   const cache = await caches.open(OFFLINE_CACHE_NAME);
 
   let doneBytes = 0;
@@ -306,12 +417,16 @@ export async function downloadContestForOffline(
     bytes: plan.totalBytes,
     downloadedAt: Date.now(),
     files: plan.files.map((entry) => entry.file),
+    kind,
   };
   writeMeta(allMeta);
+  setOfflinePackagePreference(kind);
 
-  // Limpeza da versão anterior deste concurso (sem tocar arquivos que
-  // outro concurso baixado ainda usa).
-  if (previous && previous.buildId !== plan.buildId) {
+  // Limpeza do registro anterior deste concurso — versão antiga do build
+  // ou o outro pacote (Completo→Essencial libera biblioteca/vídeos/etc.;
+  // Essencial→Completo não apaga nada, pois o Essencial é subconjunto) —
+  // sem tocar arquivos que outro concurso baixado ainda usa.
+  if (previous) {
     const stillUsed = new Set(Object.values(allMeta).flatMap((meta) => meta.files));
     for (const file of previous.files) {
       if (!stillUsed.has(file)) await cache.delete(new URL(file, base));
@@ -320,6 +435,9 @@ export async function downloadContestForOffline(
 
   return {
     state: 'downloaded',
+    kind,
+    downloadedKind: kind,
+    sizes,
     totalBytes: plan.totalBytes,
     downloadedBytes: plan.totalBytes,
     downloadedAt: allMeta[contestId].downloadedAt,
