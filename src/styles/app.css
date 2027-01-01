@@ -6358,3 +6358,12 @@ dialog:modal {
     transition: none;
   }
 }
+
+/* Próximo melhor passo (recomendação) */
+.next-step-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3, 12px); }
+.next-step-time { display: inline-flex; gap: 6px; }
+.next-step-time-btn { min-height: 40px; }
+.next-step-time-btn:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+.next-step-meta { margin-top: 6px; }
+.next-step-alternativas summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+.next-step-alt { border-top: 1px solid var(--border-soft, rgba(127,127,127,.25)); padding: 10px 0; }

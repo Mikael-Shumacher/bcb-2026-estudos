@@ -52,6 +52,9 @@ const KanbanBoardSection = lazy(() =>
 );
 import { ProgressBar } from './ProgressBar';
 import { OfflineButton } from './OfflineButton';
+import { NextStepCard } from './NextStepCard';
+import { recommendNextStep, type TimeBudgetMin } from '../services/recommendation';
+import { getDueReviews } from '../services/reviewQueue';
 import { DAY_MS, downloadFile } from '../services/shared';
 import { getTodayISO } from '../services/storage';
 
@@ -78,7 +81,9 @@ interface DashboardViewProps {
   contestConfig: ContestConfig;
   pomodoro?: GlobalPomodoroController;
   onOpenContests: () => void;
-  onNavigate: (section: MainSection, subjectFilter?: SubjectId) => void;
+  // topicId opcional: o App já aceita (handleNavigate) e abre o treino no
+  // tópico; o NextStepCard usa para deep-link da recomendação.
+  onNavigate: (section: MainSection, subjectFilter?: SubjectId, topicId?: string) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
   onUpsertKanbanTask?: (task: KanbanTaskItem) => void;
@@ -156,6 +161,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       mounted = false;
     };
   }, []);
+  // Tempo disponível p/ a recomendação "próximo melhor passo" (25min/1h/3h),
+  // persistido como o índice do ciclo de estudos.
+  const [nextStepMinutes, setNextStepMinutes] = useState<TimeBudgetMin>(() => {
+    try {
+      const parsed = Number(localStorage.getItem('concursos_next_step_minutes_v1') || '60');
+      return parsed === 25 || parsed === 180 ? parsed : 60;
+    } catch {
+      return 60;
+    }
+  });
+  const handleNextStepMinutes = (minutes: TimeBudgetMin) => {
+    setNextStepMinutes(minutes);
+    try {
+      localStorage.setItem('concursos_next_step_minutes_v1', String(minutes));
+    } catch {
+      // ignore
+    }
+  };
   const [chartMetric, setChartMetric] = useState<'answered' | 'minutes'>('answered');
   const [moduleFilter, setModuleFilter] = useState<'all' | 'gerais' | 'especificos'>('all');
 
@@ -271,6 +294,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const customDone = activeContest.customTopics.filter((t) => t.done).length;
   const customTotal = activeContest.customTopics.length;
 
+  // Próximo melhor passo (regras transparentes em services/recommendation),
+  // alimentado pela fila de revisão espaçada unificada (reviewQueue).
+  const dueReviews = useMemo(
+    () =>
+      getDueReviews(state, Date.now(), {
+        subjectIds: contestConfig.subjects.map((subject) => subject.id),
+      }),
+    [state, contestConfig]
+  );
+  const nextStep = useMemo(
+    () =>
+      recommendNextStep({
+        dueReviews: { count: dueReviews.total, overdue: dueReviews.overdueCount },
+        contest: contestConfig,
+        topicProgress: state.topicProgress,
+        answers: state.answers,
+        examDate: activeContest.examDate,
+        timeBudgetMin: nextStepMinutes,
+        todayQuestions: analytics.todayQuestions,
+        dailyGoalQuestions: state.dailyGoalQuestions,
+        simuladosCount: state.simulados.length,
+        lastSimuladoAt: state.simulados.length
+          ? Math.max(...state.simulados.map((sim) => sim.createdAt))
+          : null,
+      }),
+    [
+      contestConfig,
+      state.topicProgress,
+      state.answers,
+      state.dailyGoalQuestions,
+      state.simulados,
+      activeContest.examDate,
+      nextStepMinutes,
+      analytics.todayQuestions,
+      dueReviews,
+    ]
+  );
+
   return (
     <div className="view-stack">
       {/* Cabeçalho compacto Multi-Concurso + Troca Rápida de Identidade Visual */}
@@ -343,33 +404,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ================= ABA 1: RESUMO DE HOJE ================= */}
       {subTab === 'hoje' && (
         <div className="view-stack dash-hoje">
-          {/* Próximo Passo Inteligente */}
-          <section className="card hero-card dash-hero">
-            <div className="hero-content">
-              <span className="tag hero-tag">{contestTheme.heroEyebrow}</span>
-              <h2 className="hero-title">{analytics.nextRecommendedAction.title}</h2>
-              <p className="muted-on-hero" style={{ margin: 0, fontSize: '0.9rem', maxWidth: 560 }}>
-                {analytics.nextRecommendedAction.subtitle}
-              </p>
-              <div className="btn-row" style={{ marginTop: 14 }}>
-                <button
-                  type="button"
-                  className="btn hero-cta"
-                  onClick={() =>
-                    onNavigate(
-                      analytics.nextRecommendedAction.targetSection,
-                      analytics.nextRecommendedAction.subjectId
-                    )
-                  }
-                >
-                  Começar Agora <ArrowRight size={16} />
-                </button>
-                <button type="button" className="btn hero-ghost" onClick={() => onNavigate('estudar')}>
-                  Apostilas &amp; Lab Visual
-                </button>
-              </div>
-            </div>
-          </section>
+          {/* Próximo melhor passo: substitui o hero antigo (mesma faixa,
+              sem empurrar KPIs/XP) com recomendação explicável + tempo. */}
+          <NextStepCard
+            result={nextStep}
+            eyebrow={contestTheme.heroEyebrow}
+            timeBudgetMin={nextStepMinutes}
+            onTimeBudgetChange={handleNextStepMinutes}
+            onNavigate={onNavigate}
+            secondaryAction={{
+              label: 'Apostilas & Lab Visual',
+              onClick: () => onNavigate('estudar'),
+            }}
+          />
 
           {/* KPIs + XP numa faixa única: visíveis sem rolagem no mobile.
               Funde os 3 cards de KPI e o card de Patente/XP (mesmos dados). */}
@@ -407,7 +454,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="dash-stat-value tabular">{analytics.overallProgressPct}%</span>
                 <span className="kpi-sub">
                   {analytics.editalSeenTopics}/{analytics.editalTotalTopics} tópicos • Revisões{' '}
-                  <strong>{analytics.dueReviewsCount}</strong>
+                  <strong>{dueReviews.total}</strong>
                 </span>
               </div>
               <div className="dash-stat">

@@ -205,6 +205,31 @@ export interface FlashcardProgress {
   intervalDays?: number;
 }
 
+/**
+ * Progresso de uma questão na fila unificada "Revisar hoje"
+ * (src/services/reviewQueue.ts). Questão errada entra no estágio 0
+ * (vence em 1 dia); acertar na revisão sobe para 3 → 7 → 15 dias e
+ * acertar no estágio de 15 dias domina a questão (masteredAt) e ela sai
+ * da fila. Errar na revisão volta ao estágio 0. O registro nunca é
+ * apagado: dominada continua aqui como tombstone de progresso para o
+ * merge de sync não ressuscitar a questão na fila (só um erro novo,
+ * posterior ao masteredAt, reabre a entrada).
+ */
+export interface QuestionReviewProgress {
+  questionId: string;
+  /** 0..3 — índice do intervalo vigente em [1, 3, 7, 15] dias. */
+  stage: number;
+  nextReviewAt: number;
+  /** Última revisão feita na fila (ou a entrada, se nunca revisada). */
+  lastReviewedAt: number;
+  reviewsCount: number;
+  /** Quantas vezes voltou ao estágio 0 depois de já ter avançado/dominado. */
+  lapses: number;
+  masteredAt?: number;
+  /** Carimbo do merge de sync (LWW por questão). */
+  updatedAt: number;
+}
+
 export interface CheatSheet {
   id: string;
   subjectId: SubjectId;
@@ -281,6 +306,23 @@ export interface SyncedDeviceInfo {
   lastSeenAt: number;
 }
 
+/** Detalhe de uma questão dentro de um simulado finalizado (análise pós-simulado). */
+export interface SimuladoQuestionDetail {
+  questionId: string;
+  subjectId: SubjectId;
+  topicId: string;
+  resolvedTopicId?: string;
+  topicTitle?: string;
+  module: ModuleType;
+  weight: number;
+  selectedIndex: number | null;
+  correctIndex: number;
+  isCorrect: boolean;
+  markedForReview?: boolean;
+  timeSpentSec?: number;
+  visits?: number;
+}
+
 export interface SimuladoRecord {
   id: string;
   title: string;
@@ -296,6 +338,10 @@ export interface SimuladoRecord {
   maxScore: number;
   passedCutoff: boolean;
   bySubject: Partial<Record<SubjectId, { correct: number; total: number }>>;
+  /** Concurso do simulado (ausente em registros antigos). */
+  contestId?: string;
+  /** Detalhe por questão p/ análise (ausente em registros antigos). */
+  questionDetails?: SimuladoQuestionDetail[];
 }
 
 export interface TopicProgress {
@@ -412,6 +458,13 @@ export interface UserStudyState {
   customQuestions: Question[];
   customFlashcards: Flashcard[];
   flashcardProgress: Record<string, FlashcardProgress>;
+  /**
+   * Fila de revisão espaçada das questões erradas (reviewQueue.ts).
+   * Opcional: estado antigo não tem o campo e a normalização materializa
+   * as entradas a partir das respostas erradas (vencimento derivado de
+   * answeredAt + 1 dia), sem perder o caderno de erros existente.
+   */
+  questionReview?: Record<string, QuestionReviewProgress>;
   simulados: SimuladoRecord[];
   essays: EssayDraft[];
   studySessions: StudySessionLog[];
@@ -453,5 +506,5 @@ export interface CloudBackendConfig {
 export type MainSection = 'painel' | 'estudar' | 'questoes' | 'revisar';
 export type StudySubTab = 'livros' | 'videos' | 'redacao';
 export type QuestionsSubTab = 'treino' | 'simulados';
-export type ReviewSubTab = 'checklist' | 'flashcards' | 'agenda' | 'decorebas';
+export type ReviewSubTab = 'checklist' | 'hoje' | 'flashcards' | 'agenda' | 'decorebas';
 export type DashboardSubTab = 'hoje' | 'evolucao' | 'progressao' | 'plano';
