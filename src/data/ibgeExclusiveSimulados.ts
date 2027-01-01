@@ -1,5 +1,8 @@
 import { Question, SubjectId } from '../types';
 import { IBGE_RECENSEADOR_TOPICS } from './ibgeRecenseadorProgram';
+import { IBGE_SIM_CT_SEEDS, type IbgeSimSeed } from './ibgeSimTecnicos';
+import { IBGE_SIM_MAT_SEEDS } from './ibgeSimMatematica';
+import { IBGE_SIM_LP_SEEDS } from './ibgeSimPortugues';
 
 type ExamSeed = [SubjectId, string, string, [string, string, string, string, string], number, string];
 const topicTitleById = Object.values(IBGE_RECENSEADOR_TOPICS).flat().reduce<Record<string, string>>((acc, topic) => {
@@ -17,7 +20,7 @@ const cadernoA: ExamSeed[] = [
   ['portugues','ibge-rec-pt-05','Complete corretamente: “A equipe fez uma ___ do trajeto e manteve ___ ao compartilhar o dado pessoal.”', ['descrição — discrição.','discrição — descrição.','descrição — descrição.','discrissão — discrição.','descrição — discrissão.'],0,'Descrição é o relato; discrição é a reserva ao tratar informação.'],
   ['portugues','ibge-rec-pt-06','Assinale a palavra acentuada por ser proparoxítona:', ['estatística.','censo.','setor.','rural.','mapa.'],0,'Es-ta-tís-ti-ca tem a antepenúltima sílaba tônica; toda proparoxítona é acentuada.'],
   ['portugues','ibge-rec-pt-07','Em “A equipe registrou cuidadosamente os dados”, a palavra “cuidadosamente” modifica:', ['o modo de registrar.','o substantivo “equipe”.','o objeto “dados”.','o tempo da entrevista.','a quantidade de dados.'],0,'É advérbio de modo ligado ao verbo “registrou”.'],
-  ['portugues','ibge-rec-pt-08','Assinale a frase correta:', ['Mais de um endereço foi incluído após a conferência.','Mais de um endereço foram incluídos após a conferência.','Houveram dúvidas durante a visita.','Fazem um mês que a equipe iniciou.','Existia pendências no cadastro.'],0,'Na expressão “mais de um”, o verbo normalmente fica no singular; haver existencial e fazer temporal também ficam no singular.'],
+  ['portugues','ibge-rec-pt-08','No relatório de cobertura, a supervisora registrou o resultado da conferência de endereços do setor e o tempo decorrido desde o início da coleta. Assinale a frase redigida de acordo com a norma-padrão:', ['Mais de um endereço foi incluído após a conferência, e faz um mês que a coleta começou.','Mais de um endereço foram incluídos após a conferência, e fazem um mês que a coleta começou.','Houveram endereços incluídos após a conferência, e faz um mês que a coleta começou.','Mais de um endereço foi incluído após a conferência, e houveram um mês de coleta.','Existia endereços incluídos após a conferência, e fazem um mês que a coleta começou.'],0,'Na expressão “mais de um”, o verbo fica no singular; “fazer” indicando tempo decorrido e “haver” existencial também são impessoais e ficam no singular.'],
   ['portugues','ibge-rec-pt-09','Complete: “O procedimento é compatível ___ manual e a equipe obedeceu ___ orientações.”', ['com o — às.','ao — as.','no — nas.','do — pelas.','para o — com as.'],0,'“Compatível” rege “com”; “obedecer” rege “a”, contraído com “as”.'],
   ['portugues','ibge-rec-pt-10','Na frase “Conferiram-se os limites antes da saída”, o sujeito é:', ['“os limites”, paciente da ação.','indeterminado, pois o verbo está no plural.','“a saída”, agente da ação.','“se”, pronome reflexivo.','inexistente, pois há partícula “se”.'],0,'Na passiva sintética, “os limites” é sujeito paciente e determina a concordância plural.'],
   ['portugues','ibge-rec-pt-10','Em “A equipe deverá ter concluído a atualização”, a locução verbal expressa:', ['uma ação futura já concluída em relação a um marco futuro.','uma ordem no presente.','uma ação habitual no passado.','uma hipótese sem referência temporal.','uma ação presente em andamento.'],0,'“Deverá ter concluído” projeta conclusão futura da ação.'],
@@ -29,15 +32,15 @@ const cadernoA: ExamSeed[] = [
   ['rlm','ibge-rec-mat-02','A equipe A fez 27 visitas. A B fez 2/3 a mais que A. A C fez metade do total de A e B. Quantas visitas foram feitas pelas três equipes?', ['108.','81.','85.','90.','99.'],0,'B=27×5/3=45; C=(27+45)/2=36; total=27+45+36=108.'],
   ['rlm','ibge-rec-mat-03','Uma variação de −8 unidades foi seguida por duas variações iguais, totalizando +4. Qual foi cada uma das duas últimas variações?', ['+6.','+4.','−6.','+8.','+12.'],0,'Monte a equação: −8 + 2x = 4. Somando 8 aos dois lados, 2x = 12; dividindo por 2, x = 6 em cada variação.'],
   ['rlm','ibge-rec-mat-04','Uma equipe concluiu 3/8 de 240 registros na manhã e 1/5 do que restou à tarde. Quantos registros ficaram pendentes?', ['120.','90.','150.','174.','186.'],0,'Manhã: 90; restam 150. À tarde: 30; pendem 120.'],
-  ['rlm','ibge-rec-mat-05','Uma cota de 156 visitas é repartida entre três equipes na razão 2:5:6. Quantas visitas recebe a equipe com a maior parte?', ['72.','60.','48.','78.','84.'],0,'A razão soma 13; cada parte vale 12. A equipe maior recebe 6×12=72.'],
+  ['rlm','ibge-rec-mat-05','O supervisor precisa distribuir 156 visitas pendentes entre três equipes de campo, proporcionalmente ao número de recenseadores de cada uma, na razão 2:5:6. A equipe mais numerosa ficará responsável por:', ['72 visitas.','60 visitas.','48 visitas.','78 visitas.','84 visitas.'],0,'A razão soma 13 partes; cada parte vale 156÷13=12 visitas. A equipe maior, com 6 partes, recebe 6×12=72 visitas.'],
   ['rlm','ibge-rec-mat-06','Oito recenseadores, trabalhando 6 horas por dia, completam uma etapa em 15 dias. Se forem 10 recenseadores trabalhando 8 horas por dia, no mesmo ritmo, quantos dias serão necessários?', ['9 dias.','10 dias.','12 dias.','15 dias.','18 dias.'],0,'Trabalho=8×6×15=720 pessoa-horas; 10×8 pessoas-horas/dia resultam em 9 dias.'],
   ['rlm','ibge-rec-mat-07','Um índice sobe 20% e, no mês seguinte, cai 20% sobre o novo valor. Em relação ao inicial, o resultado é:', ['4% menor.','igual.','4% maior.','20% menor.','40% menor.'],0,'1,20×0,80=0,96; o resultado é 96% da base, portanto caiu 4%.'],
-  ['rlm','ibge-rec-mat-08','A equação 4(x−3)+2=2x+10 tem solução:', ['x=10.','x=6.','x=8.','x=12.','x=14.'],0,'Simplifique: 4x − 10 = 2x + 10. Passando os termos, 2x = 20 e x = 10. Conferindo: 4×10 − 12 + 2 = 30 = 2×10 + 10.'],
-  ['rlm','ibge-rec-mat-09','Uma equipe percorreu 3,6 km, mais 850 m e, ao final, voltou 0,45 km. Qual foi o deslocamento líquido?', ['4.000 m.','3.550 m.','4.450 m.','4.900 m.','3.100 m.'],0,'Converta tudo para metros antes de operar: 3,6 km = 3.600 m e 0,45 km = 450 m. Deslocamento líquido: 3.600 + 850 − 450 = 4.000 m.'],
+  ['rlm','ibge-rec-mat-08','Um posto censitário distribui formulários em pacotes iguais. Depois de retirar 3 pacotes para uma equipe e acrescentar 2 formulários avulsos, o total entregue iguala o dobro dos pacotes mais 10 formulários. Chamando de x a quantidade de formulários por pacote, a equação 4(x−3)+2=2x+10 descreve a situação, e o valor de x é:', ['10 formulários.','6 formulários.','8 formulários.','12 formulários.','14 formulários.'],0,'Simplifique: 4x − 10 = 2x + 10. Passando os termos, 2x = 20 e x = 10. Conferindo: 4×10 − 12 + 2 = 30 = 2×10 + 10.'],
+  ['rlm','ibge-rec-mat-09','Para alcançar uma sede rural, o recenseador caminhou 3,6 km pela estrada principal, seguiu por mais 850 m de trilha e, ao perceber um ramal errado, retornou 0,45 km antes de retomar o caminho. Considerando apenas esses três trechos, o deslocamento líquido em relação ao ponto de partida foi de:', ['4.000 m.','3.550 m.','4.450 m.','4.900 m.','3.100 m.'],0,'Converta tudo para metros antes de operar: 3,6 km = 3.600 m e 0,45 km = 450 m. Deslocamento líquido: 3.600 + 850 − 450 = 4.000 m.'],
   ['rlm','ibge-rec-mat-10','Um terreno retangular tem área 216 m² e largura 12 m. Seu perímetro é:', ['60 m.','48 m.','54 m.','72 m.','84 m.'],0,'Comprimento=216÷12=18 m; perímetro=2(18+12)=60 m.'],
   ['rlm','ibge-rec-mat-11','Um reservatório de 1,5 m × 0,8 m × 0,6 m está com 5/8 da capacidade. Qual volume de água há nele?', ['450 litros.','360 litros.','480 litros.','600 litros.','750 litros.'],0,'Capacidade=0,72 m³=720 L; 5/8 de 720=450 L.'],
   ['rlm','ibge-rec-mat-12','Uma tabela apresenta 42, 58 e 65 estabelecimentos em três regiões. Se cada linha representa centenas de estabelecimentos, o total é:', ['16.500.','165.','1.650.','42.000.','6.500.'],0,'42+58+65=165 centenas, ou 16.500 estabelecimentos.'],
-  ['rlm','ibge-rec-mat-13','Em um gráfico, a produção passou de 320 para 400 unidades. Qual foi a variação percentual?', ['25%.','20%.','80%.','120%.','125%.'],0,'Aumento absoluto: 400 − 320 = 80. Percentual compara com o valor inicial: 80 ÷ 320 = 0,25 = 25%.'],
+  ['rlm','ibge-rec-mat-13','O gráfico de barras do relatório municipal mostra a produção de mandioca de um distrito em dois anos consecutivos: 320 toneladas no primeiro ano e 400 toneladas no segundo. Em relação ao primeiro ano, o crescimento percentual da produção foi de:', ['25%.','20%.','80%.','120%.','125%.'],0,'Aumento absoluto: 400 − 320 = 80 toneladas. O percentual compara com o valor inicial: 80 ÷ 320 = 0,25 = 25%.'],
   ['rlm','ibge-rec-mat-14','Em um mapa 1:40.000, um trajeto de 7,5 cm passa por um desvio que o alonga em 20%. Qual é a distância aproximada real?', ['3,6 km.','3 km.','3,2 km.','4 km.','4,8 km.'],0,'7,5 cm representam 3 km; acrescendo 20%, o percurso fica 3,6 km.'],
   ['rlm','ibge-rec-mat-01','Qual é o menor número de pacotes iguais necessários para distribuir 180 formulários em pacotes com mais de 10 e menos de 30 formulários, sem sobras?', ['9 pacotes.','6 pacotes.','10 pacotes.','12 pacotes.','15 pacotes.'],0,'Para minimizar pacotes, maximiza-se o tamanho permitido: divisor abaixo de 30 mais próximo é 20; 180÷20=9.'],
   // Conhecimentos técnicos — 30 questões
@@ -157,9 +160,42 @@ function buildExam(examKey: 'A' | 'B', seeds: ExamSeed[]): Question[] {
   }));
 }
 
+/**
+ * Cadernos C/D/E (2027-01-01): 180 questões autorais novas no padrão
+ * Cesgranrio (contextualização → comando → alternativas), dificuldade mista
+ * realista de prova, fora do banco de treino. Seeds por disciplina em
+ * ibgeSimPortugues/Matematica/Tecnicos, ordenadas em 3 blocos (C, D, E);
+ * cada caderno monta 15 LP + 15 MAT + 30 CT do bloco correspondente.
+ */
+function buildExamFromSeeds(examKey: 'C' | 'D' | 'E', block: number): Question[] {
+  const seeds: IbgeSimSeed[] = [
+    ...IBGE_SIM_LP_SEEDS.slice(block * 15, block * 15 + 15),
+    ...IBGE_SIM_MAT_SEEDS.slice(block * 15, block * 15 + 15),
+    ...IBGE_SIM_CT_SEEDS.slice(block * 30, block * 30 + 30),
+  ];
+  return seeds.map(([subjectId, topicId, difficulty, statement, options, correctIndex, explanation], index) => ({
+    id: `IBGE-SIM-${examKey}-${String(index + 1).padStart(2, '0')}`,
+    subjectId,
+    topicId,
+    topicTitle: topicTitleById[topicId] ?? topicId,
+    difficulty,
+    source: 'curada',
+    banca: 'Caderno inédito autoral — IBGE Recenseador',
+    statement,
+    options,
+    correctIndex,
+    explanation,
+    simuladoOnly: true,
+    examInfo: { banca: 'Fundação Cesgranrio', orgao: 'IBGE', ano: 2026, cargo: 'Recenseador — 12º Censo Agro', contestId: 'ibge-apm-2026' },
+  }));
+}
+
 export const IBGE_EXCLUSIVE_SIMULADOS = [
   { id: 'ibge-caderno-a', title: 'Caderno Inédito IBGE — Versão A', questions: buildExam('A', cadernoA) },
   { id: 'ibge-caderno-b', title: 'Caderno Inédito IBGE — Versão B', questions: buildExam('B', cadernoB) },
+  { id: 'ibge-caderno-c', title: 'Caderno Inédito IBGE — Versão C', questions: buildExamFromSeeds('C', 0) },
+  { id: 'ibge-caderno-d', title: 'Caderno Inédito IBGE — Versão D', questions: buildExamFromSeeds('D', 1) },
+  { id: 'ibge-caderno-e', title: 'Caderno Inédito IBGE — Versão E', questions: buildExamFromSeeds('E', 2) },
 ];
 
 for (const exam of IBGE_EXCLUSIVE_SIMULADOS) {

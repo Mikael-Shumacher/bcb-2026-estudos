@@ -2872,13 +2872,49 @@ const CONTESTS_WITH_FIVE_OPTION_EXAM = new Set(['bcb-2026', 'iprev-ma-2026', 'ib
  * restante vem do motor paramétrico, para variedade entre simulados. */
 const SIMULADO_CURATED_SHARE = 0.7;
 
+/**
+ * Rotação dos cadernos inéditos do IBGE (fora do banco de treino).
+ * `seenTitles` são os títulos dos simulados já finalizados, do mais recente
+ * para o mais antigo. Escolhe o primeiro caderno (ordem A, B, C...) cujo
+ * título não aparece em nenhum título visto; se todos já foram feitos,
+ * retorna o de uso mais antigo — aquele cuja ocorrência mais recente está
+ * mais atrás na lista — com `reused: true`.
+ */
+export function pickIbgeExclusiveExam(seenTitles: string[]): {
+  exam: (typeof IBGE_EXCLUSIVE_SIMULADOS)[number];
+  reused: boolean;
+} {
+  for (const exam of IBGE_EXCLUSIVE_SIMULADOS) {
+    if (!seenTitles.some((title) => title.includes(exam.title))) {
+      return { exam, reused: false };
+    }
+  }
+  let oldest = IBGE_EXCLUSIVE_SIMULADOS[0];
+  let oldestLastUse = -1;
+  for (const exam of IBGE_EXCLUSIVE_SIMULADOS) {
+    const lastUse = seenTitles.findIndex((title) => title.includes(exam.title));
+    if (lastUse > oldestLastUse) {
+      oldestLastUse = lastUse;
+      oldest = exam;
+    }
+  }
+  return { exam: oldest, reused: true };
+}
+
 export function buildSimuladoQuestions(
   mode: 'completo_80' | 'meio_40' | 'rapido_20' | 'materia',
   customQuestions: Question[],
   focusSubject?: SubjectId,
   contestSubjects?: SubjectInfo[],
-  contestMeta?: SimuladoContestMeta
+  contestMeta?: SimuladoContestMeta,
+  seenSimuladoTitles?: string[]
 ): Question[] {
+  // Simulado completo do IBGE é sempre um caderno inédito reservado
+  // (simuladoOnly, fora do banco de treino): quem treinou no banco não
+  // reconhece nenhuma questão. A view embaralha as alternativas.
+  if (contestMeta?.id === 'ibge-apm-2026' && mode === 'completo_80') {
+    return [...pickIbgeExclusiveExam(seenSimuladoTitles ?? []).exam.questions];
+  }
   const seed = Date.now() % 100000;
   const rng = mulberry32(seed);
   const result: Question[] = [];
