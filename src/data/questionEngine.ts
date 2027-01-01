@@ -3293,7 +3293,8 @@ export function buildSimuladoQuestions(
   focusSubject?: SubjectId,
   contestSubjects?: SubjectInfo[],
   contestMeta?: SimuladoContestMeta,
-  seenSimuladoTitles?: string[]
+  seenSimuladoTitles?: string[],
+  seenQuestionIds?: Iterable<string>
 ): Question[] {
   // Simulado completo de IBGE/BCB/IPREV é sempre um caderno inédito
   // reservado (simuladoOnly, fora do banco de treino): quem treinou no
@@ -3310,6 +3311,13 @@ export function buildSimuladoQuestions(
   const usedIds = new Set<string>();
   const usedStems = new Set<string>();
   const usedModels = new Set<string>();
+  const modelCounts = new Map<string, number>();
+  const seenIds = new Set(seenQuestionIds ?? []);
+  /** Estável: questões ainda não vistas primeiro, sem mudar a ordem interna. */
+  const unseenFirst = (list: Question[]): Question[] =>
+    seenIds.size === 0
+      ? list
+      : [...list.filter((q) => !seenIds.has(q.id)), ...list.filter((q) => seenIds.has(q.id))];
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const ctx = (q: Question) =>
     contextualizeGeneratedQuestion(q, contestMeta?.id, contestMeta?.name, contestMeta?.banca);
@@ -3335,12 +3343,21 @@ export function buildSimuladoQuestions(
     usedIds.add(q.id);
     usedStems.add(canonicalKey);
     usedModels.add(modelKey);
+    modelCounts.set(modelKey, (modelCounts.get(modelKey) ?? 0) + 1);
     result.push(q);
     return true;
   };
 
-  const generatedInOrder = (subjectId: SubjectId) =>
-    shuffleWithSeed(getCappedGeneratedIndices(subjectId), randomSeed());
+  const generatedInOrder = (subjectId: SubjectId) => {
+    const shuffled = shuffleWithSeed(getCappedGeneratedIndices(subjectId), randomSeed());
+    if (seenIds.size === 0) return shuffled;
+    const unseen: number[] = [];
+    const seen: number[] = [];
+    for (const index of shuffled) {
+      (seenIds.has(generateQuestionAt(subjectId, index).id) ? seen : unseen).push(index);
+    }
+    return [...unseen, ...seen];
+  };
 
   /**
    * Pool estático da disciplina em camadas de relevância, embaralhado dentro
@@ -3380,7 +3397,99 @@ export function buildSimuladoQuestions(
       ...shuffleWithSeed(sameBanca, randomSeed()),
       ...shuffleWithSeed(rest, randomSeed()),
     ];
-    return { ordered, preferredCount: custom.length + direct.length + sameBanca.length };
+    const preferredCount = custom.length + direct.length + sameBanca.length;
+    return {
+      ordered: [
+        ...unseenFirst(ordered.slice(0, preferredCount)),
+        ...unseenFirst(ordered.slice(preferredCount)),
+      ],
+      preferredCount,
+    };
+  };
+
+  /**
+   * Último recurso balanceado: quando o pool distinto da disciplina é menor
+   * que as vagas (ex.: Física/Química no ENEM e no ITA), repetir modelo é
+   * inevitável — mas a repetição deve ser distribuída. Escolhe sempre o
+   * candidato elegível cujo modelo foi menos usado até aqui (desempate:
+   * não-vista primeiro, depois a ordem embaralhada do pool), o que limita a
+   * multiplicidade máxima a ~ceil(vagas/modelos) em vez de empilhar 5-6
+   * variantes do mesmo modelo. Chaves pré-computadas uma vez por candidato.
+   */
+  const addBalanced = (
+    candidates: Question[],
+    maxToAdd: number,
+    relax: { allowModelRepeat?: boolean; allowOptionMismatch?: boolean }
+  ): number => {
+    const keyed = candidates.map((q, order) => ({
+      q,
+      order,
+      canonicalKey: questionCanonicalKey(q),
+      modelKey: questionModelKey(q),
+    }));
+    let added = 0;
+    while (added < maxToAdd) {
+      let best: (typeof keyed)[number] | null = null;
+      let bestScore: [number, number, number] | null = null;
+      for (const item of keyed) {
+        const { q } = item;
+        if (q.simuladoOnly || !isQuestionCompatibleWithContest(q, contestMeta?.id)) continue;
+        if (requiredOptions && q.options.length !== requiredOptions && !relax.allowOptionMismatch) continue;
+        if (usedIds.has(q.id) || usedStems.has(item.canonicalKey)) continue;
+        const count = modelCounts.get(item.modelKey) ?? 0;
+        if (!relax.allowModelRepeat && count > 0) continue;
+        const score: [number, number, number] = [count, seenIds.has(q.id) ? 1 : 0, item.order];
+        if (
+          !bestScore ||
+          score[0] < bestScore[0] ||
+          (score[0] === bestScore[0] &&
+            (score[1] < bestScore[1] || (score[1] === bestScore[1] && score[2] < bestScore[2])))
+        ) {
+          best = item;
+          bestScore = score;
+        }
+      }
+      if (!best || !tryAdd(best.q, relax)) break;
+      added++;
+    }
+    return added;
+  };
+
+  /**
+   * Espaça modelos repetidos dentro de cada bloco contíguo da mesma
+   * disciplina (a ordem por disciplina da prova é preservada): rearranjo
+   * guloso que evita o mesmo modelo em posições vizinhas sempre que o
+   * bloco permite, priorizando o modelo com mais cópias restantes.
+   */
+  const spaceRepeatedModels = (questions: Question[]): Question[] => {
+    const out: Question[] = [];
+    let i = 0;
+    while (i < questions.length) {
+      let j = i;
+      while (j < questions.length && questions[j].subjectId === questions[i].subjectId) j++;
+      const block = questions.slice(i, j).map((q, order) => ({ q, order, modelKey: questionModelKey(q) }));
+      const remaining = new Map<string, number>();
+      for (const item of block) remaining.set(item.modelKey, (remaining.get(item.modelKey) ?? 0) + 1);
+      let lastModel: string | null = null;
+      while (block.length > 0) {
+        let pickIndex = -1;
+        let pickScore: [number, number] | null = null;
+        for (let k = 0; k < block.length; k++) {
+          if (block[k].modelKey === lastModel && block.some((item) => item.modelKey !== lastModel)) continue;
+          const score: [number, number] = [remaining.get(block[k].modelKey) ?? 0, -block[k].order];
+          if (!pickScore || score[0] > pickScore[0] || (score[0] === pickScore[0] && score[1] > pickScore[1])) {
+            pickIndex = k;
+            pickScore = score;
+          }
+        }
+        const [picked] = block.splice(pickIndex, 1);
+        remaining.set(picked.modelKey, (remaining.get(picked.modelKey) ?? 1) - 1);
+        lastModel = picked.modelKey;
+        out.push(picked.q);
+      }
+      i = j;
+    }
+    return out;
   };
 
   /** Preenche `count` vagas de uma disciplina respeitando modelo único. */
@@ -3411,21 +3520,20 @@ export function buildSimuladoQuestions(
       { allowModelRepeat: true, allowOptionMismatch: true },
     ]) {
       if (added >= count) break;
-      for (const q of ordered) {
-        if (added >= count) break;
-        if (tryAdd(ctx(q), relax)) added++;
-      }
-      for (const index of shuffleWithSeed(getUniqueGeneratedIndices(subjectId), randomSeed())) {
-        if (added >= count) break;
-        if (tryAdd(ctx(generateQuestionAt(subjectId, index)), relax)) added++;
-      }
+      const candidates = [
+        ...ordered.map((q) => ctx(q)),
+        ...shuffleWithSeed(getUniqueGeneratedIndices(subjectId), randomSeed()).map((index) =>
+          ctx(generateQuestionAt(subjectId, index))
+        ),
+      ];
+      added += addBalanced(candidates, count - added, relax);
     }
     return added;
   };
 
   if (mode === 'materia' && focusSubject) {
     fillSubject(focusSubject, 20);
-    return result;
+    return spaceRepeatedModels(result);
   }
 
   const divisor = mode === 'completo_80' ? 1 : mode === 'meio_40' ? 2 : 4;
@@ -3443,24 +3551,43 @@ export function buildSimuladoQuestions(
   // Último recurso: aproveita itens válidos de outras disciplinas se a
   // distribuição individual não tiver acervo suficiente para fechar o total.
   if (result.length < targetTotal) {
-    const fallback: Question[] = [];
-    for (const subj of activeSubjects) {
-      fallback.push(...staticPoolFor(subj.id).ordered);
-      for (const index of getCappedGeneratedIndices(subj.id)) fallback.push(generateQuestionAt(subj.id, index));
-    }
+    // Empréstimo balanceado: uma questão por disciplina em rodízio (ordem
+    // das disciplinas embaralhada), em vez de varrer a lista na ordem do
+    // edital — antes o empréstimo vinha quase todo da 1ª disciplina com
+    // acervo grande (ENEM 180 saía com 80 de Português para 40 vagas).
+    const pools = shuffleWithSeed(
+      activeSubjects.map((subj) =>
+        unseenFirst([
+          ...staticPoolFor(subj.id).ordered,
+          ...shuffleWithSeed(getCappedGeneratedIndices(subj.id), randomSeed()).map((index) =>
+            generateQuestionAt(subj.id, index)
+          ),
+        ])
+      ),
+      randomSeed()
+    );
     for (const relax of [
       {},
       { allowModelRepeat: true },
       { allowModelRepeat: true, allowOptionMismatch: true },
     ]) {
-      for (const q of fallback) {
-        if (result.length >= targetTotal) break;
-        tryAdd(ctx(q), relax);
+      let progressed = true;
+      while (result.length < targetTotal && progressed) {
+        progressed = false;
+        for (const pool of pools) {
+          if (result.length >= targetTotal) break;
+          for (const q of pool) {
+            if (tryAdd(ctx(q), relax)) {
+              progressed = true;
+              break;
+            }
+          }
+        }
       }
       if (result.length >= targetTotal) break;
     }
   }
-  return result;
+  return spaceRepeatedModels(result);
 }
 
 export function getSubjectQuestionCounts(

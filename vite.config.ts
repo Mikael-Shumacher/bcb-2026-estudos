@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -66,6 +66,44 @@ function offlineManifestPlugin(): Plugin {
         fileName: 'offline-manifest.json',
         source: JSON.stringify({ buildId: hash.toString(36), assets, publicFiles }),
       });
+    },
+    // index.html só existe pronto depois da escrita (o generateBundle não
+    // o vê e registrava tamanho 0, subestimando o pacote offline), e o
+    // próprio manifesto também é baixado pelo plano. Corrige os dois
+    // tamanhos no arquivo já emitido.
+    writeBundle(options) {
+      try {
+        const dir = options.dir ?? 'dist';
+        const manifestPath = join(dir, 'offline-manifest.json');
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+          publicFiles: { file: string; size: number }[];
+        };
+        const indexEntry = manifest.publicFiles.find((entry) => entry.file === 'index.html');
+        if (indexEntry) indexEntry.size = statSync(join(dir, 'index.html')).size;
+        let manifestEntry = manifest.publicFiles.find(
+          (entry) => entry.file === 'offline-manifest.json'
+        );
+        if (!manifestEntry) {
+          manifestEntry = { file: 'offline-manifest.json', size: 0 };
+          manifest.publicFiles.push(manifestEntry);
+        }
+        // O tamanho do manifesto inclui o próprio número: iterar até o
+        // comprimento estabilizar (converge em 1–2 voltas).
+        let serialized = JSON.stringify(manifest);
+        for (let i = 0; i < 3; i++) {
+          manifestEntry.size = Buffer.byteLength(serialized);
+          const next = JSON.stringify(manifest);
+          if (next.length === serialized.length) {
+            serialized = next;
+            break;
+          }
+          serialized = next;
+        }
+        writeFileSync(manifestPath, serialized);
+      } catch {
+        // Sem manifesto legível o build continua; o plano offline apenas
+        // volta a subestimar index.html/manifesto em ~18 kB.
+      }
     },
   };
 }

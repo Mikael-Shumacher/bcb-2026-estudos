@@ -157,6 +157,23 @@ const MAIN_PILLARS: { id: MainSection; label: string; shortLabel: string; icon: 
 
 const REVIEW_INTERVALS_DAYS = [1, 7, 15, 30];
 
+/**
+ * resolvedTopicId a gravar numa (re)resposta: o mapeamento para o
+ * concurso ativo. Se a questão não mapeia neste concurso (resolvido =
+ * original) mas uma resposta anterior já tinha mapeamento de outro
+ * concurso, preserva o anterior — refazer no BCB não apaga o crédito de
+ * domínio já conquistado no IBGE/IPREV. Mapeamento novo sempre vence.
+ */
+function resolvedTopicIdForAnswer(
+  question: Question,
+  activeContestId: string,
+  previous: { resolvedTopicId?: string } | undefined
+): string {
+  const resolved = resolveQuestionTopicIdForContest(question, activeContestId);
+  if (resolved !== question.topicId) return resolved;
+  return previous?.resolvedTopicId || resolved;
+}
+
 export const App: React.FC = () => {
   const { toasts, dismiss, error: toastError, success: toastSuccess, info: toastInfo } = useAppToast();
   const [section, setSection] = useState<MainSection>('painel');
@@ -617,7 +634,8 @@ export const App: React.FC = () => {
                 ...prevAns,
                 questionId: question.id,
                 subjectId: question.subjectId,
-                topicId: resolveQuestionTopicIdForContest(question, prev.activeContestId),
+                topicId: question.topicId,
+                resolvedTopicId: resolvedTopicIdForAnswer(question, prev.activeContestId, prevAns),
                 difficulty: question.difficulty,
                 selectedIndex,
                 isCorrect,
@@ -665,7 +683,8 @@ export const App: React.FC = () => {
               ...previousAnswer,
               questionId: question.id,
               subjectId: question.subjectId,
-              topicId: resolveQuestionTopicIdForContest(question, prev.activeContestId),
+              topicId: question.topicId,
+              resolvedTopicId: resolvedTopicIdForAnswer(question, prev.activeContestId, previousAnswer),
               difficulty: question.difficulty,
               selectedIndex,
               isCorrect,

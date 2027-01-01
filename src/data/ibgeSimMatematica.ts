@@ -1,4 +1,3 @@
-import { Difficulty, SubjectId } from '../types';
 import type { IbgeSimSeed } from './ibgeSimTecnicos';
 
 // Matemática dos cadernos inéditos C/D/E (3 blocos de 15).

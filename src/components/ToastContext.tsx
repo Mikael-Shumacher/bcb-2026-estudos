@@ -35,7 +35,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const success = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'success', title, message, duration }), [show]);
   const error = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'error', title, message, duration }), [show]);
   const info = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'info', title, message, duration }), [show]);
-  const loading = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'loading', title, message, duration: 0 }), [show]);
+  const loading = useCallback((title: string, message?: string, _duration?: number) => show({ kind: 'loading', title, message, duration: 0 }), [show]);
 
   return (
     <ToastContext.Provider value={{ toasts, show, dismiss, success, error, info, loading }}>

@@ -1,4 +1,3 @@
-import { Difficulty, SubjectId } from '../types';
 import type { BcbSimSeed } from './bcbSimCadernoA';
 
 /**
