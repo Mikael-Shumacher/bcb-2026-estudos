@@ -320,10 +320,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }}
     >
       <div className="cmd-input-row" onKeyDown={handleKeyDown}>
-        <Search size={18} style={{ color: 'var(--muted)' }} />
+        <Search size={18} className="u-ink-muted" />
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={grouped.length > 0}
+          aria-controls="cmd-results-list"
+          aria-activedescendant={filtered[activeIdx] ? `cmd-option-${filtered[activeIdx].id}` : undefined}
+          aria-label="Buscar ação, concurso, matéria, apostila ou lei"
           className="cmd-search-input"
           placeholder="Buscar ação, concurso, matéria, apostila ou lei (Ctrl+K)..."
           value={query}
@@ -334,10 +339,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </button>
       </div>
 
-      <div ref={listRef} className="cmd-results" role="listbox">
+      <div ref={listRef} id="cmd-results-list" className="cmd-results" role="listbox" aria-label="Resultados da busca rápida">
         {grouped.length === 0 ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: '0.88rem' }}>
-            Nenhum resultado encontrado para &ldquo;{query}&rdquo;.
+          <div className="cmd-empty">
+            <span>Nenhum resultado encontrado para &ldquo;{query}&rdquo;.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setQuery('')}>
+              Limpar busca
+            </button>
           </div>
         ) : (
           grouped.map(([category, entries]) => (
@@ -346,6 +354,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               {entries.map(({ item, flatIdx }) => (
                 <button
                   key={item.id}
+                  id={`cmd-option-${item.id}`}
                   type="button"
                   role="option"
                   aria-selected={flatIdx === activeIdx}

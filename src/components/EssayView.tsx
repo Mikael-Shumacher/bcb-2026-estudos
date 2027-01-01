@@ -219,12 +219,12 @@ export const EssayView: React.FC<EssayViewProps> = ({
           : `Faixa ideal (${stats.estHandwrittenLines} linhas)`;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="view-stack">
       <div className="card">
-        <h1 style={{ margin: '0 0 6px', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <h1 className="page-title-130">
           <FileEdit size={20} color="var(--brand)" /> Oficina de Redação — {contestConfig.name}
         </h1>
-        <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--muted)' }}>
+        <p className="u-p-86">
           {isEnemRubric
             ? 'Padrão ENEM (5 Competências × 200 pts = 1000 pontos): texto dissertativo-argumentativo de 7 a 30 linhas com proposta de intervenção.'
             : contestConfig.hasDiscursiva
@@ -233,10 +233,10 @@ export const EssayView: React.FC<EssayViewProps> = ({
         </p>
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'start' }}>
+      <div className="grid-2 u-align-start">
         {/* Editor */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <label style={{ display: 'grid', gap: 6, fontSize: '0.85rem', fontWeight: 700 }}>
+        <div className="card u-stack-12">
+          <label className="field-stack-85">
             Tema Proposto ({contestConfig.banca} • {contestConfig.name})
             <select
               className="select"
@@ -249,12 +249,12 @@ export const EssayView: React.FC<EssayViewProps> = ({
             </select>
           </label>
 
-          <div className="callout-box" style={{ fontSize: '0.85rem' }}>
+          <div className="callout-box u-fs-85">
             <strong>Proposta:</strong>{' '}
             {'context' in prompt ? String((prompt as { context: string }).context) : `${prompt.theme} — ${prompt.guidance}`}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: '0.82rem' }}>
+          <div className="u-between-8-fs82">
             <span
               className="tag"
               style={{
@@ -291,7 +291,15 @@ export const EssayView: React.FC<EssayViewProps> = ({
             </div>
           </div>
 
-          <div className="progress-track" style={{ height: 6 }} title="Régua de linhas (meta: 20 a 30 linhas)">
+          <div
+            className="progress-track u-h-6"
+            role="progressbar"
+            aria-label="Régua de linhas (meta: 20 a 30 linhas)"
+            aria-valuemin={0}
+            aria-valuemax={30}
+            aria-valuenow={Math.min(30, stats.estHandwrittenLines)}
+            title="Régua de linhas (meta: 20 a 30 linhas)"
+          >
             <div
               className="progress-fill"
               style={{
@@ -307,15 +315,16 @@ export const EssayView: React.FC<EssayViewProps> = ({
           </div>
 
           <textarea
-            className="textarea"
+            id="essay-editor"
+            aria-label="Texto da redação"
+            className="textarea essay-textarea"
             rows={15}
-            style={{ lineHeight: 1.7, fontSize: '0.94rem' }}
             placeholder="Redija aqui sua dissertação argumentativa (Introdução, Desenvolvimento 1, Desenvolvimento 2 e Conclusão)..."
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="u-between-8">
             <div className="btn-row">
               <button type="button" className="btn btn-primary" onClick={handleSave} disabled={!text.trim()}>
                 <Save size={15} /> Salvar Redação na Conta
@@ -325,29 +334,29 @@ export const EssayView: React.FC<EssayViewProps> = ({
               </button>
             </div>
             {draftSavedAt && (
-              <span style={{ fontSize: '0.74rem', color: 'var(--muted)' }}>
+              <span className="u-note-74" role="status">
                 Rascunho salvo automaticamente
               </span>
             )}
           </div>
 
           {savedNotice && (
-            <div style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="essay-saved-notice">
               <CheckCircle2 size={15} /> {savedNotice}
             </div>
           )}
 
           {text.trim().length > 20 && (
-            <div className="callout-box" style={{ display: 'grid', gap: 8, fontSize: '0.82rem' }}>
+            <div className="callout-box u-grid-8-fs82">
               <strong>Analisador Offline de Redação</strong>
               <div>
                 Parágrafos: <strong>{stats.paragraphs}</strong> (ideal: 4) • Frases: <strong>{stats.sentenceCount}</strong> •
                 Média: <strong>{stats.avgWordsPerSentence} palavras/frase</strong>
                 {stats.avgWordsPerSentence > 35 && (
-                  <span style={{ color: 'var(--warning)', fontWeight: 600 }}> (frases muito longas — considere dividir!)</span>
+                  <span className="u-ink-warning u-fw-600"> (frases muito longas — considere dividir!)</span>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="u-flex-wrap-6">
                 <span className="tag" style={{ color: stats.hasIntro ? 'var(--success)' : 'var(--muted)' }}>
                   {stats.hasIntro ? '✓' : '○'} Introdução
                 </span>
@@ -368,7 +377,7 @@ export const EssayView: React.FC<EssayViewProps> = ({
                   : '(use conectivos como "portanto", "contudo", "além disso")'}
               </div>
               {stats.repeatedWords.length > 0 && (
-                <div style={{ color: 'var(--warning)' }}>
+                <div className="u-ink-warning">
                   Palavras muito repetidas:{' '}
                   {stats.repeatedWords.map(([w, c]) => `${w} (${c}x)`).join(', ')} — considere usar sinônimos.
                 </div>
@@ -378,11 +387,11 @@ export const EssayView: React.FC<EssayViewProps> = ({
         </div>
 
         {/* Grade de Autoavaliação (Nativa ENEM 1000 ou FGV/Concursos 60) + Histórico */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="u-stack-16">
           {isEnemRubric ? (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <h2 style={{ margin: 0, fontSize: '1.02rem' }}>
+            <div className="card u-stack-12">
+              <div className="u-between-8">
+                <h2 className="u-h-102">
                   Grade Oficial ENEM (5 Competências)
                 </h2>
                 <span
@@ -396,33 +405,33 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 </span>
               </div>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>C1 — Domínio da Norma Culta: <strong>{c1}</strong> / 200</span>
                 <input type="range" min={0} max={200} step={40} value={c1} onChange={(e) => setC1(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>C2 — Compreensão do Tema &amp; Repertório: <strong>{c2}</strong> / 200</span>
                 <input type="range" min={0} max={200} step={40} value={c2} onChange={(e) => setC2(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>C3 — Argumentação &amp; Projeto de Texto: <strong>{c3}</strong> / 200</span>
                 <input type="range" min={0} max={200} step={40} value={c3} onChange={(e) => setC3(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>C4 — Coesão Textual (Conectivos): <strong>{c4}</strong> / 200</span>
                 <input type="range" min={0} max={200} step={40} value={c4} onChange={(e) => setC4(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>C5 — Proposta de Intervenção (5 elementos): <strong>{c5}</strong> / 200</span>
                 <input type="range" min={0} max={200} step={40} value={c5} onChange={(e) => setC5(Number(e.target.value))} />
               </label>
             </div>
           ) : (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="card u-stack-12">
               {(() => {
                 const targetMax = contestConfig.hasDiscursiva && contestConfig.discursivaMaxPoints > 0
                   ? contestConfig.discursivaMaxPoints
@@ -430,8 +439,8 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 const scaledScore = Math.round(((stats.fgvTotal / 60) * targetMax) * 10) / 10;
                 const minPass = Math.round(targetMax * 0.5 * 10) / 10;
                 return (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <h2 style={{ margin: 0, fontSize: '1.02rem' }}>
+                  <div className="u-between-8">
+                    <h2 className="u-h-102">
                       Grade de Avaliação — {contestConfig.banca}
                     </h2>
                     <span
@@ -447,64 +456,54 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 );
               })()}
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>Parte 1A — Abordagem do Tema (0 a 21 pts base): <strong>{abordagem}</strong></span>
                 <input type="range" min={0} max={21} step={0.5} value={abordagem} onChange={(e) => setAbordagem(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>Parte 1B — Progressão Textual / Coesão (0 a 21 pts base): <strong>{progressao}</strong></span>
                 <input type="range" min={0} max={21} step={0.5} value={progressao} onChange={(e) => setProgressao(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>Parte 2A — Seleção Vocabular (6 pts base, -0,6/erro): <strong>{vocabulario.toFixed(1)}</strong></span>
                 <input type="range" min={0} max={6} step={0.6} value={vocabulario} onChange={(e) => setVocabulario(Number(e.target.value))} />
               </label>
 
-              <label style={{ display: 'grid', gap: 4, fontSize: '0.84rem' }}>
+              <label className="range-label">
                 <span>Parte 2B — Norma Culta (12 pts base, -1,2/erro): <strong>{normaCulta.toFixed(1)}</strong></span>
                 <input type="range" min={0} max={12} step={1.2} value={normaCulta} onChange={(e) => setNormaCulta(Number(e.target.value))} />
               </label>
             </div>
           )}
 
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Redações Salvas ({state.essays.length})</h2>
+          <div className="card u-stack-10">
+            <h2 className="u-h-102">Redações Salvas ({state.essays.length})</h2>
             {state.essays.length === 0 ? (
-              <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
-                Nenhuma redação salva ainda. Escreva sua primeira discursiva e acompanhe sua evolução até a prova!
+              <div className="empty-state essay-empty">
+                <span>Nenhuma redação salva ainda. Escreva sua primeira discursiva e acompanhe sua evolução até a prova!</span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => document.getElementById('essay-editor')?.focus()}
+                >
+                  Começar a escrever
+                </button>
               </div>
             ) : (
               state.essays.map((d) => {
                 const isEnemDraft = d.rubricType === 'enem' || d.totalScore > 100;
                 return (
                   <div
-                    key={d.id}
-                    style={{
-                      border: '1px solid var(--border)',
-                      borderRadius: 10,
-                      padding: '10px 12px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
+                    key={d.id} className="essay-saved-item"
                   >
                     <button
                       type="button"
-                      onClick={() => handleLoadDraft(d)}
-                      style={{
-                        border: 0,
-                        background: 'transparent',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        flex: 1,
-                        padding: 0,
-                      }}
+                      onClick={() => handleLoadDraft(d)} className="essay-saved-open"
                     >
-                      <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{d.promptTitle}</div>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--muted)' }}>
+                      <div className="u-fw700-86">{d.promptTitle}</div>
+                      <div className="u-note-76">
                         {new Date(d.updatedAt).toLocaleDateString('pt-BR')} • {d.lineCount} linhas •{' '}
                         <strong>
                           {isEnemDraft ? `${Math.round(d.totalScore)}/1000 pts (ENEM)` : `${d.totalScore.toFixed(1)}/60 pts`}
@@ -515,7 +514,7 @@ export const EssayView: React.FC<EssayViewProps> = ({
                       type="button"
                       className="btn btn-sm btn-danger"
                       onClick={() => onDeleteEssay(d.id)}
-                      aria-label="Excluir redação"
+                      aria-label={`Excluir redação: ${d.promptTitle}`}
                     >
                       <Trash2 size={14} />
                     </button>

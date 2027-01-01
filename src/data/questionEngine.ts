@@ -1,31 +1,42 @@
 import { Difficulty, Question, SubjectId, SubjectInfo } from '../types';
-import { CURATED_QUESTIONS } from './curatedQuestions';
-import { PORTUGUES_QUESTIONS } from './portuguesQuestions';
-import { CONTEST_TARGETED_QUESTIONS } from './contestTargetedQuestions';
-import { ADDITIONAL_TARGETED_QUESTIONS } from './additionalTargetedQuestions';
-import { FOCUSED_PRACTICE_QUESTIONS } from './focusedStudyAdditions';
-import { BCB_TARGETED_QUESTIONS } from './bcbTargetedQuestions';
-import { IBGE_VERTICALIZED_QUESTIONS } from './ibgeVerticalizedQuestions';
-import { IBGE_CHALLENGE_QUESTIONS } from './ibgeChallengeQuestions';
-import { IBGE_BULK_QUESTIONS } from './ibgeBulkQuestions';
-import { IBGE_HARD_QUESTIONS } from './ibgeHardQuestions';
-import { IBGE_CES_QUESTIONS } from './ibgeCesQuestions';
-import { IBGE_CES2_QUESTIONS } from './ibgeCes2Questions';
-import { IBGE_EXCLUSIVE_SIMULADOS } from './ibgeExclusiveSimulados';
-import { IPREV_VERTICALIZED_QUESTIONS } from './iprevVerticalizedQuestions';
-import { IPREV_TARGETED_QUESTIONS } from './iprevTargetedQuestions';
-import { EXPANDED_CURATED_QUESTIONS } from './expandedCuratedByArea';
-import { EXPANDED_CURATED_PART2 } from './expandedCuratedPart2';
-import { REAL_EXAM_QUESTIONS } from './realExams';
-import { PDF_BOOK_QUESTIONS } from './pdfBookQuestions';
-import { getAllVadeMecumQuestions } from './lawQuestionGenerator';
 import { balanceQuestionOptions } from './questionBalancer';
 import { ALL_SUBJECTS } from './syllabus';
-import { generateExtraSubjectQuestion } from './extraQuestions';
 import { resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
+import {
+  ALL_QUESTION_BANK_GROUPS,
+  questionBankGroupsForContest,
+  type QuestionBankGroupId,
+} from './questionBankGroups';
+import type { PastExamPaper } from './realExams';
 
 export { mapIbgePortuguesQuestion, resolveIbgePortuguesTopicId, resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
 export { mapIprevQuestion, resolveIprevTopicId } from './iprevTopicMap';
+export type { QuestionBankGroupId } from './questionBankGroups';
+export type { PastExamPaper } from './realExams';
+
+/**
+ * Carregamento assíncrono do banco por concurso.
+ *
+ * Antes, este módulo importava estaticamente todas as folhas de questões:
+ * abrir Questões ou Simulados baixava os acervos de TODOS os concursos
+ * (~3,7 MB de chunks de dados, incluindo 1,9 MB dos livros em PDF), mesmo
+ * que o filtro de compatibilidade descartasse a maior parte para o
+ * concurso ativo.
+ *
+ * Agora as folhas vivem em grupos (questionBankGroups.ts) carregados via
+ * dynamic import: loadQuestionBankForContest(contestId) baixa só os grupos
+ * que o concurso usa, registra as questões aqui e a API síncrona existente
+ * (queryQuestionPage, buildSimuladoQuestions, contadores...) opera sobre o
+ * registro — sem mudar assinatura nem comportamento depois de carregado.
+ * Grupos já carregados ficam em memória; trocar de concurso baixa só o que
+ * falta. As telas aguardam com useQuestionBank (components/QuestionBankGate).
+ *
+ * Em Node (scripts/verificar-questoes.ts, que usa a API síncrona direto),
+ * todos os grupos são registrados sincronamente via require no fim desta
+ * seção — o navegador nunca executa esse caminho (require não existe lá e
+ * o Rollup não resolve essas chamadas, então nenhuma folha entra no bundle
+ * inicial nem nos chunks das telas).
+ */
 
 function permuteQuestionOptions(q: Question, seed: number): Question {
   const indices = q.options.map((_, i) => i);
@@ -47,26 +58,321 @@ function shuffleCuratedDeterministic(q: Question, idx: number): Question {
   return permuteQuestionOptions(q, (idx + 1) * 2654435761);
 }
 
-const VADE_LAW_QUESTIONS = getAllVadeMecumQuestions().map(balanceQuestionOptions);
-const ALL_CURATED_QUESTIONS = [
-  ...PDF_BOOK_QUESTIONS,
-  ...BCB_TARGETED_QUESTIONS,
-  ...CONTEST_TARGETED_QUESTIONS,
-  ...ADDITIONAL_TARGETED_QUESTIONS,
-  ...FOCUSED_PRACTICE_QUESTIONS,
-  ...IBGE_VERTICALIZED_QUESTIONS,
-  ...IBGE_CHALLENGE_QUESTIONS,
-  ...IBGE_BULK_QUESTIONS,
-  ...IBGE_HARD_QUESTIONS,
-  ...IBGE_CES_QUESTIONS,
-  ...IBGE_CES2_QUESTIONS,
-  ...IPREV_VERTICALIZED_QUESTIONS,
-  ...IPREV_TARGETED_QUESTIONS,
-  ...CURATED_QUESTIONS,
-  ...PORTUGUES_QUESTIONS,
-  ...EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i)),
-  ...EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101)),
-].map(balanceQuestionOptions);
+export interface IbgeExclusiveExam {
+  id: string;
+  title: string;
+  questions: Question[];
+}
+
+/** Partes do banco curado, na ordem histórica de montagem (a ordem decide
+ * desempates de deduplicação e a ordenação dentro de cada camada de
+ * relevância, então é preservada independentemente da ordem de download). */
+const CURATED_PART_ORDER = [
+  'pdfPortugues',
+  'pdfRlm',
+  'bcbTargeted',
+  'contestTargeted',
+  'additionalTargeted',
+  'focused',
+  'ibgeVerticalized',
+  'ibgeChallenge',
+  'ibgeBulk',
+  'ibgeHard',
+  'ibgeCes',
+  'ibgeCes2',
+  'iprevVerticalized',
+  'iprevTargeted',
+  'curated',
+  'portugues',
+  'expanded1',
+  'expanded2',
+] as const;
+type CuratedPartId = (typeof CURATED_PART_ORDER)[number];
+
+const curatedParts = new Map<CuratedPartId, Question[]>();
+let realExamQuestions: Question[] = [];
+let pastExamPapers: PastExamPaper[] = [];
+let vadeLawQuestions: Question[] = [];
+let ibgeExclusiveSimulados: IbgeExclusiveExam[] = [];
+let extraSubjectGenerator: ((subjectId: SubjectId, index: number, rng: () => number) => Question) | null =
+  null;
+
+let assembledCurated: Question[] | null = null;
+let realOrLawRefSet: Set<Question> | null = null;
+
+function invalidateAssembledBank(): void {
+  assembledCurated = null;
+  realOrLawRefSet = null;
+}
+
+function registerCuratedPart(id: CuratedPartId, questions: Question[]): void {
+  curatedParts.set(id, questions.map(balanceQuestionOptions));
+  invalidateAssembledBank();
+}
+
+/** Banco curado montado a partir das partes já carregadas (cacheado). */
+function allCuratedQuestions(): Question[] {
+  if (!assembledCurated) {
+    assembledCurated = CURATED_PART_ORDER.flatMap((id) => curatedParts.get(id) ?? []);
+  }
+  return assembledCurated;
+}
+
+function pdfBookQuestions(): Question[] {
+  return [...(curatedParts.get('pdfPortugues') ?? []), ...(curatedParts.get('pdfRlm') ?? [])];
+}
+
+/** Identidade de referência (mesma semântica dos antigos .includes()). */
+function isRealOrLawQuestion(q: Question): boolean {
+  if (!realOrLawRefSet) {
+    realOrLawRefSet = new Set([...realExamQuestions, ...vadeLawQuestions, ...pdfBookQuestions()]);
+  }
+  return realOrLawRefSet.has(q);
+}
+
+interface QuestionBankGroupLoader {
+  load: () => Promise<void>;
+  /** Só Node (verificar): registro síncrono via require. */
+  loadSyncNode: () => void;
+}
+
+const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
+  comum: {
+    load: async () => {
+      const [portugues, expanded1, expanded2, contestTargeted, additionalTargeted] = await Promise.all([
+        import('./portuguesQuestions'),
+        import('./expandedCuratedByArea'),
+        import('./expandedCuratedPart2'),
+        import('./contestTargetedQuestions'),
+        import('./additionalTargetedQuestions'),
+      ]);
+      registerCuratedPart('portugues', portugues.PORTUGUES_QUESTIONS);
+      registerCuratedPart(
+        'expanded1',
+        expanded1.EXPANDED_CURATED_QUESTIONS.map((q, i) => shuffleCuratedDeterministic(q, i))
+      );
+      registerCuratedPart(
+        'expanded2',
+        expanded2.EXPANDED_CURATED_PART2.map((q, i) => shuffleCuratedDeterministic(q, i + 101))
+      );
+      registerCuratedPart('contestTargeted', contestTargeted.CONTEST_TARGETED_QUESTIONS);
+      registerCuratedPart('additionalTargeted', additionalTargeted.ADDITIONAL_TARGETED_QUESTIONS);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('portugues', require('./portuguesQuestions').PORTUGUES_QUESTIONS);
+      registerCuratedPart(
+        'expanded1',
+        require('./expandedCuratedByArea').EXPANDED_CURATED_QUESTIONS.map(
+          (q: Question, i: number) => shuffleCuratedDeterministic(q, i)
+        )
+      );
+      registerCuratedPart(
+        'expanded2',
+        require('./expandedCuratedPart2').EXPANDED_CURATED_PART2.map((q: Question, i: number) =>
+          shuffleCuratedDeterministic(q, i + 101)
+        )
+      );
+      registerCuratedPart('contestTargeted', require('./contestTargetedQuestions').CONTEST_TARGETED_QUESTIONS);
+      registerCuratedPart(
+        'additionalTargeted',
+        require('./additionalTargetedQuestions').ADDITIONAL_TARGETED_QUESTIONS
+      );
+    },
+  },
+  focado: {
+    load: async () => {
+      const focused = await import('./focusedStudyAdditions');
+      registerCuratedPart('focused', focused.FOCUSED_PRACTICE_QUESTIONS);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('focused', require('./focusedStudyAdditions').FOCUSED_PRACTICE_QUESTIONS);
+    },
+  },
+  bcb: {
+    load: async () => {
+      const [bcbTargeted, curated] = await Promise.all([
+        import('./bcbTargetedQuestions'),
+        import('./curatedQuestions'),
+      ]);
+      registerCuratedPart('bcbTargeted', bcbTargeted.BCB_TARGETED_QUESTIONS);
+      registerCuratedPart('curated', curated.CURATED_QUESTIONS);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('bcbTargeted', require('./bcbTargetedQuestions').BCB_TARGETED_QUESTIONS);
+      registerCuratedPart('curated', require('./curatedQuestions').CURATED_QUESTIONS);
+    },
+  },
+  ibge: {
+    load: async () => {
+      const [verticalized, challenge, bulk, hard, ces, ces2, exclusive] = await Promise.all([
+        import('./ibgeVerticalizedQuestions'),
+        import('./ibgeChallengeQuestions'),
+        import('./ibgeBulkQuestions'),
+        import('./ibgeHardQuestions'),
+        import('./ibgeCesQuestions'),
+        import('./ibgeCes2Questions'),
+        import('./ibgeExclusiveSimulados'),
+      ]);
+      registerCuratedPart('ibgeVerticalized', verticalized.IBGE_VERTICALIZED_QUESTIONS);
+      registerCuratedPart('ibgeChallenge', challenge.IBGE_CHALLENGE_QUESTIONS);
+      registerCuratedPart('ibgeBulk', bulk.IBGE_BULK_QUESTIONS);
+      registerCuratedPart('ibgeHard', hard.IBGE_HARD_QUESTIONS);
+      registerCuratedPart('ibgeCes', ces.IBGE_CES_QUESTIONS);
+      registerCuratedPart('ibgeCes2', ces2.IBGE_CES2_QUESTIONS);
+      ibgeExclusiveSimulados = exclusive.IBGE_EXCLUSIVE_SIMULADOS;
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('ibgeVerticalized', require('./ibgeVerticalizedQuestions').IBGE_VERTICALIZED_QUESTIONS);
+      registerCuratedPart('ibgeChallenge', require('./ibgeChallengeQuestions').IBGE_CHALLENGE_QUESTIONS);
+      registerCuratedPart('ibgeBulk', require('./ibgeBulkQuestions').IBGE_BULK_QUESTIONS);
+      registerCuratedPart('ibgeHard', require('./ibgeHardQuestions').IBGE_HARD_QUESTIONS);
+      registerCuratedPart('ibgeCes', require('./ibgeCesQuestions').IBGE_CES_QUESTIONS);
+      registerCuratedPart('ibgeCes2', require('./ibgeCes2Questions').IBGE_CES2_QUESTIONS);
+      ibgeExclusiveSimulados = require('./ibgeExclusiveSimulados').IBGE_EXCLUSIVE_SIMULADOS;
+    },
+  },
+  iprev: {
+    load: async () => {
+      const [verticalized, targeted] = await Promise.all([
+        import('./iprevVerticalizedQuestions'),
+        import('./iprevTargetedQuestions'),
+      ]);
+      registerCuratedPart('iprevVerticalized', verticalized.IPREV_VERTICALIZED_QUESTIONS);
+      registerCuratedPart('iprevTargeted', targeted.IPREV_TARGETED_QUESTIONS);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('iprevVerticalized', require('./iprevVerticalizedQuestions').IPREV_VERTICALIZED_QUESTIONS);
+      registerCuratedPart('iprevTargeted', require('./iprevTargetedQuestions').IPREV_TARGETED_QUESTIONS);
+    },
+  },
+  'provas-reais': {
+    load: async () => {
+      const realExams = await import('./realExams');
+      realExamQuestions = realExams.REAL_EXAM_QUESTIONS;
+      pastExamPapers = realExams.PAST_EXAM_PAPERS;
+      invalidateAssembledBank();
+    },
+    loadSyncNode: () => {
+      const realExams = require('./realExams');
+      realExamQuestions = realExams.REAL_EXAM_QUESTIONS;
+      pastExamPapers = realExams.PAST_EXAM_PAPERS;
+      invalidateAssembledBank();
+    },
+  },
+  'pdf-portugues': {
+    load: async () => {
+      const pdf = await import('./pdfBookPortugues.json');
+      registerCuratedPart('pdfPortugues', pdf.default as Question[]);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('pdfPortugues', require('./pdfBookPortugues.json') as Question[]);
+    },
+  },
+  'pdf-rlm': {
+    load: async () => {
+      const pdf = await import('./pdfBookRlm.json');
+      registerCuratedPart('pdfRlm', pdf.default as Question[]);
+    },
+    loadSyncNode: () => {
+      registerCuratedPart('pdfRlm', require('./pdfBookRlm.json') as Question[]);
+    },
+  },
+  'vade-mecum': {
+    load: async () => {
+      const law = await import('./lawQuestionGenerator');
+      vadeLawQuestions = law.getAllVadeMecumQuestions().map(balanceQuestionOptions);
+      invalidateAssembledBank();
+    },
+    loadSyncNode: () => {
+      vadeLawQuestions = require('./lawQuestionGenerator')
+        .getAllVadeMecumQuestions()
+        .map(balanceQuestionOptions);
+      invalidateAssembledBank();
+    },
+  },
+  'geradores-extras': {
+    load: async () => {
+      const extra = await import('./extraQuestions');
+      extraSubjectGenerator = extra.generateExtraSubjectQuestion;
+    },
+    loadSyncNode: () => {
+      extraSubjectGenerator = require('./extraQuestions').generateExtraSubjectQuestion;
+    },
+  },
+};
+
+const loadedGroups = new Set<QuestionBankGroupId>();
+const loadingGroups = new Map<QuestionBankGroupId, Promise<void>>();
+
+function loadQuestionBankGroup(group: QuestionBankGroupId): Promise<void> {
+  if (loadedGroups.has(group)) return Promise.resolve();
+  let pending = loadingGroups.get(group);
+  if (!pending) {
+    pending = GROUP_LOADERS[group]
+      .load()
+      .then(() => {
+        loadedGroups.add(group);
+      })
+      .finally(() => {
+        loadingGroups.delete(group);
+      });
+    loadingGroups.set(group, pending);
+  }
+  return pending;
+}
+
+/** Baixa (uma vez, com cache em memória) os grupos que o concurso usa. */
+export function loadQuestionBankForContest(contestId?: string): Promise<void> {
+  return Promise.all(questionBankGroupsForContest(contestId).map(loadQuestionBankGroup)).then(() => undefined);
+}
+
+/** Baixa todos os grupos (ex.: concurso personalizado ou auditoria). */
+export function loadAllQuestionBanks(): Promise<void> {
+  return Promise.all(ALL_QUESTION_BANK_GROUPS.map(loadQuestionBankGroup)).then(() => undefined);
+}
+
+export function isQuestionBankReadyForContest(contestId?: string): boolean {
+  return questionBankGroupsForContest(contestId).every((group) => loadedGroups.has(group));
+}
+
+export function loadedQuestionBankGroups(): QuestionBankGroupId[] {
+  return [...loadedGroups];
+}
+
+/** Questões de provas reais já carregadas (grupo 'provas-reais'). */
+export function getRealExamQuestions(): Question[] {
+  return realExamQuestions;
+}
+
+/** Cadernos de provas anteriores já carregados (grupo 'provas-reais'). */
+export function getPastExamPapers(): PastExamPaper[] {
+  return pastExamPapers;
+}
+
+/** Cadernos inéditos do IBGE já carregados (grupo 'ibge'). */
+export function getIbgeExclusiveSimulados(): IbgeExclusiveExam[] {
+  return ibgeExclusiveSimulados;
+}
+
+function generateExtraSubjectQuestion(subjectId: SubjectId, index: number, rng: () => number): Question {
+  if (!extraSubjectGenerator) {
+    throw new Error(
+      `Gerador da disciplina ${subjectId} ainda não carregado: aguarde loadQuestionBankForContest() antes de usar o banco.`
+    );
+  }
+  return extraSubjectGenerator(subjectId, index, rng);
+}
+
+declare const require: (id: string) => any;
+
+// Node (verificar/auditoria): a API síncrona precisa do banco completo sem
+// await. No navegador `require` não existe e este bloco nunca executa.
+if (typeof window === 'undefined' && typeof require === 'function') {
+  for (const group of ALL_QUESTION_BANK_GROUPS) {
+    GROUP_LOADERS[group].loadSyncNode();
+    loadedGroups.add(group);
+  }
+}
 
 function inferLegacyContestOwner(q: Question): string | undefined {
   const metadata = `${q.banca} ${q.examInfo?.orgao ?? ''} ${q.examInfo?.cargo ?? ''}`.toLowerCase();
@@ -2286,6 +2592,28 @@ function genSeguranca(index: number, rng: () => number): Question {
   };
 }
 
+// Disciplinas geradas pelo motor extra (grupo 'geradores-extras', baixado
+// sob demanda); as demais são geradas pelo núcleo deste módulo.
+const EXTRA_GENERATOR_SUBJECTS = new Set<SubjectId>([
+  'previdenciario',
+  'historia_geo_ma',
+  'conhecimentos_bancarios',
+  'penal_processual',
+  'controle_externo',
+  'legislacao_transito',
+  'ibge_tecnicos',
+  'geografia_geral',
+  'fisica',
+  'quimica',
+  'biologia',
+  'humanas_filosofia',
+  'ingles',
+  'matematica_ita',
+  'oab_etica',
+  'oab_privado',
+  'oab_trabalho_trib',
+]);
+
 const GENERATORS: Record<SubjectId, (idx: number, rng: () => number) => Question> = {
   portugues: genPortugues,
   rlm: genRLM,
@@ -2543,7 +2871,7 @@ function getBankQuestions(
     questions.push(q);
   };
 
-  [...customQuestions, ...REAL_EXAM_QUESTIONS, ...VADE_LAW_QUESTIONS, ...ALL_CURATED_QUESTIONS].forEach(add);
+  [...customQuestions, ...realExamQuestions, ...vadeLawQuestions, ...allCuratedQuestions()].forEach(add);
   for (const subject of activeSubjects) {
     for (const index of getCappedGeneratedIndices(subject.id)) {
       add(generateQuestionAt(subject.id, index));
@@ -2555,15 +2883,15 @@ function getBankQuestions(
 export function getQuestionById(id: string, customQuestions: Question[] = []): Question | null {
   const custom = customQuestions.find((q) => q.id === id);
   if (custom) return custom;
-  const real = REAL_EXAM_QUESTIONS.find((q) => q.id === id);
+  const real = realExamQuestions.find((q) => q.id === id);
   if (real) return real;
-  const vade = VADE_LAW_QUESTIONS.find((q) => q.id === id);
+  const vade = vadeLawQuestions.find((q) => q.id === id);
   if (vade) return vade;
-  const fromPdf = PDF_BOOK_QUESTIONS.find((q) => q.id === id);
+  const fromPdf = pdfBookQuestions().find((q) => q.id === id);
   if (fromPdf) return fromPdf;
-  const curated = ALL_CURATED_QUESTIONS.find((q) => q.id === id);
+  const curated = allCuratedQuestions().find((q) => q.id === id);
   if (curated) return curated;
-  const exclusiveSimQuestion = IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions).find((q) => q.id === id);
+  const exclusiveSimQuestion = ibgeExclusiveSimulados.flatMap((exam) => exam.questions).find((q) => q.id === id);
   if (exclusiveSimQuestion) return exclusiveSimQuestion;
 
   const match = /^GEN-([A-Z]+)-(\d{4})$/.exec(id);
@@ -2571,6 +2899,9 @@ export function getQuestionById(id: string, customQuestions: Question[] = []): Q
     const subj = PREFIX_TO_SUBJECT[match[1]];
     const idx = parseInt(match[2], 10) - 1;
     if (subj && idx >= 0 && idx < GENERATED_PER_SUBJECT) {
+      // Disciplina do motor extra cujo grupo ainda não foi baixado neste
+      // concurso: a questão não faz parte do banco visível agora.
+      if (!extraSubjectGenerator && EXTRA_GENERATOR_SUBJECTS.has(subj)) return null;
       return generateQuestionAt(subj, idx);
     }
   }
@@ -2628,7 +2959,7 @@ export function queryQuestionPage(
 
   const matches = (q: Question): boolean => {
     if (q.simuladoOnly) return false;
-    if (filter.onlyRealAndLaw && !REAL_EXAM_QUESTIONS.includes(q) && !VADE_LAW_QUESTIONS.includes(q) && !PDF_BOOK_QUESTIONS.includes(q)) return false;
+    if (filter.onlyRealAndLaw && !isRealOrLawQuestion(q)) return false;
     if (filter.subjectId === 'all' && !activeSubjectSet.has(q.subjectId)) {
       return false;
     }
@@ -2674,13 +3005,13 @@ export function queryQuestionPage(
     : 0;
 
   const realMatches = (filter.source === 'all' || filter.source === 'prova_real')
-    ? REAL_EXAM_QUESTIONS.filter(matches)
+    ? realExamQuestions.filter(matches)
     : [];
   const vadeMatches = (filter.source === 'all' || filter.source === 'curada')
-    ? VADE_LAW_QUESTIONS.filter(matches)
+    ? vadeLawQuestions.filter(matches)
     : [];
   const curatedMatches = (filter.source === 'all' || filter.source === 'curada')
-    ? ALL_CURATED_QUESTIONS.filter(matches)
+    ? allCuratedQuestions().filter(matches)
     : [];
   const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
     ? customQuestions.filter(matches)
@@ -2881,17 +3212,22 @@ const SIMULADO_CURATED_SHARE = 0.7;
  * mais atrás na lista — com `reused: true`.
  */
 export function pickIbgeExclusiveExam(seenTitles: string[]): {
-  exam: (typeof IBGE_EXCLUSIVE_SIMULADOS)[number];
+  exam: IbgeExclusiveExam;
   reused: boolean;
 } {
-  for (const exam of IBGE_EXCLUSIVE_SIMULADOS) {
+  // Grupo 'ibge' ainda baixando: as telas aguardam via useQuestionBank, mas
+  // nunca quebrar a renderização se algo chamar antes da hora.
+  if (ibgeExclusiveSimulados.length === 0) {
+    return { exam: { id: '', title: '', questions: [] }, reused: false };
+  }
+  for (const exam of ibgeExclusiveSimulados) {
     if (!seenTitles.some((title) => title.includes(exam.title))) {
       return { exam, reused: false };
     }
   }
-  let oldest = IBGE_EXCLUSIVE_SIMULADOS[0];
+  let oldest = ibgeExclusiveSimulados[0];
   let oldestLastUse = -1;
-  for (const exam of IBGE_EXCLUSIVE_SIMULADOS) {
+  for (const exam of ibgeExclusiveSimulados) {
     const lastUse = seenTitles.findIndex((title) => title.includes(exam.title));
     if (lastUse > oldestLastUse) {
       oldestLastUse = lastUse;
@@ -2964,9 +3300,9 @@ export function buildSimuladoQuestions(
   const staticPoolFor = (subjectId: SubjectId, count = 0): { ordered: Question[]; preferredCount: number } => {
     const custom = customQuestions.filter((q) => q.subjectId === subjectId);
     const compat = [
-      ...ALL_CURATED_QUESTIONS.filter((q) => q.subjectId === subjectId),
-      ...REAL_EXAM_QUESTIONS.filter((q) => q.subjectId === subjectId),
-      ...VADE_LAW_QUESTIONS.filter((q) => q.subjectId === subjectId),
+      ...allCuratedQuestions().filter((q) => q.subjectId === subjectId),
+      ...realExamQuestions.filter((q) => q.subjectId === subjectId),
+      ...vadeLawQuestions.filter((q) => q.subjectId === subjectId),
     ].filter((q) => !q.simuladoOnly && isQuestionCompatibleWithContest(q, contestMeta?.id));
     const direct = compat.filter((q) => isQuestionDirectlyTargeted(q, contestMeta?.id));
     const sameBanca = compat.filter(

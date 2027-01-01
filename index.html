@@ -40,10 +40,23 @@
     <meta name="apple-mobile-web-app-title" content="Estudos Pro" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fontes sem bloquear a renderização: preload como estilo e troca para
+         stylesheet ao carregar (display=swap já vinha na URL). A tela inicial
+         pinta com a fonte do sistema e as fontes web entram sem travar o
+         primeiro paint — importante em rede lenta/offline, onde o CSS do
+         Google pode demorar ou falhar. O SW guarda as fontes em cache. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Merriweather:wght@700;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Merriweather:wght@700;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />

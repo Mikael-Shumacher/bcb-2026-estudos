@@ -39,6 +39,18 @@ import { interleavedTopicIds, trailDayFor } from '../src/data/studyTrail';
 import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../src/data/materialsIndex';
 import type { ContestConfig, Question, UserStudyState } from '../src/types';
 import { computeProgression, legacyXpOf, XP_LEVELS, XP_RULES } from '../src/services/xpEngine';
+import {
+  createInitialStudyState,
+  mergeStudyStates,
+  normalizeStudyState,
+  recordSyncMeta,
+} from '../src/services/storage';
+import { DEFAULT_POMODORO, resolvePomodoroOnLoad } from '../src/services/pomodoroState';
+import {
+  ALL_QUESTION_BANK_GROUPS,
+  QUESTION_BANK_GROUP_CHUNK_PREFIX,
+  questionBankGroupsForContest,
+} from '../src/data/questionBankGroups';
 
 const erros: string[] = [];
 let totalVariantes = 0;
@@ -995,6 +1007,95 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   }
   if (!legacyProg.breakdown.some((item) => item.id === 'legado-preservado' && item.xp === 1000)) {
     erros.push('XP: diferença legada não itemizada como XP preservado do sistema antigo');
+  }
+}
+
+// ===== Travas da rodada melhorias+design (sync, pomodoro, grupos) =====
+{
+  const baseState = (patch: Partial<UserStudyState>): UserStudyState =>
+    normalizeStudyState({ ...createInitialStudyState(), ...patch });
+
+  // Tombstone: desfavoritar num aparelho não ressuscita no merge (2 sentidos).
+  let comum = baseState({ updatedAt: 1000 });
+  comum = recordSyncMeta(comum, { ...comum, favorites: ['Q1', 'Q2'], watchedVideos: ['vid1'] }, 'devA', 1500);
+  const desmarcou = recordSyncMeta(
+    comum,
+    { ...comum, favorites: ['Q2'], watchedVideos: [], updatedAt: 3000 },
+    'devB',
+    3000
+  );
+  for (const merged of [mergeStudyStates(desmarcou, comum), mergeStudyStates(comum, desmarcou)]) {
+    if (merged.favorites.includes('Q1') || !merged.favorites.includes('Q2')) {
+      erros.push('Sync: desfavoritar ressuscitou no merge');
+    }
+    if (merged.watchedVideos.length !== 0) erros.push('Sync: vídeo desmarcado ressuscitou no merge');
+  }
+  // Estado antigo sem carimbos: união de antes (compatibilidade).
+  const legadoA = baseState({ favorites: ['Q1'] });
+  const legadoB = baseState({ favorites: ['Q2'] });
+  const legadoMerged = mergeStudyStates(legadoA, legadoB);
+  if (!legadoMerged.favorites.includes('Q1') || !legadoMerged.favorites.includes('Q2')) {
+    erros.push('Sync: estado antigo sem syncPresenceAt deveria mergear por união');
+  }
+
+  // dailyActivity: dois aparelhos somam; mesmo aparelho 2x não duplica.
+  const dia = '2027-01-10';
+  const mkDia = (dev: string, q: number, min: number) => {
+    const st = baseState({});
+    return recordSyncMeta(
+      st,
+      {
+        ...st,
+        dailyActivity: {
+          [dia]: { date: dia, questionsAnswered: q, questionsCorrect: q, studyMinutes: min, flashcardsReviewed: 0 },
+        },
+      },
+      dev,
+      5000
+    );
+  };
+  const devA = mkDia('devA', 10, 30);
+  const devB = mkDia('devB', 7, 25);
+  const soma = mergeStudyStates(devA, devB);
+  if (soma.dailyActivity[dia]?.questionsAnswered !== 17 || soma.dailyActivity[dia]?.studyMinutes !== 55) {
+    erros.push(
+      `Sync: dailyActivity de dois aparelhos deveria somar 17q/55min, veio ${soma.dailyActivity[dia]?.questionsAnswered}q/${soma.dailyActivity[dia]?.studyMinutes}min`
+    );
+  }
+  const idempotente = mergeStudyStates(soma, devB);
+  if (idempotente.dailyActivity[dia]?.questionsAnswered !== 17) {
+    erros.push('Sync: merge de dailyActivity não é idempotente (duplicou ao sincronizar 2x)');
+  }
+
+  // Pomodoro: foco vencido com app fechado gera exatamente um crédito.
+  const endAt = Date.UTC(2027, 0, 10, 15, 0, 0);
+  const resolvido = resolvePomodoroOnLoad(
+    { ...DEFAULT_POMODORO, mode: 'focus', running: true, endAt, presetMin: 25 },
+    endAt + 60_000
+  );
+  if (resolvido.pendingCredit?.sessionId !== `POM-${endAt}` || resolvido.pendingCredit?.minutes !== 25) {
+    erros.push('Pomodoro: foco vencido fechado deveria gerar pendingCredit POM-<endAt> de 25min');
+  }
+  if (resolvido.running || resolvido.mode !== 'break') {
+    erros.push('Pomodoro: após foco vencido deveria armar pausa pausada, sem encadear ciclos');
+  }
+
+  // Grupos de questões por concurso: todo embutido mapeado, prefixos únicos.
+  for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
+    const groups = questionBankGroupsForContest(contest.id);
+    if (groups.length === 0 || groups.length >= ALL_QUESTION_BANK_GROUPS.length) {
+      erros.push(`Grupos: concurso ${contest.id} sem recorte de grupos válido (${groups.length})`);
+    }
+  }
+  const prefixes = Object.values(QUESTION_BANK_GROUP_CHUNK_PREFIX);
+  if (new Set(prefixes).size !== prefixes.length) erros.push('Grupos: prefixos de chunk duplicados');
+
+  // Fatias PDF: 2.000 questões, ids únicos.
+  if (PDF_BOOK_QUESTIONS.length !== 2000) {
+    erros.push(`PDF: fatias somam ${PDF_BOOK_QUESTIONS.length}, esperado 2000`);
+  }
+  if (new Set(PDF_BOOK_QUESTIONS.map((q) => q.id)).size !== PDF_BOOK_QUESTIONS.length) {
+    erros.push('PDF: ids duplicados entre as fatias de Português/RLM');
   }
 }
 

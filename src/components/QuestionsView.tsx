@@ -8,7 +8,6 @@ import {
   Clock,
   Filter,
   Plus,
-  Search,
   Shuffle,
   Upload,
   X,
@@ -26,11 +25,12 @@ import {
 } from '../data/questionEngine';
 import { getShortContestLabel } from '../data/contestThemes';
 import { resolveQuestionTopicIdForContest } from '../data/ibgePortuguesTopicMap';
-import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
+import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { LETTERS } from '../services/shared';
+import { SearchInput } from './SearchInput';
 
 const ERROR_REASONS: { id: ErrorReason; label: string }[] = [
   { id: 'teoria', label: 'Falta de Teoria' },
@@ -102,6 +102,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   onAddCustomQuestions,
   onOpenStudyLibrary,
 }) => {
+  // Banco do concurso via dynamic import por grupo (questionBankGroups):
+  // enquanto baixa, contadores/consulta ficam vazios e a tela mostra skeleton.
+  const bankReady = useQuestionBank(contestConfig.id);
   const [subjectId, setSubjectId] = useState<SubjectId | 'all'>(navRequest?.subjectId ?? 'all');
   const [topicId, setTopicId] = useState<string>(navRequest?.topicId ?? 'all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
@@ -187,12 +190,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   }, [importOpen]);
 
   const subjectCounts = useMemo(
-    () => getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects, contestConfig.id),
-    [state.customQuestions, contestConfig.subjects, contestConfig.id]
+    () =>
+      bankReady
+        ? getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects, contestConfig.id)
+        : ({} as Record<SubjectId, number>),
+    [bankReady, state.customQuestions, contestConfig.subjects, contestConfig.id]
   );
   const contestTargetedCount = useMemo(
-    () => getContestTargetedQuestionCount(state.customQuestions, contestConfig.subjects, contestConfig.id),
-    [state.customQuestions, contestConfig.subjects, contestConfig.id]
+    () =>
+      bankReady
+        ? getContestTargetedQuestionCount(state.customQuestions, contestConfig.subjects, contestConfig.id)
+        : 0,
+    [bankReady, state.customQuestions, contestConfig.subjects, contestConfig.id]
   );
 
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Math.random() * 1e9) + 1);
@@ -202,7 +211,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   // Carrega exatamente a questão atual (pageSize = 1) priorizando questões direcionadas ao concurso ativo!
   const queryRes = useMemo(
     () =>
-      queryQuestionPage(
+      !bankReady
+        ? { items: [] as Question[], totalMatched: 0, totalInBank: 0, targetedCount: 0 }
+        : queryQuestionPage(
         {
           subjectId,
           topicId,
@@ -226,7 +237,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.customQuestions,
         contestConfig.subjects
       ),
-    [subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [bankReady, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   // Só ao trocar de concurso: antes, importar questões mudava a contagem
@@ -236,7 +247,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setFrozenQuestion(null);
     setOnlyTargetedForContest(contestTargetedCount > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contestConfig.id]);
+  }, [contestConfig.id, bankReady]);
 
   const rawQuestion = queryRes.items[0] ?? null;
 
@@ -500,12 +511,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setCursor(0);
   };
 
+  if (!bankReady) return <QuestionBankLoading contestName={contestConfig.name} />;
+
   return (
     <div className="view-stack">
       <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
       <div className="question-bank-note">Questões autorais de treino alinhadas ao concurso selecionado; itens de provas anteriores aparecem identificados como prova real.</div>
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="card u-stack-10">
         <div className="question-toolbar">
           <select
             className="select"
@@ -528,8 +541,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           <div className="btn-row">
             {(sessionScore.correct + sessionScore.wrong > 0) && (
               <span className="tag tabular" title="Desempenho nesta sessão de treino">
-                Sessão: <strong style={{ color: 'var(--success)', marginLeft: 4 }}>{sessionScore.correct}✓</strong>{' '}
-                <strong style={{ color: 'var(--danger)', marginLeft: 4 }}>{sessionScore.wrong}✗</strong>{' '}
+                Sessão: <strong className="u-ink-success u-ml-4">{sessionScore.correct}✓</strong>{' '}
+                <strong className="u-ink-danger u-ml-4">{sessionScore.wrong}✗</strong>{' '}
                 ({Math.round((sessionScore.correct / (sessionScore.correct + sessionScore.wrong)) * 100)}%)
               </span>
             )}
@@ -549,6 +562,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <button
               type="button"
               className={`btn btn-sm ${showFilters || activeFilterCount > 0 ? 'btn-primary' : ''}`}
+              aria-expanded={showFilters}
               onClick={() => setShowFilters((s) => !s)}
             >
               <Filter size={14} /> Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
@@ -561,12 +575,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
         {/* Filtros avançados recolhíveis */}
         {showFilters && (
-          <div className="filter-panel">
-            <div className="filter-bar">
+          <div className="filter-panel" role="group" aria-label="Filtros de questões">
+            <div className="filter-bar q-filter-bar">
               {topicsForSubject.length > 0 && (
                 <select
                   className="select"
                   value={topicId}
+                aria-label="Filtrar por tópico"
                   onChange={(e) => {
                     setTopicId(e.target.value);
                     setCursor(0);
@@ -582,6 +597,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <select
                 className="select"
                 value={status}
+                aria-label="Filtrar por status (pendentes, caderno de erros, acertadas, favoritas)"
                 onChange={(e) => {
                   setStatus(e.target.value as typeof status);
                   setCursor(0);
@@ -597,6 +613,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <select
                 className="select"
                 value={difficulty}
+                aria-label="Filtrar por dificuldade"
                 onChange={(e) => {
                   setDifficulty(e.target.value as Difficulty | 'all');
                   setCursor(0);
@@ -611,6 +628,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <select
                 className="select"
                 value={source}
+                aria-label="Filtrar por origem da questão"
                 onChange={(e) => {
                   setSource(e.target.value as typeof source);
                   setCursor(0);
@@ -647,23 +665,17 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <option value="Vade Mecum">Lei Seca • Vade Mecum</option>
               </select>
 
-              <div style={{ position: 'relative' }}>
-                <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
-                <input
-                  type="search"
-                  aria-label="Buscar questões"
-                  className="input"
-                  style={{ paddingLeft: 32 }}
-                  placeholder="Buscar palavra, lei ou ID..."
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setCursor(0);
-                  }}
-                />
-              </div>
+              <SearchInput
+                value={search}
+                onChange={(v) => {
+                  setSearch(v);
+                  setCursor(0);
+                }}
+                placeholder="Buscar palavra, lei ou ID..."
+                ariaLabel="Buscar questões"
+              />
 
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+              <label className="check-label">
                 <input
                   type="checkbox"
                   checked={onlyRealAndLaw}
@@ -675,7 +687,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 Somente Provas Reais + Lei Seca
               </label>
 
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+              <label className="check-label">
                 <input
                   type="checkbox"
                   checked={onlyTargetedForContest}
@@ -687,7 +699,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 Só deste concurso ({queryRes.targetedCount})
               </label>
 
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}>
+              <label className="check-label">
                 <input
                   type="checkbox"
                   checked={onlyWithImages}
@@ -713,7 +725,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
       {/* Card Único em Modo Foco (1 questão por vez — limpo e confortável em qualquer tela) */}
       {!currentQuestion ? (
-        <div className="card empty-state" style={{ padding: 32 }}>
+        <div className="card empty-state empty-state-pad32">
           <span>Nenhuma questão encontrada para esses filtros.</span>
           <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
             Limpar filtros e ver todas
@@ -722,7 +734,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       ) : (
         <article className="card focus-question-card">
           <div className="header-top-row">
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="u-row-wrap-6">
               <span
                 className="tag"
                 style={{
@@ -748,6 +760,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <button
                 type="button"
                 className={`btn btn-sm ${showNoteBox || qNotes[currentQuestion.id] ? 'btn-primary' : ''}`}
+                aria-expanded={showNoteBox}
                 onClick={() => setShowNoteBox((s) => !s)}
                 title="Anotação pessoal / macete desta questão (sincronizada na nuvem e backup)"
               >
@@ -765,7 +778,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           </div>
 
-          <div style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
+          <div className="u-note-78-600">
             {currentQuestion.id} • {currentQuestion.topicTitle}
           </div>
 
@@ -774,8 +787,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           <QuestionImagesBlock images={currentQuestion.images} label={currentQuestion.id} />
 
           {showNoteBox && (
-            <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, background: 'var(--bg-soft)', border: '1px solid var(--border)' }}>
-              <label className="field-label" style={{ marginBottom: 4 }}>Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
+            <div className="question-note-box">
+              <label className="field-label u-mb-4">Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
               <QuestionNoteBox
                 key={currentQuestion.id}
                 questionId={currentQuestion.id}
@@ -785,7 +798,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           )}
 
-          <div className="options-stack">
+          <div className="options-stack" role="group" aria-label="Alternativas da questão">
             {currentQuestion.options.map((opt, idx) => {
               let cls = 'option-btn';
               if (revealed) {
@@ -797,15 +810,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               const isEliminated = Boolean(eliminatedOpts[idx]) && !revealed;
               const optImg = currentQuestion.optionImages?.[idx];
               return (
-                <div key={idx} style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
+                <div key={idx} className="option-row">
                   <button
                     type="button"
-                    className={cls}
-                    style={{
-                      flex: 1,
-                      opacity: isEliminated ? 0.42 : 1,
-                      textDecoration: isEliminated ? 'line-through' : 'none',
-                    }}
+                    className={`${cls} option-flex${isEliminated ? ' is-eliminated' : ''}`}
+                    aria-pressed={!revealed ? draftSelection === idx : undefined}
                     aria-disabled={revealed || undefined}
                     onClick={() => {
                       // Gabarito revelado: alternativas travadas. Antes,
@@ -819,8 +828,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     }}
                   >
                     <span className="option-letter">{LETTERS[idx]}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ fontSize: '0.92rem' }}><FormattedText text={opt} /></span>
+                    <div className="u-flex1-minw0">
+                      <span className="u-fs-92"><FormattedText text={opt} /></span>
                       {optImg && (
                         <QuestionOptionMedia
                           src={optImg}
@@ -832,11 +841,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   {!revealed && (
                     <button
                       type="button"
-                      className={`btn btn-sm question-icon-btn ${isEliminated ? 'btn-danger' : ''}`}
+                      className={`btn btn-sm question-icon-btn ${isEliminated ? 'btn-danger' : ''} option-eliminate-btn`}
                       onClick={() => setEliminatedOpts((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                       title={isEliminated ? 'Restaurar alternativa' : 'Riscar / eliminar alternativa'}
-                      aria-label={`Riscar alternativa ${LETTERS[idx]}`}
-                      style={{ paddingInline: 8, alignSelf: 'center' }}
+                      aria-pressed={isEliminated}
+                      aria-label={`${isEliminated ? 'Restaurar' : 'Riscar'} alternativa ${LETTERS[idx]}`}
                     >
                       <X size={14} />
                     </button>
@@ -851,29 +860,27 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             {!revealed ? (
               <button
                 type="button"
-                className="btn btn-primary"
-                style={{ flex: '1 1 200px' }}
+                className="btn btn-primary btn-lg u-flex-200"
                 disabled={draftSelection === null}
                 onClick={handleConfirmAnswer}
               >
                 Confirmar Resposta
               </button>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: 1 }}>
+              <div className="verdict-row">
                 {draftSelection === currentQuestion.correctIndex ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--success)', fontWeight: 700 }}>
+                  <span className="verdict-success" role="status">
                     <CheckCircle2 size={18} /> Acertou! ({LETTERS[currentQuestion.correctIndex]})
                   </span>
                 ) : (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--danger)', fontWeight: 700 }}>
+                  <span className="verdict-danger" role="status">
                     <XCircle size={18} /> Gabarito: {LETTERS[currentQuestion.correctIndex]}
                   </span>
                 )}
                 {!frozenQuestion && (
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    style={{ marginLeft: 'auto' }}
+                    className="btn btn-sm u-ml-auto"
                     onClick={() => {
                       setDraftSelection(null);
                       setRevealed(false);
@@ -884,8 +891,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 )}
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  style={frozenQuestion ? { marginLeft: 'auto' } : undefined}
+                  className={`btn btn-primary btn-lg${frozenQuestion ? ' u-ml-auto' : ''}`}
                   disabled={!canGoNext}
                   onClick={goNext}
                 >
@@ -897,10 +903,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           {revealed && draftSelection !== currentQuestion.correctIndex && onSetErrorReason && (
             <div className="reason-chip-box">
-              <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
+              <span className="u-note-78-600">
                 Por que errei? (opcional — aparece no seu diagnóstico):
               </span>
-              <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+              <div className="btn-row u-wrap">
                 {ERROR_REASONS.map((r) => {
                   const isActive = state.answers[currentQuestion.id]?.errorReason === r.id;
                   return (
@@ -908,6 +914,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       key={r.id}
                       type="button"
                       className={`reason-chip ${isActive ? 'active' : ''}`}
+                      aria-pressed={isActive}
                       onClick={() => onSetErrorReason(currentQuestion.id, r.id)}
                     >
                       {r.label}
@@ -921,13 +928,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           {revealed && ((state.settings?.autoShowExplanation ?? true) || manualShowExplanation ? (
             <div className="explanation-box">
               <strong>Resolução Comentada:</strong> {currentQuestion.explanation}
-              <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div className="explanation-actions">
                 {currentQuestion.lawRef ? (
-                  <span style={{ fontSize: '0.78rem', color: 'var(--muted)', fontWeight: 600 }}>
+                  <span className="u-note-78-600">
                     Base legal: {currentQuestion.lawRef}
                   </span>
                 ) : <span />}
-                <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+                <div className="btn-row u-wrap">
                   {onCreateFlashcardFromQuestion && (() => {
                     const exists = state.customFlashcards.some((f) => f.id === `FC-Q-${currentQuestion.id}`);
                     return (
@@ -954,11 +961,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="u-between-8">
               <button type="button" className="btn btn-sm" onClick={() => setManualShowExplanation(true)}>
                 Ver Resolução Comentada e Base Legal
               </button>
-              <div className="btn-row" style={{ flexWrap: 'wrap' }}>
+              <div className="btn-row u-wrap">
                 {onCreateFlashcardFromQuestion && (() => {
                   const exists = state.customFlashcards.some((f) => f.id === `FC-Q-${currentQuestion.id}`);
                   return (
@@ -986,19 +993,18 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           ))}
 
           {/* Navegação rápida entre questões */}
-          <div className="header-top-row" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+          <div className="header-top-row question-nav-row">
             <button type="button" className="btn btn-sm" disabled={cursor === 0} onClick={goPrev}>
               <ChevronLeft size={15} /> Anterior
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--muted)' }}>
+            <div className="u-row-note80">
               <span>Ir para #</span>
               <input
                 key={cursor}
                 type="number"
                 min={1}
                 max={queryRes.totalMatched}
-                className="input tabular"
-                style={{ width: 78, minHeight: 34, padding: '4px 8px' }}
+                className="input tabular question-goto-input"
                 defaultValue={cursor + 1}
                 aria-label="Ir para a questão número"
                 onBlur={(e) => {
@@ -1015,7 +1021,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               Próxima <ChevronRight size={15} />
             </button>
           </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--muted)', textAlign: 'center' }}>
+          <div className="u-note-72-center">
             Atalhos: <code>A–E</code> / <code>1–5</code> marcar • <code>Enter</code> confirmar / próxima • <code>←</code> <code>→</code> navegar • <code>F</code> favoritar
           </div>
         </article>
@@ -1058,11 +1064,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
 
           {importTab === 'pdf' ? (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            <div className="u-grid-10">
+              <div className="u-note-82">
                 Envie qualquer <strong>PDF de prova</strong> (e opcionalmente o <strong>PDF do gabarito</strong>) para extrair questões diretamente no navegador, 100% offline:
               </div>
-              <div className="grid-2" style={{ gap: 10 }}>
+              <div className="grid-2 u-gap-10">
                 <div>
                   <label className="field-label">Disciplina destino</label>
                   <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
@@ -1076,16 +1082,16 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   <input className="input" value={pdfBancaName} onChange={(e) => setPdfBancaName(e.target.value)} placeholder="Ex.: FGV / FCC / TJ-MA" />
                 </div>
               </div>
-              <div className="grid-2" style={{ gap: 10 }}>
-                <label className="card" style={{ padding: 10, cursor: 'pointer', fontSize: '0.82rem' }}>
+              <div className="grid-2 u-gap-10">
+                <label className="card file-drop-card">
                   <strong>1. PDF da Prova *</strong>
-                  <div className="muted" style={{ marginTop: 4 }}>{pdfExamFile ? pdfExamFile.name : 'Selecionar arquivo .pdf'}</div>
-                  <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => setPdfExamFile(e.target.files?.[0] ?? null)} />
+                  <div className="muted u-mt-4">{pdfExamFile ? pdfExamFile.name : 'Selecionar arquivo .pdf'}</div>
+                  <input type="file" accept="application/pdf" className="file-input-hidden" onChange={(e) => setPdfExamFile(e.target.files?.[0] ?? null)} />
                 </label>
-                <label className="card" style={{ padding: 10, cursor: 'pointer', fontSize: '0.82rem' }}>
+                <label className="card file-drop-card">
                   <strong>2. PDF do Gabarito (opcional)</strong>
-                  <div className="muted" style={{ marginTop: 4 }}>{pdfGabFile ? pdfGabFile.name : 'Selecionar arquivo .pdf'}</div>
-                  <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => setPdfGabFile(e.target.files?.[0] ?? null)} />
+                  <div className="muted u-mt-4">{pdfGabFile ? pdfGabFile.name : 'Selecionar arquivo .pdf'}</div>
+                  <input type="file" accept="application/pdf" className="file-input-hidden" onChange={(e) => setPdfGabFile(e.target.files?.[0] ?? null)} />
                 </label>
               </div>
               <button
@@ -1125,11 +1131,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </button>
             </div>
           ) : importTab === 'api' ? (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            <div className="u-grid-10">
+              <div className="u-note-82">
                 Conecte-se gratuitamente à API pública oficial do ENEM (<code>api.enem.dev</code>) para baixar questões reais de provas anteriores (Português, Matemática/RLM e Humanas) e salvá-las offline no seu banco:
               </div>
-              <div className="grid-3" style={{ gap: 10 }}>
+              <div className="grid-3 u-gap-10">
                 <div>
                   <label className="field-label">Ano da Prova</label>
                   <select className="select" value={enemYear} onChange={(e) => setEnemYear(Number(e.target.value))}>
@@ -1162,11 +1168,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   </select>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className="u-flex-wrap-8">
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  style={{ flex: '1 1 220px' }}
+                  className="btn btn-primary u-flex-220"
                   disabled={enemLoading}
                   onClick={async () => {
                     setEnemLoading(true);
@@ -1236,17 +1241,17 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 )}
               </div>
 
-              <hr style={{ border: 0, borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+              <hr className="u-hr" />
 
-              <div style={{ display: 'grid', gap: 8 }}>
-                <strong style={{ fontSize: '0.86rem' }}>Conector Opcional: Quest API / API das Questões / JSON (Traga Sua Chave)</strong>
-                <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
+              <div className="u-grid-8">
+                <strong className="u-fs-86">Conector Opcional: Quest API / API das Questões / JSON (Traga Sua Chave)</strong>
+                <div className="u-note-78">
                   Quer conectar provas jurídicas/concursos via <strong>Quest API</strong> (teste grátis 7 dias / 3.000 créditos em{' '}
                   <a href="https://www.quest.api.br/" target="_blank" rel="noopener noreferrer">quest.api.br ↗</a>),{' '}
                   <a href="https://www.apidasquestoes.com.br/questoes" target="_blank" rel="noopener noreferrer">API das Questões ↗</a>{' '}
                   ou qualquer URL JSON? Cole o endpoint e sua chave (opcional):
                 </div>
-                <div className="grid-2" style={{ gap: 8 }}>
+                <div className="grid-2 u-gap-8">
                   <input
                     className="input"
                     placeholder="URL do endpoint JSON (ex.: https://api.exemplo/questoes?banca=FCC)"
@@ -1261,7 +1266,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     onChange={(e) => setExtApiKey(e.target.value)}
                   />
                 </div>
-                <div className="grid-2" style={{ gap: 8 }}>
+                <div className="grid-2 u-gap-8">
                   <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                     {contestConfig.subjects.map((s) => (
                       <option key={s.id} value={s.id}>Destino: {s.shortName}</option>
@@ -1300,8 +1305,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </div>
             </div>
           ) : importTab === 'law' ? (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+            <div className="u-grid-10">
+              <div className="u-note-82">
                 Cole artigos de qualquer lei ou trecho de PDF do Vade Mecum (ex.: <code>Art. 17. A posse ocorrerá...</code>) e gere questões inéditas e únicas automaticamente:
               </div>
               <div className="grid-2">
@@ -1327,7 +1332,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => {
+                onClick={async () => {
+                  const { generateQuestionsFromLawText } = await import('../data/lawQuestionGenerator');
                   const generated = generateQuestionsFromLawText(
                     lawTitleInput.trim() || 'Lei do Vade Mecum',
                     lawRawText,
@@ -1347,26 +1353,26 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </button>
             </div>
           ) : importTab === 'create' ? (
-            <form onSubmit={handleCreateQuestion} style={{ display: 'grid', gap: 10 }}>
+            <form onSubmit={handleCreateQuestion} className="u-grid-10">
               <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                 {contestConfig.subjects.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
               <textarea className="textarea" rows={3} placeholder="Enunciado da questão..." value={newStmt} onChange={(e) => setNewStmt(e.target.value)} required />
-              <div style={{ display: 'grid', gap: 6 }}>
+              <div className="u-grid-6">
                 <input
                   className="input"
                   placeholder="URL da imagem/figura do enunciado (opcional — ex.: https://...)"
                   value={newImageUrl.startsWith('data:') ? 'Imagem offline anexada ✓' : newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                 />
-                <label className="btn btn-sm btn-outline" style={{ justifySelf: 'flex-start', cursor: 'pointer' }}>
+                <label className="btn btn-sm btn-outline u-self-start u-cursor">
                   🖼️ Ou enviar imagem offline (PNG/JPG/SVG/WebP até 800KB)
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                    style={{ display: 'none' }}
+                    className="file-input-hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
@@ -1409,8 +1415,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <button type="submit" className="btn btn-primary">Salvar na Conta</button>
             </form>
           ) : (
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+            <div className="u-grid-10">
+              <div className="u-note-80">
                 Cole JSON ou CSV (<code>subjectId;Enunciado;A;B;C;D;E;Gabarito;Explicacao</code>):
               </div>
               <textarea className="textarea" rows={6} value={bulkText} onChange={(e) => setBulkText(e.target.value)} />
@@ -1420,7 +1426,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           )}
 
-          {importFeedback && <div role="status" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--brand)' }}>{importFeedback}</div>}
+          {importFeedback && <div role="status" className="u-fs84-600-brand">{importFeedback}</div>}
         </div>
       </dialog>
     </div>

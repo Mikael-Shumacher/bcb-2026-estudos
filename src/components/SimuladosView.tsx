@@ -17,14 +17,16 @@ import { ContestConfig, Question, SimuladoRecord, SubjectId, UserStudyState } fr
 import { SUBJECT_MAP } from '../data/syllabus';
 import {
   buildSimuladoQuestions,
+  getIbgeExclusiveSimulados,
+  getPastExamPapers,
   getQuestionById,
+  getRealExamQuestions,
   isQuestionCompatibleWithContest,
   isQuestionDirectlyTargeted,
   pickIbgeExclusiveExam,
   reshuffleQuestionOptions,
 } from '../data/questionEngine';
-import { PAST_EXAM_PAPERS, REAL_EXAM_QUESTIONS } from '../data/realExams';
-import { IBGE_EXCLUSIVE_SIMULADOS } from '../data/ibgeExclusiveSimulados';
+import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { FormattedText } from './FormattedText';
 import { LETTERS } from '../services/shared';
@@ -116,6 +118,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   onFinishSimulado,
   onCreateFlashcardFromQuestion,
 }) => {
+  // Banco do concurso via dynamic import por grupo (questionBankGroups).
+  const bankReady = useQuestionBank(contestConfig.id);
   const [activeQuestions, setActiveQuestions] = useState<Question[] | null>(null);
   const [simMode, setSimMode] = useState<SimuladoRecord['mode']>('completo_80');
   const [simTitle, setSimTitle] = useState('');
@@ -225,13 +229,13 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     [contestConfig.subjects]
   );
   const contestRealQuestions = useMemo(() => {
-    const compatible = REAL_EXAM_QUESTIONS.filter(
+    const compatible = getRealExamQuestions().filter(
       (q) => q.source === 'prova_real' && activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id)
     );
     const direct = compatible.filter((q) => isQuestionDirectlyTargeted(q, contestConfig.id));
     const others = compatible.filter((q) => !isQuestionDirectlyTargeted(q, contestConfig.id));
     return [...direct, ...others];
-  }, [activeSubjectIds, contestConfig.id]);
+  }, [bankReady, activeSubjectIds, contestConfig.id]);
 
   const wrongQuestionPool = Object.entries(state.answers)
     .filter(([, rec]) => !rec.isCorrect)
@@ -248,7 +252,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   );
   const ibgeExclusivePick = isIbge ? pickIbgeExclusiveExam(seenSimuladoTitles) : null;
   const ibgeExclusiveRemaining = isIbge
-    ? IBGE_EXCLUSIVE_SIMULADOS.filter(
+    ? getIbgeExclusiveSimulados().filter(
         (exam) => !seenSimuladoTitles.some((title) => title.includes(exam.title))
       ).length
     : 0;
@@ -347,7 +351,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   const startExclusiveIbgeSimulado = (examId: string) => {
-    const exam = IBGE_EXCLUSIVE_SIMULADOS.find((item) => item.id === examId);
+    const exam = getIbgeExclusiveSimulados().find((item) => item.id === examId);
     if (!exam) return;
     const seed = Date.now() % 100000;
     const questions = exam.questions.map((question, index) => reshuffleQuestionOptions(question, seed + index * 131));
@@ -580,6 +584,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
+  if (!bankReady && !activeQuestions) {
+    return <QuestionBankLoading contestName={contestConfig.name} />;
+  }
+
   // Tela inicial de seleção de simulado
   if (!activeQuestions) {
     const geraisCount = contestConfig.generalQuestions ?? contestConfig.subjects
@@ -591,8 +599,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     const distSummary = hasIndividualDistribution
       ? contestConfig.subjects.map((s) => `${s.examQuestions} ${s.shortName}`).join(', ')
       : 'Distribuição por disciplina não informada no edital; o simulado distribui internamente dentro dos blocos Gerais e Específicos.';
-    const relatedPapers = PAST_EXAM_PAPERS.filter((p) => p.contestIds.includes(contestConfig.id));
-    const displayPapers = relatedPapers.length > 0 ? relatedPapers : PAST_EXAM_PAPERS.slice(0, 4);
+    const relatedPapers = getPastExamPapers().filter((p) => p.contestIds.includes(contestConfig.id));
+    const displayPapers = relatedPapers.length > 0 ? relatedPapers : getPastExamPapers().slice(0, 4);
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -651,7 +659,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         <div className="grid-2">
-          {isIbge && IBGE_EXCLUSIVE_SIMULADOS.map((exam) => {
+          {isIbge && getIbgeExclusiveSimulados().map((exam) => {
             const alreadyDone = seenSimuladoTitles.some((title) => title.includes(exam.title));
             return (
             <div key={exam.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--accent)' }}>
@@ -682,8 +690,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--accent-ink)' }}>
                 Só questões inéditas, fora do banco de treino — quem treinou no banco não reconhece nenhuma.{' '}
                 {ibgeExclusivePick.reused
-                  ? `Você já fez todos os ${IBGE_EXCLUSIVE_SIMULADOS.length} cadernos inéditos; o próximo refaz o mais antigo (${ibgeExclusivePick.exam.title}).`
-                  : `Restam ${ibgeExclusiveRemaining} de ${IBGE_EXCLUSIVE_SIMULADOS.length} cadernos inéditos sem fazer; o próximo é o ${ibgeExclusivePick.exam.title}.`}
+                  ? `Você já fez todos os ${getIbgeExclusiveSimulados().length} cadernos inéditos; o próximo refaz o mais antigo (${ibgeExclusivePick.exam.title}).`
+                  : `Restam ${ibgeExclusiveRemaining} de ${getIbgeExclusiveSimulados().length} cadernos inéditos sem fazer; o próximo é o ${ibgeExclusivePick.exam.title}.`}
               </p>
             )}
             <button type="button" className="btn btn-primary btn-lg u-mt-auto" onClick={() => startSimulado('completo_80')}>
