@@ -329,17 +329,29 @@ export const EditalView: React.FC<EditalViewProps> = ({
         </section>
       )}
 
-      {/* Diretrizes oficiais do conteúdo programático (legislação, doutrina e súmulas) */}
+      {/* Diretrizes oficiais do conteúdo programático (legislação, doutrina e
+          súmulas) — recolhidas: é texto de referência longo; a tela abre no
+          checklist/trilha e as diretrizes ficam a 1 toque. */}
       {contestConfig.editalPreamble && contestConfig.editalPreamble.length > 0 && (
-        <section
+        <details
           className="card callout-box edital-preamble"
           aria-label="Diretrizes Oficiais do Conteúdo Programático"
         >
-          <div className="header-top-row u-gap-8">
+          <summary
+            style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 44, cursor: 'pointer' }}
+          >
             <strong className="edital-preamble-title">
               <Scale size={16} /> Diretrizes Oficiais do Edital — Legislação, Doutrina e Súmulas
             </strong>
-            {onOpenVadeMecum && (
+            <span className="u-note-78">toque para ler</span>
+          </summary>
+          {contestConfig.editalPreamble.map((line, i) => (
+            <p key={i}>
+              {line}
+            </p>
+          ))}
+          {onOpenVadeMecum && (
+            <div>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -347,14 +359,9 @@ export const EditalView: React.FC<EditalViewProps> = ({
               >
                 <BookOpen size={14} /> Abrir Súmulas &amp; Jurisprudência
               </button>
-            )}
-          </div>
-          {contestConfig.editalPreamble.map((line, i) => (
-            <p key={i}>
-              {line}
-            </p>
-          ))}
-        </section>
+            </div>
+          )}
+        </details>
       )}
 
       {/* Acordeões limpos */}

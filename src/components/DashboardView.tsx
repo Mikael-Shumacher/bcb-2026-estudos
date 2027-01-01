@@ -2,6 +2,11 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  ClipboardList,
+  Home,
   Award,
   Calendar,
   Clock,
@@ -126,6 +131,20 @@ const GoalInput: React.FC<{
   );
 };
 
+/** Aba "semana" e local ao Dashboard: DashboardSubTab (types.ts) segue
+ *  intacto e o App nao depende dele (verificado por grep). */
+type DashTab = DashboardSubTab | 'semana';
+type WeekTab = 'ciclo' | 'metas' | 'calendario';
+
+function readStoredTab<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   activeContest,
@@ -140,8 +159,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onDeleteKanbanTask,
   onGenerateWeaknessKanbanTasks,
 }) => {
-  const [subTab, setSubTab] = useState<DashboardSubTab>('hoje');
-  const [weekTab, setWeekTab] = useState<'ciclo' | 'metas' | 'calendario'>('ciclo');
+  const [subTab, setSubTabState] = useState<DashTab>(() =>
+    readStoredTab('concursos_dashboard_tab_v1', ['hoje', 'semana', 'evolucao', 'progressao', 'plano'] as const, 'hoje')
+  );
+  const [weekTab, setWeekTabState] = useState<WeekTab>(() =>
+    readStoredTab('concursos_dashboard_week_tab_v1', ['ciclo', 'metas', 'calendario'] as const, 'ciclo')
+  );
+  const setSubTab = (tab: DashTab) => {
+    setSubTabState(tab);
+    try { localStorage.setItem('concursos_dashboard_tab_v1', tab); } catch { /* ignore */ }
+  };
+  const setWeekTab = (tab: WeekTab) => {
+    setWeekTabState(tab);
+    try { localStorage.setItem('concursos_dashboard_week_tab_v1', tab); } catch { /* ignore */ }
+  };
   const [calendarSnap, setCalendarSnap] = useState<OnlineCalendarSnapshot | null>(null);
   const [cycleIdx, setCycleIdx] = useState<number>(() => {
     try {
@@ -332,78 +363,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ]
   );
 
+  const cycleList = useMemo(
+    () =>
+      [...analytics.bySubject]
+        .sort((a, b) => {
+          const pa = a.weight * a.examQuestions * (1 + (100 - (a.accuracy ?? 40)) / 100);
+          const pb = b.weight * b.examQuestions * (1 + (100 - (b.accuracy ?? 40)) / 100);
+          return pb - pa;
+        })
+        .map((subj) => ({
+          subjectId: subj.subjectId,
+          name: subj.shortName,
+          color: subj.color,
+          accuracy: subj.accuracy,
+          minutes: subj.weight >= 2 || subj.examQuestions >= 15 ? 45 : 30,
+        })),
+    [analytics.bySubject]
+  );
+  const currentBlock = cycleList[cycleIdx % Math.max(1, cycleList.length)];
+  const advanceCycle = (logMinutes: boolean) => {
+    if (logMinutes && currentBlock) onLogStudyMinutes(currentBlock.minutes, currentBlock.subjectId);
+    const next = (cycleIdx + 1) % Math.max(1, cycleList.length);
+    setCycleIdx(next);
+    try { localStorage.setItem('concursos_cycle_idx_v1', String(next)); } catch { /* ignore */ }
+  };
+
   return (
     <div className="view-stack">
-      {/* Cabeçalho compacto Multi-Concurso + Troca Rápida de Identidade Visual */}
-      <div className="card compact-header dashboard-header">
-        <div className="header-top-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-            <ContestEmblem themeKey={contestTheme.themeKey} size={48} label={activeContest.name} />
-            <div className="u-minw-0">
-              <div className="u-row-wrap-8">
-                <h1 className="page-h1">{activeContest.name}</h1>
-                <span className="contest-theme-pill">{contestTheme.themeName}</span>
-              </div>
-              <p className="page-sub">
-                {activeContest.orgao} • Banca {activeContest.banca} • Data da prova{' '}
-                {activeContest.examDate.split('-').reverse().join('/')}
-              </p>
+      {/* Cabeçalho enxuto: identidade + meta numa linha; countdown mora
+          na faixa única da Hoje (não duplicado aqui nem no hero). */}
+      <div className="card compact-header dashboard-header dashc-header">
+        <div className="header-top-row dashc-header-row">
+          <ContestEmblem themeKey={contestTheme.themeKey} size={44} label={activeContest.name} />
+          <div className="u-minw-0 dashc-header-text">
+            <div className="u-row-wrap-8">
+              <h1 className="page-h1">{activeContest.name}</h1>
+              <span className="contest-theme-pill">{contestTheme.themeName}</span>
             </div>
-          </div>
-          <div className="btn-row">
-            {isPastExamDate ? (
-              <span className="pill" title="Data histórica do edital anexado">Edital com prova já aplicada</span>
-            ) : (
-              <span className="pill countdown-pill tabular">
-                <Calendar size={14} /> {activeDaysToExam >= 0 ? `Faltam ${activeDaysToExam} dias` : 'Prova já realizada — aguardando próximo edital'}
-              </span>
-            )}
+            <p className="page-sub dashc-header-meta">
+              {activeContest.orgao} • Banca {activeContest.banca} • Prova{' '}
+              {activeContest.examDate.split('-').reverse().join('/')}
+              {isPastExamDate ? ' • edital histórico' : ''}
+            </p>
           </div>
         </div>
 
-        <div className="tablist-row tabs-4" role="tablist" aria-label="Visões do painel">
-          <button
-            type="button"
-            role="tab"
-            className="tab-item"
-            aria-selected={subTab === 'hoje'}
-            onClick={() => setSubTab('hoje')}
-          >
-            Resumo de Hoje
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-item"
-            aria-selected={subTab === 'evolucao'}
-            onClick={() => setSubTab('evolucao')}
-          >
-            Evolução &amp; Notas
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-item prog-tab"
-            aria-selected={subTab === 'progressao'}
-            onClick={() => setSubTab('progressao')}
-          >
-            <Trophy size={14} aria-hidden="true" /> Progressão
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab-item"
-            aria-selected={subTab === 'plano'}
-            onClick={() => setSubTab('plano')}
-          >
-            Plano &amp; Kanban
-          </button>
+        <div className="tablist-row dashc-tabs" role="tablist" aria-label="Visões do painel">
+          {(
+            [
+              { id: 'hoje', label: 'Hoje', icon: Home },
+              { id: 'semana', label: 'Semana', icon: CalendarDays },
+              { id: 'evolucao', label: 'Evolução', icon: TrendingUp },
+              { id: 'progressao', label: 'Patente', icon: Trophy },
+              { id: 'plano', label: 'Plano', icon: ClipboardList },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              className="tab-item dashc-tab"
+              aria-selected={subTab === id}
+              aria-label={id === 'progressao' ? 'Progressão e patentes' : id === 'plano' ? 'Plano e Kanban' : label}
+              onClick={() => setSubTab(id)}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {/* ================= ABA 1: RESUMO DE HOJE ================= */}
       {subTab === 'hoje' && (
-        <div className="view-stack dash-hoje">
+        <div className="view-stack dash-hoje dashc-hoje dashc-panel" key="hoje">
           {/* Próximo melhor passo: substitui o hero antigo (mesma faixa,
               sem empurrar KPIs/XP) com recomendação explicável + tempo. */}
           <NextStepCard
@@ -418,10 +451,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }}
           />
 
-          {/* KPIs + XP numa faixa única: visíveis sem rolagem no mobile.
-              Funde os 3 cards de KPI e o card de Patente/XP (mesmos dados). */}
-          <section className="card dash-strip" aria-label="Progresso, prontidão e XP">
-            <div className="dash-strip-grid">
+          {/* Faixa única: countdown + prontidão + meta de hoje + patente/XP.
+              Um número grande por bloco, meta pequena; streak aparece uma
+              vez só (na meta de hoje) e edital visto desce p/ "Seu dia". */}
+          <section className="card dash-strip dashc-strip" aria-label="Prova, prontidão, meta de hoje e patente">
+            <div className="dash-strip-grid dashc-strip-grid">
+              <div className="dash-stat">
+                <span className="stat-label">
+                  <Calendar size={14} aria-hidden="true" /> Prova
+                </span>
+                <span className="dash-stat-value tabular">
+                  {isPastExamDate ? 'Histórico' : activeDaysToExam === 0 ? 'Hoje' : activeDaysToExam}
+                  {!isPastExamDate && activeDaysToExam > 0 && (
+                    <span className="stat-unit"> {activeDaysToExam === 1 ? 'dia' : 'dias'}</span>
+                  )}
+                </span>
+                <span className="kpi-sub tabular">
+                  {activeContest.examDate.split('-').reverse().join('/')} • Banca {activeContest.banca}
+                </span>
+              </div>
               <div className="dash-stat">
                 <span className="stat-label">
                   <Target size={14} aria-hidden="true" /> Prontidão
@@ -436,29 +484,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="dash-stat">
                 <span className="stat-label">
-                  <Flame size={14} aria-hidden="true" /> Constância
+                  <Flame size={14} aria-hidden="true" /> Hoje
                 </span>
                 <span className="dash-stat-value tabular">
-                  {analytics.streak}
-                  <span className="stat-unit"> {analytics.streak === 1 ? 'dia' : 'dias'}</span>
+                  {analytics.todayQuestions}
+                  <span className="stat-unit">/{state.dailyGoalQuestions}q</span>
                 </span>
                 <span className="kpi-sub">
-                  Hoje <strong>{analytics.todayQuestions}/{state.dailyGoalQuestions}q</strong> •{' '}
-                  <strong>{analytics.todayMinutes} min</strong>
+                  <strong>{analytics.todayMinutes}/{state.dailyGoalMinutes} min</strong> • Sequência{' '}
+                  <strong>{analytics.streak} {analytics.streak === 1 ? 'dia' : 'dias'}</strong>
                 </span>
               </div>
               <div className="dash-stat">
-                <span className="stat-label">
-                  <Activity size={14} aria-hidden="true" /> Edital visto
-                </span>
-                <span className="dash-stat-value tabular">{analytics.overallProgressPct}%</span>
-                <span className="kpi-sub">
-                  {analytics.editalSeenTopics}/{analytics.editalTotalTopics} tópicos • Revisões{' '}
-                  <strong>{dueReviews.total}</strong>
-                </span>
-              </div>
-              <div className="dash-stat">
-                <span className="stat-label">
+                <span className="stat-label" title={`${progression.levelName} · nível ${progression.level}`}>
                   <Trophy size={14} aria-hidden="true" /> {progression.levelName} · nível {progression.level}
                 </span>
                 <span className="dash-stat-value tabular">
@@ -466,14 +504,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span className="stat-unit"> XP</span>
                 </span>
                 <span className="kpi-sub">
-                  Hoje <strong>+{formatXpNumber(progression.todayXp)} XP</strong> • Sequência{' '}
-                  <strong>
-                    {progression.streakDays} {progression.streakDays === 1 ? 'dia' : 'dias'}
-                  </strong>
+                  Hoje <strong>+{formatXpNumber(progression.todayXp)} XP</strong>
                 </span>
               </div>
             </div>
-            <div className="dash-xp-row">
+            <div className="dash-xp-row dashc-xp-row">
               <ProgressBar
                 value={progression.nextLevel ? progression.progressPct : 100}
                 label={
@@ -489,7 +524,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   : 'Patente máxima alcançada! Continue mantendo sua constância.'}
               </span>
               <button type="button" className="btn btn-sm dash-xp-link" onClick={() => setSubTab('progressao')}>
-                Ver progressão <ArrowRight size={14} aria-hidden="true" />
+                Ver patente <ArrowRight size={14} aria-hidden="true" />
               </button>
             </div>
             {contestConfig.id === 'iprev-ma-2026' && (
@@ -499,9 +534,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </section>
 
+          {/* Seu dia: 3 linhas-resumo, cada uma a 1 toque da seção devida.
+              Substitui "Sua semana" + ferramentas empilhadas na Hoje. */}
+          <section className="card dashc-day" aria-label="Seu dia">
+            <div className="dashc-day-head">
+              <h2 className="section-h2">Seu dia</h2>
+              <span className="dashc-day-meta tabular">
+                Meta {todayQProgress}% • {analytics.todayMinutes} min
+              </span>
+            </div>
+            <div className="dashc-day-rows">
+              <button type="button" className="dashc-day-row" onClick={() => onNavigate('revisar')}>
+                <span className="dashc-day-icon"><Repeat size={16} aria-hidden="true" /></span>
+                <span className="dashc-day-text">
+                  <strong>Revisões devidas</strong>
+                  <span>{dueReviews.total === 0 ? 'Nada vencido — fila em dia' : dueReviews.overdueCount > 0 ? `${dueReviews.overdueCount} atrasada${dueReviews.overdueCount === 1 ? '' : 's'}` : 'Vencem hoje'}</span>
+                </span>
+                <span className="dashc-day-value tabular">{dueReviews.total}</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="dashc-day-row"
+                onClick={() => { setWeekTab('ciclo'); setSubTab('semana'); }}
+              >
+                <span className="dashc-day-icon"><CalendarDays size={16} aria-hidden="true" /></span>
+                <span className="dashc-day-text">
+                  <strong>Ciclo da semana</strong>
+                  <span>{currentBlock ? `Próximo bloco: ${currentBlock.name}` : 'Monte seu ciclo na aba Semana'}</span>
+                </span>
+                <span className="dashc-day-value tabular">{currentBlock ? `${currentBlock.minutes} min` : '—'}</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+              <button type="button" className="dashc-day-row" onClick={() => setSubTab('evolucao')}>
+                <span className="dashc-day-icon"><Activity size={16} aria-hidden="true" /></span>
+                <span className="dashc-day-text">
+                  <strong>Edital visto</strong>
+                  <span className="tabular">{analytics.editalSeenTopics}/{analytics.editalTotalTopics} tópicos</span>
+                </span>
+                <span className="dashc-day-value tabular">{analytics.overallProgressPct}%</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ================= ABA SEMANA: ciclo/metas/calendário + ferramentas ================= */}
+      {subTab === 'semana' && (
+        <div className="view-stack dashc-panel" key="semana">
           {/* Secundário agrupado: ciclo, metas e calendário em abas leves
               (antes eram 4 cards empilhados; tudo a ≤1 toque). */}
-          <section className="card dash-week" aria-label="Sua semana">
+          <section className="card dash-week" aria-label="Sua semana: ciclo, metas e calendário">
             <div className="dash-week-head">
               <h2 className="section-h2">Sua semana</h2>
               <div className="tablist-row dash-week-tabs" role="tablist" aria-label="Ciclo, metas e calendário">
@@ -521,7 +605,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   aria-selected={weekTab === 'metas'}
                   onClick={() => setWeekTab('metas')}
                 >
-                  <Target size={14} aria-hidden="true" /> Metas de hoje
+                  <Target size={14} aria-hidden="true" /> Metas
                 </button>
                 <button
                   type="button"
@@ -536,36 +620,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             {/* Ciclo de Estudos Automático (XP foi para a faixa de KPIs) */}
             {weekTab === 'ciclo' && (
-          (() => {
-            const cycleList = [...analytics.bySubject]
-              .sort((a, b) => {
-                const pa = (a.weight * a.examQuestions) * (1 + (100 - (a.accuracy ?? 40)) / 100);
-                const pb = (b.weight * b.examQuestions) * (1 + (100 - (b.accuracy ?? 40)) / 100);
-                return pb - pa;
-              })
-              .map((s) => ({
-                subjectId: s.subjectId,
-                name: s.shortName,
-                color: s.color,
-                accuracy: s.accuracy,
-                minutes: s.weight >= 2 || s.examQuestions >= 15 ? 45 : 30,
-              }));
-            const currentBlock = cycleList[cycleIdx % Math.max(1, cycleList.length)];
-
-            const advanceCycle = (logMinutes: boolean) => {
-              if (logMinutes && currentBlock) {
-                onLogStudyMinutes(currentBlock.minutes, currentBlock.subjectId);
-              }
-              const next = (cycleIdx + 1) % Math.max(1, cycleList.length);
-              setCycleIdx(next);
-              try {
-                localStorage.setItem('concursos_cycle_idx_v1', String(next));
-              } catch {
-                // ignore
-              }
-            };
-
-            return (
               <div className="dash-panel">
                 {!currentBlock && (
                   <p className="page-sub">Sem disciplinas para montar o ciclo neste concurso ainda.</p>
@@ -597,13 +651,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 )}
               </div>
-            );
-          })()
-
             )}
             {weekTab === 'metas' && (
             <div className="u-stack-14 dash-panel">
-              <h2 className="section-h2">Metas de Hoje (Captura Automática)</h2>
 
               <div className="goal-block">
                 <div className="goal-row">
@@ -684,7 +734,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="header-top-row dashboard-calendar-header">
                   <div>
                     <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Calendar size={18} color="var(--brand)" /> Calendário &amp; foco nas 3 provas principais
+                      <Calendar size={18} color="var(--brand)" /> Foco nas 3 provas principais
                     </h2>
                     <p className="page-sub u-capitalize">
                       Hoje: <strong>{calendarSnap?.formattedToday ?? formatDateBR(todayISO)}</strong>{' '}
@@ -768,37 +818,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             );
           })()}
 
-          {/* Resumo de Concurso Personalizado (quando usuário ativa um futuro concurso) */}
+              </>
+            )}
+          </section>
+
           {!activeContest.isBuiltin && (
-            <section className="u-stack-10 dash-custom">
-              <div className="header-top-row">
-                <div>
-                  <h2 className="section-h2">Edital Personalizado: {activeContest.name}</h2>
-                  <p className="page-sub">
-                    {contestConfig.subjects.length} disciplinas • {contestConfig.totalQuestions} questões na prova ({contestConfig.maxScore} pts) • Banca {contestConfig.banca}
-                    {customTotal > 0 ? ` • ${customDone}/${customTotal} metas pessoais` : ''}
-                  </p>
+            <details className="card dashc-disclosure">
+              <summary>
+                <span className="dashc-disclosure-title">
+                  <BookOpen size={16} aria-hidden="true" /> Edital personalizado
+                </span>
+                <span className="dashc-disclosure-meta tabular">
+                  {customTotal > 0 ? `${customDone}/${customTotal} metas pessoais` : `${analytics.editalCoveragePct}% do edital`}
+                </span>
+              </summary>
+              <div className="dashc-disclosure-body">
+                <p className="page-sub">
+                  {activeContest.name} • {contestConfig.subjects.length} disciplinas • {contestConfig.totalQuestions} questões na prova ({contestConfig.maxScore} pts) • Banca {contestConfig.banca}
+                  {customTotal > 0 ? ` • ${customDone}/${customTotal} metas pessoais` : ''}
+                </p>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : analytics.editalCoveragePct}%`,
+                      background: 'var(--contest-ink, var(--brand))',
+                    }}
+                  />
                 </div>
                 <button type="button" className="btn btn-primary btn-sm" onClick={onOpenContests}>
                   Gerenciar Editais
                 </button>
               </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${customTotal > 0 ? Math.round((customDone / customTotal) * 100) : analytics.editalCoveragePct}%`,
-                    background: 'var(--contest-ink, var(--brand))',
-                  }}
-                />
-              </div>
-            </section>
+            </details>
           )}
-
-              </>
-            )}
-          </section>
-
+          <h2 className="dashc-tools-title">Ferramentas de foco</h2>
           {/* Ferramentas: Pomodoro visível + offline recolhível (1 toque) */}
           <section className="grid-2 dash-tools" aria-label="Ferramentas de foco">
             <div className="card u-stack-12 dash-pomo">
@@ -939,7 +993,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 2: EVOLUÇÃO & NOTAS ================= */}
       {subTab === 'evolucao' && (
-        <div className="view-stack">
+        <div className="view-stack dashc-panel" key="evolucao">
           {/* Projeção de Nota + Barras de Evolução por Disciplina */}
           <section className="card u-stack-14">
             <div className="header-top-row">
@@ -1288,14 +1342,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ================= ABA 3: PROGRESSÃO (XP/PATENTES) ================= */}
       {subTab === 'progressao' && (
+        <div className="dashc-panel" key="progressao">
         <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando progressão…</div>}>
           <ProgressaoView state={state} />
         </Suspense>
+        </div>
       )}
 
       {/* ================= ABA 4: PLANO SEMANAL & KANBAN ================= */}
       {subTab === 'plano' && (
-        <div className="view-stack">
+        <div className="view-stack dashc-panel" key="plano">
           <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando quadro…</div>}>
             <KanbanBoardSection
               state={state}
