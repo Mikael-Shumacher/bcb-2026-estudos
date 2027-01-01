@@ -58,6 +58,7 @@ import {
 } from './services/storage';
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { computeNextSm2 } from './services/spacedRepetition';
+import { resolveQuestionTopicIdForContest } from './data/ibgePortuguesTopicMap';
 import { repairExistingEnemImages } from './services/publicExamApi';
 // Índice leve de metadados: o conteúdo completo das apostilas/livros/vídeos
 // só é baixado nas telas de estudo (lazy), não no bundle inicial.
@@ -485,7 +486,7 @@ export const App: React.FC = () => {
                 ...prevAns,
                 questionId: question.id,
                 subjectId: question.subjectId,
-                topicId: question.topicId,
+                topicId: resolveQuestionTopicIdForContest(question, prev.activeContestId),
                 difficulty: question.difficulty,
                 selectedIndex,
                 isCorrect,
@@ -533,7 +534,7 @@ export const App: React.FC = () => {
               ...previousAnswer,
               questionId: question.id,
               subjectId: question.subjectId,
-              topicId: question.topicId,
+              topicId: resolveQuestionTopicIdForContest(question, prev.activeContestId),
               difficulty: question.difficulty,
               selectedIndex,
               isCorrect,

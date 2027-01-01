@@ -25,6 +25,7 @@ import {
   reshuffleQuestionOptions,
 } from '../data/questionEngine';
 import { getContestTheme, getShortContestLabel } from '../data/contestThemes';
+import { resolveQuestionTopicIdForContest } from '../data/ibgePortuguesTopicMap';
 import { ContestEmblem } from './ContestEmblem';
 import { generateQuestionsFromLawText } from '../data/lawQuestionGenerator';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
@@ -821,7 +822,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     <button
                       type="button"
                       className="btn btn-sm btn-outline"
-                      onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
+                      onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, resolveQuestionTopicIdForContest(currentQuestion, contestConfig.id))}
                     >
                       📖 Estudo Reverso: Ver Teoria do Tópico
                     </button>
@@ -852,7 +853,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   <button
                     type="button"
                     className="btn btn-sm btn-outline"
-                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, currentQuestion.topicId)}
+                    onClick={() => onOpenStudyLibrary(currentQuestion.subjectId, resolveQuestionTopicIdForContest(currentQuestion, contestConfig.id))}
                   >
                     📖 Estudo Reverso
                   </button>

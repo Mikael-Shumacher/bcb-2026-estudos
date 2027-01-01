@@ -5,6 +5,7 @@ import {
   getSubjectQuestionCounts,
   getUniqueGeneratedIndices,
   isQuestionCompatibleWithContest,
+  mapIbgePortuguesQuestion,
   queryQuestionPage,
 } from '../src/data/questionEngine';
 import type { QuestionFilter } from '../src/data/questionEngine';
@@ -348,6 +349,49 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
         erros.push(`${label}/${act.id}: gabarito fora do intervalo`);
       }
       if (act.feedback.trim().length < 60) erros.push(`${label}/${act.id}: feedback curto demais`);
+    }
+  }
+}
+
+// Mapeamento do Português genérico (pt-*) para os tópicos LP1–LP11 do IBGE:
+// toda questão genérica que entra no banco IBGE precisa ter destino mapeado
+// ou exclusão explícita (tema fora do edital), cada LP precisa de cobertura
+// mínima no filtro por tópico, e os outros concursos não podem perder o
+// filtro pelos tópicos antigos pt-*.
+{
+  const ibgePt = runQuery(ibgeConfig, { subjectId: 'portugues', pageSize: 100000 });
+  const genericPt = ibgePt.items.filter((q) => /^pt-\d+$/.test(q.topicId));
+  let mappedCount = 0;
+  for (const q of genericPt) {
+    const mapping = mapIbgePortuguesQuestion(q);
+    if (mapping.via === 'sem-sinal-suficiente') {
+      erros.push(`IBGE Português/${q.id}: sem destino LP nem exclusão explícita (topicId ${q.topicId})`);
+    }
+    if (mapping.topicId) {
+      mappedCount += 1;
+      if (!IBGE_RECENSEADOR_TOPICS.portugues.some((t) => t.id === mapping.topicId)) {
+        erros.push(`IBGE Português/${q.id}: destino fora dos tópicos LP (${mapping.topicId})`);
+      }
+    }
+  }
+  let lpSum = 0;
+  for (const topic of IBGE_RECENSEADOR_TOPICS.portugues) {
+    const filtered = runQuery(ibgeConfig, { subjectId: 'portugues', topicId: topic.id, pageSize: 1 });
+    lpSum += filtered.totalMatched;
+    if (filtered.totalMatched < 15) {
+      erros.push(`IBGE ${topic.code} (${topic.id}): só ${filtered.totalMatched} questões no filtro por tópico`);
+    }
+  }
+  const unmappedCount = genericPt.length - mappedCount;
+  if (lpSum + unmappedCount !== ibgePt.totalMatched) {
+    erros.push(`IBGE Português: soma LP ${lpSum} + não mapeadas ${unmappedCount} difere do total ${ibgePt.totalMatched}`);
+  }
+  // Regressão nos outros concursos: o filtro pelos tópicos antigos continua.
+  for (const contestId of ['bcb-2026', 'iprev-ma-2026', 'enem-2026']) {
+    const contest = BUILTIN_CONTEST_CONFIGS[contestId];
+    const legacy = runQuery(contest, { subjectId: 'portugues', topicId: 'pt-3', pageSize: 1 });
+    if (legacy.totalMatched < 700) {
+      erros.push(`${contestId}: filtro legado pt-3 caiu para ${legacy.totalMatched} questões`);
     }
   }
 }
