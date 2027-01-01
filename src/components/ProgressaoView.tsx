@@ -279,7 +279,7 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
           </span>
         </div>
         {achievementRows.length === 0 ? (
-          <p className="page-sub">Nenhuma conquista disponível ainda.</p>
+          <p className="page-sub">Nenhuma conquista cadastrada para este concurso ainda. Seu XP e nível acima continuam contando normalmente.</p>
         ) : (
           <div className="prog-achievements">
             {achievementRows.map((achievement) => {

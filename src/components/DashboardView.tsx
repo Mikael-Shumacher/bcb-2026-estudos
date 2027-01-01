@@ -1239,7 +1239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h2 className="section-h2">Simulados Realizados ({state.simulados.length})</h2>
             {state.simulados.length === 0 ? (
               <p className="page-sub">
-                Nenhum simulado concluído ainda. Acesse Questões → Simulados Oficiais para seu diagnóstico inicial.
+                Nenhum simulado concluído ainda. Faça o primeiro em Questões → Simulados Oficiais e o diagnóstico (nota, tempo e acerto por matéria) aparece aqui.
               </p>
             ) : (
               <div className="u-grid-8">

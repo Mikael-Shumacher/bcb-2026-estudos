@@ -268,7 +268,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
       {/* Acordeões limpos */}
       {!hasVisibleTopics && (
         <div className="card empty-state">
-          <span>Nenhum tópico encontrado para esse filtro.</span>
+          <span>Nenhum tópico encontrado para esse filtro. Limpe a busca para ver o edital verticalizado completo.</span>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -398,7 +398,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                           {onOpenStudyLibrary && (
                             <button
                               type="button"
-                              className="btn btn-primary btn-sm"
+                              className="btn btn-outline btn-sm"
                               onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
                             >
                               <BookOpen size={14} /> Estudar Tópico

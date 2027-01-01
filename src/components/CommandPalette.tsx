@@ -342,7 +342,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       <div ref={listRef} id="cmd-results-list" className="cmd-results" role="listbox" aria-label="Resultados da busca rápida">
         {grouped.length === 0 ? (
           <div className="cmd-empty">
-            <span>Nenhum resultado encontrado para &ldquo;{query}&rdquo;.</span>
+            <span>Nenhum resultado encontrado para &ldquo;{query}&rdquo;. Confira a grafia ou busque por matéria, concurso ou ação.</span>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setQuery('')}>
               Limpar busca
             </button>
