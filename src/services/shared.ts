@@ -22,5 +22,6 @@ export function downloadFile(filename: string, content: BlobPart, mime: string):
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  // Revogar na hora pode cancelar o download em alguns navegadores móveis.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

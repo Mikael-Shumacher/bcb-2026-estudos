@@ -6,7 +6,6 @@ import {
   Headphones,
   Play,
   Plus,
-  Search,
   SkipBack,
   SkipForward,
   Star,
@@ -24,6 +23,8 @@ import { getCuratedVideoIds } from '../data/videoCuration';
 import { videoAssignedToContest, videoHasTopic, videoTopicIds } from '../data/videoTopicMap';
 import { extractYouTubeId } from '../services/githubSync';
 import { normalizeSearch } from '../services/shared';
+import { ProgressBar } from './ProgressBar';
+import { SearchInput } from './SearchInput';
 
 type VideoSubjectId = SubjectId | 'redacao';
 
@@ -372,9 +373,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
           </button>
         </div>
 
-        <div className="progress-track">
-          <div className="progress-fill" style={{ width: `${watchedPct}%`, background: 'var(--success)' }} />
-        </div>
+        <ProgressBar value={watchedPct} label="Aulas assistidas" />
         {contestFilter !== 'all' && (
           <div className="video-progress-meta">
             <span><strong>{essentialWatched}/{essentialVideos.length}</strong> aulas prioritárias concluídas</span>
@@ -463,10 +462,15 @@ export const VideosView: React.FC<VideosViewProps> = ({
       <div className="video-layout">
         <div className="card video-player-card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
           {!activeVideo ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
-              <Video size={32} style={{ margin: '0 auto 12px', opacity: 0.5 }} />
-              <p style={{ margin: '0 0 8px' }}>Nenhuma aula encontrada com esse filtro.</p>
-              <p style={{ margin: 0, fontSize: '0.84rem' }}>Ajuste os filtros ou adicione uma nova aula.</p>
+            <div className="empty-state">
+              <Video size={32} style={{ opacity: 0.5 }} aria-hidden="true" />
+              <span>Nenhuma aula encontrada com esse filtro.</span>
+              <span style={{ fontSize: '0.84rem' }}>Ajuste os filtros ou adicione uma nova aula.</span>
+              {hasActiveFilters && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={clearFilters}>
+                  Limpar filtros
+                </button>
+              )}
             </div>
           ) : (
           <>
@@ -624,7 +628,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 <span className="tag">{activeVideo.topicTag}</span>
                 <span className="tag">{activeVideo.channel}</span>
               </div>
-              <h2 style={{ margin: 0, fontSize: '1.06rem' }}>{activeVideo.title}</h2>
+              <h2 style={{ margin: 0, fontSize: '1.06rem', overflowWrap: 'break-word', textWrap: 'balance' }}>{activeVideo.title}</h2>
             </div>
             <div className="btn-row">
               <button
@@ -779,26 +783,13 @@ export const VideosView: React.FC<VideosViewProps> = ({
                  {showAllVideos ? 'Acervo completo: ligado' : 'Abrir acervo geral'}
               </button>
             )}
-             <div className="video-search-field" style={{ position: 'relative' }}>
-              <Search
-                size={15}
-                style={{
-                  position: 'absolute',
-                  left: 10,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--muted)',
-                }}
-              />
-              <input
-                type="search"
-                className="input"
-                style={{ paddingLeft: 32 }}
-                placeholder="Filtrar aula, professor, assunto..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+             <SearchInput
+              className="video-search-field"
+              value={search}
+              onChange={setSearch}
+              placeholder="Filtrar aula, professor, assunto..."
+              ariaLabel="Filtrar videoaulas por título, professor ou assunto"
+            />
           </div>
 
            <div className="video-checks" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
@@ -829,15 +820,15 @@ export const VideosView: React.FC<VideosViewProps> = ({
             {videoGroups.map((group) => (
               <React.Fragment key={group.id}>
                 {contestFilter === 'all' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '10px 4px 4px', borderBottom: '1px solid var(--border)' }}>
-                    <strong style={{ fontSize: '0.86rem', color: 'var(--brand)' }}>{group.label}</strong>
+                  <div className="video-group-head">
+                    <strong>{group.label}</strong>
                     <span className="tag tabular">{group.videos.length} aulas</span>
                   </div>
                 )}
                 {group.subjects.map(({ subjectId, videos }) => (
                   <React.Fragment key={subjectId}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 4px 2px' }}>
-                      <strong style={{ fontSize: '0.8rem' }}>{getSubjName(subjectId)}</strong>
+                    <div className="video-subject-head">
+                      <strong>{getSubjName(subjectId)}</strong>
                       <span className="tag tabular">{videos.filter((video) => state.watchedVideos.includes(video.id)).length}/{videos.length} vistas</span>
                     </div>
                     {videos.map((vid) => {
@@ -852,45 +843,17 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   type="button"
                   onClick={() => setActiveVideo(vid)}
                   className={`video-playlist-item ${isCurrent ? 'is-current' : ''}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 10,
-                    textAlign: 'left',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    border: `1.5px solid ${isCurrent ? 'var(--brand)' : 'var(--border)'}`,
-                    background: isCurrent
-                      ? 'color-mix(in srgb, var(--brand) 10%, transparent)'
-                      : 'var(--surface)',
-                    cursor: 'pointer',
-                    minHeight: 52,
-                  }}
+                  aria-current={isCurrent ? 'true' : undefined}
                 >
-                  <div
-                    className="video-playlist-icon"
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 8,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      background: watched
-                        ? 'color-mix(in srgb, var(--success) 16%, transparent)'
-                        : 'var(--surface-2)',
-                      color: watched ? 'var(--success)' : 'var(--brand)',
-                      flexShrink: 0,
-                    }}
-                  >
+                  <div className={`video-playlist-icon ${watched ? 'is-watched' : ''}`} aria-hidden="true">
                     {watched ? <CheckCircle2 size={16} /> : <Play size={15} />}
                   </div>
                   <div className="video-item-copy" style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.85rem', lineHeight: 1.3 }}>
+                    <div className="video-item-title">
                       {fav ? '★ ' : ''}
                       {vid.title}
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginTop: 3 }}>
+                    <div className="video-item-meta">
                       {getSubjName(vid.subjectId)} • {vid.topicTag}
                     </div>
                   </div>
@@ -907,7 +870,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               </React.Fragment>
             ))}
             {filtered.length === 0 && (
-              <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)', fontSize: '0.86rem' }}>
+              <div className="video-empty">
                 Nenhuma aula encontrada com esse filtro.
               </div>
             )}

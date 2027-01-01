@@ -81,9 +81,11 @@ export function getOrCreateDeviceInfo(): SyncedDeviceInfo {
     const raw = localStorage.getItem(DEVICE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as SyncedDeviceInfo;
-      parsed.lastSeenAt = Date.now();
-      localStorage.setItem(DEVICE_KEY, JSON.stringify(parsed));
-      return parsed;
+      if (parsed && typeof parsed.deviceId === 'string' && parsed.deviceId) {
+        parsed.lastSeenAt = Date.now();
+        localStorage.setItem(DEVICE_KEY, JSON.stringify(parsed));
+        return parsed;
+      }
     }
   } catch {
     // ignore
@@ -172,29 +174,44 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
+function freshnessOf(value: unknown): number {
+  if (!value || typeof value !== 'object') return 0;
+  const v = value as Record<string, unknown>;
+  const stamp = v.updatedAt ?? v.lastSyncedAt;
+  return typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : 0;
+}
+
 async function idbGet<T>(key: string): Promise<T | null> {
+  let fromIdb: T | null = null;
   try {
     const db = await openDB();
-    const value = await new Promise<T | null>((resolve, reject) => {
+    fromIdb = await new Promise<T | null>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
       const req = store.get(key);
       req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
       req.onerror = () => reject(req.error);
     });
-    if (value !== null) return value;
   } catch {
     // Fallback to localStorage below.
   }
+  let fromLs: T | null = null;
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    fromLs = raw ? (JSON.parse(raw) as T) : null;
   } catch {
-    return null;
+    fromLs = null;
   }
+  if (fromIdb === null) return fromLs;
+  if (fromLs === null) return fromIdb;
+  // Se uma gravação no IndexedDB falhou (quota/privado) mas a do
+  // localStorage deu certo, a cópia do localStorage é a mais nova:
+  // devolver a do IndexedDB ressuscitaria progresso antigo.
+  return freshnessOf(fromLs) > freshnessOf(fromIdb) ? fromLs : fromIdb;
 }
 
 async function idbSet<T>(key: string, value: T): Promise<void> {
+  let idbOk = false;
   try {
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {
@@ -203,21 +220,137 @@ async function idbSet<T>(key: string, value: T): Promise<void> {
       store.put(value, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Transação abortada'));
     });
+    idbOk = true;
   } catch {
     // fallback below
   }
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore quota error when IndexedDB already succeeded
+    // Sem espaço no localStorage: remove a cópia antiga para ela não
+    // ressuscitar como "mais nova" se o IndexedDB for limpo depois.
+    if (idbOk) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // ignore
+      }
+    }
   }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function asRecord<T>(value: unknown): Record<string, T> {
+  if (!isPlainRecord(value)) return {};
+  const out: Record<string, T> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (v !== null && typeof v === 'object') out[k] = v as T;
+  }
+  return out;
+}
+
+function asStringRecord(value: unknown): Record<string, string> {
+  if (!isPlainRecord(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === 'string') out[k] = v;
+  }
+  return out;
+}
+
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+function asIdArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
+
+function finiteOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+/**
+ * Normaliza um estado vindo de fora (IndexedDB antigo, backup importado,
+ * Gist/repo/API): campos com tipo errado viram o padrão em vez de quebrar
+ * a UI (ex.: answers como array, contests sem customTopics, metas NaN).
+ */
+export function normalizeStudyState(savedInput: Partial<UserStudyState> | null | undefined): UserStudyState {
+  const saved = (isPlainRecord(savedInput) ? savedInput : {}) as Partial<UserStudyState>;
+  const base = createInitialStudyState();
+  const dev = getOrCreateDeviceInfo();
+  const savedContests = asArray<UserStudyState['contests'][number]>(saved.contests).filter(
+    (c) => isPlainRecord(c) && typeof c.id === 'string' && c.id.length > 0
+  ).map((c) => ({ ...c, customTopics: asArray<UserStudyState['contests'][number]['customTopics'][number]>(c.customTopics) }));
+  let contests = savedContests.length > 0 ? [...savedContests] : [...ALL_BUILTIN_CONTESTS];
+  for (const bc of ALL_BUILTIN_CONTESTS) {
+    if (!contests.some((c) => c.id === bc.id)) {
+      contests = [...contests, bc];
+    }
+  }
+  contests = syncBuiltinContestMetadata(contests);
+  const dailyActivity: UserStudyState['dailyActivity'] = {};
+  for (const [date, act] of Object.entries(asRecord<UserStudyState['dailyActivity'][string]>(saved.dailyActivity))) {
+    dailyActivity[date] = {
+      date,
+      questionsAnswered: Math.max(0, finiteOr(act?.questionsAnswered, 0)),
+      questionsCorrect: Math.max(0, finiteOr(act?.questionsCorrect, 0)),
+      studyMinutes: Math.max(0, finiteOr(act?.studyMinutes, 0)),
+      flashcardsReviewed: Math.max(0, finiteOr(act?.flashcardsReviewed, 0)),
+    };
+  }
+  return {
+    ...base,
+    ...saved,
+    version: Math.max(6, finiteOr(saved.version, 6)),
+    updatedAt: finiteOr(saved.updatedAt, base.updatedAt),
+    activeContestId:
+      saved.activeContestId && contests.some((c) => c.id === saved.activeContestId)
+        ? saved.activeContestId
+        : BUILTIN_IPREV_MA_CONTEST.id,
+    contests,
+    answers: asRecord(saved.answers),
+    favorites: asIdArray(saved.favorites),
+    topicProgress: asRecord(saved.topicProgress),
+    readArticles: asIdArray(saved.readArticles),
+    articleNotes: asStringRecord(saved.articleNotes),
+    questionNotes: asStringRecord(saved.questionNotes),
+    readBooks: asIdArray(saved.readBooks),
+    bookReadChapters: asRecord(saved.bookReadChapters),
+    favoriteBooks: asIdArray(saved.favoriteBooks),
+    customBooks: asArray(saved.customBooks),
+    vadeHighlights: asRecord(saved.vadeHighlights),
+    readVadeArticles: asIdArray(saved.readVadeArticles),
+    favoriteVadeArticles: asIdArray(saved.favoriteVadeArticles),
+    watchedVideos: normalizeVideoIds(asIdArray(saved.watchedVideos)),
+    favoriteVideos: normalizeVideoIds(asIdArray(saved.favoriteVideos)),
+    videoNotes: normalizeVideoNotes(asStringRecord(saved.videoNotes)),
+    customVideos: asArray(saved.customVideos),
+    customQuestions: asArray(saved.customQuestions),
+    customFlashcards: asArray(saved.customFlashcards),
+    flashcardProgress: asRecord(saved.flashcardProgress),
+    simulados: asArray(saved.simulados),
+    essays: asArray(saved.essays),
+    studySessions: asArray(saved.studySessions),
+    dailyActivity,
+    eventLog: asArray<UserStudyState['eventLog'][number]>(saved.eventLog).slice(0, 300),
+    devices: { ...asRecord<SyncedDeviceInfo>(saved.devices), [dev.deviceId]: dev },
+    dailyGoalQuestions: Math.max(1, finiteOr(saved.dailyGoalQuestions, base.dailyGoalQuestions)),
+    dailyGoalMinutes: Math.max(1, finiteOr(saved.dailyGoalMinutes, base.dailyGoalMinutes)),
+    settings: { ...base.settings!, ...(isPlainRecord(saved.settings) ? saved.settings : {}) },
+    kanbanTasks: asArray(saved.kanbanTasks),
+    completedDriveIds: asIdArray(saved.completedDriveIds),
+    completedEnemUnitItems: asIdArray(saved.completedEnemUnitItems),
+  };
 }
 
 export async function loadStudyState(): Promise<UserStudyState> {
   const saved = await idbGet<Partial<UserStudyState>>(STATE_KEY);
-  const base = createInitialStudyState();
-  const dev = getOrCreateDeviceInfo();
   let legacyQNotes: Record<string, string> = {};
   try {
     const rawNotes = localStorage.getItem('concursos_qnotes_v1');
@@ -228,58 +361,11 @@ export async function loadStudyState(): Promise<UserStudyState> {
   } catch {
     // ignore
   }
-  if (!saved) {
-    return Object.keys(legacyQNotes).length > 0 ? { ...base, questionNotes: legacyQNotes } : base;
+  const normalized = normalizeStudyState(saved);
+  if (Object.keys(legacyQNotes).length > 0) {
+    normalized.questionNotes = { ...legacyQNotes, ...(normalized.questionNotes ?? {}) };
   }
-  const savedContests = Array.isArray(saved.contests) && saved.contests.length > 0
-    ? saved.contests
-    : [...ALL_BUILTIN_CONTESTS];
-  let contests = [...savedContests];
-  for (const bc of ALL_BUILTIN_CONTESTS) {
-    if (!contests.some((c) => c.id === bc.id)) {
-      contests = [...contests, bc];
-    }
-  }
-  contests = syncBuiltinContestMetadata(contests);
-  return {
-    ...base,
-    ...saved,
-    activeContestId:
-      saved.activeContestId && contests.some((c) => c.id === saved.activeContestId)
-        ? saved.activeContestId
-        : BUILTIN_IPREV_MA_CONTEST.id,
-    contests,
-    answers: saved.answers ?? {},
-    favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
-    topicProgress: saved.topicProgress ?? {},
-    readArticles: Array.isArray(saved.readArticles) ? saved.readArticles : [],
-    articleNotes: saved.articleNotes ?? {},
-    questionNotes: { ...legacyQNotes, ...(saved.questionNotes ?? {}) },
-    readBooks: Array.isArray(saved.readBooks) ? saved.readBooks : [],
-    bookReadChapters: saved.bookReadChapters ?? {},
-    favoriteBooks: Array.isArray(saved.favoriteBooks) ? saved.favoriteBooks : [],
-    customBooks: Array.isArray(saved.customBooks) ? saved.customBooks : [],
-    vadeHighlights: saved.vadeHighlights ?? {},
-    readVadeArticles: Array.isArray(saved.readVadeArticles) ? saved.readVadeArticles : [],
-    favoriteVadeArticles: Array.isArray(saved.favoriteVadeArticles) ? saved.favoriteVadeArticles : [],
-    watchedVideos: normalizeVideoIds(Array.isArray(saved.watchedVideos) ? saved.watchedVideos : []),
-    favoriteVideos: normalizeVideoIds(Array.isArray(saved.favoriteVideos) ? saved.favoriteVideos : []),
-    videoNotes: normalizeVideoNotes(saved.videoNotes),
-    customVideos: Array.isArray(saved.customVideos) ? saved.customVideos : [],
-    customQuestions: Array.isArray(saved.customQuestions) ? saved.customQuestions : [],
-    customFlashcards: Array.isArray(saved.customFlashcards) ? saved.customFlashcards : [],
-    flashcardProgress: saved.flashcardProgress ?? {},
-    simulados: Array.isArray(saved.simulados) ? saved.simulados : [],
-    essays: Array.isArray(saved.essays) ? saved.essays : [],
-    studySessions: Array.isArray(saved.studySessions) ? saved.studySessions : [],
-    dailyActivity: saved.dailyActivity ?? {},
-    eventLog: Array.isArray(saved.eventLog) ? saved.eventLog.slice(0, 300) : [],
-    devices: { ...(saved.devices ?? {}), [dev.deviceId]: dev },
-    settings: { ...base.settings!, ...(saved.settings ?? {}) },
-    kanbanTasks: Array.isArray(saved.kanbanTasks) ? saved.kanbanTasks : [],
-    completedDriveIds: Array.isArray(saved.completedDriveIds) ? saved.completedDriveIds : [],
-    completedEnemUnitItems: Array.isArray(saved.completedEnemUnitItems) ? saved.completedEnemUnitItems : [],
-  };
+  return normalized;
 }
 
 export async function saveStudyState(state: UserStudyState): Promise<void> {
@@ -344,7 +430,9 @@ export function saveThemePref(theme: 'system' | 'light' | 'dark'): void {
   }
 }
 
-export function mergeStudyStates(local: UserStudyState, remote: UserStudyState): UserStudyState {
+export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserStudyState): UserStudyState {
+  const local = normalizeStudyState(localInput);
+  const remote = normalizeStudyState(remoteInput);
   const answers = { ...remote.answers };
   for (const [qid, rec] of Object.entries(local.answers)) {
     const existing = answers[qid];
@@ -353,6 +441,9 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
         ...rec,
         attempts: Math.max(rec.attempts ?? 1, existing?.attempts ?? 0),
       };
+    } else if ((rec.attempts ?? 0) > (existing.attempts ?? 0)) {
+      // Remoto mais novo, mas o local tentou mais vezes: não perder a contagem.
+      answers[qid] = { ...existing, attempts: rec.attempts };
     }
   }
 
@@ -404,10 +495,20 @@ export function mergeStudyStates(local: UserStudyState, remote: UserStudyState):
     ? { ...defaultSettings, ...(remote.settings ?? {}), ...(local.settings ?? {}) }
     : { ...defaultSettings, ...(local.settings ?? {}), ...(remote.settings ?? {}) };
 
-  const mergeById = <T extends { id: string }>(a: T[], b: T[]): T[] => {
+  const stampOf = (item: { updatedAt?: number; createdAt?: number }): number =>
+    Math.max(finiteOr(item.updatedAt, 0), finiteOr(item.createdAt, 0));
+  const mergeById = <T extends { id: string; updatedAt?: number; createdAt?: number }>(a: T[], b: T[]): T[] => {
     const map = new Map<string, T>();
-    for (const item of a) map.set(item.id, item);
-    for (const item of b) map.set(item.id, item);
+    for (const item of a) {
+      if (item && typeof item.id === 'string') map.set(item.id, item);
+    }
+    for (const item of b) {
+      if (!item || typeof item.id !== 'string') continue;
+      const existing = map.get(item.id);
+      // O item mais novo vence (empate: local, que é o segundo argumento);
+      // antes o local sempre sobrescrevia edições feitas em outro aparelho.
+      if (!existing || stampOf(item) >= stampOf(existing)) map.set(item.id, item);
+    }
     return Array.from(map.values());
   };
 

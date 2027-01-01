@@ -52,6 +52,7 @@ import {
   loadStudyState,
   loadThemePref,
   mergeStudyStates,
+  normalizeStudyState,
   saveCloudAuth,
   saveStudyState,
   saveThemePref,
@@ -147,7 +148,7 @@ const MAIN_PILLARS: { id: MainSection; label: string; shortLabel: string; icon: 
 const REVIEW_INTERVALS_DAYS = [1, 7, 15, 30];
 
 export const App: React.FC = () => {
-  const { toasts, dismiss } = useAppToast();
+  const { toasts, dismiss, error: toastError } = useAppToast();
   const [section, setSection] = useState<MainSection>('painel');
   const [studyTab, setStudyTab] = useState<StudySubTab>('livros');
   const [questionsTab, setQuestionsTab] = useState<QuestionsSubTab>('treino');
@@ -267,6 +268,13 @@ export const App: React.FC = () => {
       setAuth(updatedAuth);
       if (stateMutationRef.current !== mutationVersion) {
         await saveCloudAuth(updatedAuth);
+        // Houve edição durante o sync: reagendar para empurrar o estado
+        // novo (antes ele ficava pendente até a próxima edição/visibilidade).
+        if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = window.setTimeout(() => {
+          syncTimerRef.current = null;
+          void performSync(updatedAuth, stateRef.current);
+        }, 2500);
         return;
       }
       stateRef.current = mergedState;
@@ -371,6 +379,9 @@ export const App: React.FC = () => {
       const dev = deviceRef.current;
       dev.lastSeenAt = Date.now();
       const updated = updater(stateRef.current);
+      // Updater que devolve o mesmo estado = nada mudou: não salvar,
+      // não contar pendência de sync nem registrar evento fantasma.
+      if (updated === stateRef.current) return;
       const nextEventLog = event
         ? [
             {
@@ -418,16 +429,22 @@ export const App: React.FC = () => {
   );
 
   // Captura automática de tempo ativo de estudo (coalesce por dia + matéria e adia sync para 5 min)
+  const autoMinuteCtxRef = useRef({ section, studyTab, questionSubjectFilter, pomoRunning, pomoMode });
+  autoMinuteCtxRef.current = { section, studyTab, questionSubjectFilter, pomoRunning, pomoMode };
   useEffect(() => {
     if (!loaded) return;
     const interval = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
+      const ctx = autoMinuteCtxRef.current;
+      // Com o Pomodoro em foco rodando, quem registra é o Pomodoro;
+      // contar aqui também duplicava os minutos do dia.
+      if (ctx.pomoRunning && ctx.pomoMode === 'focus') return;
       const today = getTodayISO();
       const activeSubj: SubjectId | 'redacao' | 'geral' =
-        section === 'estudar' && studyTab === 'redacao'
+        ctx.section === 'estudar' && ctx.studyTab === 'redacao'
           ? 'redacao'
-          : section === 'questoes' && questionSubjectFilter !== 'all'
-            ? questionSubjectFilter
+          : ctx.section === 'questoes' && ctx.questionSubjectFilter !== 'all'
+            ? ctx.questionSubjectFilter
             : 'geral';
       const sessionId = `AUTO-${today}-${activeSubj}`;
       mutateState(
@@ -462,7 +479,7 @@ export const App: React.FC = () => {
       );
     }, 60_000);
     return () => window.clearInterval(interval);
-  }, [loaded, section, studyTab, questionSubjectFilter, mutateState]);
+  }, [loaded, mutateState]);
 
   const handleAnswer = useCallback(
     (question: Question, selectedIndex: number, timeSpentSec: number) => {
@@ -783,7 +800,7 @@ export const App: React.FC = () => {
       mutateState(
         (prev) => ({
           ...prev,
-          customBooks: [book, ...(prev.customBooks ?? [])],
+          customBooks: [book, ...(prev.customBooks ?? []).filter((b) => b.id !== book.id)],
         }),
         { type: 'book', subjectId: book.subjectId, label: `Adicionou livro pessoal: ${book.title}` }
       );
@@ -842,10 +859,14 @@ export const App: React.FC = () => {
   const handleAddCustomVideos = useCallback(
     (videos: VideoLesson[]) => {
       mutateState(
-        (prev) => ({
-          ...prev,
-          customVideos: [...videos, ...prev.customVideos],
-        }),
+        (prev) => {
+          const incomingIds = new Set(videos.map((v) => v.id));
+          const deduped = videos.filter((v, i) => videos.findIndex((x) => x.id === v.id) === i);
+          return {
+            ...prev,
+            customVideos: [...deduped, ...prev.customVideos.filter((v) => !incomingIds.has(v.id))],
+          };
+        },
         { type: 'video', subjectId: 'geral', label: `Adicionou ${videos.length} aula(s) à videoteca` }
       );
     },
@@ -882,11 +903,14 @@ export const App: React.FC = () => {
         const remaining = (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]).filter(
           (c) => c.id !== contestId || c.isBuiltin
         );
+        const wasRemoved = !remaining.some((c) => c.id === contestId);
         return {
           ...prev,
           contests: remaining,
           activeContestId:
-            prev.activeContestId === contestId ? BUILTIN_IPREV_MA_CONTEST.id : prev.activeContestId,
+            wasRemoved && prev.activeContestId === contestId
+              ? BUILTIN_IPREV_MA_CONTEST.id
+              : prev.activeContestId,
         };
       });
     },
@@ -902,6 +926,8 @@ export const App: React.FC = () => {
             ? c
             : {
                 ...c,
+                // createdAt funciona como carimbo de modificação no merge.
+                createdAt: Date.now(),
                 customTopics: c.customTopics.map((t) =>
                   t.id === topicId ? { ...t, done: !t.done } : t
                 ),
@@ -921,9 +947,10 @@ export const App: React.FC = () => {
             ? c
             : {
                 ...c,
+                createdAt: Date.now(),
                 customTopics: [
                   ...c.customTopics,
-                  { id: `ct-${Date.now().toString(36)}`, subject, title, done: false },
+                  { id: `ct-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, subject, title, done: false },
                 ],
               }
         ),
@@ -1101,7 +1128,7 @@ export const App: React.FC = () => {
     (card: Flashcard) => {
       mutateState((prev) => ({
         ...prev,
-        customFlashcards: [card, ...prev.customFlashcards],
+        customFlashcards: [card, ...prev.customFlashcards.filter((f) => f.id !== card.id)],
       }));
     },
     [mutateState]
@@ -1193,15 +1220,14 @@ export const App: React.FC = () => {
   }, [pomoRunning, pomoMode, pomoPresetMin, pomoBreakMin, pomoSubject, handleLogStudyMinutes, pomoSecondsLeft]);
 
   const handleTogglePomodoro = useCallback(() => {
-    setPomoRunning((prev) => {
-      if (prev) {
-        pomoEndAtRef.current = null;
-        return false;
-      }
+    if (pomoRunning) {
+      pomoEndAtRef.current = null;
+      setPomoRunning(false);
+    } else {
       pomoEndAtRef.current = Date.now() + pomoSecondsLeft * 1000;
-      return true;
-    });
-  }, [pomoSecondsLeft]);
+      setPomoRunning(true);
+    }
+  }, [pomoRunning, pomoSecondsLeft]);
 
   const handleResetPomodoro = useCallback(() => {
     pomoEndAtRef.current = null;
@@ -1240,8 +1266,10 @@ export const App: React.FC = () => {
     onToggleSound: () => setPomoSoundEnabled((v) => !v),
     onSaveSessionNow: () => {
       const totalSec = (pomoMode === 'focus' ? pomoPresetMin : pomoBreakMin) * 60;
-      const mins = Math.max(1, Math.round((totalSec - pomoSecondsLeft) / 60));
-      if (pomoMode === 'focus') handleLogStudyMinutes(mins, pomoSubject);
+      const elapsedSec = totalSec - pomoSecondsLeft;
+      // Sem tempo decorrido não há sessão: antes registrava 1 min fantasma.
+      const mins = Math.round(elapsedSec / 60);
+      if (pomoMode === 'focus' && mins >= 1) handleLogStudyMinutes(mins, pomoSubject);
       pomoEndAtRef.current = null;
       setPomoRunning(false);
       setPomoSecondsLeft(totalSec);
@@ -1423,7 +1451,7 @@ export const App: React.FC = () => {
 
   const handleImportFullState = useCallback(
     (incoming: UserStudyState, mode: 'merge' | 'replace') => {
-      const normalized = { ...createInitialStudyState(), ...incoming };
+      const normalized = normalizeStudyState(incoming);
       if (mode === 'replace') {
         mutateState(() => normalized);
       } else {
@@ -1451,6 +1479,10 @@ export const App: React.FC = () => {
 
   const handleDisconnectBackend = () => {
     syncSequenceRef.current += 1;
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
     setAuth(null);
     setSyncError(null);
     setPendingCount(0);
@@ -1458,9 +1490,16 @@ export const App: React.FC = () => {
   };
 
   const handleImportBackup = (jsonText: string) => {
-    const parsed = JSON.parse(jsonText) as Partial<UserStudyState>;
-    const imported = { ...createInitialStudyState(), ...parsed };
-    mutateState((prev) => mergeStudyStates(prev, imported));
+    try {
+      const parsed = JSON.parse(jsonText) as Partial<UserStudyState>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('formato inesperado');
+      }
+      const imported = normalizeStudyState(parsed);
+      mutateState((prev) => mergeStudyStates(prev, imported));
+    } catch {
+      toastError('Backup inválido', 'O arquivo não é um backup válido deste app. Nada foi alterado.');
+    }
   };
 
   const handleNavigate = (targetSection: MainSection, subjectFilter?: SubjectId, topicId?: string) => {
@@ -1514,6 +1553,22 @@ export const App: React.FC = () => {
     if (lightMeta) lightMeta.setAttribute('content', contestTheme.lightThemeColor);
     if (darkMeta) darkMeta.setAttribute('content', contestTheme.darkThemeColor);
   }, [contestTheme.themeKey, contestTheme.lightThemeColor, contestTheme.darkThemeColor, activeContest.name]);
+
+  // Não renderizar a UI interativa antes de carregar o estado salvo:
+  // interagir nesse intervalo salvava o estado inicial por cima do
+  // progresso guardado no IndexedDB.
+  if (!loaded) {
+    return (
+      <div className="app-shell">
+        <main className="page-wrap">
+          <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }} role="status">
+            Carregando seu progresso…
+          </div>
+        </main>
+        <ToastContainer toasts={toasts} onDismiss={dismiss} />
+      </div>
+    );
+  }
 
   return (
     <div

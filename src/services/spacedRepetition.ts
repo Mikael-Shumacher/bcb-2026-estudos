@@ -12,8 +12,9 @@ export interface Sm2Result {
  * Pure SM-2 spaced repetition calculation compatible with existing FlashcardProgress records.
  */
 export function computeNextSm2(cur: FlashcardProgress | undefined, rating: Sm2Rating): Sm2Result {
-  const ef = cur?.easeFactor ?? 2.5;
-  const prevInterval = cur?.intervalDays ?? 0;
+  const ef = typeof cur?.easeFactor === 'number' && Number.isFinite(cur.easeFactor) ? cur.easeFactor : 2.5;
+  const prevInterval =
+    typeof cur?.intervalDays === 'number' && Number.isFinite(cur.intervalDays) ? Math.max(0, cur.intervalDays) : 0;
 
   if (rating === 'again') {
     return {

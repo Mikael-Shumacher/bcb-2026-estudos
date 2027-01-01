@@ -47,6 +47,10 @@ export function buildGoogleCalendarUrl(params: {
   return `https://calendar.google.com/calendar/render?${qs.toString()}`;
 }
 
+function escapeIcsText(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+
 export function downloadExamICS(params: { title: string; dateISO: string; details: string }): void {
   const compact = params.dateISO.replace(/-/g, '');
   const ics = [
@@ -57,8 +61,8 @@ export function downloadExamICS(params: { title: string; dateISO: string; detail
     `UID:exam-${compact}-${Date.now()}@concursos-pwa`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     `DTSTART;VALUE=DATE:${compact}`,
-    `SUMMARY:${params.title}`,
-    `DESCRIPTION:${params.details.replace(/\n/g, '\\n')}`,
+    `SUMMARY:${escapeIcsText(params.title)}`,
+    `DESCRIPTION:${escapeIcsText(params.details)}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -67,7 +71,7 @@ export function downloadExamICS(params: { title: string; dateISO: string; detail
 
 export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
   const localNow = new Date();
-  let todayISO = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, '0')}-${String(localNow.getDate()).padStart(2, '0')}`;
+  const todayISO = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, '0')}-${String(localNow.getDate()).padStart(2, '0')}`;
   let syncedOnline = false;
   let sourceLabel = 'Relógio local (offline)';
   let holidays: BrazilHoliday[] = [];
@@ -77,7 +81,10 @@ export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
     const cached = localStorage.getItem(HOLIDAY_CACHE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached) as { year: number; holidays: BrazilHoliday[] };
-      if (Array.isArray(parsed.holidays)) holidays = parsed.holidays;
+      // Cache de outro ano não serve como feriados do ano atual.
+      if (Array.isArray(parsed.holidays) && parsed.year === new Date().getFullYear()) {
+        holidays = parsed.holidays;
+      }
     }
   } catch {
     // ignore
@@ -98,15 +105,10 @@ export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
         holidays = [...curList, ...nextList];
         syncedOnline = true;
         sourceLabel = 'Calendário Online (BrasilAPI • Feriados Nacionais)';
-        const dateHeader = curRes.headers.get('date');
-        if (dateHeader) {
-          const srv = new Date(dateHeader);
-          if (!Number.isNaN(srv.getTime())) {
-            // Adjust to America/Sao_Paulo (-03:00)
-            const brTime = new Date(srv.getTime() - 3 * 3600 * 1000);
-            todayISO = brTime.toISOString().slice(0, 10);
-          }
-        }
+        // "Hoje" continua sendo o dia local do aparelho: usar a data do
+        // servidor convertida para São Paulo (-03) divergia do relógio
+        // local (e do dailyActivity) para quem está em outro fuso e
+        // perto da meia-noite. O online aqui só traz os feriados.
         try {
           localStorage.setItem(HOLIDAY_CACHE_KEY, JSON.stringify({ year, holidays }));
         } catch {

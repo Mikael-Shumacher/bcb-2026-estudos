@@ -1,6 +1,6 @@
 import { CloudBackendConfig, Question, SubjectId, SyncBackendMode, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { createInitialStudyState, mergeStudyStates } from './storage';
+import { mergeStudyStates, normalizeStudyState } from './storage';
 
 const GIST_FILENAME = 'bcb-2026-estudos-sync.json';
 const REPO_DATA_PATH = 'bcb-2026-estudos-sync.json';
@@ -21,7 +21,25 @@ interface GitHubUserResponse {
 interface GitHubGistItem {
   id: string;
   description: string | null;
-  files: Record<string, { filename: string; content?: string }>;
+  files: Record<string, { filename: string; content?: string; raw_url?: string; truncated?: boolean }>;
+}
+
+/** Procura o gist de sincronização paginando (antes só os 100 primeiros:
+ *  com muitos gists, criava um duplicado e os aparelhos divergiam). */
+async function findSyncGistId(token: string): Promise<string | null> {
+  for (let page = 1; page <= 5; page++) {
+    const res = await fetch(`https://api.github.com/gists?per_page=100&page=${page}`, {
+      headers: ghHeaders(token),
+    });
+    if (!res.ok) {
+      throw new Error(`Erro ao listar gists do GitHub (HTTP ${res.status}).`);
+    }
+    const gists = (await res.json()) as GitHubGistItem[];
+    const match = gists.find((g) => g.files && Boolean(g.files[GIST_FILENAME]));
+    if (match) return match.id;
+    if (gists.length < 100) return null;
+  }
+  return null;
 }
 
 function ghHeaders(token: string): HeadersInit {
@@ -118,15 +136,7 @@ export async function connectCloudBackend(params: {
   }
 
   // Default: github_gist
-  let foundGistId: string | null = null;
-  const gistsRes = await fetch('https://api.github.com/gists?per_page=100', {
-    headers: ghHeaders(token),
-  });
-  if (gistsRes.ok) {
-    const gists = (await gistsRes.json()) as GitHubGistItem[];
-    const match = gists.find((g) => g.files && Boolean(g.files[GIST_FILENAME]));
-    if (match) foundGistId = match.id;
-  }
+  const foundGistId = await findSyncGistId(token);
 
   return {
     mode: 'github_gist',
@@ -156,7 +166,7 @@ export async function syncWithCloudBackend(
     });
     if (!res.ok) throw new Error(`Falha ao sincronizar com servidor backend (HTTP ${res.status}).`);
     const data = (await res.json()) as { state: UserStudyState };
-    const mergedState = data?.state ? mergeStudyStates(localState, data.state) : localState;
+    const mergedState = data?.state ? mergeStudyStates(localState, normalizeStudyState(data.state)) : localState;
     return {
       mergedState,
       updatedAuth: { ...auth, lastSyncedAt: Date.now(), pendingChanges: 0 },
@@ -171,13 +181,25 @@ export async function syncWithCloudBackend(
 
     const getRes = await fetch(contentsUrl, { headers: ghHeaders(auth.token) });
     if (getRes.ok) {
-      const json = (await getRes.json()) as { sha: string; content: string };
+      const json = (await getRes.json()) as { sha: string; content?: string; download_url?: string | null };
       fileSha = json.sha;
-      try {
-        const parsed = JSON.parse(fromBase64Utf8(json.content)) as Partial<UserStudyState>;
-        remoteState = { ...createInitialStudyState(), ...parsed };
-      } catch {
-        remoteState = null;
+      let rawText = '';
+      if (json.content) {
+        rawText = fromBase64Utf8(json.content);
+      } else if (json.download_url) {
+        // Arquivos > 1 MB voltam sem "content" na Contents API.
+        const rawRes = await fetch(json.download_url, { headers: ghHeaders(auth.token) });
+        if (!rawRes.ok) throw new Error(`Erro ao baixar dados do repositório (HTTP ${rawRes.status}).`);
+        rawText = await rawRes.text();
+      }
+      if (rawText.trim()) {
+        try {
+          remoteState = normalizeStudyState(JSON.parse(rawText) as Partial<UserStudyState>);
+        } catch {
+          // Não sobrescrever um remoto ilegível com o estado local:
+          // isso destruiria o progresso do outro aparelho sem aviso.
+          throw new Error('Os dados salvos no repositório estão corrompidos/ilegíveis. Sincronização interrompida para não sobrescrevê-los.');
+        }
       }
     } else if (getRes.status !== 404) {
       throw new Error(`Erro ao ler repositório de dados (HTTP ${getRes.status}).`);
@@ -211,14 +233,7 @@ export async function syncWithCloudBackend(
   let remoteState: UserStudyState | null = null;
 
   if (!gistId) {
-    const listRes = await fetch('https://api.github.com/gists?per_page=100', {
-      headers: ghHeaders(auth.token),
-    });
-    if (listRes.ok) {
-      const gists = (await listRes.json()) as GitHubGistItem[];
-      const match = gists.find((g) => g.files && Boolean(g.files[GIST_FILENAME]));
-      if (match) gistId = match.id;
-    }
+    gistId = await findSyncGistId(auth.token);
   }
 
   if (gistId) {
@@ -228,18 +243,29 @@ export async function syncWithCloudBackend(
     if (getRes.ok) {
       const gist = (await getRes.json()) as GitHubGistItem;
       const file = gist.files?.[GIST_FILENAME];
-      if (file?.content) {
+      let rawText = file?.content ?? '';
+      if (file?.truncated && file.raw_url) {
+        // Arquivos > 1 MB voltam truncados: baixar o conteúdo completo,
+        // senão o parse falhava e o gist era sobrescrito só com o local.
+        const rawRes = await fetch(file.raw_url, { headers: ghHeaders(auth.token) });
+        if (!rawRes.ok) throw new Error(`Erro ao baixar o gist completo (HTTP ${rawRes.status}).`);
+        rawText = await rawRes.text();
+      }
+      if (rawText.trim()) {
         try {
-          const parsed = JSON.parse(file.content) as Partial<UserStudyState>;
-          remoteState = { ...createInitialStudyState(), ...parsed };
+          remoteState = normalizeStudyState(JSON.parse(rawText) as Partial<UserStudyState>);
         } catch {
-          remoteState = null;
+          throw new Error('Os dados salvos no Gist estão corrompidos/ilegíveis. Sincronização interrompida para não sobrescrevê-los.');
         }
       }
     } else if (getRes.status === 404) {
       gistId = null;
     } else if (getRes.status === 401 || getRes.status === 403) {
       throw new Error('Sem permissão no GitHub Gist. Verifique se o token possui o escopo "gist".');
+    } else {
+      // Erro transitório (5xx etc.): abortar em vez de sobrescrever o
+      // remoto sem ter mesclado o progresso do outro aparelho.
+      throw new Error(`Erro ao ler o GitHub Gist (HTTP ${getRes.status}). Tente novamente.`);
     }
   }
 
@@ -288,18 +314,20 @@ export function extractYouTubeId(input: string): string | null {
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
   try {
     const u = new URL(trimmed);
-    if (u.hostname.includes('youtu.be')) {
-      const id = u.pathname.replace('/', '').slice(0, 11);
-      return id.length === 11 ? id : null;
-    }
-    const v = u.searchParams.get('v');
-    if (v && v.length >= 11) return v.slice(0, 11);
-    const embedMatch = /\/(embed|shorts|live)\/([a-zA-Z0-9_-]{11})/.exec(u.pathname);
-    if (embedMatch) return embedMatch[2];
+    const host = u.hostname.toLowerCase();
+    const isYouTube = host === 'youtube.com' || host.endsWith('.youtube.com');
+    const isShort = host === 'youtu.be' || host.endsWith('.youtu.be');
+    if (!isYouTube && !isShort) return null;
+    const validId = (id: string | null | undefined): string | null =>
+      id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+    if (isShort) return validId(u.pathname.replace(/^\//, '').split('/')[0]);
+    const fromQuery = validId(u.searchParams.get('v'));
+    if (fromQuery) return fromQuery;
+    const embedMatch = /\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})(?:[/?#]|$)/.exec(u.pathname);
+    return embedMatch ? embedMatch[1] : null;
   } catch {
     return null;
   }
-  return null;
 }
 
 export function parseImportedQuestions(rawText: string): Question[] {
@@ -311,12 +339,18 @@ export function parseImportedQuestions(rawText: string): Question[] {
     const arr = Array.isArray(parsed) ? parsed : [parsed];
     return arr
       .map((item, idx): Question | null => {
+        if (!item || typeof item !== 'object') return null;
         const subjectId: SubjectId = SUBJECT_MAP[item.subjectId as SubjectId] ? item.subjectId : 'portugues';
         const subj = SUBJECT_MAP[subjectId];
-        const opts = Array.isArray(item.options) ? item.options.slice(0, 5) : [];
-        if (!item.statement || opts.length < 2) return null;
+        const opts = Array.isArray(item.options)
+          ? item.options.slice(0, 5).map((o: unknown) => String(o ?? '').trim())
+          : [];
+        if (!item.statement || opts.length < 2 || opts.some((o: string) => !o)) return null;
         while (opts.length < 5) opts.push('Nenhuma das anteriores.');
-        const correctIndex = Math.max(0, Math.min(4, Number(item.correctIndex ?? 0)));
+        const rawCorrect = Number(item.correctIndex ?? 0);
+        const correctIndex = Number.isFinite(rawCorrect)
+          ? Math.max(0, Math.min(4, Math.floor(rawCorrect)))
+          : 0;
         return {
           id: item.id || `IMP-${Date.now()}-${idx}`,
           subjectId,
@@ -344,7 +378,9 @@ export function parseImportedQuestions(rawText: string): Question[] {
     const subjectId: SubjectId = SUBJECT_MAP[cols[0] as SubjectId] ? (cols[0] as SubjectId) : 'portugues';
     const subj = SUBJECT_MAP[subjectId];
     const letter = cols[7].toUpperCase();
-    const correctIndex = Math.max(0, ['A', 'B', 'C', 'D', 'E'].indexOf(letter));
+    const correctIndex = ['A', 'B', 'C', 'D', 'E'].indexOf(letter);
+    // Gabarito inválido: pular a linha em vez de marcar "A" silenciosamente.
+    if (correctIndex < 0 || !cols[1] || cols.slice(2, 7).some((c) => !c)) continue;
     results.push({
       id: `IMP-${Date.now()}-${i}`,
       subjectId,
