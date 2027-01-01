@@ -1,4 +1,4 @@
-import { DAY_MS, downloadFile } from './shared';
+import { DAY_MS, downloadFile, localTodayISO } from './shared';
 
 export interface BrazilHoliday {
   date: string; // YYYY-MM-DD
@@ -17,13 +17,29 @@ export interface OnlineCalendarSnapshot {
 
 const HOLIDAY_CACHE_KEY = 'concursos_holidays_cache_v1';
 
-export function formatDateBR(iso: string): string {
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+/** Data ISO real (YYYY-MM-DD existente no calendário) ou null. */
+function parseISODate(iso: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return null;
+  }
+  return { year, month, day };
 }
 
+export function formatDateBR(iso: string): string {
+  if (!parseISODate(iso)) return iso;
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** Diferença em dias corridos; NaN se alguma data for inválida. */
 export function diffDaysISO(fromISO: string, toISO: string): number {
+  if (!parseISODate(fromISO) || !parseISODate(toISO)) return Number.NaN;
   const a = new Date(`${fromISO}T12:00:00Z`).getTime();
   const b = new Date(`${toISO}T12:00:00Z`).getTime();
   return Math.round((b - a) / DAY_MS);
@@ -34,16 +50,20 @@ export function buildGoogleCalendarUrl(params: {
   dateISO: string;
   details: string;
 }): string {
-  const compact = params.dateISO.replace(/-/g, '');
-  const nextDay = new Date(`${params.dateISO}T12:00:00Z`);
-  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-  const endCompact = nextDay.toISOString().slice(0, 10).replace(/-/g, '');
   const qs = new URLSearchParams({
     action: 'TEMPLATE',
     text: params.title,
-    dates: `${compact}/${endCompact}`,
     details: params.details,
   });
+  // Data inválida (backup importado etc.) não pode derrubar a tela com
+  // RangeError do toISOString: abre o template sem o intervalo.
+  if (parseISODate(params.dateISO)) {
+    const compact = params.dateISO.replace(/-/g, '');
+    const nextDay = new Date(`${params.dateISO}T12:00:00Z`);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const endCompact = nextDay.toISOString().slice(0, 10).replace(/-/g, '');
+    qs.set('dates', `${compact}/${endCompact}`);
+  }
   return `https://calendar.google.com/calendar/render?${qs.toString()}`;
 }
 
@@ -52,6 +72,7 @@ function escapeIcsText(text: string): string {
 }
 
 export function downloadExamICS(params: { title: string; dateISO: string; details: string }): void {
+  if (!parseISODate(params.dateISO)) return;
   const compact = params.dateISO.replace(/-/g, '');
   const ics = [
     'BEGIN:VCALENDAR',
@@ -69,28 +90,38 @@ export function downloadExamICS(params: { title: string; dateISO: string; detail
   downloadFile(`prova-${params.dateISO}.ics`, ics, 'text/calendar;charset=utf-8');
 }
 
+function validHolidays(value: unknown): BrazilHoliday[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (h): h is BrazilHoliday =>
+        !!h && typeof h.date === 'string' && parseISODate(h.date) !== null && typeof h.name === 'string'
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
-  const localNow = new Date();
-  const todayISO = `${localNow.getFullYear()}-${String(localNow.getMonth() + 1).padStart(2, '0')}-${String(localNow.getDate()).padStart(2, '0')}`;
   let syncedOnline = false;
   let sourceLabel = 'Relógio local (offline)';
   let holidays: BrazilHoliday[] = [];
+  const year = new Date().getFullYear();
 
   // Try cached holidays first
   try {
     const cached = localStorage.getItem(HOLIDAY_CACHE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached) as { year: number; holidays: BrazilHoliday[] };
-      // Cache de outro ano não serve como feriados do ano atual.
-      if (Array.isArray(parsed.holidays) && parsed.year === new Date().getFullYear()) {
-        holidays = parsed.holidays;
+      const cachedHolidays = validHolidays(parsed.holidays);
+      // O cache guarda ano atual + seguinte: na virada de ano, o registro
+      // do ano anterior já contém os feriados deste ano — descartá-lo
+      // pelo campo `year` deixava janeiro sem feriado nenhum offline.
+      if (cachedHolidays.some((h) => h.date.startsWith(`${year}-`))) {
+        holidays = cachedHolidays;
       }
     }
   } catch {
     // ignore
   }
-
-  const year = Number(todayISO.slice(0, 4)) || 2026;
 
   // Fetch official Brazil holidays + HTTP date header from BrasilAPI
   if (typeof navigator === 'undefined' || navigator.onLine) {
@@ -100,8 +131,9 @@ export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
         fetch(`https://brasilapi.com.br/api/feriados/v1/${year + 1}`),
       ]);
       if (curRes.ok) {
-        const curList = (await curRes.json()) as BrazilHoliday[];
-        const nextList = nextRes.ok ? ((await nextRes.json()) as BrazilHoliday[]) : [];
+        const curList = validHolidays(await curRes.json());
+        const nextList = nextRes.ok ? validHolidays(await nextRes.json()) : [];
+        if (curList.length === 0) throw new Error('Feriados indisponíveis');
         holidays = [...curList, ...nextList];
         syncedOnline = true;
         sourceLabel = 'Calendário Online (BrasilAPI • Feriados Nacionais)';
@@ -120,6 +152,9 @@ export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
     }
   }
 
+  // Recalcula "hoje" depois do fetch: uma sincronização que cruza a
+  // meia-noite (23h59 -> 00h01) não pode entregar o dia anterior.
+  const todayISO = localTodayISO();
   const dt = new Date(`${todayISO}T12:00:00`);
   const formattedToday = dt.toLocaleDateString('pt-BR', {
     weekday: 'long',

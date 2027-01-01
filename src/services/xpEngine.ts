@@ -346,7 +346,7 @@ export const XP_LEVELS: XpLevel[] = PATENTE_LADDERS.ibge;
 export function patenteFamilyForContest(
   contestId?: string | null
 ): PatenteFamilyId {
-  if (!contestId) return 'ibge';
+  if (!contestId || typeof contestId !== 'string') return 'ibge';
   const tokens = contestId
     .toLowerCase()
     .normalize('NFD')
@@ -573,16 +573,40 @@ const asRecord = <T,>(value: Record<string, T> | undefined | null): Record<strin
   value && typeof value === 'object' ? value : {};
 const finite = (value: number | undefined | null): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
-const uniqueCount = (value: string[] | undefined | null): number => new Set(asArray(value)).size;
+const uniqueCount = (value: string[] | undefined | null): number =>
+  new Set(asArray(value).filter((id) => typeof id === 'string' && id.length > 0)).size;
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 /** Fórmula antiga exata do DashboardView (antes desta rodada). */
 export function legacyXpOf(state: UserStudyState): number {
-  const answers = Object.values(asRecord(state?.answers));
+  const answers = uniqueAnswers(state);
   const correctCount = answers.filter((a) => a?.isCorrect).length;
   const wrongCount = answers.length - correctCount;
-  const vadeCount = asArray(state?.readVadeArticles).length;
+  // Único e válido, como no derivado: duplicar o mesmo artigo do Vade
+  // 100x na lista pagava 1.000 XP pelo "preservado do sistema antigo",
+  // furando o anti-farm por registro único.
+  const vadeCount = uniqueCount(state?.readVadeArticles);
   return correctCount * 15 + wrongCount * 4 + vadeCount * 10 + asArray(state?.simulados).length * 50;
+}
+
+/**
+ * Respostas por questionId único: a mesma questão sob duas chaves do
+ * mapa (import/sync corrompido) pagava XP e contava conquista em
+ * dobro. Vence o registro de maior XP (nunca regride); sem questionId
+ * válido, a chave do mapa é a identidade.
+ */
+function uniqueAnswers(state: UserStudyState) {
+  const byId = new Map<string, (typeof state.answers)[string]>();
+  for (const [key, answer] of Object.entries(asRecord(state?.answers))) {
+    if (!answer || typeof answer !== 'object') continue;
+    const id =
+      typeof answer.questionId === 'string' && answer.questionId.length > 0
+        ? answer.questionId
+        : key;
+    const current = byId.get(id);
+    if (!current || questionXpOf(answer) > questionXpOf(current)) byId.set(id, answer);
+  }
+  return [...byId.values()];
 }
 
 const QUESTION_XP: Record<string, number> = { facil: 5, medio: 8, dificil: 12 };
@@ -666,11 +690,18 @@ export function computeProgression(
   const resolvedContestId = contestId ?? state?.activeContestId ?? null;
   const patenteFamily = patenteFamilyForContest(resolvedContestId);
   const ladder = resolvedContestId ? PATENTE_LADDERS[patenteFamily] : XP_LEVELS;
-  const answers = Object.values(asRecord(state?.answers));
+  const answers = uniqueAnswers(state);
   const topicProgress = Object.values(asRecord(state?.topicProgress));
   const simulados = asArray(state?.simulados);
   const essays = asArray(state?.essays);
-  const flashcardProgress = Object.values(asRecord(state?.flashcardProgress));
+  const flashcardById = new Map<string, (typeof state.flashcardProgress)[string]>();
+  for (const [key, card] of Object.entries(asRecord(state?.flashcardProgress))) {
+    if (!card || typeof card !== 'object') continue;
+    const id = typeof card.cardId === 'string' && card.cardId.length > 0 ? card.cardId : key;
+    const current = flashcardById.get(id);
+    if (!current || finite(card.level) > finite(current.level)) flashcardById.set(id, card);
+  }
+  const flashcardProgress = [...flashcardById.values()];
   const dailyActivity = asRecord(state?.dailyActivity);
   const goalQuestions = finite(state?.dailyGoalQuestions);
   const goalMinutes = finite(state?.dailyGoalMinutes);
@@ -791,6 +822,11 @@ export function computeProgression(
       (goalQuestions > 0 && questions >= goalQuestions) ||
       (goalMinutes > 0 && minutes >= goalMinutes);
     const day = dayNumberOf(date);
+    // Chave de data inválida ('2027-02-30', 'lixo') não é dia de
+    // estudo: pagava 20+30 XP por chave inventada. Data futura VÁLIDA
+    // continua pagando (atividade registrada noutro fuso não pode
+    // regredir o XP ao viajar); ela só não entra em streak/activeDays.
+    if (day === null) continue;
     if (isActive) {
       activeDaysXp += 20;
       activeDaysCount += 1;
@@ -931,7 +967,7 @@ export function computeProgression(
 
 /** Número de XP formatado em pt-BR (1.234), sem casas decimais. */
 export const formatXpNumber = (value: number): string =>
-  Math.round(value).toLocaleString('pt-BR');
+  Number.isFinite(value) ? Math.round(value).toLocaleString('pt-BR') : '0';
 
 /** "~3 dias no seu ritmo" a partir da estimativa do engine (null = sem ritmo). */
 export const formatEstimatedDays = (days: number | null): string => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, FileEdit, Pause, Play, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { ContestConfig, EssayDraft, UserStudyState } from '../types';
 import { ESSAY_PROMPTS } from '../data/syllabus';
@@ -12,6 +12,36 @@ interface EssayViewProps {
 
 const ESSAY_DRAFT_KEY = 'concursos_essay_draft_v1';
 
+function clampScore(value: unknown, max: number, step = 0): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const clamped = Math.min(max, Math.max(0, n));
+  return step > 0 ? Math.round(clamped / step) * step : clamped;
+}
+
+interface StoredEssayDraft {
+  promptId?: string;
+  text: string;
+}
+
+function loadStoredEssayDraft(): StoredEssayDraft {
+  try {
+    const raw = localStorage.getItem(ESSAY_DRAFT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { promptId?: unknown; text?: unknown };
+      // Rascunho corrompido (text não-string) derrubava a tela no trim().
+      if (typeof parsed?.text === 'string') {
+        return {
+          text: parsed.text,
+          promptId: typeof parsed.promptId === 'string' ? parsed.promptId : undefined,
+        };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return { text: '' };
+}
+
 export const EssayView: React.FC<EssayViewProps> = ({
   state,
   contestConfig,
@@ -22,20 +52,19 @@ export const EssayView: React.FC<EssayViewProps> = ({
     contestConfig.id === 'enem-2026' || contestConfig.discursivaMaxPoints >= 1000;
   const activePrompts = contestConfig.essayPrompts?.length ? contestConfig.essayPrompts : ESSAY_PROMPTS;
 
-  const [selectedPromptId, setSelectedPromptId] = useState(activePrompts[0].id);
+  const [storedDraft] = useState(loadStoredEssayDraft);
+  // O promptId era salvo no autosave mas nunca restaurado: o texto voltava
+  // sob o primeiro tema da lista e era salvo com o tema errado.
+  const [selectedPromptId, setSelectedPromptId] = useState(
+    storedDraft.promptId && activePrompts.some((p) => p.id === storedDraft.promptId)
+      ? storedDraft.promptId
+      : activePrompts[0].id
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [text, setText] = useState(() => {
-    try {
-      const raw = localStorage.getItem(ESSAY_DRAFT_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { text?: string };
-        return parsed.text ?? '';
-      }
-    } catch {
-      // ignore
-    }
-    return '';
-  });
+  // Tema de redação salva de outro concurso (fora da lista ativa): preserva
+  // id/título originais em vez de reatribuir ao primeiro tema ao salvar.
+  const [editingPrompt, setEditingPrompt] = useState<{ id: string; title: string } | null>(null);
+  const [text, setText] = useState(storedDraft.text);
   const [abordagem, setAbordagem] = useState(17);
   const [progressao, setProgressao] = useState(17);
   const [vocabulario, setVocabulario] = useState(5.4);
@@ -53,19 +82,39 @@ export const EssayView: React.FC<EssayViewProps> = ({
   const [essaySecLeft, setEssaySecLeft] = useState(60 * 60);
   const [essayRunning, setEssayRunning] = useState(false);
 
+  const essayDeadlineRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!essayRunning) return;
-    const id = window.setInterval(() => {
-      setEssaySecLeft((s) => (s <= 1 ? 0 : s - 1));
-    }, 1000);
+    if (!essayRunning) {
+      essayDeadlineRef.current = null;
+      return;
+    }
+    // Deadline absoluto: intervalo de 1s em aba de fundo é estrangulado e
+    // o cronômetro atrasava minutos numa redação de 60.
+    if (!essayDeadlineRef.current) {
+      essayDeadlineRef.current = Date.now() + essaySecLeft * 1000;
+    }
+    const tick = () => {
+      const left = Math.max(
+        0,
+        Math.ceil(((essayDeadlineRef.current ?? Date.now()) - Date.now()) / 1000)
+      );
+      setEssaySecLeft(left);
+      if (left <= 0) setEssayRunning(false);
+    };
+    const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
+    // essaySecLeft só entra na montagem do deadline (início/retomada).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [essayRunning]);
 
   useEffect(() => {
-    if (!activePrompts.some((p) => p.id === selectedPromptId)) {
+    if (
+      !activePrompts.some((p) => p.id === selectedPromptId) &&
+      editingPrompt?.id !== selectedPromptId
+    ) {
       setSelectedPromptId(activePrompts[0].id);
     }
-  }, [activePrompts, selectedPromptId]);
+  }, [activePrompts, selectedPromptId, editingPrompt]);
 
   // Auto-save draft to localStorage
   useEffect(() => {
@@ -88,7 +137,11 @@ export const EssayView: React.FC<EssayViewProps> = ({
     return () => window.clearTimeout(id);
   }, [text, selectedPromptId]);
 
-  const prompt = activePrompts.find((p) => p.id === selectedPromptId) ?? activePrompts[0];
+  const prompt =
+    activePrompts.find((p) => p.id === selectedPromptId) ??
+    (editingPrompt && editingPrompt.id === selectedPromptId
+      ? { id: editingPrompt.id, title: editingPrompt.title, theme: editingPrompt.title, guidance: 'Tema de redação salva (outro concurso).' }
+      : activePrompts[0]);
 
   const stats = useMemo(() => {
     const trimmed = text.trim();
@@ -116,7 +169,9 @@ export const EssayView: React.FC<EssayViewProps> = ({
       'logo', 'assim', 'embora', 'conquanto', 'visto que', 'dessa forma', 'nesse sentido', 'diante disso',
       'por conseguinte', 'outrossim', 'sob essa ótica', 'em síntese',
     ];
-    const usedConnectives = connectives.filter((c) => lower.includes(c));
+    const usedConnectives = connectives.filter((c) =>
+      new RegExp(`(?<![a-zà-ú])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-zà-ú])`).test(lower)
+    );
     const stopWords = new Set(['para', 'como', 'mais', 'sobre', 'entre', 'pelo', 'pela', 'seus', 'suas', 'essa', 'esse', 'isso', 'este', 'esta', 'onde', 'qual', 'pode', 'deve', 'sido']);
     const freq: Record<string, number> = {};
     for (const w of lower.replace(/[^a-zà-ú\s]/g, ' ').split(/\s+/)) {
@@ -183,23 +238,31 @@ export const EssayView: React.FC<EssayViewProps> = ({
 
   const handleLoadDraft = (d: EssayDraft) => {
     setEditingId(d.id);
+    setEditingPrompt(
+      activePrompts.some((p) => p.id === d.promptId)
+        ? null
+        : { id: d.promptId, title: d.promptTitle }
+    );
     setSelectedPromptId(d.promptId);
-    setText(d.text);
-    setAbordagem(d.scores.abordagem);
-    setProgressao(d.scores.progressao);
-    setVocabulario(d.scores.vocabulario);
-    setNormaCulta(d.scores.normaCulta);
+    setText(typeof d.text === 'string' ? d.text : '');
+    // Scores vindos de sync/import podem vir fora da faixa/NaN: slider e
+    // total (toFixed) quebravam ou exibiam NaN.
+    setAbordagem(clampScore(d.scores?.abordagem, 21));
+    setProgressao(clampScore(d.scores?.progressao, 21));
+    setVocabulario(clampScore(d.scores?.vocabulario, 6));
+    setNormaCulta(clampScore(d.scores?.normaCulta, 12));
     if (d.enemScores) {
-      setC1(d.enemScores.c1);
-      setC2(d.enemScores.c2);
-      setC3(d.enemScores.c3);
-      setC4(d.enemScores.c4);
-      setC5(d.enemScores.c5);
+      setC1(clampScore(d.enemScores.c1, 200, 40));
+      setC2(clampScore(d.enemScores.c2, 200, 40));
+      setC3(clampScore(d.enemScores.c3, 200, 40));
+      setC4(clampScore(d.enemScores.c4, 200, 40));
+      setC5(clampScore(d.enemScores.c5, 200, 40));
     }
   };
 
   const handleNew = () => {
     setEditingId(null);
+    setEditingPrompt(null);
     setText('');
     try {
       localStorage.removeItem(ESSAY_DRAFT_KEY);
@@ -209,13 +272,19 @@ export const EssayView: React.FC<EssayViewProps> = ({
     setDraftSavedAt(null);
   };
 
+  // ENEM aceita 7–30 linhas; a régua fixa 20–30 marcava redação ENEM
+  // válida de 10 linhas como "abaixo do mínimo".
+  const minLines = isEnemRubric ? 7 : 20;
+  const maxLines = 30;
+  const inLineRange =
+    stats.estHandwrittenLines >= minLines && stats.estHandwrittenLines <= maxLines;
   const lineStatus =
     stats.estHandwrittenLines === 0
-      ? 'Escreva entre 20 e 30 linhas'
-      : stats.estHandwrittenLines < 20
-        ? `Abaixo do mínimo (${stats.estHandwrittenLines}/20 linhas)`
-        : stats.estHandwrittenLines > 30
-          ? `Acima do limite (${stats.estHandwrittenLines}/30 linhas)`
+      ? `Escreva entre ${minLines} e ${maxLines} linhas`
+      : stats.estHandwrittenLines < minLines
+        ? `Abaixo do mínimo (${stats.estHandwrittenLines}/${minLines} linhas)`
+        : stats.estHandwrittenLines > maxLines
+          ? `Acima do limite (${stats.estHandwrittenLines}/${maxLines} linhas)`
           : `Faixa ideal (${stats.estHandwrittenLines} linhas)`;
 
   return (
@@ -241,8 +310,16 @@ export const EssayView: React.FC<EssayViewProps> = ({
             <select
               className="select"
               value={selectedPromptId}
-              onChange={(e) => setSelectedPromptId(e.target.value)}
+              onChange={(e) => {
+                setSelectedPromptId(e.target.value);
+                if (editingPrompt && e.target.value !== editingPrompt.id) {
+                  setEditingPrompt(null);
+                }
+              }}
             >
+              {editingPrompt && (
+                <option value={editingPrompt.id}>{editingPrompt.title} (salva)</option>
+              )}
               {activePrompts.map((p) => (
                 <option key={p.id} value={p.id}>{p.title}</option>
               ))}
@@ -258,12 +335,11 @@ export const EssayView: React.FC<EssayViewProps> = ({
             <span
               className="tag"
               style={{
-                color:
-                  stats.estHandwrittenLines >= 20 && stats.estHandwrittenLines <= 30
-                    ? 'var(--success)'
-                    : stats.estHandwrittenLines > 30
-                      ? 'var(--danger)'
-                      : 'var(--warning)',
+                color: inLineRange
+                  ? 'var(--success)'
+                  : stats.estHandwrittenLines > maxLines
+                    ? 'var(--danger)'
+                    : 'var(--warning)',
               }}
             >
               {lineStatus}
@@ -294,22 +370,21 @@ export const EssayView: React.FC<EssayViewProps> = ({
           <div
             className="progress-track u-h-6"
             role="progressbar"
-            aria-label="Régua de linhas (meta: 20 a 30 linhas)"
+            aria-label={`Régua de linhas (meta: ${minLines} a ${maxLines} linhas)`}
             aria-valuemin={0}
             aria-valuemax={30}
             aria-valuenow={Math.min(30, stats.estHandwrittenLines)}
-            title="Régua de linhas (meta: 20 a 30 linhas)"
+            title={`Régua de linhas (meta: ${minLines} a ${maxLines} linhas)`}
           >
             <div
               className="progress-fill"
               style={{
                 width: `${Math.min(100, Math.round((stats.estHandwrittenLines / 30) * 100))}%`,
-                background:
-                  stats.estHandwrittenLines >= 20 && stats.estHandwrittenLines <= 30
-                    ? 'var(--success)'
-                    : stats.estHandwrittenLines > 30
-                      ? 'var(--danger)'
-                      : 'var(--warning)',
+                background: inLineRange
+                  ? 'var(--success)'
+                  : stats.estHandwrittenLines > maxLines
+                    ? 'var(--danger)'
+                    : 'var(--warning)',
               }}
             />
           </div>
@@ -405,30 +480,20 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 </span>
               </div>
 
-              <label className="range-label">
-                <span>C1 — Domínio da Norma Culta: <strong>{c1}</strong> / 200</span>
-                <input type="range" min={0} max={200} step={40} value={c1} onChange={(e) => setC1(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>C2 — Compreensão do Tema &amp; Repertório: <strong>{c2}</strong> / 200</span>
-                <input type="range" min={0} max={200} step={40} value={c2} onChange={(e) => setC2(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>C3 — Argumentação &amp; Projeto de Texto: <strong>{c3}</strong> / 200</span>
-                <input type="range" min={0} max={200} step={40} value={c3} onChange={(e) => setC3(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>C4 — Coesão Textual (Conectivos): <strong>{c4}</strong> / 200</span>
-                <input type="range" min={0} max={200} step={40} value={c4} onChange={(e) => setC4(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>C5 — Proposta de Intervenção (5 elementos): <strong>{c5}</strong> / 200</span>
-                <input type="range" min={0} max={200} step={40} value={c5} onChange={(e) => setC5(Number(e.target.value))} />
-              </label>
+              {(
+                [
+                  ['C1 — Domínio da Norma Culta', c1, setC1],
+                  ['C2 — Compreensão do Tema & Repertório', c2, setC2],
+                  ['C3 — Argumentação & Projeto de Texto', c3, setC3],
+                  ['C4 — Coesão Textual (Conectivos)', c4, setC4],
+                  ['C5 — Proposta de Intervenção (5 elementos)', c5, setC5],
+                ] as const
+              ).map(([label, value, setter]) => (
+                <label key={label} className="range-label">
+                  <span>{label}: <strong>{value}</strong> / 200</span>
+                  <input type="range" min={0} max={200} step={40} value={value} onChange={(e) => setter(Number(e.target.value))} />
+                </label>
+              ))}
             </div>
           ) : (
             <div className="card u-stack-12">
@@ -456,25 +521,19 @@ export const EssayView: React.FC<EssayViewProps> = ({
                 );
               })()}
 
-              <label className="range-label">
-                <span>Parte 1A — Abordagem do Tema (0 a 21 pts base): <strong>{abordagem}</strong></span>
-                <input type="range" min={0} max={21} step={0.5} value={abordagem} onChange={(e) => setAbordagem(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>Parte 1B — Progressão Textual / Coesão (0 a 21 pts base): <strong>{progressao}</strong></span>
-                <input type="range" min={0} max={21} step={0.5} value={progressao} onChange={(e) => setProgressao(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>Parte 2A — Seleção Vocabular (6 pts base, -0,6/erro): <strong>{vocabulario.toFixed(1)}</strong></span>
-                <input type="range" min={0} max={6} step={0.6} value={vocabulario} onChange={(e) => setVocabulario(Number(e.target.value))} />
-              </label>
-
-              <label className="range-label">
-                <span>Parte 2B — Norma Culta (12 pts base, -1,2/erro): <strong>{normaCulta.toFixed(1)}</strong></span>
-                <input type="range" min={0} max={12} step={1.2} value={normaCulta} onChange={(e) => setNormaCulta(Number(e.target.value))} />
-              </label>
+              {(
+                [
+                  ['Parte 1A — Abordagem do Tema (0 a 21 pts base)', abordagem, setAbordagem, 21, 0.5, false],
+                  ['Parte 1B — Progressão Textual / Coesão (0 a 21 pts base)', progressao, setProgressao, 21, 0.5, false],
+                  ['Parte 2A — Seleção Vocabular (6 pts base, -0,6/erro)', vocabulario, setVocabulario, 6, 0.6, true],
+                  ['Parte 2B — Norma Culta (12 pts base, -1,2/erro)', normaCulta, setNormaCulta, 12, 1.2, true],
+                ] as const
+              ).map(([label, value, setter, max, step, fixed]) => (
+                <label key={label} className="range-label">
+                  <span>{label}: <strong>{fixed ? value.toFixed(1) : value}</strong></span>
+                  <input type="range" min={0} max={max} step={step} value={value} onChange={(e) => setter(Number(e.target.value))} />
+                </label>
+              ))}
             </div>
           )}
 
@@ -513,7 +572,13 @@ export const EssayView: React.FC<EssayViewProps> = ({
                     <button
                       type="button"
                       className="btn btn-sm btn-danger"
-                      onClick={() => onDeleteEssay(d.id)}
+                      onClick={() => {
+                        onDeleteEssay(d.id);
+                        if (editingId === d.id) {
+                          setEditingId(null);
+                          setEditingPrompt(null);
+                        }
+                      }}
                       aria-label={`Excluir redação: ${d.promptTitle}`}
                     >
                       <Trash2 size={14} />

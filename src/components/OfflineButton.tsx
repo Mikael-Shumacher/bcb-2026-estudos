@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, RefreshCw } from 'lucide-react';
 import {
   downloadContestForOffline,
@@ -37,11 +37,17 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
   const [progress, setProgress] = useState<OfflineProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shortName = contestName.split('—')[0].trim();
+  // Token de requisição: trocar de concurso/pacote com uma consulta ou
+  // download em voo não pode deixar a resposta antiga sobrescrever o
+  // status do concurso novo.
+  const requestRef = useRef(0);
 
   useEffect(() => {
+    requestRef.current += 1;
     let cancelled = false;
     setStatus(null);
     setError(null);
+    setProgress(null);
     getOfflineStatus(contestId)
       .then((next) => {
         if (cancelled) return;
@@ -62,16 +68,20 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
       setKind(nextKind);
       setError(null);
       setOfflinePackagePreference(nextKind);
+      const request = ++requestRef.current;
       // Mantém o status anterior visível enquanto confere o novo pacote
       // (tamanhos já conhecidos; muda só baixado/atualização/troca).
       getOfflineStatus(contestId, nextKind)
-        .then((next) => setStatus(next))
+        .then((next) => {
+          if (requestRef.current === request) setStatus(next);
+        })
         .catch(() => undefined);
     },
     [contestId, kind, progress]
   );
 
   const handleDownload = useCallback(async () => {
+    const request = ++requestRef.current;
     setError(null);
     setProgress({
       doneBytes: 0,
@@ -80,16 +90,20 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
       totalFiles: 0,
     });
     try {
-      const next = await downloadContestForOffline(contestId, kind, setProgress);
-      setStatus(next);
+      const next = await downloadContestForOffline(contestId, kind, (nextProgress) => {
+        if (requestRef.current === request) setProgress(nextProgress);
+      });
+      if (requestRef.current === request) setStatus(next);
     } catch (downloadError) {
-      setError(
-        downloadError instanceof Error
-          ? downloadError.message
-          : 'Não foi possível concluir o download. Verifique a conexão e tente de novo.'
-      );
+      if (requestRef.current === request) {
+        setError(
+          downloadError instanceof Error
+            ? downloadError.message
+            : 'Não foi possível concluir o download. Verifique a conexão e tente de novo.'
+        );
+      }
     } finally {
-      setProgress(null);
+      if (requestRef.current === request) setProgress(null);
     }
   }, [contestId, kind, status?.sizes, status?.totalBytes]);
 
@@ -116,7 +130,7 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
       : switching && downloadedKind
         ? `Você tem o pacote ${KIND_LABEL[downloadedKind]} baixado${downloadedSizeLabel ? ` (${downloadedSizeLabel})` : ''}. ` +
           (kind === 'essencial'
-            ? `Trocar para o Essencial não baixa nada novo e libera${freedLabel ? ` cerca de ${freedLabel}` : ' espaço'} neste aparelho; biblioteca, vídeos, redação e busca rápida passam a precisar de internet.`
+            ? `Trocar para o Essencial reaproveita o que já está salvo, atualiza só os arquivos fixos pequenos e libera${freedLabel ? ` cerca de ${freedLabel}` : ' espaço'} neste aparelho; biblioteca, vídeos, redação e busca rápida passam a precisar de internet.`
             : 'Trocar para o Completo baixa só a diferença (biblioteca, vídeos, redação e busca rápida).')
         : status.state === 'downloaded'
           ? `Pronto para usar sem internet — pacote ${KIND_LABEL[kind]}${sizeLabel ? ` (${sizeLabel} salvos)` : ''}. ${

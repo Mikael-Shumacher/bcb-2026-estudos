@@ -62,7 +62,13 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && key !== OFFLINE_CACHE_NAME)
+            // Cache Storage é da ORIGEM inteira (github.io hospeda outros
+            // projetos do mesmo usuário): só apagar versões antigas
+            // DESTE app, nunca caches alheios.
+            .filter(
+              (key) =>
+                key.startsWith('bcb-2026-') && key !== CACHE_NAME && key !== OFFLINE_CACHE_NAME
+            )
             .map((key) => caches.delete(key))
         )
       )
@@ -157,10 +163,19 @@ self.addEventListener('fetch', (event) => {
   // Navegação com rede lenta: não esperar o fetch travar para mostrar o
   // app cacheado; a resposta tardia ainda atualiza o cache.
   const networkFirst = fetch(request)
-      .then((response) => {
+      .then(async (response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, clone))
+            .catch(() => {});
+        }
+        // Servidor respondendo erro (deploy em andamento, 404/500) numa
+        // navegação não pode trocar o app cacheado pela página de erro.
+        if (request.mode === 'navigate' && response && !response.ok) {
+          const cached = await caches.match('./index.html');
+          if (cached) return cached;
         }
         return response;
       })

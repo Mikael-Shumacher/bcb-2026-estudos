@@ -11,5 +11,4 @@ export const IPREV_GENERAL_TOPICS: IprevGeneralTopic[] = [
   ...IPREV_TECH_TOPICS,
 ];
 
-export { IPREV_GENERAL_TOPICS as IPREV_GENERAL_VERTICALIZED_TOPICS };
 export type { IprevGeneralTopic } from './iprevGeneralTypes';

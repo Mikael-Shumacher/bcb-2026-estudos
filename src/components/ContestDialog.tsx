@@ -17,6 +17,7 @@ import { getContestTheme } from '../data/contestThemes';
 import { ContestEmblem } from './ContestEmblem';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { useModalDialog } from './useModalDialog';
+import { localTodayISO } from '../services/shared';
 
 interface ContestDialogProps {
   open: boolean;
@@ -249,7 +250,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                     <span>Banca: <strong>{c.banca}</strong></span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <Calendar size={12} />{' '}
-                      {c.examDate < new Date().toISOString().slice(0, 10)
+                      {c.examDate < localTodayISO()
                         ? `Aguardando novo edital (última prova ${c.examDate.split('-').reverse().join('/')})`
                         : `Prova: ${c.examDate.split('-').reverse().join('/')}`}
                     </span>

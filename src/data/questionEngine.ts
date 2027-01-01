@@ -63,7 +63,6 @@ export interface ExclusiveExam {
   title: string;
   questions: Question[];
 }
-export type IbgeExclusiveExam = ExclusiveExam;
 
 /** Partes do banco curado, na ordem histórica de montagem (a ordem decide
  * desempates de deduplicação e a ordenação dentro de cada camada de
@@ -339,17 +338,8 @@ export function loadQuestionBankForContest(contestId?: string): Promise<void> {
   return Promise.all(questionBankGroupsForContest(contestId).map(loadQuestionBankGroup)).then(() => undefined);
 }
 
-/** Baixa todos os grupos (ex.: concurso personalizado ou auditoria). */
-export function loadAllQuestionBanks(): Promise<void> {
-  return Promise.all(ALL_QUESTION_BANK_GROUPS.map(loadQuestionBankGroup)).then(() => undefined);
-}
-
 export function isQuestionBankReadyForContest(contestId?: string): boolean {
   return questionBankGroupsForContest(contestId).every((group) => loadedGroups.has(group));
-}
-
-export function loadedQuestionBankGroups(): QuestionBankGroupId[] {
-  return [...loadedGroups];
 }
 
 /** Questões de provas reais já carregadas (grupo 'provas-reais'). */
@@ -360,21 +350,6 @@ export function getRealExamQuestions(): Question[] {
 /** Cadernos de provas anteriores já carregados (grupo 'provas-reais'). */
 export function getPastExamPapers(): PastExamPaper[] {
   return pastExamPapers;
-}
-
-/** Cadernos inéditos do IBGE já carregados (grupo 'ibge'). */
-export function getIbgeExclusiveSimulados(): ExclusiveExam[] {
-  return ibgeExclusiveSimulados;
-}
-
-/** Cadernos inéditos do BCB já carregados (grupo 'bcb'). */
-export function getBcbExclusiveSimulados(): ExclusiveExam[] {
-  return bcbExclusiveSimulados;
-}
-
-/** Cadernos inéditos do IPREV já carregados (grupo 'iprev'). */
-export function getIprevExclusiveSimulados(): ExclusiveExam[] {
-  return iprevExclusiveSimulados;
 }
 
 /** Cadernos inéditos do concurso (IBGE/BCB/IPREV), ou [] se não houver pool. */
@@ -2816,6 +2791,26 @@ export function questionModelKey(q: Question): string {
   ]);
 }
 
+/**
+ * Identidade de CONTEÚDO p/ o simulado, sem disciplina/tópico/gabarito:
+ * a mesma questão cadastrada sob dois tópicos (ex.: cópia própria de
+ * uma curada, ou genérica pt-* e mapeada LP) tem chaves canônica/de
+ * modelo distintas e entrava DUAS vezes no mesmo simulado, inclusive
+ * vizinha. Enunciado + alternativas iguais = mesma questão na prova,
+ * mesmo se o gabarito cadastrado divergir entre as cópias.
+ */
+function questionContentKey(q: Question): string {
+  return JSON.stringify([questionStemKey(q), [...normalizedOptions(q)].sort()]);
+}
+
+/** Modelo de conteúdo (ignora números), idem sem disciplina/tópico. */
+function questionContentModelKey(q: Question): string {
+  return JSON.stringify([
+    normalizeModelText(q.statement),
+    q.options.map(normalizeModelText).sort(),
+  ]);
+}
+
 const uniqueIndexCache = new Map<SubjectId, number[]>();
 
 /** Índices do motor que produzem variantes realmente distintas. */
@@ -2983,15 +2978,40 @@ export function queryQuestionPage(
   contestSubjects?: SubjectInfo[]
 ): { items: Question[]; totalMatched: number; totalInBank: number; targetedCount: number } {
   const favSet = new Set(favorites);
-  const searchLower = filter.search.trim().toLowerCase();
-  const bancaLower = (filter.banca ?? 'all').trim().toLowerCase();
+  // Busca/banca sem acento nem caixa: "funcao" encontra "função" (o
+  // usuário digita sem acento no celular; antes retornava 0 resultados).
+  const fold = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  const searchLower = fold(filter.search.trim());
+  const bancaLower = fold((filter.banca ?? 'all').trim());
+  // Página/tamanho saneados: page negativa ou pageSize inválido
+  // devolvia lista vazia com totalMatched > 0 (slice com início < 0).
+  const page = Number.isFinite(filter.page) ? Math.max(0, Math.floor(filter.page)) : 0;
+  const pageSize =
+    Number.isFinite(filter.pageSize) && filter.pageSize > 0
+      ? Math.floor(filter.pageSize)
+      : 20;
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
   const ctx = (q: Question) =>
     contextualizeGeneratedQuestion(q, filter.contestId, filter.contestName, filter.contestBanca);
 
   const matches = (q: Question): boolean => {
-    if (q.simuladoOnly) return false;
+    // Inédita (simuladoOnly) nunca entra no banco de treino; mas quem já
+    // a respondeu num caderno precisa achá-la no Caderno de Erros /
+    // Acertadas / Favoritas — a fila de revisão e o "Só de Erros" já a
+    // incluem, e o filtro de status a escondia (lógica derivada divergente).
+    if (
+      q.simuladoOnly &&
+      filter.status !== 'wrong' &&
+      filter.status !== 'correct' &&
+      filter.status !== 'favorites'
+    ) {
+      return false;
+    }
     if (filter.onlyRealAndLaw && !isRealOrLawQuestion(q)) return false;
     if (filter.subjectId === 'all' && !activeSubjectSet.has(q.subjectId)) {
       return false;
@@ -3006,7 +3026,7 @@ export function queryQuestionPage(
     if (filter.topicId !== 'all' && resolveQuestionTopicIdForContest(q, filter.contestId) !== filter.topicId) return false;
     if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
     if (filter.source !== 'all' && q.source !== filter.source) return false;
-    if (bancaLower !== 'all' && !q.banca.toLowerCase().includes(bancaLower)) return false;
+    if (bancaLower !== 'all' && !fold(q.banca).includes(bancaLower)) return false;
     if (filter.onlyWithImages) {
       const hasImg = (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean));
       if (!hasImg) return false;
@@ -3020,7 +3040,9 @@ export function queryQuestionPage(
     if (filter.status === 'favorites' && !favSet.has(q.id)) return false;
 
     if (searchLower) {
-      const hay = `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''} ${q.banca}`.toLowerCase();
+      const hay = fold(
+        `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''} ${q.banca}`
+      );
       if (!hay.includes(searchLower)) return false;
     }
     return true;
@@ -3037,18 +3059,15 @@ export function queryQuestionPage(
     ? bankQuestions.filter((q) => inScopeSubject(q) && isQuestionDirectlyTargeted(q, filter.contestId)).length
     : 0;
 
-  const realMatches = (filter.source === 'all' || filter.source === 'prova_real')
-    ? realExamQuestions.filter(matches)
-    : [];
-  const vadeMatches = (filter.source === 'all' || filter.source === 'curada')
-    ? vadeLawQuestions.filter(matches)
-    : [];
-  const curatedMatches = (filter.source === 'all' || filter.source === 'curada')
-    ? allCuratedQuestions().filter(matches)
-    : [];
-  const customMatches = (filter.source === 'all' || filter.source === 'propria' || filter.source === 'importada')
-    ? customQuestions.filter(matches)
-    : [];
+  // TODAS as listas estáticas entram e `matches` filtra pela fonte:
+  // `source` não mora numa lista só — a maior parte das 'prova_real'
+  // (1.762 de 2.671 no BCB) e parte das 'gerada' vivem nas folhas
+  // curadas, e o recorte antigo por lista fazia o filtro "Provas
+  // Reais" devolver 2 questões no BCB e 1 no IBGE.
+  const realMatches = realExamQuestions.filter(matches);
+  const vadeMatches = vadeLawQuestions.filter(matches);
+  const curatedMatches = allCuratedQuestions().filter(matches);
+  const customMatches = customQuestions.filter(matches);
 
   const rawStatic = [...customMatches, ...realMatches, ...vadeMatches, ...curatedMatches];
   const seed = filter.shuffleSeed ?? 0;
@@ -3106,9 +3125,9 @@ export function queryQuestionPage(
       }
     }
     const orderedFound = orderByContestRelevance(allFound);
-    const start = filter.page * filter.pageSize;
+    const start = page * pageSize;
     return {
-      items: orderedFound.slice(start, start + filter.pageSize),
+      items: orderedFound.slice(start, start + pageSize),
       totalMatched: orderedFound.length,
       totalInBank,
       targetedCount,
@@ -3139,9 +3158,9 @@ export function queryQuestionPage(
   }
 
   const orderedCollected = orderByContestRelevance(collected);
-  const start = filter.page * filter.pageSize;
+  const start = page * pageSize;
   return {
-    items: orderedCollected.slice(start, start + filter.pageSize),
+    items: orderedCollected.slice(start, start + pageSize),
     totalMatched: orderedCollected.length,
     totalInBank,
     targetedCount,
@@ -3244,6 +3263,23 @@ const SIMULADO_CURATED_SHARE = 0.7;
  * retorna o de uso mais antigo — aquele cuja ocorrência mais recente está
  * mais atrás na lista — com `reused: true`.
  */
+/**
+ * O título gravado no histórico ("<título> (60 questões)") corresponde a
+ * este caderno? Exige fronteira após o título: sem ela, "Versão AA"
+ * marcava a "Versão A" como feita para sempre. Título vazio nunca casa.
+ */
+export function exclusiveExamWasSeen(exam: ExclusiveExam, title: string): boolean {
+  if (!exam.title || typeof title !== 'string') return false;
+  let from = 0;
+  for (;;) {
+    const at = title.indexOf(exam.title, from);
+    if (at < 0) return false;
+    const after = title[at + exam.title.length];
+    if (after === undefined || !/[\p{L}\p{N}]/u.test(after)) return true;
+    from = at + 1;
+  }
+}
+
 export function pickExclusiveExam(
   exams: ExclusiveExam[],
   seenTitles: string[]
@@ -3253,15 +3289,25 @@ export function pickExclusiveExam(
   if (exams.length === 0) {
     return { exam: { id: '', title: '', questions: [] }, reused: false };
   }
+  // Histórico parcial/corrompido não pode quebrar a rotação nem marcar
+  // caderno errado: título visto precisa conter o título do caderno
+  // com fronteira (o registro grava "<título> (60 questões)") — sem a
+  // fronteira, "Versão AA" marcava a "Versão A" como feita para sempre,
+  // título vazio casava com qualquer histórico e null no histórico
+  // lançava TypeError.
+  const seen = (Array.isArray(seenTitles) ? seenTitles : []).filter(
+    (title): title is string => typeof title === 'string'
+  );
+  const wasSeen = exclusiveExamWasSeen;
   for (const exam of exams) {
-    if (!seenTitles.some((title) => title.includes(exam.title))) {
+    if (!seen.some((title) => wasSeen(exam, title))) {
       return { exam, reused: false };
     }
   }
   let oldest = exams[0];
   let oldestLastUse = -1;
   for (const exam of exams) {
-    const lastUse = seenTitles.findIndex((title) => title.includes(exam.title));
+    const lastUse = seen.findIndex((title) => wasSeen(exam, title));
     if (lastUse > oldestLastUse) {
       oldestLastUse = lastUse;
       oldest = exam;
@@ -3275,20 +3321,6 @@ export function pickIbgeExclusiveExam(seenTitles: string[]): {
   reused: boolean;
 } {
   return pickExclusiveExam(ibgeExclusiveSimulados, seenTitles);
-}
-
-export function pickBcbExclusiveExam(seenTitles: string[]): {
-  exam: ExclusiveExam;
-  reused: boolean;
-} {
-  return pickExclusiveExam(bcbExclusiveSimulados, seenTitles);
-}
-
-export function pickIprevExclusiveExam(seenTitles: string[]): {
-  exam: ExclusiveExam;
-  reused: boolean;
-} {
-  return pickExclusiveExam(iprevExclusiveSimulados, seenTitles);
 }
 
 export function buildSimuladoQuestions(
@@ -3340,9 +3372,9 @@ export function buildSimuladoQuestions(
   ): boolean => {
     if (q.simuladoOnly || !isQuestionCompatibleWithContest(q, contestMeta?.id)) return false;
     if (requiredOptions && q.options.length !== requiredOptions && !relax.allowOptionMismatch) return false;
-    const canonicalKey = questionCanonicalKey(q);
+    const canonicalKey = questionContentKey(q);
     if (usedIds.has(q.id) || usedStems.has(canonicalKey)) return false;
-    const modelKey = questionModelKey(q);
+    const modelKey = questionContentModelKey(q);
     if (!relax.allowModelRepeat && usedModels.has(modelKey)) return false;
     usedIds.add(q.id);
     usedStems.add(canonicalKey);
@@ -3428,8 +3460,8 @@ export function buildSimuladoQuestions(
     const keyed = candidates.map((q, order) => ({
       q,
       order,
-      canonicalKey: questionCanonicalKey(q),
-      modelKey: questionModelKey(q),
+      canonicalKey: questionContentKey(q),
+      modelKey: questionContentModelKey(q),
     }));
     let added = 0;
     while (added < maxToAdd) {
@@ -3471,7 +3503,7 @@ export function buildSimuladoQuestions(
     while (i < questions.length) {
       let j = i;
       while (j < questions.length && questions[j].subjectId === questions[i].subjectId) j++;
-      const block = questions.slice(i, j).map((q, order) => ({ q, order, modelKey: questionModelKey(q) }));
+      const block = questions.slice(i, j).map((q, order) => ({ q, order, modelKey: questionContentModelKey(q) }));
       const remaining = new Map<string, number>();
       for (const item of block) remaining.set(item.modelKey, (remaining.get(item.modelKey) ?? 0) + 1);
       let lastModel: string | null = null;

@@ -71,7 +71,7 @@ import {
 } from './services/pomodoroState';
 import { DAY_MS } from './services/shared';
 import type { NavigateOptions } from './services/recommendation';
-import { computeNextSm2 } from './services/spacedRepetition';
+import { buildFlashcardProgress } from './services/spacedRepetition';
 import { computeProgression } from './services/xpEngine';
 import {
   applyAnswerToReviewQueue,
@@ -508,11 +508,14 @@ export const App: React.FC = () => {
       .then(({ repairExistingEnemImages }) => repairExistingEnemImages(stateRef.current.customQuestions))
       .then(({ updated, fixedCount }) => {
         if (fixedCount > 0) {
-          const next = { ...stateRef.current, customQuestions: updated, updatedAt: Date.now() };
-          stateMutationRef.current += 1;
-          stateRef.current = next;
-          setState(next);
-          void saveStudyState(next);
+          // Via mutateState: carimba a edição p/ o sync (sem carimbo, o
+          // reparo revertia ao sincronizar de um aparelho antigo) e
+          // aplica sobre o estado atual, não sobre a foto do início.
+          const byId = new Map(updated.map((q) => [q.id, q]));
+          mutateState((prev) => ({
+            ...prev,
+            customQuestions: prev.customQuestions.map((q) => byId.get(q.id) ?? q),
+          }));
         }
       })
       .catch(() => {
@@ -1265,8 +1268,6 @@ export const App: React.FC = () => {
       mutateState(
         (prev) => {
           const cur = prev.flashcardProgress[cardId];
-          const now = Date.now();
-          const { level: nextLevel, intervalDays: days, easeFactor } = computeNextSm2(cur, rating);
           const prevAct = prev.dailyActivity[today] ?? {
             date: today,
             questionsAnswered: 0,
@@ -1278,15 +1279,7 @@ export const App: React.FC = () => {
             ...prev,
             flashcardProgress: {
               ...prev.flashcardProgress,
-              [cardId]: {
-                cardId,
-                level: nextLevel,
-                lastReviewedAt: now,
-                nextReviewAt: days === 0 ? now : now + days * DAY_MS,
-                reviewsCount: (cur?.reviewsCount ?? 0) + 1,
-                easeFactor,
-                intervalDays: days,
-              },
+              [cardId]: buildFlashcardProgress(cur, cardId, rating),
             },
             dailyActivity: {
               ...prev.dailyActivity,
@@ -1720,11 +1713,13 @@ export const App: React.FC = () => {
 
   const handleImportFullState = useCallback(
     (incoming: UserStudyState, mode: 'merge' | 'replace') => {
-      const normalized = normalizeStudyState(incoming);
       if (mode === 'replace') {
+        const normalized = normalizeStudyState(incoming);
         mutateState(() => normalized, undefined, { skipSyncMeta: true });
       } else {
-        mutateState((prev) => mergeStudyStates(prev, normalized), undefined, {
+        // Merge com o JSON bruto: pré-normalizar inventa padrões e um
+        // backup parcial resetaria settings/metas/concurso locais.
+        mutateState((prev) => mergeStudyStates(prev, incoming), undefined, {
           skipSyncMeta: true,
         });
       }
@@ -1769,8 +1764,8 @@ export const App: React.FC = () => {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('formato inesperado');
       }
-      const imported = normalizeStudyState(parsed);
-      mutateState((prev) => mergeStudyStates(prev, imported), undefined, {
+      // Idem: merge com o bruto preserva o que o backup não traz.
+      mutateState((prev) => mergeStudyStates(prev, parsed as UserStudyState), undefined, {
         skipSyncMeta: true,
       });
     } catch {

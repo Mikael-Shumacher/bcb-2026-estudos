@@ -27,10 +27,11 @@ import {
  * pacote Completo e continuam válidos/detectados; o padrão para quem nunca
  * escolheu é Completo. A escolha fica em localStorage e é lembrada.
  *
- * Troca de pacote: baixar o novo tipo reaproveita o que já está em cache
- * (Essencial ⊂ Completo, então Completo→Essencial não baixa nada e só
- * libera o excedente; Essencial→Completo baixa só a diferença) e remove os
- * arquivos do registro anterior que nenhum concurso baixado usa mais.
+ * Troca de pacote: baixar o novo tipo reaproveita os assets com hash já
+ * em cache (Essencial ⊂ Completo, então Completo→Essencial só refaz os
+ * arquivos de nome fixo e libera o excedente; Essencial→Completo baixa
+ * só a diferença) e remove os arquivos do registro anterior que nenhum
+ * concurso baixado usa mais.
  *
  * Fora dos dois pacotes, de propósito: importador de PDF (pdf.js + worker,
  * ~1,7 MB), o laboratório visual decorativo (VisualLab, dynamic import da
@@ -132,7 +133,11 @@ async function baseUrl(): Promise<string> {
 async function fetchManifest(base: string): Promise<OfflineManifest> {
   const response = await fetch(new URL('offline-manifest.json', base), { cache: 'no-cache' });
   if (!response.ok) throw new Error(`Manifesto offline indisponível (HTTP ${response.status})`);
-  return (await response.json()) as OfflineManifest;
+  const manifest = (await response.json()) as OfflineManifest;
+  if (!manifest || !Array.isArray(manifest.assets) || !Array.isArray(manifest.publicFiles)) {
+    throw new Error('Manifesto offline inválido. Atualize a página e tente de novo.');
+  }
+  return manifest;
 }
 
 interface OfflinePlan {
@@ -185,6 +190,26 @@ function screensForKind(kind: OfflinePackageKind): readonly string[] {
 /** Telas já avisadas como ausentes do manifesto (evita repetir o aviso). */
 const warnedMissingScreens = new Set<string>();
 
+/**
+ * Chunks extras de um grupo que NÃO carregam o prefixo do grupo: os
+ * submódulos do lote Ces3 (ibgeCes3Matematica/Portugues/Tecnicos) ficam
+ * fora do manualChunks, então o Rollup emite `ibgeCes3Questions-*.js`
+ * separado do `data-questions-ibge-*.js`. Sem ele no plano, o
+ * Promise.all do grupo IBGE rejeita offline (depois que uma troca de
+ * versão do SW apaga o cache runtime) e o banco inteiro some.
+ */
+const EXTRA_GROUP_CHUNK_PREFIXES: Record<string, readonly string[]> = {
+  ibge: ['ibgeCes3Questions'],
+};
+
+/** Chunks dinâmicos fora do plano de propósito (não avisar como órfãos). */
+const KNOWN_EXCLUDED_DYNAMIC = [
+  'VisualLab',
+  'QuestionCharacterizationReview',
+  'pdfExamImporter',
+] as const;
+const warnedOrphanChunks = new Set<string>();
+
 function planForContest(
   manifest: OfflineManifest,
   contestId: string,
@@ -198,7 +223,7 @@ function planForContest(
     const asset = byFile.get(file);
     if (!asset) return;
     selected.add(file);
-    for (const dependency of asset.imports) addWithStaticImports(dependency);
+    for (const dependency of asset.imports ?? []) addWithStaticImports(dependency);
   };
 
   const screens = screensForKind(kind);
@@ -226,15 +251,61 @@ function planForContest(
     }
   }
   for (const group of questionBankGroupsForContest(contestId)) {
-    const prefix = `assets/${QUESTION_BANK_GROUP_CHUNK_PREFIX[group]}-`;
+    const prefixes = [
+      QUESTION_BANK_GROUP_CHUNK_PREFIX[group],
+      ...(EXTRA_GROUP_CHUNK_PREFIXES[group] ?? []),
+    ];
+    let foundGroup = false;
     for (const asset of manifest.assets) {
-      if (asset.file.startsWith(prefix)) addWithStaticImports(asset.file);
+      if (prefixes.some((prefix) => asset.file.startsWith(`assets/${prefix}-`))) {
+        foundGroup = true;
+        addWithStaticImports(asset.file);
+      }
+    }
+    if (!foundGroup && !warnedMissingScreens.has(`grupo:${group}`)) {
+      warnedMissingScreens.add(`grupo:${group}`);
+      console.warn(
+        `[offline] Grupo de questões ${group} não encontrado no manifesto do build; ` +
+          'ele não entrará no pacote offline. Confira os prefixos em questionBankGroups.ts.'
+      );
+    }
+  }
+  // Chunk dinâmico alcançável das telas/grupos selecionados mas fora do
+  // plano (e fora das exclusões conhecidas): é o sintoma de um lote novo
+  // emitido com nome próprio, como foi o ibgeCes3Questions. Avisar para
+  // entrar em EXTRA_GROUP_CHUNK_PREFIXES antes de quebrar offline.
+  const knownPrefixes = [
+    ...OFFLINE_ALL_SCREENS,
+    ...Object.values(QUESTION_BANK_GROUP_CHUNK_PREFIX),
+    ...Object.values(EXTRA_GROUP_CHUNK_PREFIXES).flat(),
+    ...KNOWN_EXCLUDED_DYNAMIC,
+  ];
+  for (const file of selected) {
+    for (const dynamic of byFile.get(file)?.dynamicImports ?? []) {
+      if (selected.has(dynamic) || warnedOrphanChunks.has(dynamic)) continue;
+      if (knownPrefixes.some((prefix) => dynamic.startsWith(`assets/${prefix}-`))) continue;
+      if (/^assets\/pdf-/.test(dynamic)) continue;
+      warnedOrphanChunks.add(dynamic);
+      console.warn(
+        `[offline] Chunk dinâmico ${dynamic} é alcançável do pacote ${kind} mas não entrou no plano; ` +
+          'se ele for necessário offline, inclua-o em offlineCache.ts.'
+      );
     }
   }
 
+  // Ordem de download: assets com hash primeiro e index.html/manifesto
+  // por último. Se a quota estourar no meio de uma atualização, o HTML
+  // velho (que aponta para os assets velhos ainda em cache) continua
+  // íntegro em vez de apontar para assets novos que não couberam.
+  const publicTail = manifest.publicFiles.filter(
+    (entry) => entry.file === 'index.html' || entry.file === 'offline-manifest.json'
+  );
   const files = [
-    ...manifest.publicFiles,
     ...[...selected].map((file) => ({ file, size: byFile.get(file)?.size ?? 0 })),
+    ...manifest.publicFiles.filter(
+      (entry) => entry.file !== 'index.html' && entry.file !== 'offline-manifest.json'
+    ),
+    ...publicTail,
     { file: 'offline-manifest.json', size: 0 },
   ].filter((entry, index, all) => all.findIndex((other) => other.file === entry.file) === index);
 
@@ -249,7 +320,32 @@ function planForContest(
 function readMeta(): Record<string, OfflineDownloadMeta> {
   try {
     const raw = localStorage.getItem(OFFLINE_META_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, OfflineDownloadMeta>) : {};
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    // Registro corrompido (files ausente/string, bytes NaN) não pode
+    // derrubar status/download: entradas inválidas são descartadas e o
+    // concurso volta a "não baixado" (os arquivos em cache são
+    // reaproveitados no próximo download).
+    const meta: Record<string, OfflineDownloadMeta> = {};
+    for (const [contestId, value] of Object.entries(parsed)) {
+      const entry = value as Partial<OfflineDownloadMeta> | null;
+      if (
+        entry &&
+        typeof entry.buildId === 'string' &&
+        Array.isArray(entry.files) &&
+        entry.files.every((file) => typeof file === 'string')
+      ) {
+        meta[contestId] = {
+          buildId: entry.buildId,
+          bytes: Number.isFinite(entry.bytes) ? (entry.bytes as number) : 0,
+          downloadedAt: Number.isFinite(entry.downloadedAt) ? (entry.downloadedAt as number) : 0,
+          files: entry.files,
+          kind: entry.kind === 'essencial' ? 'essencial' : entry.kind === 'completo' ? 'completo' : undefined,
+        };
+      }
+    }
+    return meta;
   } catch {
     return {};
   }
@@ -385,12 +481,32 @@ export async function downloadContestForOffline(
 
   for (const entry of plan.files) {
     const url = new URL(entry.file, base);
-    if (!(await cache.match(url))) {
+    // Assets com hash são imutáveis: em cache, reaproveita. Arquivos de
+    // nome fixo (index.html, manifesto, ícones, imagens de questões)
+    // são sempre refeitos — reaproveitar o index.html velho numa
+    // atualização deixava o pacote apontando para assets antigos que a
+    // limpeza abaixo apaga, quebrando o offline justo após atualizar.
+    const isHashedAsset = entry.file.startsWith('assets/');
+    if (!isHashedAsset || !(await cache.match(url))) {
       const response = await fetch(url, { cache: 'reload' });
       if (!response.ok) {
         throw new Error(`Falha ao baixar ${entry.file} (HTTP ${response.status})`);
       }
-      await cache.put(url, response);
+      try {
+        await cache.put(url, response);
+      } catch (putError) {
+        const name = putError instanceof Error ? putError.name : '';
+        if (name === 'QuotaExceededError' || /quota/i.test(String(putError))) {
+          // O que já coube fica em cache e é reaproveitado na próxima
+          // tentativa; o registro anterior continua valendo.
+          throw new Error(
+            'Sem espaço de armazenamento neste aparelho para concluir o pacote. ' +
+              'Libere espaço ou baixe o pacote Essencial (menor) e tente de novo — ' +
+              'o que já foi baixado é reaproveitado.'
+          );
+        }
+        throw putError;
+      }
     }
     doneBytes += entry.size;
     doneFiles += 1;
@@ -429,7 +545,10 @@ export async function downloadContestForOffline(
   if (previous) {
     const stillUsed = new Set(Object.values(allMeta).flatMap((meta) => meta.files));
     for (const file of previous.files) {
-      if (!stillUsed.has(file)) await cache.delete(new URL(file, base));
+      if (!stillUsed.has(file)) {
+        // Falha ao apagar um excedente não invalida o download concluído.
+        await cache.delete(new URL(file, base)).catch(() => false);
+      }
     }
   }
 

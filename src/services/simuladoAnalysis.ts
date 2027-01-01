@@ -272,7 +272,14 @@ function round2(value: number): number {
 }
 
 function pctOf(correct: number, total: number): number {
-  return total > 0 ? round1((correct / total) * 100) : 0;
+  if (!(total > 0)) return 0;
+  return Math.min(100, Math.max(0, round1((finite(correct) / total) * 100)));
+}
+
+/** Peso saneado: negativo/NaN no detalhe virava ponto perdido negativo. */
+function saneWeight(weight: unknown, fallback: number): number {
+  const value = finite(weight, fallback);
+  return value > 0 ? value : fallback > 0 ? fallback : 1;
 }
 
 
@@ -323,7 +330,9 @@ export function buildQuestionDetails(input: {
 // ---------------------------------------------------------------------------
 
 function scorePctOf(record: SimuladoRecord): number {
-  return record.maxScore > 0 ? round1((record.score / record.maxScore) * 100) : 0;
+  return finite(record.maxScore) > 0
+    ? Math.min(100, Math.max(0, round1((finite(record.score) / finite(record.maxScore)) * 100)))
+    : 0;
 }
 
 function correctPctOf(record: SimuladoRecord): number {
@@ -449,23 +458,23 @@ export function analyzeSimulado(
   if (detail) {
     for (const d of detail) {
       const meta = subjectMeta(d.subjectId, { weight: d.weight, module: d.module });
-      const agg = ensureSubject(d.subjectId, finite(d.weight, meta.weight) || meta.weight, d.module ?? meta.module);
+      const agg = ensureSubject(d.subjectId, saneWeight(d.weight, meta.weight), d.module === 'especificos' ? 'especificos' : meta.module);
       agg.total += 1;
       if (d.isCorrect) agg.correct += 1;
       else if (d.selectedIndex === null || d.selectedIndex === undefined) agg.blank += 1;
       else agg.wrong += 1;
-      if (typeof d.timeSpentSec === 'number' && d.timeSpentSec > 0) {
+      if (typeof d.timeSpentSec === 'number' && Number.isFinite(d.timeSpentSec) && d.timeSpentSec > 0) {
         agg.timeSum += d.timeSpentSec;
         agg.timed += 1;
       }
     }
   } else {
     for (const [id, info] of Object.entries(record.bySubject ?? {})) {
-      if (!info || info.total <= 0) continue;
+      if (!info || !(finite(info.total) > 0)) continue;
       const meta = subjectMeta(id as SubjectId);
       const agg = ensureSubject(id as SubjectId, meta.weight, meta.module);
-      agg.total = info.total;
-      agg.correct = Math.min(info.correct, info.total);
+      agg.total = Math.max(0, finite(info.total));
+      agg.correct = Math.min(agg.total, Math.max(0, finite(info.correct)));
       agg.wrong = info.total - agg.correct; // branco não era distinguido
     }
   }
@@ -509,7 +518,7 @@ export function analyzeSimulado(
           subjectId: d.subjectId,
           subjectShortName: meta.shortName,
           module: d.module ?? meta.module,
-          weight: finite(d.weight, meta.weight) || meta.weight,
+          weight: saneWeight(d.weight, meta.weight),
           correct: 0,
           wrong: 0,
           blank: 0,
@@ -533,7 +542,7 @@ export function analyzeSimulado(
         if (d.selectedIndex === null || d.selectedIndex === undefined) topic.blank += 1;
         else topic.wrong += 1;
       }
-      if (typeof d.timeSpentSec === 'number' && d.timeSpentSec > 0) {
+      if (typeof d.timeSpentSec === 'number' && Number.isFinite(d.timeSpentSec) && d.timeSpentSec > 0) {
         topic.timeSum += d.timeSpentSec;
         topic.timed += 1;
       }
@@ -548,11 +557,31 @@ export function analyzeSimulado(
     }))
     .sort((a, b) => b.lostPoints - a.lostPoints || a.pct - b.pct || b.total - a.total);
 
-  const correct = detail
+  // Detalhe só manda nos totais/corte quando está COMPLETO (mesmo
+  // critério de readStoredCutoff). Detalhe parcial/corrompido (1 de 60
+  // questões) fazia a análise ler "18/1, mínimo 1, habilitado" com uma
+  // disciplina zerada nos agregados; e detalhe completo com agregados
+  // velhos (60/60 no detalhe, 0 nos agregados) reprovava no corte.
+  // Parcial continua servindo p/ tópicos/tempo/revisão (hasDetail),
+  // mas total/acertos/corte vêm dos agregados gravados.
+  const declaredTotal = Math.max(0, finite(record.totalQuestions));
+  const blockTotal = Math.max(0, finite(record.geraisTotal)) + Math.max(0, finite(record.especificosTotal));
+  const detailComplete =
+    detail !== null &&
+    ((declaredTotal <= 0 && blockTotal <= 0) ||
+      detail.length === declaredTotal ||
+      detail.length === blockTotal);
+  const totalQuestions = detailComplete
+    ? detail.length
+    : declaredTotal || blockTotal || (detail ? detail.length : 0);
+  const correct = detailComplete
     ? detail.filter((d) => d.isCorrect).length
-    : finite(record.geraisCorrect) + finite(record.especificosCorrect);
-  const totalQuestions = detail ? detail.length : Math.max(0, finite(record.totalQuestions));
-  const blank = detail
+    : Math.min(
+        totalQuestions,
+        Math.max(0, finite(record.geraisCorrect)) +
+          Math.max(0, finite(record.especificosCorrect))
+      );
+  const blank = detailComplete
     ? detail.filter((d) => !d.isCorrect && (d.selectedIndex === null || d.selectedIndex === undefined)).length
     : 0;
   const wrong = Math.max(0, totalQuestions - correct - blank);
@@ -569,7 +598,7 @@ export function analyzeSimulado(
             subjectId: t.subjectId,
             subjectShortName: t.subjectShortName,
             lostPoints: t.lostPoints,
-            shareOfLossPct: lostPoints > 0 ? round1((t.lostPoints / lostPoints) * 100) : 0,
+            shareOfLossPct: lostPoints > 0 ? Math.min(100, round1((t.lostPoints / lostPoints) * 100)) : 0,
             wrong: t.wrong,
             blank: t.blank,
             total: t.total,
@@ -584,7 +613,7 @@ export function analyzeSimulado(
             subjectId: s.subjectId,
             subjectShortName: s.shortName,
             lostPoints: s.lostPoints,
-            shareOfLossPct: lostPoints > 0 ? round1((s.lostPoints / lostPoints) * 100) : 0,
+            shareOfLossPct: lostPoints > 0 ? Math.min(100, round1((s.lostPoints / lostPoints) * 100)) : 0,
             wrong: s.wrong,
             blank: s.blank,
             total: s.total,
@@ -593,7 +622,7 @@ export function analyzeSimulado(
 
   // --- Tempo ---
   const timed = (detail ?? []).filter(
-    (d) => typeof d.timeSpentSec === 'number' && d.timeSpentSec > 0
+    (d) => typeof d.timeSpentSec === 'number' && Number.isFinite(d.timeSpentSec) && d.timeSpentSec > 0
   );
   const avgOf = (items: SimuladoQuestionDetail[]) =>
     items.length > 0
@@ -627,17 +656,39 @@ export function analyzeSimulado(
     avgCorrectSec: avgOf(timed.filter((d) => d.isCorrect)),
   };
 
+  // Corte da mesma fonte dos totais: detalhe completo deriva os
+  // blocos do detalhe; senão, agregados + bySubject gravado (nunca o
+  // bySubject do detalhe parcial, que esconderia disciplina zerada).
+  const cutoffBlocks = detailComplete
+    ? detail.reduce(
+        (acc, d) => {
+          if (d.module === 'especificos') {
+            acc.especificosTotal += 1;
+            if (d.isCorrect) acc.especificosCorrect += 1;
+          } else {
+            acc.geraisTotal += 1;
+            if (d.isCorrect) acc.geraisCorrect += 1;
+          }
+          return acc;
+        },
+        { geraisCorrect: 0, geraisTotal: 0, especificosCorrect: 0, especificosTotal: 0 }
+      )
+    : {
+        geraisCorrect: finite(record.geraisCorrect),
+        geraisTotal: finite(record.geraisTotal),
+        especificosCorrect: finite(record.especificosCorrect),
+        especificosTotal: finite(record.especificosTotal),
+      };
   const cutoff = evaluateCutoff({
     contest,
     mode: record.mode,
     totalQuestions,
-    geraisCorrect: finite(record.geraisCorrect),
-    geraisTotal: finite(record.geraisTotal),
-    especificosCorrect: finite(record.especificosCorrect),
-    especificosTotal: finite(record.especificosTotal),
-    bySubjectCorrect: Object.fromEntries(
-      bySubject.map((s) => [s.subjectId, { correct: s.correct, total: s.total }])
-    ),
+    ...cutoffBlocks,
+    bySubjectCorrect: detailComplete
+      ? Object.fromEntries(
+          bySubject.map((s) => [s.subjectId, { correct: s.correct, total: s.total }])
+        )
+      : (record.bySubject ?? {}),
   });
 
   const analysis: SimuladoAnalysis = {
@@ -709,8 +760,11 @@ export function buildReviewNext(
   detail?: SimuladoQuestionDetail[] | null,
   options: AnalyzeOptions = {}
 ): ReviewNextItem[] {
-  const maxTopics = options.maxReviewTopics ?? 8;
-  const maxQuestions = options.maxReviewQuestions ?? 30;
+  // Negativo/NaN em slice(0, -1) cortava do fim em vez de zerar.
+  const saneLimit = (value: number | undefined, fallback: number) =>
+    value === undefined ? fallback : Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+  const maxTopics = saneLimit(options.maxReviewTopics, 8);
+  const maxQuestions = saneLimit(options.maxReviewQuestions, 30);
   const items: ReviewNextItem[] = [];
 
   if (analysis.byTopic.length > 0) {
@@ -735,7 +789,7 @@ export function buildReviewNext(
       .filter((d) => !d.isCorrect)
       .sort(
         (a, b) =>
-          finite(b.weight, 1) - finite(a.weight, 1) ||
+          saneWeight(b.weight, 1) - saneWeight(a.weight, 1) ||
           finite(b.timeSpentSec) - finite(a.timeSpentSec)
       )
       .slice(0, maxQuestions);
@@ -750,9 +804,9 @@ export function buildReviewNext(
         questionId: d.questionId,
         title: d.topicTitle || d.resolvedTopicId || d.topicId,
         reason: isBlank
-          ? `Em branco — valia ${finite(d.weight, 1)} pt(s)${d.markedForReview ? ', marcada para revisar' : ''}`
-          : `Errou — perdeu ${finite(d.weight, 1)} pt(s)${d.markedForReview ? ', marcada para revisar' : ''}`,
-        priority: finite(d.weight, 1),
+          ? `Em branco — valia ${saneWeight(d.weight, 1)} pt(s)${d.markedForReview ? ', marcada para revisar' : ''}`
+          : `Errou — perdeu ${saneWeight(d.weight, 1)} pt(s)${d.markedForReview ? ', marcada para revisar' : ''}`,
+        priority: saneWeight(d.weight, 1),
         wrong: isBlank ? 0 : 1,
         blank: isBlank ? 1 : 0,
         total: 1,

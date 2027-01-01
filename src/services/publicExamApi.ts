@@ -112,48 +112,66 @@ function cleanMarkdown(txt: string): string {
     .trim();
 }
 
-function mapRawEnemItem(item: EnemApiQuestion): Question | null {
-  if (!item.alternatives || item.alternatives.length < 4) return null;
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
 
-  const hasAnyAltImg = item.alternatives.some((a) => Boolean(a.file?.trim()));
+function mapRawEnemItem(item: EnemApiQuestion): Question | null {
+  // Resposta inesperada da API (null, string, número onde devia ser
+  // texto/array) descarta o item — nunca derruba a importação inteira.
+  if (!item || typeof item !== 'object') return null;
+  if (!Number.isInteger(item.year) || item.year < 1998 || item.year > 2100) return null;
+  if (!Number.isInteger(item.index) || item.index < 1 || item.index > 999) return null;
+  if (!Array.isArray(item.alternatives)) return null;
+  if (item.alternatives.length < 4 || item.alternatives.length > 5) return null;
+  if (item.alternatives.some((a) => !a || typeof a !== 'object')) return null;
+
+  const hasAnyAltImg = item.alternatives.some((a) => Boolean(asString(a.file).trim()));
   const optionImages = hasAnyAltImg
-    ? item.alternatives.map((a) => a.file?.trim() || null)
+    ? item.alternatives.map((a) => asString(a.file).trim() || null)
     : undefined;
 
   const opts = item.alternatives.map((a, idx) => {
-    const cleaned = a.text ? cleanMarkdown(a.text) : '';
+    const cleaned = asString(a.text) ? cleanMarkdown(asString(a.text)) : '';
     if (cleaned) return cleaned;
-    if (a.file?.trim()) {
-      return `Figura da alternativa ${a.letter || LETTERS[idx] || String(idx + 1)}`;
+    if (asString(a.file).trim()) {
+      return `Figura da alternativa ${asString(a.letter) || LETTERS[idx] || String(idx + 1)}`;
     }
     return '';
   });
   if (opts.some((o) => !o)) return null;
 
-  const correctIdx = item.alternatives.findIndex(
-    (a) => a.isCorrect || a.letter === item.correctAlternative
+  // Gabarito oficial (correctAlternative) manda; isCorrect só decide se a
+  // letra não casar com nenhuma alternativa. Divergência entre os dois
+  // marcava a alternativa errada como correta.
+  const correctLetter = asString(item.correctAlternative).trim().toUpperCase();
+  let correctIdx = item.alternatives.findIndex(
+    (a) => asString(a.letter).trim().toUpperCase() === correctLetter && correctLetter !== ''
   );
+  if (correctIdx < 0) correctIdx = item.alternatives.findIndex((a) => a.isCorrect === true);
   if (correctIdx < 0) return null;
 
   const images = Array.from(
     new Set(
       [
         ...(Array.isArray(item.files) ? item.files : []),
-        ...extractMarkdownImages(item.context ?? ''),
-        ...extractMarkdownImages(item.alternativesIntroduction ?? ''),
+        ...extractMarkdownImages(asString(item.context)),
+        ...extractMarkdownImages(asString(item.alternativesIntroduction)),
       ]
         .map((u) => (typeof u === 'string' ? u.trim() : ''))
         .filter((u) => /^https?:\/\//i.test(u))
     )
   );
 
-  const ctx = item.context ? cleanMarkdown(item.context) : '';
-  const intro = item.alternativesIntroduction ? cleanMarkdown(item.alternativesIntroduction) : '';
+  const ctx = asString(item.context) ? cleanMarkdown(asString(item.context)) : '';
+  const intro = asString(item.alternativesIntroduction)
+    ? cleanMarkdown(asString(item.alternativesIntroduction))
+    : '';
   const combinedStmt = [ctx, intro].filter(Boolean).join('\n\n');
   const minLen = images.length > 0 || hasAnyAltImg ? 10 : 25;
   if (combinedStmt.length < minLen) return null;
 
-  const mapped = mapEnemDiscipline(item.discipline, item.language, combinedStmt);
+  const mapped = mapEnemDiscipline(asString(item.discipline), item.language, combinedStmt);
 
   return {
     id: `ENEM-${item.year}-Q${item.index}`,
@@ -168,7 +186,7 @@ function mapRawEnemItem(item: EnemApiQuestion): Question | null {
     ...(optionImages ? { optionImages } : {}),
     ...(images.length > 0 ? { images } : {}),
     correctIndex: correctIdx,
-    explanation: `Questão oficial do ENEM ${item.year} (API pública api.enem.dev). Gabarito oficial: alternativa ${item.correctAlternative}.`,
+    explanation: `Questão oficial do ENEM ${item.year} (API pública api.enem.dev). Gabarito oficial: alternativa ${LETTERS[correctIdx]}.`,
     lawRef: `Prova Oficial ENEM ${item.year} • Q.${item.index}`,
     examInfo: {
       banca: 'INEP / ENEM',
@@ -193,7 +211,9 @@ export async function fetchEnemPublicQuestions(params: {
   limit: number;
   offset?: number;
 }): Promise<Question[]> {
-  const { year, discipline, limit, offset = 0 } = params;
+  const { year, discipline } = params;
+  const limit = Number.isFinite(params.limit) ? Math.max(0, Math.floor(params.limit)) : 0;
+  const offset = Number.isFinite(params.offset) ? Math.max(0, Math.floor(params.offset ?? 0)) : 0;
   const fetchLimit = Math.min(50, Math.max(limit * 2, 20));
   const out: Question[] = [];
   const seenIds = new Set<string>();
@@ -206,8 +226,8 @@ export async function fetchEnemPublicQuestions(params: {
     if (!res.ok) {
       throw new Error(`API ENEM retornou status ${res.status}`);
     }
-    const data = (await res.json()) as { questions?: EnemApiQuestion[] };
-    const rawList = data.questions || [];
+    const data = (await res.json()) as { questions?: EnemApiQuestion[] } | null;
+    const rawList = Array.isArray(data?.questions) ? data.questions : [];
     if (rawList.length === 0) break;
     for (const item of rawList) {
       if (out.length >= limit) break;
@@ -237,6 +257,7 @@ export async function repairExistingEnemImages(
   questions: Question[]
 ): Promise<{ updated: Question[]; fixedCount: number }> {
   const candidates: { idx: number; year: number; qNum: number }[] = [];
+  if (!Array.isArray(questions)) return { updated: questions, fixedCount: 0 };
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
     const hasImg = (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean));
@@ -264,7 +285,9 @@ export async function repairExistingEnemImages(
           if (!res.ok) return;
           const raw = (await res.json()) as EnemApiQuestion;
           const rebuilt = mapRawEnemItem(raw);
-          if (!rebuilt) return;
+          // API devolvendo outra questão não pode sobrescrever opções e
+          // gabarito desta com os de outra prova.
+          if (!rebuilt || rebuilt.id !== `ENEM-${year}-Q${qNum}`) return;
           const foundMedia =
             (rebuilt.images && rebuilt.images.length > 0) ||
             (rebuilt.optionImages && rebuilt.optionImages.some(Boolean));
@@ -321,30 +344,41 @@ export async function fetchExternalQuestionsApi(params: {
 
   const out: Question[] = [];
   const stamp = Date.now().toString(36);
+  const usedIds = new Set<string>();
   rawArr.forEach((item, idx) => {
     if (!item || typeof item !== 'object') return;
-    const stmt = String(item.statement ?? item.enunciado ?? item.pergunta ?? item.text ?? '').trim();
+    const rawStmt = item.statement ?? item.enunciado ?? item.pergunta ?? item.text;
+    const stmt = typeof rawStmt === 'string' ? rawStmt.trim() : '';
     const rawOpts = item.options ?? item.alternativas ?? item.choices;
+    // Opção vazia/ausente NÃO pode ser filtrada: as letras seguintes
+    // deslocariam e o gabarito passaria a apontar para outra alternativa.
+    // Item assim é descartado inteiro.
     let opts: string[] = [];
     if (Array.isArray(rawOpts)) {
-      opts = rawOpts
-        .map((o) =>
-          typeof o === 'string'
-            ? o
-            : String((o as Record<string, unknown>)?.text ?? (o as Record<string, unknown>)?.texto ?? '')
-        )
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const mapped = rawOpts.map((o) =>
+        typeof o === 'string'
+          ? o.trim()
+          : typeof (o as Record<string, unknown>)?.text === 'string'
+            ? ((o as Record<string, unknown>).text as string).trim()
+            : typeof (o as Record<string, unknown>)?.texto === 'string'
+              ? ((o as Record<string, unknown>).texto as string).trim()
+              : ''
+      );
+      if (mapped.some((o) => !o)) return;
+      opts = mapped;
     } else if (rawOpts && typeof rawOpts === 'object') {
-      // Só minúsculas OU maiúsculas: juntar as duas duplicava as opções.
       const record = rawOpts as Record<string, unknown>;
-      const keys = ['a', 'b', 'c', 'd', 'e'].some((k) => typeof record[k] === 'string')
-        ? ['a', 'b', 'c', 'd', 'e']
-        : ['A', 'B', 'C', 'D', 'E'];
-      opts = keys
-        .map((k) => record[k])
-        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
-        .map((v) => v.trim());
+      const lower = ['a', 'b', 'c', 'd', 'e'];
+      const upper = ['A', 'B', 'C', 'D', 'E'];
+      const keys = lower.some((k) => k in record) ? lower : upper;
+      const present = keys.filter((k) => k in record);
+      // Sequência tem de ser a-d (e opcional): buraco no meio desloca o gabarito.
+      if (present.join('') !== keys.slice(0, present.length).join('')) return;
+      const mapped = present.map((k) =>
+        typeof record[k] === 'string' ? (record[k] as string).trim() : ''
+      );
+      if (mapped.some((o) => !o)) return;
+      opts = mapped;
     }
     if (!stmt || opts.length < 4 || opts.length > 5) return;
 
@@ -360,14 +394,19 @@ export async function fetchExternalQuestionsApi(params: {
     if (typeof rawGab === 'number' && Number.isInteger(rawGab) && rawGab >= 0 && rawGab < opts.length) {
       correctIndex = rawGab;
     } else if (typeof rawGab === 'string') {
-      const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(rawGab.trim().toUpperCase());
+      const letterIdx = (LETTERS as readonly string[]).indexOf(rawGab.trim().toUpperCase());
       if (letterIdx >= 0 && letterIdx < opts.length) correctIndex = letterIdx;
     }
 
-    const banca = String(item.banca ?? params.defaultBanca ?? 'API Concursos').trim();
-    const ano = Number(item.ano ?? item.year ?? 2025) || 2025;
+    const banca = String(item.banca ?? params.defaultBanca ?? 'API Concursos').trim() || 'API Concursos';
+    const anoRaw = Number(item.ano ?? item.year ?? 2025);
+    const ano = Number.isInteger(anoRaw) && anoRaw >= 1900 && anoRaw <= 2100 ? anoRaw : 2025;
+    // Id vazio/duplicado quebra dedupe e progresso por questão: regenera.
+    let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `EXT-${stamp}-${idx + 1}`;
+    if (usedIds.has(id)) id = `${id}-${idx + 1}`;
+    usedIds.add(id);
     out.push({
-      id: String(item.id ?? `EXT-${stamp}-${idx + 1}`),
+      id,
       subjectId: params.targetSubjectId,
       topicId: `${params.targetSubjectId}-api`,
       topicTitle: String(item.topicTitle ?? item.assunto ?? item.materia ?? `${banca} (${ano})`),
@@ -386,6 +425,5 @@ export async function fetchExternalQuestionsApi(params: {
       lawRef: String(item.lawRef ?? `${banca} • ${ano}`),
     });
   });
-
   return out;
 }

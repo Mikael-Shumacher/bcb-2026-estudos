@@ -138,6 +138,20 @@ export function localDayDiff(to: number, from: number): number {
   return Math.round((localDayStart(to) - localDayStart(from)) / DAY_MS);
 }
 
+/**
+ * Soma dias de CALENDÁRIO local (mesma hora), não múltiplos de 24h:
+ * com DAY_MS fixo, errar às 23h30 na véspera do horário de verão
+ * vencia 2 dias depois (pulava o dia do vencimento) e errar às 00h30
+ * no dia do fim do horário de verão vencia no MESMO dia à noite —
+ * violando o "nunca vence no mesmo dia do erro". O vencimento é por
+ * dia local, então a soma também tem de ser.
+ */
+function addLocalDays(timestamp: number, days: number): number {
+  const d = new Date(timestamp);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+}
+
 function todayISO(now: number): string {
   const d = new Date(now);
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -156,8 +170,13 @@ function finiteOr(value: unknown, fallback: number): number {
 function sanitizeRecord(questionId: string, raw: unknown): QuestionReviewProgress | null {
   if (!raw || typeof raw !== 'object') return null;
   const rec = raw as Partial<QuestionReviewProgress>;
-  const nextReviewAt = finiteOr(rec.nextReviewAt, 0);
   const updatedAt = finiteOr(rec.updatedAt, 0);
+  // Vencimento absurdo (corrompido/relógio maluco) some da fila por anos:
+  // o maior degrau é 15 dias a partir da transição (updatedAt), então
+  // limita a updatedAt + 16 dias (folga p/ fuso/horário de verão).
+  const maxNextReviewAt =
+    updatedAt + (QUESTION_REVIEW_INTERVALS_DAYS[QUESTION_REVIEW_INTERVALS_DAYS.length - 1] + 1) * DAY_MS;
+  const nextReviewAt = Math.min(finiteOr(rec.nextReviewAt, 0), maxNextReviewAt);
   if (nextReviewAt <= 0 || updatedAt <= 0) return null;
   const masteredAt = finiteOr(rec.masteredAt, 0);
   // Campos desconhecidos (versão mais nova do app) atravessam a
@@ -200,7 +219,7 @@ export function effectiveQuestionReview(
       ...(record ?? {}),
       questionId: answer.questionId,
       stage: 0,
-      nextReviewAt: answer.answeredAt + DAY_MS,
+      nextReviewAt: addLocalDays(answer.answeredAt, 1),
       lastReviewedAt: record?.lastReviewedAt ?? answer.answeredAt,
       reviewsCount: record?.reviewsCount ?? 0,
       lapses:
@@ -233,7 +252,9 @@ export function normalizeQuestionReview(
   for (const [questionId, answer] of Object.entries(answers ?? {})) {
     if (!answer || typeof answer !== 'object') continue;
     const effective = effectiveQuestionReview(answer, out[questionId]);
-    if (effective) out[questionId] = effective;
+    // A chave do mapa manda: answer.questionId divergente (import/sync
+    // corrompido) gravava registro com questionId de outra questão.
+    if (effective) out[questionId] = { ...effective, questionId };
   }
   return out;
 }
@@ -273,14 +294,21 @@ export function mergeQuestionReview(
     const rank = (rec: QuestionReviewProgress) =>
       (rec.masteredAt ? QUESTION_REVIEW_INTERVALS_DAYS.length : rec.stage) * 1_000_000 +
       rec.reviewsCount;
+    // Empate total (updatedAt e rank iguais) com vencimentos diferentes
+    // era dependente da ordem do merge: vence o vencimento mais cedo
+    // (mais urgente), igual nos dois sentidos — merge converge.
     const winner =
       left.updatedAt !== right.updatedAt
         ? left.updatedAt > right.updatedAt
           ? left
           : right
-        : rank(left) >= rank(right)
-          ? left
-          : right;
+        : rank(left) !== rank(right)
+          ? rank(left) > rank(right)
+            ? left
+            : right
+          : left.nextReviewAt <= right.nextReviewAt
+            ? left
+            : right;
     const loser = winner === left ? right : left;
     // Reset mais novo sobre registro avançado/dominado é uma reabertura
     // (lapse). Se o vencedor já traz o lapse contado (transição feita
@@ -344,7 +372,7 @@ function transitionQuestionReview(
       ...(cur ?? {}),
       questionId,
       stage: 0,
-      nextReviewAt: now + QUESTION_REVIEW_INTERVALS_DAYS[0] * DAY_MS,
+      nextReviewAt: addLocalDays(now, QUESTION_REVIEW_INTERVALS_DAYS[0]),
       lastReviewedAt: countAsReview ? now : (cur?.lastReviewedAt ?? now),
       reviewsCount: (cur?.reviewsCount ?? 0) + (countAsReview ? 1 : 0),
       lapses: (cur?.lapses ?? 0) + (cur && (cur.masteredAt || cur.stage > 0) ? 1 : 0),
@@ -372,7 +400,7 @@ function transitionQuestionReview(
   return {
     ...cur,
     stage,
-    nextReviewAt: now + QUESTION_REVIEW_INTERVALS_DAYS[stage] * DAY_MS,
+    nextReviewAt: addLocalDays(now, QUESTION_REVIEW_INTERVALS_DAYS[stage]),
     reviewsCount,
     lastReviewedAt: now,
     updatedAt: now,
@@ -458,7 +486,14 @@ export function getDueReviews(
   ]);
   for (const questionId of questionIds) {
     const answer = answers[questionId];
-    const record = effectiveQuestionReview(answer, state.questionReview?.[questionId]);
+    // Registro salvo pode vir corrompido sem passar pela normalização
+    // (stage 99, nextReviewAt NaN): sem sanear, entrava na fila com
+    // stage/intervalo inválidos e contava como "vence hoje".
+    const saved = state.questionReview?.[questionId];
+    const record = effectiveQuestionReview(
+      answer,
+      saved ? (sanitizeRecord(questionId, saved) ?? undefined) : undefined
+    );
     if (!record) continue;
     if (!inScope(answer?.subjectId)) continue;
     if (record.masteredAt) {
@@ -493,6 +528,7 @@ export function getDueReviews(
     // Nunca revisado não entra na fila (ver cabeçalho); excluído não
     // está no catálogo. Só vencido de verdade.
     if (!cardProgress || !inScope(card.subjectId)) continue;
+    if (!Number.isFinite(cardProgress.nextReviewAt) || cardProgress.nextReviewAt <= 0) continue;
     const overdueDays = localDayDiff(now, cardProgress.nextReviewAt);
     if (overdueDays < 0) {
       noteUpcoming(cardProgress.nextReviewAt);
@@ -537,24 +573,6 @@ export function getDueReviews(
   };
 }
 
-/** Quantos itens vencidos há para revisar hoje. */
-export function countDue(
-  state: UserStudyState,
-  now: number = Date.now(),
-  options: ReviewQueueOptions = {}
-): number {
-  return getDueReviews(state, now, options).total;
-}
-
-/** Próximo vencimento futuro (questão ou flashcard), ou null. */
-export function getNextReviewDueAt(
-  state: UserStudyState,
-  now: number = Date.now(),
-  options: ReviewQueueOptions = {}
-): number | null {
-  return getDueReviews(state, now, options).nextDueAt;
-}
-
 // ---------------------------------------------------------------------------
 // Aplicar resultados
 // ---------------------------------------------------------------------------
@@ -582,8 +600,11 @@ export function applyAnswerToReviewQueue(
     state.questionReview?.[input.questionId]
   );
   const next = transitionQuestionReview(cur, input.questionId, input.isCorrect, now, false);
-  if (next === cur) return state;
   if (!next) return state;
+  // next === cur só é no-op se o registro já está gravado: quando `cur`
+  // foi DERIVADO da resposta errada (estado sem questionReview), o
+  // retorno do próprio estado perdia a materialização da entrada.
+  if (next === cur && state.questionReview?.[input.questionId] === next) return state;
   return {
     ...state,
     questionReview: { ...(state.questionReview ?? {}), [input.questionId]: next },
@@ -653,6 +674,24 @@ export function applyReviewResult(
     prevAnswer?.isCorrect &&
     localDayDiff(now, prevAnswer.answeredAt) === 0 &&
     (!cur || cur.masteredAt || localDayDiff(cur.nextReviewAt, now) > 0)
+  ) {
+    return state;
+  }
+
+  // Idem errando de novo no mesmo dia (reabrir a sessão): a primeira
+  // revisão já resetou p/ amanhã; repetir inflava attempts,
+  // reviewsCount e a atividade do dia sem mudar a fila. Erro novo
+  // depois de acerto de hoje NÃO cai aqui (prevAnswer correta): ele
+  // reabre a questão e conta como lapse na transição.
+  if (
+    !isCorrect &&
+    prevAnswer &&
+    !prevAnswer.isCorrect &&
+    localDayDiff(now, prevAnswer.answeredAt) === 0 &&
+    cur &&
+    !cur.masteredAt &&
+    cur.stage === 0 &&
+    localDayDiff(cur.nextReviewAt, now) > 0
   ) {
     return state;
   }

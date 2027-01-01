@@ -7,33 +7,38 @@ async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
     import.meta.url
   ).toString();
 
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
-  const pages: string[] = [];
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i);
-    const content = await page.getTextContent();
-    const strings = content.items
-      .map((item) => ('str' in item ? item.str : ''))
-      .filter(Boolean);
-    pages.push(strings.join(' '));
+  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
+  const doc = await loadingTask.promise;
+  try {
+    const pages: string[] = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      const strings = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .filter(Boolean);
+      pages.push(strings.join(' '));
+      page.cleanup();
+    }
+    return pages.join('\n');
+  } finally {
+    // Sem destroy, cada importação vaza o worker/documento do pdfjs.
+    await loadingTask.destroy().catch(() => undefined);
   }
-  return pages.join('\n');
 }
 
-function parseGabaritoMap(text: string): Record<number, string> {
+export function parseGabaritoMap(text: string): Record<number, string> {
   const map: Record<number, string> = {};
-  const patterns = [
-    /(?:Quest[ãa]o\s*)?(\d{1,3})\s*[:\-–.\s]+\s*([A-E])\b/gi,
-    /\b(\d{2,3})\s+([A-E])\b/g,
-  ];
-  for (const rx of patterns) {
-    let m: RegExpExecArray | null;
-    while ((m = rx.exec(text)) !== null) {
-      const qNum = parseInt(m[1], 10);
-      const letter = m[2].toUpperCase();
-      if (qNum >= 1 && qNum <= 200 && !map[qNum]) {
-        map[qNum] = letter;
-      }
+  if (typeof text !== 'string') return map;
+  // \b antes do número: sem ele, "prova de 2026 A..." gerava gabarito
+  // falso da questão 26 (o "026" dentro de 2026).
+  const rx = /\b(?:Quest[ãa]o\s*)?(\d{1,3})(?:\s*[:\-–.]\s*|\s+)([A-E])\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(text)) !== null) {
+    const qNum = parseInt(m[1], 10);
+    const letter = m[2].toUpperCase();
+    if (qNum >= 1 && qNum <= 200 && !map[qNum]) {
+      map[qNum] = letter;
     }
   }
   return map;
@@ -46,12 +51,25 @@ export async function importQuestionsFromPdfFiles(params: {
   bancaName: string;
 }): Promise<Question[]> {
   const examRaw = await extractPdfText(params.examBuffer);
-  const gabMap = params.gabaritoBuffer
-    ? parseGabaritoMap(await extractPdfText(params.gabaritoBuffer))
-    : {};
+  const gabaritoRaw = params.gabaritoBuffer
+    ? await extractPdfText(params.gabaritoBuffer)
+    : '';
+  return parseQuestionsFromPdfText(examRaw, gabaritoRaw, params);
+}
+
+/**
+ * Parser puro do texto extraído (testável sem pdfjs). Entrada malformada
+ * descarta a questão em vez de gerar item inválido ou gabarito deslocado.
+ */
+export function parseQuestionsFromPdfText(
+  examRaw: string,
+  gabaritoRaw: string,
+  params: { subjectId: SubjectId; bancaName: string }
+): Question[] {
+  const gabMap = gabaritoRaw ? parseGabaritoMap(gabaritoRaw) : {};
 
   // Split by Questão NN or NN) or NN.
-  const normalized = examRaw.replace(/\s+/g, ' ');
+  const normalized = (typeof examRaw === 'string' ? examRaw : '').replace(/\s+/g, ' ');
   const splitRx = /(?:^|\s)(?:Quest[ãa]o\s+(\d{1,3})|(\d{1,3})\s*\))\s+/gi;
   const matches: { qNum: number; idx: number; end: number }[] = [];
   let m: RegExpExecArray | null;
@@ -89,13 +107,19 @@ export async function importQuestionsFromPdfFiles(params: {
       }
     }
 
-    const letters = ['A', 'B', 'C', 'D', 'E'].filter((l) => Boolean(optMap[l]));
-    // Sem A-D em sequência, as letras exibidas deslocariam do gabarito.
-    if (letters.length < 4 || letters.slice(0, 4).join('') !== 'ABCD') continue;
+    // Letras têm de ser exatamente A,B,C,D(,E) nesta ordem, sem repetir e
+    // sem texto vazio: "A) x B) y A) z C) w D) v" truncava a B e o
+    // gabarito passava a apontar para outra alternativa.
+    const sequence = optMatches.map((opt) => opt[1]).join('');
+    if (sequence !== 'ABCD' && sequence !== 'ABCDE') continue;
+    const letters = sequence.split('');
     const options = letters.map((l) => optMap[l]);
+    if (options.some((o) => !o)) continue;
 
     const ansLetter = gabMap[cur.qNum] || 'A';
-    const correctIndex = Math.max(0, letters.indexOf(ansLetter));
+    const correctIndex = letters.indexOf(ansLetter);
+    // Gabarito E numa questão de 4 alternativas: descartar, não marcar A.
+    if (correctIndex < 0) continue;
 
     // Numeração que reinicia (por disciplina/bloco) gerava IDs repetidos
     // e a importação descartava as questões duplicadas.
