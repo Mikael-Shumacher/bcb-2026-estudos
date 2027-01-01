@@ -32,6 +32,8 @@ import { BCB_TARGETED_QUESTIONS } from '../src/data/bcbTargetedQuestions';
 import { IPREV_TARGETED_QUESTIONS } from '../src/data/iprevTargetedQuestions';
 import { IPREV_VERTICALIZED_QUESTIONS } from '../src/data/iprevVerticalizedQuestions';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../src/data/studyLibrary';
+import { VIDEO_TOPIC_ASSIGNMENTS, videoTopicIdsForContest } from '../src/data/videoTopicMap';
+import { interleavedTopicIds, trailDayFor } from '../src/data/studyTrail';
 import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../src/data/materialsIndex';
 import type { ContestConfig, Question } from '../src/types';
 
@@ -94,26 +96,57 @@ const videos = [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS];
 if (new Set(videos.map((video) => video.id)).size !== videos.length) erros.push('Videoteca: IDs duplicados');
 if (new Set(videos.map((video) => video.youtubeId)).size !== videos.length) erros.push('Videoteca: vídeos do YouTube duplicados');
 
-// Videoaulas por tópico do IBGE: tópico válido do edital, ID do YouTube
-// bem-formado e cobertura mínima de 41/44 tópicos (CT15/CT18/CT19 sem
-// vídeo aceitável na curadoria de 2027-01-01 — não forçar lixo).
+// Videoaulas por tópico (IBGE, BCB, IPREV-MA): tópico válido do edital do
+// respectivo concurso, ID do YouTube bem-formado e cobertura mínima
+// alcançada na curadoria de 2027-01-01 — IBGE 41/44 (CT15/CT18/CT19 sem
+// vídeo aceitável), BCB 45/45, IPREV 85/87 (iprev-tech-search e
+// iprev-prev-ma sem vídeo aceitável; não forçar lixo).
 {
-  const ibgeTopicIds = new Set(
-    BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'].subjects.flatMap((subj) => subj.topics.map((t) => t.id))
-  );
-  const covered = new Set<string>();
+  const minCoverage: Record<string, number> = {
+    'ibge-apm-2026': 41,
+    'bcb-2026': 45,
+    'iprev-ma-2026': 85,
+  };
+  const videoIds = new Set(videos.map((video) => video.id));
+  for (const videoId of Object.keys(VIDEO_TOPIC_ASSIGNMENTS)) {
+    if (!videoIds.has(videoId)) erros.push(`Videoteca: atribuição para vídeo inexistente ${videoId}`);
+  }
   for (const video of videos) {
     if (!/^[\w-]{11}$/.test(video.youtubeId)) {
       erros.push(`Videoteca/${video.id}: youtubeId malformado ${video.youtubeId}`);
     }
-    if (video.contestId !== 'ibge-apm-2026') continue;
-    for (const topicId of [video.topicId, ...(video.alsoTopicIds ?? [])]) {
-      if (!topicId) continue;
-      if (!ibgeTopicIds.has(topicId)) erros.push(`Videoteca/${video.id}: tópico IBGE inexistente ${topicId}`);
-      else covered.add(topicId);
+  }
+  for (const [contestId, min] of Object.entries(minCoverage)) {
+    const config = BUILTIN_CONTEST_CONFIGS[contestId];
+    const topicIds = new Set(config.subjects.flatMap((subj) => subj.topics.map((t) => t.id)));
+    const covered = new Set<string>();
+    for (const video of videos) {
+      for (const topicId of videoTopicIdsForContest(video, contestId)) {
+        if (!topicIds.has(topicId)) erros.push(`Videoteca/${video.id}: tópico inexistente em ${contestId}: ${topicId}`);
+        else covered.add(topicId);
+      }
+    }
+    if (covered.size < min) {
+      erros.push(`Videoteca ${contestId}: cobertura por tópico caiu para ${covered.size}/${topicIds.size} (mínimo ${min})`);
     }
   }
-  if (covered.size < 41) erros.push(`Videoteca IBGE: cobertura por tópico caiu para ${covered.size}/44 (mínimo 41)`);
+  // Trilha BCB/IPREV: todos os tópicos exatamente uma vez entre 01/02 e 04/04/2027.
+  for (const contestId of ['bcb-2026', 'iprev-ma-2026']) {
+    const config = BUILTIN_CONTEST_CONFIGS[contestId];
+    const all = interleavedTopicIds(config);
+    if (new Set(all).size !== all.length) erros.push(`Trilha ${contestId}: tópico repetido na distribuição`);
+    const seen = new Set<string>();
+    for (let d = new Date(2027, 1, 1); d <= new Date(2027, 3, 4); d.setDate(d.getDate() + 1)) {
+      const day = trailDayFor(config, new Date(d));
+      for (const id of day?.topicIds ?? []) {
+        if (seen.has(id)) erros.push(`Trilha ${contestId}: tópico repetido entre dias: ${id}`);
+        seen.add(id);
+      }
+    }
+    if (seen.size !== all.length) {
+      erros.push(`Trilha ${contestId}: cobre ${seen.size}/${all.length} tópicos entre 01/02 e 04/04/2027`);
+    }
+  }
 }
 
 for (const question of FOCUSED_PRACTICE_QUESTIONS) {

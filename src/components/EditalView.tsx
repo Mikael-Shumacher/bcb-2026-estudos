@@ -4,6 +4,8 @@ import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../type
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
 import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
+import { trailDayFor } from '../data/studyTrail';
+import { videoTopicIds } from '../data/videoTopicMap';
 import { normalizeSearch } from '../services/shared';
 
 interface EditalViewProps {
@@ -66,9 +68,15 @@ export const EditalView: React.FC<EditalViewProps> = ({
   const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
 
   const topicVideoIds = new Set(
-    [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].flatMap((v) => [v.topicId, ...(v.alsoTopicIds ?? [])].filter(Boolean) as string[])
+    [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].flatMap((v) => videoTopicIds(v))
   );
-  const planDay = contestConfig.id === 'ibge-apm-2026' ? ibgePlanDayFor(new Date()) : null;
+  const ibgePlanDay = contestConfig.id === 'ibge-apm-2026' ? ibgePlanDayFor(new Date()) : null;
+  const trailDay = trailDayFor(contestConfig, new Date());
+  const planDay = ibgePlanDay
+    ? { label: ibgePlanDay.label, topicIds: ibgePlanDay.topicIds }
+    : trailDay
+      ? { label: trailDay.label, topicIds: trailDay.topicIds }
+      : null;
   const planTopics = (planDay?.topicIds ?? [])
     .map((id) => {
       for (const subj of contestConfig.subjects) {
@@ -190,12 +198,14 @@ export const EditalView: React.FC<EditalViewProps> = ({
       </div>
 
 
-      {contestConfig.id === 'ibge-apm-2026' && (
-        <section className="card callout-box" aria-label="Trilha de estudos IBGE" style={{ display: 'grid', gap: 10 }}>
+      {(contestConfig.id === 'ibge-apm-2026' || trailDay) && (
+        <section className="card callout-box" aria-label="Trilha de estudos" style={{ display: 'grid', gap: 10 }}>
           <strong style={{ color: 'var(--brand)', fontSize: '0.95rem' }}>
-            {planDay
-              ? `Trilha de hoje (${String(planDay.day).padStart(2, '0')}/01): ${planDay.label}`
-              : 'Trilha IBGE até a prova de 31/01'}
+            {ibgePlanDay
+              ? `Trilha de hoje (${String(ibgePlanDay.day).padStart(2, '0')}/01): ${ibgePlanDay.label}`
+              : planDay
+                ? `Trilha de hoje: ${planDay.label}`
+                : 'Trilha IBGE até a prova de 31/01'}
           </strong>
           {planTopics.length > 0 ? (
             <div style={{ display: 'grid', gap: 8 }}>
@@ -224,7 +234,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
             </div>
           ) : (
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--muted)' }}>
-              {planDay
+              {ibgePlanDay
                 ? 'Dia de simulado/revisão no plano — sem tópico novo. '
                 : ''}
               {nextPending

@@ -29,6 +29,7 @@ import {
 import { BookResource, ContestConfig, StudyArticle, SubjectId, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
+import { videoHasTopic } from '../data/videoTopicMap';
 import { ALL_SUBJECTS, SUBJECT_MAP, TOPIC_TO_SUBJECT } from '../data/syllabus';
 import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
@@ -564,7 +565,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
 
           {openArticle.topicId && (() => {
             const topicVideos = [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].filter(
-              (v) => v.topicId === openArticle.topicId || v.alsoTopicIds?.includes(openArticle.topicId!)
+              (v) => videoHasTopic(v, openArticle.topicId!)
             );
             if (topicVideos.length === 0) return null;
             return (

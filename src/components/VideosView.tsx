@@ -21,6 +21,7 @@ import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
 import { ALL_SUBJECTS, SUBJECT_MAP } from '../data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS, getContestConfig } from '../data/contestEngine';
 import { getCuratedVideoIds } from '../data/videoCuration';
+import { videoAssignedToContest, videoHasTopic, videoTopicIds } from '../data/videoTopicMap';
 import { extractYouTubeId } from '../services/githubSync';
 import { normalizeSearch } from '../services/shared';
 
@@ -101,8 +102,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
     }
 
     const contestSpecific = [
-      ...FOCUSED_VIDEO_LESSONS.filter((v) => v.contestId === selectedContestId),
-      ...INITIAL_VIDEOS.filter((v) => v.contestId === selectedContestId),
+      ...FOCUSED_VIDEO_LESSONS.filter((v) => v.contestId === selectedContestId || videoAssignedToContest(v, selectedContestId)),
+      ...INITIAL_VIDEOS.filter((v) => v.contestId === selectedContestId || videoAssignedToContest(v, selectedContestId)),
       ...state.customVideos.filter((v) => v.contestId === selectedContestId),
     ];
     const generalVideos = showAllVideos
@@ -168,7 +169,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
     const q = normalizeSearch(search.trim());
     return allVideos.filter((v) => {
       if (subjectFilter !== 'all' && v.subjectId !== subjectFilter) return false;
-      if (topicFilter !== 'all' && v.topicId !== topicFilter && !v.alsoTopicIds?.includes(topicFilter)) return false;
+      if (topicFilter !== 'all' && !videoHasTopic(v, topicFilter)) return false;
       if (onlyUnwatched && state.watchedVideos.includes(v.id)) return false;
       if (onlyFavorites && !state.favoriteVideos.includes(v.id)) return false;
       if (!q) return true;
@@ -310,6 +311,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
     ? []
     : allVideos.filter((video) =>
         video.contestId === selectedContestId ||
+        videoAssignedToContest(video, selectedContestId) ||
         curatedVideoIds.has(video.id) ||
         video.recommendedContestIds?.includes(selectedContestId) ||
         (curatedVideoIds.size === 0 && !video.contestId)
@@ -331,7 +333,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
 
   const topicOptions = useMemo(() => {
     if (contestFilter === 'all' || !selectedContest) return [];
-    const withVideo = new Set(allVideos.flatMap((v) => [v.topicId, ...(v.alsoTopicIds ?? [])].filter(Boolean) as string[]));
+    const withVideo = new Set(allVideos.flatMap((v) => videoTopicIds(v)));
     return selectedContest.subjects.flatMap((subj) =>
       subj.topics.filter((t) => withVideo.has(t.id)).map((t) => ({ id: t.id, label: `[${t.code}] ${t.title}` }))
     );
