@@ -26,6 +26,7 @@ import {
 import { recommendNextStep } from '../src/services/recommendation';
 import { analyzeSimulado } from '../src/services/simuladoAnalysis';
 import type { AnswerRecord, SimuladoRecord, UserStudyState } from '../src/types';
+import { parseInline, parseQuestionText } from '../src/components/FormattedText';
 
 const NOW = new Date(2027, 0, 15, 12, 0, 0).getTime();
 
@@ -713,5 +714,111 @@ describe('refino: selo de corte antigo (4b) e sync com aparelho antigo (4c)', ()
     remote.campoFuturo = { aninhado: [1, 2, 3] };
     const merged = mergeStudyStates(local, remote) as UserStudyState & Record<string, unknown>;
     assert.deepEqual(merged.campoFuturo, { aninhado: [1, 2, 3] });
+  });
+});
+
+describe('renderizador de questão (parser puro, sem DOM)', () => {
+  test('incisos romanos corridos viram itens com marcador; comando sai do último', () => {
+    const blocks = parseQuestionText(
+      'Analise estas afirmativas: I. A criação de cargo depende de lei. II. As atribuições podem ser cometidas. III. Os cargos isolados não integram classes. A partir dessa análise, pode-se afirmar que',
+    );
+    assert.deepEqual(blocks.map((b) => b.kind), ['paragraph', 'items', 'paragraph']);
+    const items = blocks[1];
+    assert.equal(items.kind, 'items');
+    if (items.kind === 'items') {
+      assert.deepEqual(items.items.map((i) => i.marker), ['I.', 'II.', 'III.']);
+      assert.equal(items.items[2].text, 'Os cargos isolados não integram classes.');
+    }
+    const last = blocks[2];
+    assert.equal(last.kind === 'paragraph' && last.command, true);
+  });
+
+  test('incisos em linhas próprias agrupam; intro não vira comando', () => {
+    const blocks = parseQuestionText('Avalie as afirmativas:\nI. Primeira.\nII. Segunda.\nIII. Terceira.');
+    assert.deepEqual(blocks.map((b) => b.kind), ['paragraph', 'items']);
+    assert.equal(blocks[0].kind === 'paragraph' && blocks[0].command, undefined);
+  });
+
+  test('itens a)/b) e 1./2. corridos; item embutido na frase não quebra', () => {
+    const letras = parseQuestionText('Julgue os itens: a) o primeiro trata do tema; b) o segundo trata de outro; c) o terceiro fecha.');
+    assert.equal(letras[1].kind, 'items');
+    const numeros = parseQuestionText('Analise a divisão abaixo. 1. convicção – con-vic-ção. 2. abstrato – ab-stra-to. 3. transparência – trans-pa-rên-cia. Está correta apenas a');
+    assert.deepEqual(numeros.map((b) => b.kind), ['paragraph', 'items', 'paragraph']);
+    const embutido = parseQuestionText('Deve-se rejeitar o argumento de que a) uma das causas seja b) o alto custo do crédito no país inteiro.');
+    assert.deepEqual(embutido.map((b) => b.kind), ['paragraph']);
+  });
+
+  test('decimal, milhar, artigo e capítulo não viram inciso', () => {
+    const blocks = parseQuestionText(
+      'Conforme o art. 5º da Lei nº 8.069/90 e o capítulo I. Das disposições, o valor de 2,5 mil, 1.000 unidades e 3.75% do total foi apurado pela equipe de coleta.',
+    );
+    assert.deepEqual(blocks.map((b) => b.kind), ['paragraph']);
+  });
+
+  test('texto-base entre aspas vira bloco de citação e comando destaca', () => {
+    const blocks = parseQuestionText(
+      'Considere o período: "Embora o orçamento administrativo tenha sido reduzido, a unidade manteve o padrão de atendimento ao cidadão." Assinale a reescrita correta.',
+    );
+    assert.deepEqual(blocks.map((b) => b.kind), ['paragraph', 'quote', 'paragraph']);
+    assert.equal(blocks[2].kind === 'paragraph' && blocks[2].command, true);
+    const apoio = parseQuestionText('É CORRETO afirmar que a resposta é uma\n\n[Texto de apoio: "Era uma vez uma cidade."]');
+    assert.equal(apoio[1].kind, 'quote');
+    assert.equal(apoio[1].kind === 'quote' && apoio[1].label, 'Texto de apoio');
+    assert.equal(apoio[0].kind === 'paragraph' && apoio[0].command, true);
+  });
+
+  test('parágrafos \\n\\n e comando colado em parágrafo longo separam', () => {
+    const dois = parseQuestionText('Contexto da situação apresentada ao candidato.\n\nAssinale a alternativa correta.');
+    assert.equal(dois.length, 2);
+    assert.equal(dois[1].kind === 'paragraph' && dois[1].command, true);
+    const colado = parseQuestionText(
+      'Um recenseador percorreu um setor com muitos domicílios ocupados e vagos durante a coleta do censo no município inteiro. Considerando os dados apresentados, assinale a alternativa que indica corretamente o total de domicílios ocupados.',
+    );
+    assert.equal(colado.length, 2);
+    assert.equal(colado[1].kind === 'paragraph' && colado[1].command, true);
+    // Enunciado curto único não ganha destaque (não é "comando solto").
+    const curto = parseQuestionText('Assinale a alternativa correta.');
+    assert.equal(curto[0].kind === 'paragraph' && curto[0].command, undefined);
+  });
+
+  test('markdown e HTML legado viram estilo; HTML arbitrário fica texto (XSS)', () => {
+    assert.deepEqual(parseInline('Use **negrito**, *itálico*, <u>sublinhado</u> e <b>forte</b>.'), [
+      { text: 'Use ' },
+      { text: 'negrito', bold: true },
+      { text: ', ' },
+      { text: 'itálico', italic: true },
+      { text: ', ' },
+      { text: 'sublinhado', underline: true },
+      { text: ' e ' },
+      { text: 'forte', bold: true },
+      { text: '.' },
+    ]);
+    const xss = parseInline('<script>alert(1)</script> e <img src=x onerror=alert(1)>');
+    assert.deepEqual(xss, [{ text: '<script>alert(1)</script> e <img src=x onerror=alert(1)>' }]);
+    // Lacuna e multiplicação não são markdown.
+    assert.deepEqual(parseInline('A lacuna ____ vale 2 * 3 * 4.'), [{ text: 'A lacuna ____ vale 2 * 3 * 4.' }]);
+  });
+
+  test('normalização de espaços/pontuação colada e caixa alta da banca', () => {
+    assert.deepEqual(parseInline('palavra.Outra frase,então  segue .'), [
+      { text: 'palavra. Outra frase, então segue.' },
+    ]);
+    const caps = parseInline('Assinale a INCORRETA, EXCETO uma.', { highlightCaps: true });
+    assert.deepEqual(caps.filter((s) => s.bold).map((s) => s.text), ['INCORRETA', 'EXCETO']);
+  });
+
+  test('explicação: gabarito em negrito, parágrafos e itens (A)/(B)', () => {
+    const longa = parseQuestionText(
+      'A. A única palavra paroxítona é gratuito. As demais são polissílabas. Esta questão é aparentemente fácil, mas a brincadeira está em suscitar dúvida no candidato a respeito da pronúncia adequada da palavra em questão. Se fosse a segunda opção, teríamos um hiato e a palavra seria proparoxítona, mudando a classificação pedida. Portanto, atenção redobrada com esse tipo de pegadinha clássica que a banca examinadora costuma repetir em provas de língua portuguesa.',
+      'explanation',
+    );
+    assert.ok(longa.length >= 2);
+    assert.ok(longa[0].kind === 'paragraph' && longa[0].text.startsWith('**A.**'));
+    const itens = parseQuestionText(
+      'Em (A), "visar" no sentido de almejar é transitivo indireto e exige preposição. Em (B), "assistir" no sentido de presenciar também pede preposição adequada. Em (C), a regência está correta conforme a norma culta.',
+      'explanation',
+    );
+    assert.equal(itens[0].kind, 'items');
+    if (itens[0].kind === 'items') assert.deepEqual(itens[0].items.map((i) => i.marker), ['(A)', '(B)', '(C)']);
   });
 });

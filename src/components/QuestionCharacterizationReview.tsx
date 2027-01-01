@@ -5,6 +5,7 @@ import {
   getUncharacterizedQuestions,
   type ClassificationSuggestion,
 } from '../services/questionClassifier';
+import { QuestionText } from './FormattedText';
 
 interface QuestionCharacterizationReviewProps {
   questions: {
@@ -151,7 +152,7 @@ export const QuestionCharacterizationReview: React.FC<QuestionCharacterizationRe
                 </div>
 
                 <div style={{ fontSize: '0.9rem', lineHeight: 1.5, color: 'var(--text)', marginBottom: 6 }}>
-                  {question.statement.length > 300 ? question.statement.slice(0, 300) + '...' : question.statement}
+                  <QuestionText text={question.statement.length > 300 ? question.statement.slice(0, 300) + '...' : question.statement} />
                 </div>
 
                 {question.explanation && (

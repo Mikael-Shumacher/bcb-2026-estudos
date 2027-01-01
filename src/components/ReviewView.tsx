@@ -29,7 +29,7 @@ import {
   type ReviewResultInput,
 } from '../services/reviewQueue';
 import { DAY_MS, LETTERS } from '../services/shared';
-import { FormattedText } from './FormattedText';
+import { FormattedText, QuestionText } from './FormattedText';
 import { ProgressBar } from './ProgressBar';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { useQuestionBank } from './QuestionBankGate';
@@ -358,9 +358,9 @@ const ReviewTodaySession: React.FC<{
             )}
           </div>
           <div className="u-note-78-600">{current.question.topicTitle}</div>
-          <p className="question-statement">
-            <FormattedText text={current.question.statement} />
-          </p>
+          <div className="question-statement">
+            <QuestionText text={current.question.statement} />
+          </div>
           <QuestionImagesBlock images={current.question.images} label={current.question.id} />
 
           <div className="options-stack" role="group" aria-label="Alternativas da questão em revisão">
@@ -442,7 +442,7 @@ const ReviewTodaySession: React.FC<{
               </div>
               {current.question.explanation && (
                 <div className="explanation-box">
-                  <FormattedText text={current.question.explanation} />
+                  <QuestionText text={current.question.explanation} variant="explanation" />
                   {current.question.lawRef && (
                     <div className="u-note-82">Base: {current.question.lawRef}</div>
                   )}
@@ -476,7 +476,7 @@ const ReviewTodaySession: React.FC<{
             <span className="tag u-self-center">
               {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
             </span>
-            <div className="flashcard-text">{flipped ? current.card.back : current.card.front}</div>
+            <div className="flashcard-text"><FormattedText text={flipped ? current.card.back : current.card.front} /></div>
             {!flipped && (
               <span className="u-note82-inline">
                 <Eye size={14} /> Toque no cartão para revelar a resposta
@@ -940,7 +940,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   {flipped ? `RESPOSTA / REGRA — ${contestConfig.banca}` : 'PERGUNTA — TOQUE PARA VIRAR'}
                 </span>
                 <div className="flashcard-text">
-                  {flipped ? activeCard.back : activeCard.front}
+                  <FormattedText text={flipped ? activeCard.back : activeCard.front} />
                 </div>
                 {!flipped && (
                   <span className="u-note82-inline">

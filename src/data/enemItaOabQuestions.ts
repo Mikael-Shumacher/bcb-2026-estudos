@@ -556,7 +556,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     source: 'prova_real',
     banca: 'ITA / DCTA 2018',
     statement:
-      '(ITA 2018 • Acervo EstudaComigo) Sejam A e B matrizes quadradas n×n tais que A + B = A·B e Iₙ a matriz identidade n×n. Das afirmações: I. Iₙ − B é inversível; II. Iₙ − A é inversível; III. A·B = B·A. É (são) verdadeira(s):',
+      '(ITA 2018 • Acervo EstudaComigo) Sejam A e B matrizes quadradas n×n tais que A + B = A·B e Iₙ a matriz identidade n×n. Das afirmações:\nI. Iₙ − B é inversível;\nII. Iₙ − A é inversível;\nIII. A·B = B·A.\n\nÉ (são) verdadeira(s):',
     options: ['Somente I.', 'Somente II.', 'Somente III.', 'Somente I e II.', 'Todas.'],
     correctIndex: 4,
     explanation:

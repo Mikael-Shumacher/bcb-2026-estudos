@@ -26,6 +26,7 @@ import { IBGE_BULK_QUESTIONS } from '../src/data/ibgeBulkQuestions';
 import { IBGE_HARD_QUESTIONS } from '../src/data/ibgeHardQuestions';
 import { IBGE_CES_QUESTIONS } from '../src/data/ibgeCesQuestions';
 import { IBGE_CES2_QUESTIONS } from '../src/data/ibgeCes2Questions';
+import { IBGE_CES3_QUESTIONS } from '../src/data/ibgeCes3Questions';
 import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
@@ -33,6 +34,10 @@ import { IBGE_EXCLUSIVE_SIMULADOS } from '../src/data/ibgeExclusiveSimulados';
 import { BCB_EXCLUSIVE_SIMULADOS } from '../src/data/bcbSimExclusiveSimulados';
 import { IPREV_EXCLUSIVE_SIMULADOS } from '../src/data/iprevSimCadernos';
 import { FOCUSED_PRACTICE_QUESTIONS, FOCUSED_VIDEO_LESSONS } from '../src/data/focusedStudyAdditions';
+import { EXPANDED_CURATED_QUESTIONS } from '../src/data/expandedCuratedByArea';
+import { EXPANDED_CURATED_PART2 } from '../src/data/expandedCuratedPart2';
+import { CONTEST_TARGETED_QUESTIONS } from '../src/data/contestTargetedQuestions';
+import { ADDITIONAL_TARGETED_QUESTIONS } from '../src/data/additionalTargetedQuestions';
 import { BCB_TARGETED_QUESTIONS } from '../src/data/bcbTargetedQuestions';
 import { IPREV_TARGETED_QUESTIONS } from '../src/data/iprevTargetedQuestions';
 import { IPREV_VERTICALIZED_QUESTIONS } from '../src/data/iprevVerticalizedQuestions';
@@ -79,6 +84,75 @@ function validateQuestion(question: Question, label: string): void {
   }
 }
 
+// Travas de formatação (rodada 2027-01-01): o enunciado/alternativas/explicação
+// só podem usar <b>/<u> balanceados e quebras de linha antes de cada inciso e
+// do comando. Sem markdown cru (**), HTML estranho, espaços duplos, ligaturas
+// de extração de PDF (ﬁ/ﬂ), frase colada, prefixo de alternativa duplicado
+// ("A) ..." — exceto marcadores (A)–(E) citados no enunciado e "D. Pedro II"),
+// inciso corrido sem quebra, comando final colado no texto-base e alternativa
+// outlier com vazamento da próxima questão (>250 chars e >3x a mediana).
+const ROMAN_SEQUENCE = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const COMMAND_FINAL = /^(Assinale|Marque|Indique|Julgue|Determine|Calcule|Escolha|Identifique|Aponte|Selecione|Classifique|Relacione|Complete|Reescreva|Está correto|É correto|A sequência|Assinalem|Estão corretas|Está correta|Estão corretos|A correta|As corretas|Pode-se afirmar|Com base nessas|Com relação a|Diante d|As palavras grifadas|Os termos grifados)\b/;
+function validateFormatting(question: Question, label: string): void {
+  for (const text of [question.statement, ...question.options, question.explanation]) {
+    if (/\*\*/.test(text)) erros.push(`${label}: markdown cru (**) no texto da questão`);
+    if (/<\/?(?!b>|u>)[a-zA-Z][^>]*>/.test(text)) erros.push(`${label}: HTML além de <b>/<u>`);
+    if ((text.match(/<b>/g) ?? []).length !== (text.match(/<\/b>/g) ?? []).length ||
+        (text.match(/<u>/g) ?? []).length !== (text.match(/<\/u>/g) ?? []).length) {
+      erros.push(`${label}: marcação <b>/<u> desbalanceada`);
+    }
+    if (/ {2,}|\t|\r|\n{3,}| \n/.test(text) || text !== text.trim()) erros.push(`${label}: espaços/quebras irregulares`);
+    if (/ﬁ|ﬂ|ﬀ|ﬃ|ﬄ|�|&amp;|&lt;|&gt;|&quot;|&#\d+;|&nbsp;/.test(text)) erros.push(`${label}: caractere quebrado ou ligatura de PDF`);
+    if (/[a-zà-ÿ][.!?][A-ZÀ-Þ]/.test(text)) erros.push(`${label}: frases coladas sem espaço`);
+  }
+  question.options.forEach((option, index) => {
+    const prefix = option.match(/^\s*\(?([A-E])[).]\s+\S/);
+    if (prefix && prefix[1].charCodeAt(0) - 65 === index &&
+        !(question.statement.includes('(A)') && question.statement.includes('(E)')) &&
+        !/^\s*[A-E]\.\s+[A-ZÀ-Þ][a-zà-ÿ]+\s+(I{1,3}|IV|V)\b/.test(option)) {
+      erros.push(`${label}: prefixo de alternativa duplicado`);
+    }
+  });
+  const lengths = question.options.map((option) => option.length);
+  const median = [...lengths].sort((a, b) => a - b)[Math.floor(lengths.length / 2)];
+  if (Math.max(...lengths) > 250 && Math.max(...lengths) > median * 3) {
+    erros.push(`${label}: alternativa outlier (possível vazamento da próxima questão)`);
+  }
+  const statement = question.statement;
+  const sequenceInline = (
+    pattern: RegExp,
+    key: (match: RegExpMatchArray) => string | number,
+    start: string | number,
+    step: (value: string | number) => string | number,
+    minimum: number,
+  ): boolean => {
+    const sequence: RegExpMatchArray[] = [];
+    let expected: string | number = start;
+    for (const match of statement.matchAll(pattern)) {
+      if (key(match) === expected) { sequence.push(match); expected = step(expected); }
+    }
+    return sequence.length >= minimum && sequence.some((match) => match[1] === ' ');
+  };
+  if (sequenceInline(/(^|\n| |<\/?u>)((I{1,3}|IV|V|VI{1,3}|IX|X)(?:\s*[\-–—]|\.)\s)/g,
+      (match) => match[3], 'I', (value) => ROMAN_SEQUENCE[ROMAN_SEQUENCE.indexOf(value as string) + 1], 2)) {
+    erros.push(`${label}: incisos romanos corridos sem quebra de linha`);
+  } else if (sequenceInline(/(^|\n| |<\/?u>)((\d{1,2})[.)]\s)/g,
+      (match) => Number(match[3]), 1, (value) => (value as number) + 1, 3)) {
+    erros.push(`${label}: itens numerados corridos sem quebra de linha`);
+  }
+  if ((statement.match(/; [a-e]\)\s/g) ?? []).length >= 2 && /\ba\)\s/.test(statement)) {
+    erros.push(`${label}: itens com letra corridos sem quebra de linha`);
+  }
+  if (statement.length >= 350) {
+    const sentences = statement.split(/(?<=[.!?][”"']?)\s+/);
+    const last = sentences[sentences.length - 1];
+    if (sentences.length >= 3 && COMMAND_FINAL.test(last) && last.length <= 220 &&
+        !statement.slice(0, statement.lastIndexOf(last)).endsWith('\n')) {
+      erros.push(`${label}: comando final colado no texto-base`);
+    }
+  }
+}
+
 for (const { id } of ALL_SUBJECTS) {
   for (let index = 0; index < 1200; index++) {
     const q = generateQuestionAt(id, index);
@@ -86,6 +160,7 @@ for (const { id } of ALL_SUBJECTS) {
     validateQuestion(q, q.id);
   }
   const indices = getUniqueGeneratedIndices(id);
+  for (const index of indices) { const q = generateQuestionAt(id, index); validateFormatting(q, q.id); }
   totalVariantes += indices.length;
   if (new Set(indices).size !== indices.length) erros.push(`${id}: índice duplicado na lista única`);
   console.log(`${id}: ${indices.length} variantes distintas`);
@@ -101,6 +176,7 @@ const staticGroups: [string, Question[]][] = [
   ['IBGE difíceis', IBGE_HARD_QUESTIONS],
   ['IBGE Cesgranrio', IBGE_CES_QUESTIONS],
   ['IBGE Cesgranrio 2', IBGE_CES2_QUESTIONS],
+  ['IBGE Cesgranrio 3', IBGE_CES3_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
   ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
   ['BCB direcionadas', BCB_TARGETED_QUESTIONS],
@@ -109,6 +185,20 @@ const staticGroups: [string, Question[]][] = [
 ];
 for (const [group, questions] of staticGroups) {
   for (const question of questions) validateQuestion(question, `${group}/${question.id}`);
+}
+const formattingGroups: [string, Question[]][] = [
+  ...staticGroups,
+  ['expandidas 1', EXPANDED_CURATED_QUESTIONS],
+  ['expandidas 2', EXPANDED_CURATED_PART2],
+  ['direcionadas por concurso', CONTEST_TARGETED_QUESTIONS],
+  ['direcionadas adicionais', ADDITIONAL_TARGETED_QUESTIONS],
+  ['IBGE verticalizadas', IBGE_VERTICALIZED_QUESTIONS],
+  ['IBGE desafio', IBGE_CHALLENGE_QUESTIONS],
+  ['cadernos exclusivos BCB', BCB_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
+  ['cadernos exclusivos IPREV', IPREV_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
+];
+for (const [group, questions] of formattingGroups) {
+  for (const question of questions) validateFormatting(question, `${group}/${question.id}`);
 }
 
 const videos = [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS];
@@ -527,7 +617,7 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     for (const t of a) if (b.has(t)) inter += 1;
     return inter / (a.size + b.size - inter || 1);
   };
-  const cesAll = [...IBGE_CES_QUESTIONS, ...IBGE_CES2_QUESTIONS];
+  const cesAll = [...IBGE_CES_QUESTIONS, ...IBGE_CES2_QUESTIONS, ...IBGE_CES3_QUESTIONS];
   const cesIds = new Set(cesAll.map((q) => q.id));
   if (cesIds.size !== cesAll.length) erros.push('IBGE Cesgranrio: IDs duplicados nos lotes');
   const bank = runQuery(ibgeConfig, { pageSize: 100000 }).items
@@ -539,10 +629,12 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   const seenCes: { id: string; norm: string; tokens: Set<string> }[] = [];
   const perCesTopic = new Map<string, number>();
   const perCes2Topic = new Map<string, number>();
+  const perCes3Topic = new Map<string, number>();
   for (const q of cesAll) {
     const label = `IBGE Cesgranrio/${q.id}`;
-    if (!/^ibge-ces2?-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-ces*`);
+    if (!/^ibge-ces[23]?-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-ces*`);
     if (q.id.startsWith('ibge-ces2-')) perCes2Topic.set(q.topicId, (perCes2Topic.get(q.topicId) ?? 0) + 1);
+    if (q.id.startsWith('ibge-ces3-')) perCes3Topic.set(q.topicId, (perCes3Topic.get(q.topicId) ?? 0) + 1);
     if (q.difficulty !== 'dificil') erros.push(`${label}: dificuldade deveria ser 'dificil'`);
     if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas`);
     if (q.statement.trim().length < 250) erros.push(`${label}: contextualização curta demais para o padrão Cesgranrio`);
@@ -569,7 +661,8 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
     ...IBGE_RECENSEADOR_TOPICS.rlm,
     ...IBGE_RECENSEADOR_TOPICS.portugues,
   ]) {
-    if ((perCesTopic.get(topic.id) ?? 0) < 4) erros.push(`IBGE Cesgranrio ${topic.code}: só ${perCesTopic.get(topic.id) ?? 0} questões nos dois lotes (mínimo 4)`);
+    if ((perCesTopic.get(topic.id) ?? 0) < 7) erros.push(`IBGE Cesgranrio ${topic.code}: só ${perCesTopic.get(topic.id) ?? 0} questões nos três lotes (mínimo 7)`);
+    if ((perCes3Topic.get(topic.id) ?? 0) < 3) erros.push(`IBGE Cesgranrio 3 ${topic.code}: só ${perCes3Topic.get(topic.id) ?? 0} questões (mínimo 3)`);
     if ((perCes2Topic.get(topic.id) ?? 0) < 2) erros.push(`IBGE Cesgranrio 2 ${topic.code}: só ${perCes2Topic.get(topic.id) ?? 0} questões (mínimo 2)`);
   }
 }
