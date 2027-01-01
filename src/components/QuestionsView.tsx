@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { ContestConfig, Difficulty, ErrorReason, Question, SubjectId, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
-import { FormattedText } from './FormattedText';
+import { FormattedText, QuestionText } from './FormattedText';
 import {
   getContestTargetedQuestionCount,
   getSubjectQuestionCounts,
@@ -936,7 +936,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </span>
           </div>
 
-          <p className="question-statement"><FormattedText text={currentQuestion.statement} /></p>
+          <div className="question-statement"><QuestionText text={currentQuestion.statement} /></div>
 
           <QuestionImagesBlock images={currentQuestion.images} label={currentQuestion.id} />
 
@@ -1082,7 +1082,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
           {revealed && ((state.settings?.autoShowExplanation ?? true) || manualShowExplanation ? (
             <div className="explanation-box">
-              <strong>Resolução Comentada:</strong> {currentQuestion.explanation}
+              <strong>Resolução Comentada:</strong>
+              <QuestionText text={currentQuestion.explanation} variant="explanation" />
               <div className="explanation-actions">
                 {currentQuestion.lawRef ? (
                   <span className="u-note-78-600">

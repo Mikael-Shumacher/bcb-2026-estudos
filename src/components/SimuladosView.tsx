@@ -38,7 +38,7 @@ import { SimuladoAnalysis } from './SimuladoAnalysis';
 import { effectivePassedCutoffForRecord } from '../services/storage';
 import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
-import { FormattedText } from './FormattedText';
+import { FormattedText, QuestionText } from './FormattedText';
 import { LETTERS } from '../services/shared';
 
 interface SimuladosViewProps {
@@ -1366,10 +1366,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                         )}
                       </div>
                     </div>
-                    <p className="question-statement" style={{ margin: '0 0 8px', fontSize: '0.92rem' }}>{q.statement}</p>
+                    <div className="question-statement" style={{ margin: '0 0 8px', fontSize: '0.92rem' }}><QuestionText text={q.statement} /></div>
                     <QuestionImagesBlock images={q.images} label={q.id} lazy />
                     <div className="explanation-box" style={{ marginTop: 6 }}>
-                      <strong>Comentário:</strong> {q.explanation}
+                      <strong>Comentário:</strong>
+                      <QuestionText text={q.explanation} variant="explanation" />
                     </div>
                   </div>
                 );
@@ -1555,9 +1556,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <span className="tag">{q.topicTitle}</span>
         </div>
 
-        <p className="question-statement" style={{ fontSize: '1rem' }}>
-          <strong>{currentIdx + 1}.</strong> <FormattedText text={q.statement} />
-        </p>
+        <div className="question-statement qt-numbered" style={{ fontSize: '1rem' }}>
+          <strong className="qt-number">{currentIdx + 1}.</strong>
+          <QuestionText text={q.statement} />
+        </div>
 
         <QuestionImagesBlock images={q.images} label={q.id} />
 

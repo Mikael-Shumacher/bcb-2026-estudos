@@ -81,6 +81,7 @@ const CURATED_PART_ORDER = [
   'ibgeHard',
   'ibgeCes',
   'ibgeCes2',
+  'ibgeCes3',
   'iprevVerticalized',
   'iprevTargeted',
   'curated',
@@ -210,13 +211,14 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
   },
   ibge: {
     load: async () => {
-      const [verticalized, challenge, bulk, hard, ces, ces2, exclusive] = await Promise.all([
+      const [verticalized, challenge, bulk, hard, ces, ces2, ces3, exclusive] = await Promise.all([
         import('./ibgeVerticalizedQuestions'),
         import('./ibgeChallengeQuestions'),
         import('./ibgeBulkQuestions'),
         import('./ibgeHardQuestions'),
         import('./ibgeCesQuestions'),
         import('./ibgeCes2Questions'),
+        import('./ibgeCes3Questions'),
         import('./ibgeExclusiveSimulados'),
       ]);
       registerCuratedPart('ibgeVerticalized', verticalized.IBGE_VERTICALIZED_QUESTIONS);
@@ -225,6 +227,7 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
       registerCuratedPart('ibgeHard', hard.IBGE_HARD_QUESTIONS);
       registerCuratedPart('ibgeCes', ces.IBGE_CES_QUESTIONS);
       registerCuratedPart('ibgeCes2', ces2.IBGE_CES2_QUESTIONS);
+      registerCuratedPart('ibgeCes3', ces3.IBGE_CES3_QUESTIONS);
       ibgeExclusiveSimulados = exclusive.IBGE_EXCLUSIVE_SIMULADOS;
     },
     loadSyncNode: () => {
@@ -234,6 +237,7 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
       registerCuratedPart('ibgeHard', require('./ibgeHardQuestions').IBGE_HARD_QUESTIONS);
       registerCuratedPart('ibgeCes', require('./ibgeCesQuestions').IBGE_CES_QUESTIONS);
       registerCuratedPart('ibgeCes2', require('./ibgeCes2Questions').IBGE_CES2_QUESTIONS);
+      registerCuratedPart('ibgeCes3', require('./ibgeCes3Questions').IBGE_CES3_QUESTIONS);
       ibgeExclusiveSimulados = require('./ibgeExclusiveSimulados').IBGE_EXCLUSIVE_SIMULADOS;
     },
   },

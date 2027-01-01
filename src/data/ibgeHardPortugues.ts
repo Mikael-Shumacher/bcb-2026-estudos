@@ -122,7 +122,7 @@ const SEEDS: Seed[] = [
   },
   {
     topicId: 'ibge-rec-pt-04', topicTitle: LP4,
-    statement: 'Considere os fragmentos de uma orientação de abordagem domiciliar: I. Aplicar o questionário, registrando as respostas sem alterá-las. II. Identificar-se, apresentando o crachá e o nome da instituição. III. Agradecer a colaboração e informar que os dados serão transmitidos com sigilo. IV. Explicar a finalidade da visita e o caráter sigiloso das informações. A sequência lógica dos fragmentos é:',
+    statement: 'Considere os fragmentos de uma orientação de abordagem domiciliar:\nI. Aplicar o questionário, registrando as respostas sem alterá-las.\nII. Identificar-se, apresentando o crachá e o nome da instituição.\nIII. Agradecer a colaboração e informar que os dados serão transmitidos com sigilo.\nIV. Explicar a finalidade da visita e o caráter sigiloso das informações.\n\nA sequência lógica dos fragmentos é:',
     correct: 'II – IV – I – III',
     distractors: [
       'IV – II – I – III',

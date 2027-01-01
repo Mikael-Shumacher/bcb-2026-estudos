@@ -6607,3 +6607,100 @@ dialog:modal {
    falta só o tone 'warning'|'danger' emitir is-warning/is-danger. */
 .progress-fill.is-warning { background: var(--warning); }
 .progress-fill.is-danger { background: var(--danger); }
+
+/* ==========================================================================
+   Texto de questão em blocos (FormattedText/QuestionText): parágrafos,
+   incisos com marcador em negrito e hanging indent, texto-base em bloco,
+   comando com destaque sutil. Só variáveis existentes — dark/sépia/OLED
+   herdam pelos tokens (--text/--brand/--accent/--surface-2/--border).
+   ========================================================================== */
+.qt {
+  white-space: normal;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+.qt > *:first-child { margin-top: 0; }
+.qt > *:last-child { margin-bottom: 0; }
+.qt-p { margin: 0 0 0.65em; }
+/* Comando final: peso + faixa suave da cor da marca (texto segue --text,
+   contraste AA nos temas claro/escuro/sépia/OLED). */
+.qt-command {
+  font-weight: 650;
+  background: color-mix(in srgb, var(--brand) 7%, transparent);
+  border-left: 3px solid var(--brand);
+  border-radius: 0 8px 8px 0;
+  padding: 0.45em 0.7em;
+}
+.qt-dialogue {
+  padding-left: 1.1em;
+  text-indent: -1.1em;
+}
+.qt-items {
+  list-style: none;
+  margin: 0 0 0.65em;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+.qt-item {
+  padding-left: 2.5em;
+  text-indent: -2.5em;
+}
+.qt-marker {
+  display: inline-block;
+  min-width: 2.5em;
+  padding-right: 0.45em;
+  box-sizing: border-box;
+  text-indent: 0;
+  font-weight: 800;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+.qt-quote {
+  margin: 0 0 0.65em;
+  padding: 0.7em 0.9em;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+  color: var(--text);
+}
+.qt-quote-label {
+  display: block;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.35em;
+}
+.qt-quote-details { margin: 0 0 0.65em; }
+.qt-quote-details > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--accent-ink);
+  padding: 0.45em 0.7em;
+  border: 1px solid var(--border-soft, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+.qt-quote-details[open] > summary { margin-bottom: 0.5em; }
+.qt-quote-details .qt-quote { margin-bottom: 0; }
+/* Número da questão no simulado ao lado dos blocos do enunciado. */
+.qt-numbered {
+  display: flex;
+  gap: 0.55em;
+  align-items: flex-start;
+}
+.qt-numbered .qt { flex: 1; min-width: 0; }
+.qt-number { font-weight: 800; }
+/* Explicação: respiro entre parágrafos/itens dentro da caixa existente. */
+.explanation-box .qt { line-height: 1.62; }
+.explanation-box .qt-p,
+.explanation-box .qt-items { margin-bottom: 0.55em; }
+@media (max-width: 640px) {
+  .qt { line-height: 1.72; }
+  .qt-item { padding-left: 2.2em; text-indent: -2.2em; }
+  .qt-marker { min-width: 2.2em; }
+  .qt-quote { padding: 0.65em 0.75em; }
+}

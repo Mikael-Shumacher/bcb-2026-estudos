@@ -135,7 +135,7 @@ const SEEDS: Seed[] = [
   },
   {
     topicId: 'ibge-rec-pt-04', topicTitle: LP4,
-    statement: 'O manual determina que o recenseador não deve estimar valores quando o informante desconhece uma resposta. A estimativa, ainda que bem-intencionada, substituiria a declaração do produtor por um palpite da equipe. ______ , o dado registrado deixaria de representar o que foi efetivamente informado no domicílio. Nesses casos, o procedimento correto é registrar a situação conforme a orientação do questionário e comunicar a ocorrência à supervisão.\n\nO conectivo que preenche a lacuna mantendo a relação lógica do parágrafo é:',
+    statement: 'O manual determina que o recenseador não deve estimar valores quando o informante desconhece uma resposta. A estimativa, ainda que bem-intencionada, substituiria a declaração do produtor por um palpite da equipe. ______, o dado registrado deixaria de representar o que foi efetivamente informado no domicílio. Nesses casos, o procedimento correto é registrar a situação conforme a orientação do questionário e comunicar a ocorrência à supervisão.\n\nO conectivo que preenche a lacuna mantendo a relação lógica do parágrafo é:',
     correct: 'Consequentemente',
     distractors: [
       'Entretanto',
