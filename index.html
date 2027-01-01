@@ -10,6 +10,31 @@
       name="description"
       content="Plataforma multiplataforma e offline-first de preparação completa para concursos e exames (BCB, IPREV-MA, IBGE, ENEM, ITA, OAB): apostilas, Vade Mecum, videoaulas, questões comentadas, simulados, flashcards SM-2, redação e sincronização via GitHub."
     />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="Mikael-Shumacher" />
+    <!-- Open Graph / compartilhamento (WhatsApp, Telegram, redes sociais) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Plataforma de Estudos" />
+    <meta property="og:title" content="Plataforma de Estudos • BCB, IPREV-MA, IBGE, ENEM, ITA &amp; OAB" />
+    <meta
+      property="og:description"
+      content="Preparação gratuita e offline para concursos: apostilas, questões comentadas, simulados, flashcards, redação e sincronização entre dispositivos."
+    />
+    <meta property="og:url" content="https://mikael-shumacher.github.io/bcb-2026-estudos/" />
+    <meta property="og:image" content="https://mikael-shumacher.github.io/bcb-2026-estudos/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Plataforma de Estudos — BCB, IPREV-MA, IBGE, ENEM, ITA e OAB" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://mikael-shumacher.github.io/bcb-2026-estudos/og-image.png" />
+    <meta name="twitter:title" content="Plataforma de Estudos • BCB, IPREV-MA, IBGE, ENEM, ITA &amp; OAB" />
+    <meta
+      name="twitter:description"
+      content="Preparação gratuita e offline para concursos: apostilas, questões comentadas, simulados, flashcards e redação."
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Estudos Pro" />
@@ -20,12 +45,77 @@
       rel="stylesheet"
     />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" href="./icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Plataforma de Estudos • BCB, IPREV-MA, IBGE, ENEM, ITA &amp; OAB</title>
+    <style>
+      /* Tela de carregamento inicial: exibida até o React montar e
+         substituir o conteúdo de #root. Evita tela branca em conexões lentas. */
+      .boot-splash {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: #f4f7fb;
+        color: #0b3b60;
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) {
+        .boot-splash {
+          background: #081320;
+          color: #dbeafe;
+        }
+      }
+      .boot-splash img {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+      }
+      .boot-splash p {
+        margin: 16px 0 0;
+        font-weight: 600;
+      }
+      .boot-spinner {
+        width: 28px;
+        height: 28px;
+        margin: 18px auto 0;
+        border-radius: 50%;
+        border: 3px solid currentColor;
+        border-top-color: transparent;
+        opacity: 0.7;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-spinner {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-splash" role="status" aria-label="Carregando a plataforma de estudos">
+        <div>
+          <img src="./icon.svg" alt="" width="72" height="72" />
+          <p>Plataforma de Estudos</p>
+          <div class="boot-spinner" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+    <noscript>
+      <p style="font-family: system-ui, sans-serif; padding: 24px; text-align: center">
+        Esta plataforma de estudos precisa de JavaScript ativado para funcionar
+        (questões, simulados e progresso são salvos no seu aparelho).
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

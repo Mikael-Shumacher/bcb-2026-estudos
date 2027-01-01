@@ -4,7 +4,7 @@ import { SPECIFIC_DETAILED_GUIDES } from './detailedGuidesPart2';
 import { EXTRA_DETAILED_GUIDES } from './extraGuides';
 import { EXTRA_DETAILED_GUIDES_PART2 } from './extraGuidesPart2';
 import { EXTRA_DETAILED_GUIDES_PART3 } from './extraGuidesPart3';
-import { IBGE_RECENSEADOR_GUIDES } from './ibgeRecenseadorProgram';
+import { IBGE_RECENSEADOR_GUIDES } from './ibgeRecenseadorGuides';
 import { IPREV_VERTICALIZED_GUIDES } from './iprevVerticalizedProgram';
 
 /**

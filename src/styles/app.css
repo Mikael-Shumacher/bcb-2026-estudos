@@ -4030,3 +4030,46 @@ dialog:modal {
     gap: 16px;
   }
 }
+
+/* ==========================================================================
+   ACESSIBILIDADE GLOBAL
+   Foco visível para qualquer elemento interativo (não só .btn/.nav-btn),
+   respeito amplo a prefers-reduced-motion e alvos de toque mínimos.
+   ========================================================================== */
+
+/* Foco de teclado sempre visível, inclusive em botões/links sem classe
+   específica. :focus-visible não aparece no clique/toque, só no teclado. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* Quem pede menos movimento no sistema operacional não deve ver
+   animações/transições decorativas em nenhuma tela. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Alvos de toque confortáveis no celular (WCAG 2.5.8: mínimo 24px;
+   usamos 40px nos controles principais sem apertar o layout). */
+@media (pointer: coarse) {
+  .btn:not(.btn-sm),
+  .nav-btn,
+  .tab-item,
+  .option-btn {
+    min-height: 40px;
+  }
+}

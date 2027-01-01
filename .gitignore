@@ -6,3 +6,10 @@ dist/
 .DS_Store
 *.tsbuildinfo
 backend/data/
+
+# Ícones PNG gerados por scripts/gerar-icones.mjs (prebuild)
+public/icon-192.png
+public/icon-512.png
+public/icon-maskable-512.png
+public/apple-touch-icon.png
+public/og-image.png

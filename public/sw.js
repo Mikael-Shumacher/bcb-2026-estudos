@@ -1,14 +1,50 @@
-const CACHE_NAME = 'bcb-2026-pwa-v23';
+const CACHE_NAME = 'bcb-2026-pwa-v24';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png',
 ];
+
+// Extrai os assets iniciais (JS/CSS com hash) do index.html para
+// pré-cachear na instalação: assim o app abre offline já na primeira
+// visita, sem depender de o usuário ter navegado antes.
+async function precacheInitialAssets(cache) {
+  try {
+    const response = await fetch('./index.html', { cache: 'no-cache' });
+    if (!response.ok) return;
+    const html = await response.text();
+    const urls = new Set();
+    const pattern = /(?:src|href)="(\.\/assets\/[^"]+)"/g;
+    let match;
+    while ((match = pattern.exec(html)) !== null) {
+      urls.add(match[1]);
+    }
+    await Promise.all(
+      [...urls].map((url) =>
+        cache.add(url).catch(() => {
+          // Um asset que falhar não pode impedir a instalação do SW.
+        })
+      )
+    );
+  } catch {
+    // Offline durante a instalação: o cache em runtime cobre depois.
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then(async (cache) => {
+        await cache.addAll(CORE_ASSETS);
+        await precacheInitialAssets(cache);
+      })
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -23,29 +59,46 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Permite à página pedir a ativação imediata de uma nova versão.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+function cacheFirst(request) {
+  return caches.open(CACHE_NAME).then((cache) =>
+    cache.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request)
+        .then((response) => {
+          if (response && (response.status === 200 || response.type === 'opaque')) {
+            cache.put(request, response.clone()).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => new Response('Offline', { status: 503 }));
+    })
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  // Requisições parciais (áudio/vídeo) não devem passar pelo cache.
+  if (request.headers.has('range')) return;
 
   const url = new URL(request.url);
 
   // Runtime cache-first for official ENEM diagram images so they remain visible offline after viewing
   if (url.hostname === 'enem.dev' || url.hostname.endsWith('.enem.dev')) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(request).then((cached) => {
-          if (cached) return cached;
-          return fetch(request)
-            .then((response) => {
-              if (response && (response.status === 200 || response.type === 'opaque')) {
-                cache.put(request, response.clone()).catch(() => {});
-              }
-              return response;
-            })
-            .catch(() => new Response('Offline', { status: 503 }));
-        })
-      )
-    );
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  // Fontes do Google: cache-first para o visual não quebrar offline.
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(cacheFirst(request));
     return;
   }
 
@@ -54,6 +107,13 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('api.github.com') ||
     url.hostname.includes('youtube')
   ) {
+    return;
+  }
+
+  // Assets do build têm hash no nome (imutáveis): cache-first é seguro e
+  // evita baixar de novo a cada abertura. Imagens locais idem.
+  if (url.pathname.includes('/assets/') || url.pathname.includes('/questions/')) {
+    event.respondWith(cacheFirst(request));
     return;
   }
 

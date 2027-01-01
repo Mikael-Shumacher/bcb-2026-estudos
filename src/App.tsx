@@ -59,7 +59,9 @@ import {
 import { connectCloudBackend, syncWithCloudBackend } from './services/githubSync';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { repairExistingEnemImages } from './services/publicExamApi';
-import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from './data/studyLibrary';
+// Índice leve de metadados: o conteúdo completo das apostilas/livros/vídeos
+// só é baixado nas telas de estudo (lazy), não no bundle inicial.
+import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from './data/materialsIndex';
 import { SUBJECT_MAP } from './data/syllabus';
 import { BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST, BUILTIN_IPREV_MA_CONTEST } from './data/contestTemplates';
 import { getContestConfig } from './data/contestEngine';
@@ -82,7 +84,6 @@ const QuestionCharacterizationReview = lazy(() => import('./components/QuestionC
 import { ToastContainer } from './components/Toast';
 import { useAppToast } from './components/ToastContext';
 import { ALL_SUBJECTS } from './data/syllabus';
-import { FOCUSED_VIDEO_LESSONS } from './data/focusedStudyAdditions';
 
 export interface GlobalPomodoroController {
   subjectId: SubjectId | 'redacao' | 'geral';
@@ -636,7 +637,7 @@ export const App: React.FC = () => {
 
   const handleToggleReadArticle = useCallback(
     (articleId: string) => {
-      const art = STUDY_ARTICLES.find((a) => a.id === articleId);
+      const art = ARTICLE_INDEX.find((a) => a.id === articleId);
       mutateState(
         (prev) => {
           const alreadyRead = prev.readArticles.includes(articleId);
@@ -703,8 +704,9 @@ export const App: React.FC = () => {
     (bookId: string) => {
       mutateState(
         (prev) => {
-          const book = [...BOOK_RESOURCES, ...(prev.customBooks ?? [])].find((item) => item.id === bookId);
-          const chapterCount = book?.offlineChapters?.length ?? 0;
+          const builtinBook = BOOK_INDEX.find((item) => item.id === bookId);
+          const customBook = (prev.customBooks ?? []).find((item) => item.id === bookId);
+          const chapterCount = builtinBook?.chapterCount ?? customBook?.offlineChapters?.length ?? 0;
           const wasRead = prev.readBooks.includes(bookId) ||
             (chapterCount > 0 && (prev.bookReadChapters?.[bookId]?.length ?? 0) >= chapterCount);
           const nextChapters = wasRead ? [] : Array.from({ length: chapterCount }, (_, index) => index);
@@ -742,8 +744,9 @@ export const App: React.FC = () => {
         const next = cur.includes(chapterIdx)
           ? cur.filter((i) => i !== chapterIdx)
           : [...cur, chapterIdx].sort((a, b) => a - b);
-        const book = [...BOOK_RESOURCES, ...(prev.customBooks ?? [])].find((item) => item.id === bookId);
-        const chapterCount = book?.offlineChapters?.length ?? 0;
+        const builtinBook = BOOK_INDEX.find((item) => item.id === bookId);
+        const customBook = (prev.customBooks ?? []).find((item) => item.id === bookId);
+        const chapterCount = builtinBook?.chapterCount ?? customBook?.offlineChapters?.length ?? 0;
         const allChaptersRead = chapterCount > 0 && next.length === chapterCount;
         const readBooks = chapterCount > 0
           ? allChaptersRead && !prev.readBooks.includes(bookId)
@@ -792,7 +795,7 @@ export const App: React.FC = () => {
       mutateState(
         (prev) => {
           const wasWatched = prev.watchedVideos.includes(videoId);
-          const video = [...INITIAL_VIDEOS, ...FOCUSED_VIDEO_LESSONS, ...(prev.customVideos ?? [])].find((item) => item.id === videoId);
+          const video = [...VIDEO_INDEX, ...FOCUSED_VIDEO_INDEX, ...(prev.customVideos ?? [])].find((item) => item.id === videoId);
           const topicId = video?.topicId;
           const currentTopic = topicId ? prev.topicProgress[topicId] : undefined;
           const nextTopic = topicId ? {
@@ -1362,7 +1365,7 @@ export const App: React.FC = () => {
           const correct = ans.filter((a) => a.isCorrect).length;
           const wrong = ans.length - correct;
           const acc = ans.length > 0 ? correct / ans.length : -1;
-          const unread = STUDY_ARTICLES.filter((a) => a.subjectId === s.id && !readSet.has(a.id));
+          const unread = ARTICLE_INDEX.filter((a) => a.subjectId === s.id && !readSet.has(a.id));
           return { s, answered: ans.length, wrong, acc, unread, importance: s.examQuestions * s.weight };
         })
         .sort((a, b) => {
