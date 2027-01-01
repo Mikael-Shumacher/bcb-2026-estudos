@@ -12,19 +12,18 @@ import {
   Zap,
 } from 'lucide-react';
 import type { UserStudyState } from '../types';
-import { computeProgression, XP_LEVELS, XP_RULES } from '../services/xpEngine';
+import {
+  computeProgression,
+  formatEstimatedDays,
+  formatXpNumber,
+  XP_LEVELS,
+  XP_RULES,
+} from '../services/xpEngine';
 import { ProgressBar } from './ProgressBar';
 
-/** Número de XP formatado em pt-BR (1.234), sem casas decimais. */
-export const formatXpNumber = (value: number): string =>
-  Math.round(value).toLocaleString('pt-BR');
-
-/** "~3 dias no seu ritmo" a partir da estimativa do engine (null = sem ritmo). */
-export const formatEstimatedDays = (days: number | null): string => {
-  if (days === null || !Number.isFinite(days)) return '';
-  const rounded = Math.max(1, Math.round(days));
-  return rounded === 1 ? ' (~1 dia no seu ritmo)' : ` (~${rounded} dias no seu ritmo)`;
-};
+// Re-export por compatibilidade; a definição vive no xpEngine para o
+// Dashboard formatar XP na aba "Hoje" sem importar esta view (lazy).
+export { formatEstimatedDays, formatXpNumber };
 
 interface ProgressaoViewProps {
   state: UserStudyState;
@@ -75,6 +74,35 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
     [achievements]
   );
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
+
+  // Heatmap de constância (84 dias) derivado de dailyActivity, mesma
+  // fórmula do analyticsEngine (questões*2 + minutos/10 + flashcards) —
+  // sem estado novo e sem importar o analytics nesta view.
+  const heatmap = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const cells: { iso: string; label: string; level: number; title: string }[] = [];
+    for (let d = 83; d >= 0; d--) {
+      const dt = new Date(today);
+      dt.setDate(today.getDate() - d);
+      const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const act = state.dailyActivity[iso];
+      const answered = act?.questionsAnswered ?? 0;
+      const minutes = act?.studyMinutes ?? 0;
+      const flashcards = act?.flashcardsReviewed ?? 0;
+      const score = answered * 2 + Math.round(minutes / 10) + flashcards;
+      const level = score === 0 ? 0 : score <= 6 ? 1 : score <= 18 ? 2 : score <= 36 ? 3 : 4;
+      const label = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      cells.push({
+        iso,
+        label,
+        level,
+        title: `${label}: ${answered}q • ${minutes} min • ${flashcards} flashcards`,
+      });
+    }
+    return cells;
+  }, [state.dailyActivity]);
+  const heatmapActiveDays = heatmap.filter((c) => c.level > 0).length;
 
   const stats = [
     { icon: <Zap size={14} aria-hidden="true" />, label: 'XP hoje', value: `${formatXpNumber(todayXp)} XP` },
@@ -148,6 +176,37 @@ export const ProgressaoView: React.FC<ProgressaoViewProps> = ({ state }) => {
             <div className="stat-value tabular">{stat.value}</div>
           </div>
         ))}
+      </section>
+
+      {/* Constância: mesmo mapa da Evolução, aqui junto da sequência/XP */}
+      <section className="card u-stack-12" aria-label="Mapa de constância das últimas 12 semanas">
+        <div className="header-top-row">
+          <div>
+            <h2 className="section-h2">
+              <Flame size={16} color="var(--accent-ink)" aria-hidden="true" /> Constância (12 semanas)
+            </h2>
+            <p className="page-sub">
+              {heatmapActiveDays} {heatmapActiveDays === 1 ? 'dia ativo' : 'dias ativos'} nos últimos 84 dias
+              {streakDays > 0 ? ` • sequência atual de ${streakDays} ${streakDays === 1 ? 'dia' : 'dias'}` : ''}
+            </p>
+          </div>
+          <div className="heatmap-legend" aria-hidden="true">
+            <span>Menos</span>
+            <span className="heatmap-cell level-0" />
+            <span className="heatmap-cell level-1" />
+            <span className="heatmap-cell level-2" />
+            <span className="heatmap-cell level-3" />
+            <span className="heatmap-cell level-4" />
+            <span>Mais</span>
+          </div>
+        </div>
+        <div className="heatmap-scroll">
+          <div className="heatmap-grid" role="img" aria-label="Mapa de calor de constância dos últimos 84 dias">
+            {heatmap.map((cell) => (
+              <div key={cell.iso} className={`heatmap-cell level-${cell.level}`} title={cell.title} />
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Como ganhar XP */}

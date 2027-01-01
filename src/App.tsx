@@ -1776,13 +1776,19 @@ export const App: React.FC = () => {
             type="button"
             className="btn btn-sm"
             onClick={() => setSyncDialogOpen(true)}
-            aria-label={auth ? `Conta sincronizada ${auth.username}` : 'Conectar backend na nuvem'}
+            aria-label={
+              auth
+                ? `Conta sincronizada ${auth.username}${pendingCount > 0 ? `, ${pendingCount} pendência(s) de sync` : ''}`
+                : 'Conectar backend na nuvem'
+            }
+            title={pendingCount > 0 ? `${pendingCount} pendência(s) de sincronização` : undefined}
           >
             {auth ? (
               <>
                 {auth.avatarUrl ? <img src={auth.avatarUrl} alt={auth.username} className="avatar" /> : <Cloud size={15} />}
                 <span className="nav-label" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   @{auth.username}
+                  {pendingCount > 0 ? ` (${pendingCount})` : ''}
                 </span>
               </>
             ) : (
@@ -1872,7 +1878,7 @@ export const App: React.FC = () => {
 
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm topbar-sync-btn"
               onClick={() => setSyncDialogOpen(true)}
               title="Backend e sincronização multiplataforma"
               aria-label="Sincronizar dados na nuvem"
@@ -2091,10 +2097,11 @@ export const App: React.FC = () => {
           className="mobile-nav-btn"
           aria-haspopup="dialog"
           aria-expanded={drawerOpen}
+          aria-label="Mais opções"
           onClick={() => setDrawerOpen(true)}
         >
           <Menu size={20} />
-          <span>Menu</span>
+          <span>Mais</span>
         </button>
       </nav>
 
@@ -2129,9 +2136,6 @@ export const App: React.FC = () => {
             compact
           />
 
-          <button type="button" className="nav-btn" onClick={() => handleNavigate('painel')}>
-            <LayoutDashboard size={18} /> Painel &amp; Evolução
-          </button>
           <button type="button" className="nav-btn" onClick={() => { setStudyTab('livros'); handleNavigate('estudar'); }}>
             <BookOpen size={18} /> Livros &amp; Apostilas (Sem Áudio)
           </button>
@@ -2173,18 +2177,6 @@ export const App: React.FC = () => {
             }}
           >
             <Settings size={16} /> Configurações &amp; Backup (.json)
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ width: '100%' }}
-            onClick={() => {
-              setDrawerOpen(false);
-              setSyncDialogOpen(true);
-            }}
-          >
-            <Cloud size={16} /> {auth ? `Nuvem Conectada (@${auth.username})` : 'Conectar Backend na Nuvem'}
           </button>
 
           {installPrompt && (

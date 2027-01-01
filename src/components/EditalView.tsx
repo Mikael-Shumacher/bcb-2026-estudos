@@ -1,14 +1,66 @@
-import React, { useEffect, useState } from 'react';
-import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Play, Scale } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Award, BookOpen, CalendarCheck, ChevronDown, CircleDashed, Crown, ExternalLink, HelpCircle, Leaf, Play, Scale, Sprout } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
-import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
-import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
+// Índice leve em vez de studyLibrary: esta tela só precisa de
+// id/disciplina dos materiais para contagens e do botão de vídeo por
+// tópico. Importar o acervo inteiro arrastava ~882 KB gzip de apostilas
+// para abrir o checklist (medido no build).
+import { ARTICLE_INDEX, BOOK_INDEX, FOCUSED_VIDEO_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
 import { trailDayFor } from '../data/studyTrail';
-import { videoTopicIds } from '../data/videoTopicMap';
+import { VIDEO_TOPIC_ASSIGNMENTS } from '../data/videoTopicMap';
+import { computeTopicMastery, MASTERY_LEVELS, type MasteryLevel } from '../services/topicMastery';
 import { normalizeSearch } from '../services/shared';
 import { ProgressBar } from './ProgressBar';
 import { SearchInput } from './SearchInput';
+
+const MASTERY_ICONS: Record<MasteryLevel, React.ReactNode> = {
+  0: <CircleDashed size={12} aria-hidden="true" />,
+  1: <Sprout size={12} aria-hidden="true" />,
+  2: <Leaf size={12} aria-hidden="true" />,
+  3: <Award size={12} aria-hidden="true" />,
+  4: <Crown size={12} aria-hidden="true" />,
+};
+
+/**
+ * Anotação do tópico com rascunho local: salva ao sair do campo (e ao
+ * desmontar), não a cada tecla — antes cada caractere gravava o estado
+ * inteiro e contava como pendência de sync (mesmo padrão da nota de
+ * questão em QuestionsView).
+ */
+const TopicNoteInput: React.FC<{
+  topicId: string;
+  topicTitle: string;
+  initial: string;
+  onSave: (topicId: string, notes: string) => void;
+}> = ({ topicId, topicTitle, initial, onSave }) => {
+  const [draft, setDraft] = useState(initial);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const savedRef = useRef(initial);
+  useEffect(() => {
+    return () => {
+      if (draftRef.current !== savedRef.current) onSave(topicId, draftRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topicId]);
+  return (
+    <input
+      type="text"
+      className="input"
+      placeholder="Sua anotação sobre este tópico..."
+      aria-label={`Anotação sobre ${topicTitle}`}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== savedRef.current) {
+          savedRef.current = draft;
+          onSave(topicId, draft);
+        }
+      }}
+    />
+  );
+};
 
 interface EditalViewProps {
   state: UserStudyState;
@@ -50,11 +102,11 @@ export const EditalView: React.FC<EditalViewProps> = ({
     ([id, t]) => contestTopicIds.has(id) && (t.theoryDone || t.videoDone || t.practiceDone || t.reviewDone)
   ).length;
 
-  const contestArticles = STUDY_ARTICLES.filter(
+  const contestArticles = ARTICLE_INDEX.filter(
     (a) => activeSubjectIds.has(a.subjectId) || (contestConfig.hasDiscursiva && a.subjectId === 'redacao')
   );
-  const contestBooks = BOOK_RESOURCES.filter((b) => activeSubjectIds.has(b.subjectId));
-  const contestVideos = INITIAL_VIDEOS.filter(
+  const contestBooks = BOOK_INDEX.filter((b) => activeSubjectIds.has(b.subjectId));
+  const contestVideos = VIDEO_INDEX.filter(
     (v) => activeSubjectIds.has(v.subjectId) || (contestConfig.hasDiscursiva && v.subjectId === 'redacao')
   );
   const articleSet = new Set(contestArticles.map((a) => a.id));
@@ -69,9 +121,46 @@ export const EditalView: React.FC<EditalViewProps> = ({
     state.watchedVideos.filter((id) => videoSet.has(id)).length;
   const globalPct = Math.round((completedChecklistItems / Math.max(1, totalChecklistItems)) * 100);
 
-  const topicVideoIds = new Set(
-    [...FOCUSED_VIDEO_LESSONS, ...INITIAL_VIDEOS].flatMap((v) => videoTopicIds(v))
-  );
+  // Mesmo conjunto que videoTopicIds() sobre os vídeos completos
+  // (topicId + alsoTopicIds + atribuições), a partir do índice leve.
+  const topicVideoIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const v of [...VIDEO_INDEX, ...FOCUSED_VIDEO_INDEX]) {
+      if (v.topicId) ids.add(v.topicId);
+      for (const id of v.alsoTopicIds ?? []) ids.add(id);
+      for (const a of VIDEO_TOPIC_ASSIGNMENTS[v.id] ?? []) {
+        ids.add(a.topicId);
+        for (const id of a.alsoTopicIds ?? []) ids.add(id);
+      }
+    }
+    return ids;
+  }, []);
+
+  // Acertos por tópico (topicId exato) para o nível de domínio.
+  const answersByTopic = useMemo(() => {
+    const map = new Map<string, { total: number; correct: number }>();
+    for (const ans of Object.values(state.answers)) {
+      if (!contestTopicIds.has(ans.topicId)) continue;
+      const entry = map.get(ans.topicId) ?? { total: 0, correct: 0 };
+      entry.total += 1;
+      if (ans.isCorrect) entry.correct += 1;
+      map.set(ans.topicId, entry);
+    }
+    return map;
+    // contestTopicIds é derivado de contestConfig a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.answers, contestConfig.subjects]);
+
+  const masteryCounts = useMemo(() => {
+    const counts = [0, 0, 0, 0, 0];
+    for (const subj of contestConfig.subjects) {
+      for (const topic of subj.topics) {
+        const m = computeTopicMastery(state.topicProgress[topic.id], answersByTopic.get(topic.id));
+        counts[m.level] += 1;
+      }
+    }
+    return counts;
+  }, [contestConfig.subjects, state.topicProgress, answersByTopic]);
   const ibgePlanDay = contestConfig.id === 'ibge-apm-2026' ? ibgePlanDayFor(new Date()) : null;
   const trailDay = trailDayFor(contestConfig, new Date());
   const planDay = ibgePlanDay
@@ -148,6 +237,15 @@ export const EditalView: React.FC<EditalViewProps> = ({
             <strong className="tabular">{globalPct}%</strong>
           </div>
           <ProgressBar value={globalPct} label="Progresso consolidado neste concurso" />
+        </div>
+
+        <div className="mastery-legend" aria-label="Níveis de domínio dos tópicos deste concurso">
+          {MASTERY_LEVELS.map((entry) => (
+            <span key={entry.level} className={`mastery-badge mastery-l${entry.level}`} title={entry.hint}>
+              {MASTERY_ICONS[entry.level]} {entry.label}
+              <strong className="tabular">{masteryCounts[entry.level]}</strong>
+            </span>
+          ))}
         </div>
 
         <div className="filter-bar">
@@ -292,6 +390,9 @@ export const EditalView: React.FC<EditalViewProps> = ({
             return p && (p.theoryDone || p.videoDone || p.practiceDone);
           }).length;
           const pctSubj = Math.round((doneInSubj / subj.topics.length) * 100);
+          const masteredInSubj = subj.topics.filter(
+            (t) => computeTopicMastery(state.topicProgress[t.id], answersByTopic.get(t.id)).level === 4
+          ).length;
           const isOpen = openSubjectId === subj.id || statusFilter !== 'all' || queryNorm.length > 0 || expandAllDetails;
 
           return (
@@ -308,6 +409,11 @@ export const EditalView: React.FC<EditalViewProps> = ({
                       {subj.module === 'gerais' ? 'Gerais' : 'Específicos'} • {subj.examQuestions > 0 ? `${subj.examQuestions}q` : 'quantidade não detalhada'}
                     </span>
                     <span className="tag tabular">{doneInSubj}/{subj.topics.length} vistos ({pctSubj}%)</span>
+                    {masteredInSubj > 0 && (
+                      <span className="tag mastery-subj-tag tabular">
+                        <Crown size={12} aria-hidden="true" /> {masteredInSubj} dominado{masteredInSubj === 1 ? '' : 's'}
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontWeight: 700, fontSize: '0.96rem', overflowWrap: 'break-word' }}>{subj.name}</div>
                   <div className="subject-progress">
@@ -336,6 +442,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                       updatedAt: 0,
                     };
                     const isMastered = tp.theoryDone && tp.reviewDone && tp.practiceDone;
+                    const mastery = computeTopicMastery(tp, answersByTopic.get(topic.id));
                     const subItems = topic.details
                       .split(/[;.]\s+(?=\d|[A-Za-zÀ-ÿ])/)
                       .map((part) => part.trim().replace(/[;.]$/, ''))
@@ -348,11 +455,36 @@ export const EditalView: React.FC<EditalViewProps> = ({
                           <strong className="topic-title u-fs-90">
                             <span className="u-ink-brand">[{topic.code}]</span> {topic.title}
                           </strong>
-                          {isMastered && (
-                            <span className="tag" style={{ color: 'var(--success)' }}>
-                              <CheckCircle2 size={12} /> Concluído
-                            </span>
-                          )}
+                          <span
+                            className={`mastery-badge mastery-l${mastery.level}`}
+                            title={`${MASTERY_LEVELS[mastery.level].hint} • ${mastery.stepsDone}/4 etapas${
+                              mastery.answered > 0
+                                ? ` • ${mastery.correct}/${mastery.answered} acertos neste tópico`
+                                : ''
+                            }`}
+                          >
+                            {MASTERY_ICONS[mastery.level]} {mastery.label}
+                          </span>
+                        </div>
+
+                        <div className="mastery-row">
+                          <div
+                            className="mastery-segments"
+                            role="progressbar"
+                            aria-label={`Domínio de ${topic.title}: ${mastery.label}, ${mastery.stepsDone} de 4 etapas`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={mastery.scorePct}
+                          >
+                            {[0, 1, 2, 3].map((i) => (
+                              <span key={i} className={`mastery-segment${i < mastery.stepsDone ? ' is-filled' : ''}`} />
+                            ))}
+                          </div>
+                          <span className="mastery-meta tabular">
+                            {mastery.stepsDone}/4 etapas
+                            {mastery.answered > 0 &&
+                              ` • ${mastery.correct}/${mastery.answered} acertos (${Math.round((mastery.accuracy ?? 0) * 100)}%)`}
+                          </span>
                         </div>
 
                         <div className="checklist-controls">
@@ -437,13 +569,12 @@ export const EditalView: React.FC<EditalViewProps> = ({
                               <li key={idx}>{item}</li>
                             ))}
                           </ul>
-                          <input
-                            type="text"
-                            className="input"
-                            placeholder="Sua anotação sobre este tópico..."
-                            aria-label={`Anotação sobre ${topic.title}`}
-                            value={tp.notes}
-                            onChange={(e) => onUpdateTopic(topic.id, { notes: e.target.value })}
+                          <TopicNoteInput
+                            key={topic.id}
+                            topicId={topic.id}
+                            topicTitle={topic.title}
+                            initial={tp.notes}
+                            onSave={(id, notes) => onUpdateTopic(id, { notes })}
                           />
                         </details>
                       </div>

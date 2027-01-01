@@ -5916,7 +5916,7 @@ dialog:modal {
   }
 
   /* Topbar enxuta no celular: status online é ruído permanente aqui
-     (sync/configurações seguem no Menu e na sidebar). */
+     (sync segue no botão Nuvem da topbar; configurações no Mais). */
   .topbar-online-pill {
     display: none;
   }
@@ -5929,4 +5929,230 @@ dialog:modal {
   border: none;
   box-shadow: none;
   padding: 0;
+}
+
+/* --- Filtros de Questões: chips removíveis + folha inferior mobile --- */
+/* Desktop: painel inline como antes; cabeçalho/rodapé/backdrop da folha
+   só existem no mobile. Chips valem nos dois (padrão Qconcursos). */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 8px 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.filter-chip:hover {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+}
+.filter-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(62vw, 340px);
+}
+.filter-chips-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.filter-sheet-backdrop,
+.filter-sheet-head,
+.filter-sheet-foot {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .filter-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+    border: none;
+    padding: 0;
+    background: rgb(5 15 28 / 0.55);
+    backdrop-filter: blur(3px);
+    cursor: pointer;
+  }
+  .filter-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    max-height: min(86dvh, 720px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -18px 44px -18px rgb(5 15 28 / 0.45);
+    padding: 8px 16px calc(14px + env(safe-area-inset-bottom));
+    animation: filterSheetEnter 0.2s ease-out;
+  }
+  @keyframes filterSheetEnter {
+    from { transform: translateY(24px); opacity: 0.4; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .filter-sheet-head {
+    display: block;
+    position: sticky;
+    top: -8px;
+    background: var(--surface);
+    padding: 6px 0 10px;
+    z-index: 1;
+  }
+  .filter-sheet-handle {
+    display: block;
+    width: 42px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 999px;
+    background: var(--border);
+  }
+  .filter-sheet-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .filter-sheet-title-row strong {
+    font-size: 1rem;
+  }
+  .filter-sheet-title-row .tabular {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .filter-sheet-title-row .btn {
+    margin-left: auto;
+  }
+  .filter-panel .q-filter-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .filter-panel .q-filter-bar .select,
+  .filter-panel .q-filter-bar .search-field {
+    width: 100%;
+  }
+  .filter-panel .check-label {
+    min-height: 44px;
+    align-items: center;
+  }
+  .filter-panel-clear {
+    display: none;
+  }
+  .filter-sheet-foot {
+    display: flex;
+    gap: 10px;
+    position: sticky;
+    bottom: calc(-14px - env(safe-area-inset-bottom));
+    background: var(--surface);
+    padding: 12px 0 2px;
+    border-top: 1px solid var(--border);
+  }
+  .filter-sheet-apply {
+    flex: 1;
+    min-height: 46px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-panel {
+    animation: none;
+  }
+}
+
+/* --- Níveis de domínio por tópico (edital verticalizado) --- */
+.mastery-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mastery-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mastery-badge strong {
+  color: var(--text);
+}
+.mastery-l1 {
+  color: color-mix(in srgb, var(--warning) 62%, var(--text));
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+.mastery-l2 {
+  color: color-mix(in srgb, var(--brand) 62%, var(--text));
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+}
+.mastery-l3 {
+  color: color-mix(in srgb, var(--success) 62%, var(--text));
+  border-color: color-mix(in srgb, var(--success) 42%, var(--border));
+  background: color-mix(in srgb, var(--success) 11%, transparent);
+}
+.mastery-l4 {
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.mastery-subj-tag {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mastery-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mastery-segments {
+  display: flex;
+  gap: 3px;
+  flex: 0 1 180px;
+  min-width: 110px;
+}
+.mastery-segment {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.mastery-segment.is-filled {
+  background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--accent) 72%, var(--brand)));
+  border-color: transparent;
+}
+.mastery-meta {
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+/* --- Sync único: topbar só no mobile, sidebar no desktop/tablet --- */
+@media (min-width: 769px) {
+  .topbar-sync-btn {
+    display: none;
+  }
 }

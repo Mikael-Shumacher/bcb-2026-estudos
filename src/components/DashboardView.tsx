@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -39,9 +39,15 @@ import {
   OnlineCalendarSnapshot,
   syncOnlineCalendar,
 } from '../services/calendarService';
-import { KanbanBoardSection } from './KanbanBoardSection';
-import { computeProgression } from '../services/xpEngine';
-import { ProgressaoView, formatEstimatedDays, formatXpNumber } from './ProgressaoView';
+import { computeProgression, formatEstimatedDays, formatXpNumber } from '../services/xpEngine';
+// Sub-abas fora da primeira tela do Painel: lazy para não pesar o bundle
+// inicial (Progressão + Kanban somavam ~23 KB de fonte no index).
+const ProgressaoView = lazy(() =>
+  import('./ProgressaoView').then((m) => ({ default: m.ProgressaoView }))
+);
+const KanbanBoardSection = lazy(() =>
+  import('./KanbanBoardSection').then((m) => ({ default: m.KanbanBoardSection }))
+);
 import { ProgressBar } from './ProgressBar';
 import { OfflineButton } from './OfflineButton';
 import { DAY_MS, downloadFile } from '../services/shared';
@@ -1185,20 +1191,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* ================= ABA 3: PROGRESSÃO (XP/PATENTES) ================= */}
-      {subTab === 'progressao' && <ProgressaoView state={state} />}
+      {subTab === 'progressao' && (
+        <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando progressão…</div>}>
+          <ProgressaoView state={state} />
+        </Suspense>
+      )}
 
       {/* ================= ABA 4: PLANO SEMANAL & KANBAN ================= */}
       {subTab === 'plano' && (
         <div className="view-stack">
-          <KanbanBoardSection
-            state={state}
-            contestId={activeContest.id}
-            contestConfig={contestConfig}
-            onUpsertKanbanTask={onUpsertKanbanTask}
-            onMoveKanbanTask={onMoveKanbanTask}
-            onDeleteKanbanTask={onDeleteKanbanTask}
-            onGenerateWeaknessKanbanTasks={onGenerateWeaknessKanbanTasks}
-          />
+          <Suspense fallback={<div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando quadro…</div>}>
+            <KanbanBoardSection
+              state={state}
+              contestId={activeContest.id}
+              contestConfig={contestConfig}
+              onUpsertKanbanTask={onUpsertKanbanTask}
+              onMoveKanbanTask={onMoveKanbanTask}
+              onDeleteKanbanTask={onDeleteKanbanTask}
+              onGenerateWeaknessKanbanTasks={onGenerateWeaknessKanbanTasks}
+            />
+          </Suspense>
 
           <section className="card u-stack-12">
             <div className="header-top-row">

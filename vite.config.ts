@@ -123,7 +123,7 @@ export default defineConfig({
           )
             return 'data-questions-comum';
           if (/\/src\/data\/focusedStudyAdditions\.ts$/.test(id)) return 'data-questions-focado';
-          if (/\/src\/data\/(bcbTargetedQuestions|curatedQuestions)\.ts$/.test(id))
+          if (/\/src\/data\/(bcbTargetedQuestions|curatedQuestions|bcbSimCadernoA|bcbSimCadernoB|bcbSimExclusiveSimulados)\.ts$/.test(id))
             return 'data-questions-bcb';
           if (
             /\/src\/data\/(ibgeVerticalizedQuestions|ibgeChallengeQuestions|ibgeBulkQuestions|ibgeHardQuestions|ibgeHardTecnicosA|ibgeHardTecnicosB|ibgeHardTecnicosC|ibgeHardMatematicaA|ibgeHardMatematicaB|ibgeHardPortugues|ibgeCesQuestions|ibgeCesTecnicosA|ibgeCesTecnicosB|ibgeCesMatematica|ibgeCesPortugues|ibgeCes2Questions|ibgeCes2Tecnicos|ibgeCes2Matematica|ibgeCes2Portugues|ibgeExclusiveSimulados|ibgeSimTecnicos|ibgeSimMatematica|ibgeSimPortugues)\.ts$/.test(
@@ -131,7 +131,7 @@ export default defineConfig({
             )
           )
             return 'data-questions-ibge';
-          if (/\/src\/data\/(iprevVerticalizedQuestions|iprevTargetedQuestions)\.ts$/.test(id))
+          if (/\/src\/data\/(iprevVerticalizedQuestions|iprevTargetedQuestions|iprevSimTypes|iprevSimPortugues|iprevSimMatematica|iprevSimMaranhao|iprevSimInformatica|iprevSimEspecificos|iprevSimCadernos)\.ts$/.test(id))
             return 'data-questions-iprev';
           if (/\/src\/data\/(realExams|importedPdfExams|enemItaOabQuestions)\.ts$/.test(id))
             return 'data-provas-reais';
