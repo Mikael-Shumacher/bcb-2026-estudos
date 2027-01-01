@@ -17,6 +17,8 @@ import { IPREV_DEEP_TECNOLOGIA } from './iprevDeepTecnologia';
 import { IPREV_DEEP_ESPECIFICOS } from './iprevDeepEspecificos';
 import type { IbgeDeepContentMap } from './ibgeDeepTypes';
 import { IBGE_TOPIC_VIDEOS } from './ibgeTopicVideos';
+import { BCB_TOPIC_VIDEOS } from './bcbTopicVideos';
+import { IPREV_TOPIC_VIDEOS } from './iprevTopicVideos';
 
 /**
  * Conteúdo aprofundado por tópico do BCB (45 tópicos) e do IPREV-MA
@@ -762,4 +764,8 @@ export const INITIAL_VIDEOS: VideoLesson[] = [
   { id: 'vid-tr-4', youtubeId: 'onkjfsz1kfw', subjectId: 'legislacao_transito', title: 'Normas Gerais de Circulação e Conduta (Arts. 26 ao 39 do CTB)', channel: 'Direito de Trânsito', topicTag: 'Circulação & Preferência', durationHint: 'Artigos comentados' },
   // Videoaulas curadas por tópico do IBGE Recenseador (41 vídeos, 41/44 tópicos)
   ...IBGE_TOPIC_VIDEOS,
+  // Videoaulas curadas por tópico do BCB (18 novos) e do IPREV-MA (43 novos);
+  // vídeos do acervo geral mapeados a tópicos vivem em videoTopicMap.ts.
+  ...BCB_TOPIC_VIDEOS,
+  ...IPREV_TOPIC_VIDEOS,
 ];

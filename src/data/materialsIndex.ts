@@ -2420,6 +2420,311 @@ export const VIDEO_INDEX: VideoIndexEntry[] = [
     "id": "vid-ibge-lp11-3fyn",
     "subjectId": "portugues",
     "topicId": "ibge-rec-pt-11"
+  },
+  {
+    "id": "vid-bcb-pt-1-q27d",
+    "subjectId": "portugues",
+    "topicId": "pt-1"
+  },
+  {
+    "id": "vid-bcb-pt-2-_t1q",
+    "subjectId": "portugues",
+    "topicId": "pt-2"
+  },
+  {
+    "id": "vid-bcb-pt-3-clvh",
+    "subjectId": "portugues",
+    "topicId": "pt-3"
+  },
+  {
+    "id": "vid-bcb-pt-3-tjj1",
+    "subjectId": "portugues",
+    "topicId": "pt-3"
+  },
+  {
+    "id": "vid-bcb-pt-5-spyi",
+    "subjectId": "portugues",
+    "topicId": "pt-5"
+  },
+  {
+    "id": "vid-bcb-pt-4-bczg",
+    "subjectId": "portugues",
+    "topicId": "pt-4"
+  },
+  {
+    "id": "vid-bcb-rlm-1-j7t3",
+    "subjectId": "rlm",
+    "topicId": "rlm-1"
+  },
+  {
+    "id": "vid-bcb-rlm-2-m83j",
+    "subjectId": "rlm",
+    "topicId": "rlm-2"
+  },
+  {
+    "id": "vid-bcb-rlm-4-qbpt",
+    "subjectId": "rlm",
+    "topicId": "rlm-4"
+  },
+  {
+    "id": "vid-bcb-tec-2-e0g9",
+    "subjectId": "tecnologia",
+    "topicId": "tec-2"
+  },
+  {
+    "id": "vid-bcb-tec-5-5xne",
+    "subjectId": "tecnologia",
+    "topicId": "tec-5"
+  },
+  {
+    "id": "vid-bcb-cid-1-pjnc",
+    "subjectId": "cidadania",
+    "topicId": "cid-1"
+  },
+  {
+    "id": "vid-bcb-gp-2-t_-t",
+    "subjectId": "gestao_publica",
+    "topicId": "gp-2"
+  },
+  {
+    "id": "vid-bcb-gp-4-zquc",
+    "subjectId": "gestao_publica",
+    "topicId": "gp-4"
+  },
+  {
+    "id": "vid-bcb-gp-4-wbmo",
+    "subjectId": "gestao_publica",
+    "topicId": "gp-4"
+  },
+  {
+    "id": "vid-bcb-gpe-2-r1xq",
+    "subjectId": "gestao_pessoas",
+    "topicId": "gpe-2"
+  },
+  {
+    "id": "vid-bcb-gof-2-6kw3",
+    "subjectId": "orcamentaria_financeira",
+    "topicId": "gof-2"
+  },
+  {
+    "id": "vid-bcb-gof-5-iv4j",
+    "subjectId": "orcamentaria_financeira",
+    "topicId": "gof-5"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-base-01-d_3s",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-base-01"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-base-02-g-mv",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-base-02"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-base-03-y1zd",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-base-03"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-base-04-yvt0",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-base-04"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-base-05-qgr5",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-base-05"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-denotative-yyqw",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-denotative"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-speech-z8v3",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-speech"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-intertext-bvjq",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-intertext"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-figures-eiz3",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-figures"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-word-formation-gmz5",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-word-formation"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-flexion-0ir5",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-flexion"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-tense-6jmc",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-tense"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-connectives-1qrc",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-connectives"
+  },
+  {
+    "id": "vid-iprev-iprev-pt-official-writing-ysbi",
+    "subjectId": "portugues",
+    "topicId": "iprev-pt-official-writing"
+  },
+  {
+    "id": "vid-iprev-iprev-rlm-logic-n9ik",
+    "subjectId": "rlm",
+    "topicId": "iprev-rlm-logic"
+  },
+  {
+    "id": "vid-iprev-iprev-rlm-weighted-average-knpl",
+    "subjectId": "rlm",
+    "topicId": "iprev-rlm-weighted-average"
+  },
+  {
+    "id": "vid-iprev-iprev-rlm-dispersion-dun0",
+    "subjectId": "rlm",
+    "topicId": "iprev-rlm-dispersion"
+  },
+  {
+    "id": "vid-iprev-iprev-rlm-graphs-xb1o",
+    "subjectId": "rlm",
+    "topicId": "iprev-rlm-graphs"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-colonial-lhm8",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-colonial"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-balaiada-fndt",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-balaiada"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-territory-f4f9",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-territory"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-culture-nkd0",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-culture"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-peoples-pygk",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-peoples"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-republic-cy2r",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-republic"
+  },
+  {
+    "id": "vid-iprev-iprev-ma-slavery-kmgo",
+    "subjectId": "historia_geo_ma",
+    "topicId": "iprev-ma-slavery"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-hardware-5i0h",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-hardware"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-windows-pv-r",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-windows"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-utilities-qb4s",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-utilities"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-office-fovg",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-office"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-office-e8xc",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-office"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-email-drvu",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-email"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-meetings-omaj",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-meetings"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-network-6fnx",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-network"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-cloud-rsuj",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-cloud"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-ai-n0ws",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-ai"
+  },
+  {
+    "id": "vid-iprev-iprev-tech-digital-government-p_q6",
+    "subjectId": "tecnologia",
+    "topicId": "iprev-tech-digital-government"
+  },
+  {
+    "id": "vid-iprev-iprev-dir-process-s8m6",
+    "subjectId": "direito",
+    "topicId": "iprev-dir-process"
+  },
+  {
+    "id": "vid-iprev-iprev-prev-financing-mmcm",
+    "subjectId": "previdenciario",
+    "topicId": "iprev-prev-financing"
+  },
+  {
+    "id": "vid-iprev-iprev-fin-financial-xpcx",
+    "subjectId": "orcamentaria_financeira",
+    "topicId": "iprev-fin-financial"
+  },
+  {
+    "id": "vid-iprev-iprev-fin-statements-aag9",
+    "subjectId": "orcamentaria_financeira",
+    "topicId": "iprev-fin-statements"
+  },
+  {
+    "id": "vid-iprev-iprev-gp-selection-vgzn",
+    "subjectId": "gestao_pessoas",
+    "topicId": "iprev-gp-selection"
+  },
+  {
+    "id": "vid-iprev-iprev-gp-motivation-ryco",
+    "subjectId": "gestao_pessoas",
+    "topicId": "iprev-gp-motivation"
+  },
+  {
+    "id": "vid-iprev-iprev-gp-work-ccsn",
+    "subjectId": "gestao_pessoas",
+    "topicId": "iprev-gp-work"
   }
 ];
 
