@@ -36,6 +36,8 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Não deixa o Escape fechar também o <dialog> do drawer.
+        event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -86,13 +88,14 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
         <ChevronDown size={16} aria-hidden="true" />
       </button>
 
-      {open && createPortal(
+      {open && (() => {
+        const menu = (
         <div
           ref={menuRef}
-          className={`contest-switcher-menu${compact ? ' is-compact' : ''}`}
+          className={`contest-switcher-menu${compact ? ' is-compact is-inline' : ''}`}
           role="menu"
           aria-label="Trocar concurso"
-          style={{ left: menuPoint.left, top: menuPoint.top }}
+          style={compact ? undefined : { left: menuPoint.left, top: menuPoint.top }}
         >
           <div className="contest-switcher-menu-title">Meus concursos</div>
           <div className="contest-switcher-options">
@@ -131,9 +134,12 @@ export const ContestSwitcher: React.FC<ContestSwitcherProps> = ({
           >
             <Award size={15} /> Gerenciar concursos
           </button>
-        </div>,
-        document.body,
-      )}
+        </div>
+        );
+        // Dentro do drawer (<dialog> modal, top layer) o portal para o body
+        // ficaria atrás do backdrop: renderiza inline. No desktop, portal.
+        return compact ? menu : createPortal(menu, document.body);
+      })()}
     </div>
   );
 };

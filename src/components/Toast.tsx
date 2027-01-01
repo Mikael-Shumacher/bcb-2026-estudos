@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React from 'react';
 import { AlertCircle, CheckCircle2, Info, Loader2, X } from 'lucide-react';
 
 type ToastKind = 'success' | 'error' | 'info' | 'loading';
@@ -61,47 +61,4 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   );
 };
 
-type UseToastReturn = {
-  toasts: ToastItem[];
-  show: (params: { kind?: ToastKind; title: string; message?: string; duration?: number }) => string;
-  dismiss: (id: string) => void;
-  success: (title: string, message?: string, duration?: number) => string;
-  error: (title: string, message?: string, duration?: number) => string;
-  info: (title: string, message?: string, duration?: number) => string;
-  loading: (title: string, message?: string, duration?: number) => string;
-};
-
-export function useToast(): UseToastReturn {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  const dismiss = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const show = useCallback(
-    ({ kind = 'info', title, message, duration = 5000 }: { kind?: ToastKind; title: string; message?: string; duration?: number }) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev, { id, kind, title, message: message ?? '', duration }]);
-      if (duration > 0) {
-        setTimeout(() => dismiss(id), duration);
-      }
-      return id;
-    },
-    [dismiss]
-  );
-
-  const success = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'success', title, message, duration }), [show]);
-  const error = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'error', title, message, duration }), [show]);
-  const info = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'info', title, message, duration }), [show]);
-  const loading = useCallback((title: string, message?: string, duration?: number) => show({ kind: 'loading', title, message, duration: 0 }), [show]);
-
-  return { toasts, show, dismiss, success, error, info, loading };
-}
-
-export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { toasts, show, dismiss, success, error, info, loading } = useToast();
-  return <>{children}</>;
-};
-
 export type { ToastItem, ToastKind };
-export { useToast as default };

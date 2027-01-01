@@ -14,6 +14,7 @@ import { ContestConfig, Flashcard, SubjectId, UserStudyState } from '../types';
 import { CHEAT_SHEETS, INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { computeNextSm2, formatIntervalLabel } from '../services/spacedRepetition';
+import { DAY_MS } from '../services/shared';
 
 interface ReviewViewProps {
   state: UserStudyState;
@@ -24,8 +25,6 @@ interface ReviewViewProps {
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
   onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ReviewView: React.FC<ReviewViewProps> = ({
   state,
@@ -354,7 +353,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                     className="tag"
                     style={{
                       background: `color-mix(in srgb, ${SUBJECT_MAP[activeCard.subjectId].color} 15%, transparent)`,
-                      color: SUBJECT_MAP[activeCard.subjectId].color,
+                      color: `color-mix(in srgb, ${SUBJECT_MAP[activeCard.subjectId].color} 62%, var(--text))`,
                     }}
                   >
                     {SUBJECT_MAP[activeCard.subjectId].shortName}
@@ -567,7 +566,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <div className="grid-2">
               {visibleSheets.map((sheet) => (
                 <article key={sheet.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <span className="tag" style={{ alignSelf: 'flex-start', color: SUBJECT_MAP[sheet.subjectId].color }}>
+                  <span className="tag" style={{ alignSelf: 'flex-start', color: `color-mix(in srgb, ${SUBJECT_MAP[sheet.subjectId].color} 62%, var(--text))` }}>
                     {SUBJECT_MAP[sheet.subjectId].name}
                   </span>
                   <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{sheet.title}</h2>

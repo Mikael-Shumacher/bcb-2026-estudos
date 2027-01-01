@@ -5,13 +5,13 @@ import {
   ArrowRight,
   BookMarked,
   BookOpen,
-  Box,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
   Cloud,
   ExternalLink,
+  FlaskConical,
   FileText,
   GraduationCap,
   HelpCircle,
@@ -31,9 +31,10 @@ import { ALL_SUBJECTS, SUBJECT_MAP, TOPIC_TO_SUBJECT } from '../data/syllabus';
 import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
 import { DriveCatalogSection } from './DriveCatalogSection';
+import { LETTERS, normalizeSearch } from '../services/shared';
 
-const ThreeVisualLab = lazy(() =>
-  import('./ThreeVisualLab').then((m) => ({ default: m.ThreeVisualLab }))
+const VisualLab = lazy(() =>
+  import('./VisualLab').then((m) => ({ default: m.VisualLab }))
 );
 
 function isBookComplete(book: BookResource, state: UserStudyState): boolean {
@@ -64,7 +65,6 @@ interface StudyLibraryViewProps {
   onToggleFavoriteVadeArticle?: (articleId: string) => void;
   onToggleCompletedDriveId?: (id: string) => void;
   onToggleEnemUnitItem?: (id: string) => void;
-  onLogStudyMinutes?: (minutes: number, subjectId?: SubjectId | 'geral') => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
 }
 
@@ -86,10 +86,9 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   onToggleFavoriteVadeArticle,
   onToggleCompletedDriveId,
   onToggleEnemUnitItem,
-  onLogStudyMinutes,
   onGoToQuestions,
 }) => {
-  const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'drive' | 'lab3d'>('apostilas');
+  const [tab, setTab] = useState<'apostilas' | 'livros' | 'vademecum' | 'pdfs' | 'drive' | 'labvisual'>('apostilas');
   const [vadeLawId, setVadeLawId] = useState<string>(VADE_MECUM_LAWS[0].id);
   const [vadeQuery, setVadeQuery] = useState('');
   const [vadeOnlyHighYield, setVadeOnlyHighYield] = useState(false);
@@ -235,7 +234,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   );
 
   const { filteredArticles, bodyOnlyMatches } = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearch(search.trim());
     const matchedBodyOnly = new Set<string>();
     const list = STUDY_ARTICLES.filter((a) => {
       if (!showAllCatalog) {
@@ -249,7 +248,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       if (subjectFilter !== 'all' && a.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readArticles.includes(a.id)) return false;
       if (!q) return true;
-      const headerText = `${a.title} ${a.subtitle} ${a.editalCode ?? ''}`.toLowerCase();
+      const headerText = normalizeSearch(`${a.title} ${a.subtitle} ${a.editalCode ?? ''}`);
       if (headerText.includes(q)) return true;
 
       const glossaryText = (a.glossary ?? []).map((g) => `${g.term} ${g.definition}`).join(' ');
@@ -264,7 +263,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           ? (contestSubjMap[a.subjectId]?.topics ?? SUBJECT_MAP[a.subjectId].topics).find((t) => t.id === a.topicId)
               ?.details ?? ''
           : '';
-      const fullBodyText = `${a.tags.join(' ')} ${glossaryText} ${sectionsText} ${a.fgvTrap ?? ''} ${exText} ${topicDetails}`.toLowerCase();
+      const fullBodyText = normalizeSearch(`${a.tags.join(' ')} ${glossaryText} ${sectionsText} ${a.fgvTrap ?? ''} ${exText} ${topicDetails}`);
       if (fullBodyText.includes(q)) {
         matchedBodyOnly.add(a.id);
         return true;
@@ -324,13 +323,13 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
   );
 
   const filteredBooks = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizeSearch(search.trim());
     return scopedBooks.filter((book) => {
       if (subjectFilter !== 'all' && book.subjectId !== subjectFilter) return false;
       if (onlyUnread && state.readBooks.includes(book.id)) return false;
       if (onlyFavBooks && !(state.favoriteBooks ?? []).includes(book.id)) return false;
       if (!q) return true;
-      return `${book.title} ${book.author} ${book.description} ${book.offlineExcerpt}`.toLowerCase().includes(q);
+      return normalizeSearch(`${book.title} ${book.author} ${book.description} ${book.offlineExcerpt}`).includes(q);
     });
   }, [scopedBooks, subjectFilter, onlyUnread, onlyFavBooks, search, state.readBooks, state.favoriteBooks]);
 
@@ -735,7 +734,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                               setActivityAnswers((prev) => ({ ...prev, [act.id]: optIdx }))
                             }
                           >
-                            <span className="option-letter">{String.fromCharCode(65 + optIdx)}</span>
+                            <span className="option-letter">{LETTERS[optIdx]}</span>
                             <span style={{ fontSize: '0.9em', lineHeight: 1.45 }}>{opt}</span>
                           </button>
                         );
@@ -937,7 +936,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       <div className="card compact-header">
         <div>
           <h1 className="page-h1" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <BookOpen size={20} color="var(--brand)" /> Biblioteca Completa (100% Offline &amp; 3D)
+            <BookOpen size={20} color="var(--brand)" /> Biblioteca Completa (100% Offline)
           </h1>
           <p className="page-sub">
             <strong>
@@ -948,7 +947,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             </strong>{' '}
             detalhadas ({showAllCatalog ? 'acervo total' : '100% do edital ativo'}) •{' '}
             <strong>{scopedBooks.filter((book) => isBookComplete(book, state)).length}/{scopedBooks.length} livros/leis</strong> •{' '}
-            <strong>10 Laboratórios 3D Interativos</strong>.
+            <strong>11 cenas no Laboratório Visual</strong>.
           </p>
         </div>
 
@@ -1006,15 +1005,15 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             type="button"
             role="tab"
             className="tab-item"
-            aria-selected={tab === 'lab3d'}
-            onClick={() => setTab('lab3d')}
+            aria-selected={tab === 'labvisual'}
+            onClick={() => setTab('labvisual')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
-            <Box size={14} /> Lab 3D (10)
+            <FlaskConical size={14} /> Lab Visual (11)
           </button>
         </div>
 
-        {tab !== 'lab3d' && tab !== 'drive' && (
+        {tab !== 'labvisual' && tab !== 'drive' && (
           <div className="filter-bar">
             <select
               className="select"
@@ -1228,7 +1227,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                                   <span
                                     className="tag"
                                     style={{
-                                      color: 'var(--accent)',
+                                      color: 'var(--accent-ink)',
                                       background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
                                     }}
                                   >
@@ -1291,6 +1290,23 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       )}
 
       {/* ABA 2: 22+ LIVROS, LEIS E MANUAIS OFICIAIS */}
+      {tab === 'livros' && filteredBooks.length === 0 && (
+        <div className="card empty-state">
+          <span>Nenhum livro encontrado para esse filtro.</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              setSearch('');
+              setSubjectFilter('all');
+              setOnlyUnread(false);
+              setOnlyFavBooks(false);
+            }}
+          >
+            Limpar filtros
+          </button>
+        </div>
+      )}
       {tab === 'livros' && (
         <div className="grid-2">
           {filteredBooks.map((book) => {
@@ -1380,7 +1396,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
       {/* ABA 3: VADE MECUM INTERATIVO (LEI SECA + ÁUDIO-AULA + MARCA-TEXTO) */}
       {tab === 'vademecum' && (() => {
         const currentLaw = VADE_MECUM_LAWS.find((l) => l.id === vadeLawId) ?? VADE_MECUM_LAWS[0];
-        const q = vadeQuery.trim().toLowerCase();
+        const q = normalizeSearch(vadeQuery.trim());
         const readSet = new Set(state.readVadeArticles ?? []);
         const favSet = new Set(state.favoriteVadeArticles ?? []);
         const useGlobalSearch = vadeSearchAllLaws && q.length >= 2;
@@ -1398,7 +1414,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           if (vadeOnlyHighYield && !art.highYield) return false;
           if (vadeOnlyFav && !favSet.has(art.id)) return false;
           if (!q) return true;
-          return `${lawShort} ${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`.toLowerCase().includes(q);
+          return normalizeSearch(`${lawShort} ${art.number} ${art.title} ${art.text} ${art.examTip ?? ''}`).includes(q);
         });
         const filteredArts = filteredEntries.map((e) => e.art);
         const readInLaw = currentLaw.articles.filter((a) => readSet.has(a.id)).length;
@@ -1533,6 +1549,23 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               </div>
             </div>
 
+            {filteredEntries.length === 0 && (
+              <div className="card empty-state">
+                <span>Nenhum artigo encontrado para esse filtro.</span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    setVadeQuery('');
+                    setVadeOnlyHighYield(false);
+                    setVadeOnlyFav(false);
+                    setVadeSearchAllLaws(false);
+                  }}
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            )}
             {filteredEntries.map(({ art, lawShort, lawSubjectId }) => {
               const hl = highlights[art.id];
               const isRead = readSet.has(art.id);
@@ -1554,7 +1587,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                       {useGlobalSearch && <span className="tag">{lawShort}</span>}
                       <span className="tag" style={{ color: 'var(--brand)' }}>{art.number}</span>
                       <strong>{art.title}</strong>
-                      {art.highYield && <span className="tag" style={{ color: 'var(--accent)' }}>★ Mais Cobrado</span>}
+                      {art.highYield && <span className="tag" style={{ color: 'var(--accent-ink)' }}>★ Mais Cobrado</span>}
                       {isRead && <span className="tag" style={{ color: 'var(--success)' }}>✓ Estudado</span>}
                     </div>
                     <div className="btn-row" style={{ flexWrap: 'wrap' }}>
@@ -1747,20 +1780,19 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
         />
       )}
 
-      {/* ABA 6: LABORATÓRIO VISUAL 3D (THREE.JS) */}
-      {tab === 'lab3d' && (
+      {/* ABA 6: LABORATÓRIO VISUAL */}
+      {tab === 'labvisual' && (
         <Suspense
           fallback={
             <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--muted)' }}>
-              Carregando motor 3D interativo (Three.js)...
+              Carregando Laboratório Visual...
             </div>
           }
         >
-          <ThreeVisualLab
+          <VisualLab
             state={state}
             contestConfig={contestConfig}
             onGoToQuestions={onGoToQuestions}
-            onLogStudyMinutes={onLogStudyMinutes}
           />
         </Suspense>
       )}

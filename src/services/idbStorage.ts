@@ -114,13 +114,3 @@ export async function deleteLocalPdf(id: string): Promise<void> {
   }
 }
 
-export async function backupStateToIdb(json: string): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_STATE, 'readwrite');
-    tx.objectStore(STORE_STATE).put({ key: 'primary', json, updatedAt: Date.now() });
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('Falha ao salvar backup no IndexedDB'));
-    tx.onabort = () => reject(tx.error ?? new Error('Backup no IndexedDB abortado'));
-  });
-}

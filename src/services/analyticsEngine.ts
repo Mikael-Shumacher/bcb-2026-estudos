@@ -4,8 +4,8 @@ import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { ARTICLE_INDEX, BOOK_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
 import { getTodayISO } from './storage';
+import { DAY_MS } from './shared';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface SubjectAnalytics {
   subjectId: SubjectId;

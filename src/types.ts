@@ -342,7 +342,6 @@ export interface AppSettings {
   onlyRealAndLawQuestions: boolean;
   autoShowExplanation: boolean;
   speechRate: number;
-  enable3DEffects: boolean;
   simuladoMinutesPerQuestion: number;
 }
 
@@ -411,8 +410,6 @@ export interface CloudBackendConfig {
   lastSyncedAt: number | null;
   pendingChanges: number;
 }
-
-export type GitHubAuthConfig = CloudBackendConfig;
 
 export type MainSection = 'painel' | 'estudar' | 'questoes' | 'revisar';
 export type StudySubTab = 'livros' | 'videos' | 'redacao';

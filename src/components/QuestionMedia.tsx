@@ -193,7 +193,7 @@ export const QuestionImagesBlock: React.FC<QuestionImagesBlockProps> = ({ images
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', minHeight: 28, padding: '2px 8px' }}
+                  style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1' }}
                   onClick={() => setZoomSrc(url)}
                 >
                   <Maximize2 size={12} /> Ampliar
@@ -258,7 +258,7 @@ export const QuestionOptionMedia: React.FC<QuestionOptionMediaProps> = ({ src, a
             className="btn btn-sm"
             aria-label={`Ampliar ${alt}`}
             title="Ampliar figura"
-            style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', minHeight: 28, padding: '2px 8px' }}
+            style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1' }}
             onClick={(e) => {
               e.stopPropagation();
               setZoomSrc(src);

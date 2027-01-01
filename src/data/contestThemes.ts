@@ -13,14 +13,6 @@ export type ContestThemeKey =
   | 'bancario'
   | 'previdencia';
 
-export interface ContestThreeSceneConfig {
-  coreColor: number;
-  emissiveColor: number;
-  accentColor: number;
-  rimColor: number;
-  shape: 'icosahedron' | 'octahedron' | 'dodecahedron' | 'torusKnot' | 'sphereGrid';
-}
-
 export interface ContestThemeSpec {
   themeKey: ContestThemeKey;
   themeName: string;
@@ -29,7 +21,6 @@ export interface ContestThemeSpec {
   shortCode: string;
   lightThemeColor: string;
   darkThemeColor: string;
-  threeScene: ContestThreeSceneConfig;
 }
 
 const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
@@ -41,13 +32,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'BCB',
     lightThemeColor: '#0b3b60',
     darkThemeColor: '#061322',
-    threeScene: {
-      coreColor: 0x1e6091,
-      emissiveColor: 0x0b3b60,
-      accentColor: 0xf7d16c,
-      rimColor: 0x38bdf8,
-      shape: 'icosahedron',
-    },
   },
   iprev: {
     themeKey: 'iprev',
@@ -57,13 +41,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'IPREV',
     lightThemeColor: '#0f766e',
     darkThemeColor: '#051917',
-    threeScene: {
-      coreColor: 0x0d9488,
-      emissiveColor: 0x064e3b,
-      accentColor: 0xfbbf24,
-      rimColor: 0x34d399,
-      shape: 'octahedron',
-    },
   },
   ibge: {
     themeKey: 'ibge',
@@ -73,13 +50,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'IBGE',
     lightThemeColor: '#0369a1',
     darkThemeColor: '#061826',
-    threeScene: {
-      coreColor: 0x0284c7,
-      emissiveColor: 0x0c4a6e,
-      accentColor: 0xf97316,
-      rimColor: 0x22d3ee,
-      shape: 'sphereGrid',
-    },
   },
   enem: {
     themeKey: 'enem',
@@ -89,13 +59,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'ENEM',
     lightThemeColor: '#2563eb',
     darkThemeColor: '#0b1026',
-    threeScene: {
-      coreColor: 0x6366f1,
-      emissiveColor: 0x312e81,
-      accentColor: 0xfbbf24,
-      rimColor: 0x38bdf8,
-      shape: 'torusKnot',
-    },
   },
   ita: {
     themeKey: 'ita',
@@ -105,13 +68,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'ITA',
     lightThemeColor: '#1e3a8a',
     darkThemeColor: '#050b18',
-    threeScene: {
-      coreColor: 0x1d4ed8,
-      emissiveColor: 0x0f172a,
-      accentColor: 0x06b6d4,
-      rimColor: 0x38bdf8,
-      shape: 'octahedron',
-    },
   },
   oab: {
     themeKey: 'oab',
@@ -121,13 +77,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'OAB',
     lightThemeColor: '#881337',
     darkThemeColor: '#160a0f',
-    threeScene: {
-      coreColor: 0x9f1239,
-      emissiveColor: 0x4c0519,
-      accentColor: 0xf59e0b,
-      rimColor: 0xfda4af,
-      shape: 'dodecahedron',
-    },
   },
   tribunal: {
     themeKey: 'tribunal',
@@ -137,13 +86,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'TJ',
     lightThemeColor: '#5b21b6',
     darkThemeColor: '#120b24',
-    threeScene: {
-      coreColor: 0x7c3aed,
-      emissiveColor: 0x3b0764,
-      accentColor: 0xf59e0b,
-      rimColor: 0xc4b5fd,
-      shape: 'dodecahedron',
-    },
   },
   controle: {
     themeKey: 'controle',
@@ -153,13 +95,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'TCE',
     lightThemeColor: '#1d4ed8',
     darkThemeColor: '#07142b',
-    threeScene: {
-      coreColor: 0x2563eb,
-      emissiveColor: 0x1e3a8a,
-      accentColor: 0x14b8a6,
-      rimColor: 0x60a5fa,
-      shape: 'icosahedron',
-    },
   },
   transito: {
     themeKey: 'transito',
@@ -169,13 +104,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'DET',
     lightThemeColor: '#0284c7',
     darkThemeColor: '#071929',
-    threeScene: {
-      coreColor: 0x0284c7,
-      emissiveColor: 0x0c4a6e,
-      accentColor: 0xf59e0b,
-      rimColor: 0x38bdf8,
-      shape: 'sphereGrid',
-    },
   },
   bancario: {
     themeKey: 'bancario',
@@ -185,13 +113,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'BB',
     lightThemeColor: '#1e3a8a',
     darkThemeColor: '#081326',
-    threeScene: {
-      coreColor: 0x1d4ed8,
-      emissiveColor: 0x172554,
-      accentColor: 0xfacc15,
-      rimColor: 0x60a5fa,
-      shape: 'icosahedron',
-    },
   },
   previdencia: {
     themeKey: 'previdencia',
@@ -201,13 +122,6 @@ const THEME_SPECS: Record<ContestThemeKey, ContestThemeSpec> = {
     shortCode: 'INSS',
     lightThemeColor: '#047857',
     darkThemeColor: '#051a14',
-    threeScene: {
-      coreColor: 0x059669,
-      emissiveColor: 0x064e3b,
-      accentColor: 0x2dd4bf,
-      rimColor: 0x6ee7b7,
-      shape: 'octahedron',
-    },
   },
 };
 

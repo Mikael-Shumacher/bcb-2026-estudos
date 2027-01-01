@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Cloud,
   CloudOff,
@@ -16,6 +16,8 @@ import {
 import { CloudBackendConfig, SyncBackendMode, UserStudyState } from '../types';
 import { GITHUB_GIST_TOKEN_URL, GITHUB_REPO_TOKEN_URL } from '../services/githubSync';
 import { exportAnalyticsCSV } from '../services/analyticsEngine';
+import { downloadFile } from '../services/shared';
+import { useModalDialog } from './useModalDialog';
 
 interface SyncDialogProps {
   open: boolean;
@@ -46,20 +48,13 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
   onDisconnect,
   onImportBackup,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(open);
   const [mode, setMode] = useState<SyncBackendMode>('github_gist');
   const [tokenInput, setTokenInput] = useState('');
   const [repoInput, setRepoInput] = useState('');
   const [apiUrlInput, setApiUrlInput] = useState('http://localhost:8787');
   const [localError, setLocalError] = useState<string | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    const dlg = dialogRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    else if (!open && dlg.open) dlg.close();
-  }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,24 +73,12 @@ export const SyncDialog: React.FC<SyncDialogProps> = ({
   };
 
   const handleExportJSON = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bcb-2026-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`bcb-2026-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
     setBackupMessage('Backup completo (.json) baixado.');
   };
 
   const handleExportCSV = () => {
-    const blob = new Blob([exportAnalyticsCSV(state)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bcb-2026-respostas-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`bcb-2026-respostas-${new Date().toISOString().slice(0, 10)}.csv`, exportAnalyticsCSV(state), 'text/csv;charset=utf-8');
     setBackupMessage('Planilha de desempenho (.csv) baixada.');
   };
 

@@ -1,4 +1,4 @@
-import type { SubjectId, TopicProgress } from '../types';
+import type { SubjectId } from '../types';
 
 /**
  * Serviço de caracterização automática de questões.
