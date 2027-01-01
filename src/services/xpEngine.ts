@@ -7,7 +7,15 @@
 //
 // Anti-farm por construção: cada fonte paga por REGISTRO ÚNICO (uma questão
 // respondida, um tópico marcado, um vídeo assistido...). Repetir a mesma
-// ação não soma além do registro que já existe no estado.
+// ação não soma além do registro que já existe no estado — e também nunca
+// SUBTRAI: estudar mais não regride XP (ver questionXpOf).
+//
+// Patentes por concurso: os 18 limiares são os mesmos para todo mundo; só
+// os NOMES (e o ícone da família) mudam conforme o concurso ativo
+// (IBGE/Censo, bancário, previdência, ENEM, ITA, jurídico, fiscalização,
+// trânsito ou genérica). Como o XP é derivado/global e não depende do
+// concurso, trocar de concurso nunca perde XP nem rebaixa de nível —
+// só troca o rótulo da patente (getPatenteLadder/patenteForXp).
 //
 // Nunca regride: totalXp = max(derivedXp, legacyXp), onde legacyXp é a
 // fórmula antiga do Dashboard (acerto*15 + erro*4 + vade*10 + simulado*50).
@@ -15,33 +23,381 @@
 // no breakdown como "XP preservado do sistema antigo".
 
 import type { UserStudyState } from '../types';
+import { effectivePassedCutoffForRecord } from './storage';
 
 export interface XpLevel {
   level: number;
   name: string;
   minXp: number;
+  /** Nome do ícone (lucide) da família da patente; a UI mapeia p/ componente. */
+  icon: string;
 }
 
-export const XP_LEVELS: XpLevel[] = [
-  { level: 1, name: 'Calouro do Edital', minXp: 0 },
-  { level: 2, name: 'Explorador do Censo', minXp: 300 },
-  { level: 3, name: 'Leitor de Edital', minXp: 700 },
-  { level: 4, name: 'Caçador de Questões', minXp: 1200 },
-  { level: 5, name: 'Recenseador em Treino', minXp: 1900 },
-  { level: 6, name: 'Técnico de Campo', minXp: 2800 },
-  { level: 7, name: 'Analista de Setor', minXp: 4000 },
-  { level: 8, name: 'Mestre dos Tópicos', minXp: 5500 },
-  { level: 9, name: 'Estrategista da Banca', minXp: 7400 },
-  { level: 10, name: 'Auditor de Simulados', minXp: 9800 },
-  { level: 11, name: 'Especialista da Banca', minXp: 12800 },
-  { level: 12, name: 'Guardião do Vade Mecum', minXp: 16500 },
-  { level: 13, name: 'Capitão do Censo', minXp: 21000 },
-  { level: 14, name: 'Mestre Concurseiro', minXp: 26500 },
-  { level: 15, name: 'Elite do Serviço Público', minXp: 33000 },
-  { level: 16, name: 'Lenda do Edital', minXp: 41000 },
-  { level: 17, name: 'Nomeado Honorário', minXp: 51000 },
-  { level: 18, name: 'Aprovado Lendário', minXp: 65000 },
+/** Famílias temáticas de patentes. Só nome/ícone mudam; limiares são únicos. */
+export type PatenteFamilyId =
+  | 'ibge'
+  | 'bancario'
+  | 'previdencia'
+  | 'enem'
+  | 'ita'
+  | 'juridico'
+  | 'fiscalizacao'
+  | 'transito'
+  | 'generica';
+
+export interface PatenteFamily {
+  id: PatenteFamilyId;
+  label: string;
+  /** Nome do ícone lucide da família (a UI mapeia para o componente). */
+  icon: string;
+  description: string;
+}
+
+export const PATENTE_FAMILIES: Record<PatenteFamilyId, PatenteFamily> = {
+  ibge: {
+    id: 'ibge',
+    label: 'IBGE / Censo',
+    icon: 'map',
+    description: 'Escada temática do IBGE e da operação censitária.',
+  },
+  bancario: {
+    id: 'bancario',
+    label: 'Bancário (BCB/BB)',
+    icon: 'landmark',
+    description: 'Escada temática do Banco Central e da carreira bancária.',
+  },
+  previdencia: {
+    id: 'previdencia',
+    label: 'Previdência (IPREV/INSS)',
+    icon: 'heart-handshake',
+    description: 'Escada temática da seguridade social e dos benefícios.',
+  },
+  enem: {
+    id: 'enem',
+    label: 'ENEM / Vestibular',
+    icon: 'graduation-cap',
+    description: 'Escada temática do ENEM, da TRI e da redação nota 1000.',
+  },
+  ita: {
+    id: 'ita',
+    label: 'ITA / Engenharia',
+    icon: 'rocket',
+    description: 'Escada temática do vestibular do ITA e das exatas de alto nível.',
+  },
+  juridico: {
+    id: 'juridico',
+    label: 'Jurídico (OAB/Tribunais)',
+    icon: 'scale',
+    description: 'Escada temática do Exame de Ordem, tribunais e Ministério Público.',
+  },
+  fiscalizacao: {
+    id: 'fiscalizacao',
+    label: 'Fiscalização / Controle',
+    icon: 'file-search',
+    description: 'Escada temática do controle externo e da auditoria pública.',
+  },
+  transito: {
+    id: 'transito',
+    label: 'Trânsito (DETRAN)',
+    icon: 'route',
+    description: 'Escada temática do CTB, da mobilidade e da segurança viária.',
+  },
+  generica: {
+    id: 'generica',
+    label: 'Concursos em geral',
+    icon: 'trophy',
+    description: 'Escada genérica para concursos sem família temática própria.',
+  },
+};
+
+/** Limiares únicos das 18 patentes (iguais em todas as famílias). */
+const XP_THRESHOLDS = [
+  0, 300, 700, 1200, 1900, 2800, 4000, 5500, 7400, 9800, 12800, 16500, 21000,
+  26500, 33000, 41000, 51000, 65000,
 ];
+
+/**
+ * Nomes das 18 patentes por família, do iniciante ao lendário, com paridade
+ * de prestígio nível a nível (trocar de concurso não parece rebaixamento).
+ * A escada do IBGE é exatamente a histórica do app.
+ */
+const PATENTE_NAMES: Record<PatenteFamilyId, string[]> = {
+  ibge: [
+    'Calouro do Edital',
+    'Explorador do Censo',
+    'Leitor de Edital',
+    'Caçador de Questões',
+    'Recenseador em Treino',
+    'Técnico de Campo',
+    'Analista de Setor',
+    'Mestre dos Tópicos',
+    'Estrategista da Banca',
+    'Auditor de Simulados',
+    'Especialista da Banca',
+    'Guardião do Vade Mecum',
+    'Capitão do Censo',
+    'Mestre Concurseiro',
+    'Elite do Serviço Público',
+    'Lenda do Edital',
+    'Nomeado Honorário',
+    'Aprovado Lendário',
+  ],
+  bancario: [
+    'Aspirante à Carreira Bancária',
+    'Explorador do Sistema Financeiro',
+    'Leitor de Normativos',
+    'Caçador de Questões Bancárias',
+    'Técnico Bancário em Treino',
+    'Analista de Operações',
+    'Analista de Regulação',
+    'Mestre dos Normativos',
+    'Estrategista da Banca',
+    'Revisor de Simulados',
+    'Especialista do Sistema Financeiro',
+    'Guardião da Estabilidade Financeira',
+    'Referência em Crédito e Regulação',
+    'Mestre Bancário',
+    'Elite do Sistema Financeiro',
+    'Lenda do Edital Bancário',
+    'Servidor Honorário',
+    'Aprovado Lendário',
+  ],
+  previdencia: [
+    'Aspirante à Carreira Previdenciária',
+    'Explorador da Seguridade Social',
+    'Leitor da Legislação Previdenciária',
+    'Caçador de Questões Previdenciárias',
+    'Técnico Previdenciário em Treino',
+    'Analista de Benefícios',
+    'Especialista em Concessões',
+    'Mestre dos Regimes Previdenciários',
+    'Estrategista da Banca',
+    'Auditor de Simulados',
+    'Especialista em Seguridade Social',
+    'Guardião dos Direitos Sociais',
+    'Referência em Previdência',
+    'Mestre Previdenciário',
+    'Elite da Seguridade Social',
+    'Lenda do Edital Previdenciário',
+    'Servidor Honorário da Previdência',
+    'Aprovado Lendário',
+  ],
+  enem: [
+    'Calouro do ENEM',
+    'Explorador da Matriz de Referência',
+    'Leitor de Competências e Habilidades',
+    'Caçador de Questões do ENEM',
+    'Candidato em Treino',
+    'Analista de Habilidades',
+    'Analista das Áreas do Conhecimento',
+    'Mestre da Interpretação',
+    'Estrategista TRI',
+    'Veterano de Simulados',
+    'Mestre da Redação',
+    'Guardião das Cinco Competências',
+    'Referência em TRI e Redação',
+    'Mestre do ENEM',
+    'Elite do Vestibular',
+    'Lenda do ENEM',
+    'Universitário Honorário',
+    'Aprovado Lendário',
+  ],
+  // ITA tem escada própria (não entra na do ENEM): é vestibular militar de
+  // exatas em fases, sem TRI/redação nota 1000 — o vocabulário do ENEM
+  // (matriz, competências, Sisu) não descreve essa preparação.
+  ita: [
+    'Aspirante ao ITA',
+    'Explorador das Exatas',
+    'Leitor do Edital do ITA',
+    'Caçador de Questões de Alto Nível',
+    'Engenheiro em Formação',
+    'Analista de Problemas',
+    'Especialista em Matemática e Física',
+    'Mestre das Exatas',
+    'Estrategista das Fases',
+    'Veterano de Simulados do ITA',
+    'Especialista em Problemas Complexos',
+    'Guardião da Precisão',
+    'Referência em Engenharia',
+    'Mestre do ITA',
+    'Elite da Engenharia',
+    'Lenda do Vestibular do ITA',
+    'Engenheiro Honorário',
+    'Aprovado Lendário',
+  ],
+  juridico: [
+    'Calouro do Direito',
+    'Explorador do Ordenamento Jurídico',
+    'Leitor de Lei Seca',
+    'Caçador de Questões Jurídicas',
+    'Jurista em Treino',
+    'Analista de Jurisprudência',
+    'Especialista em Doutrina',
+    'Mestre dos Códigos',
+    'Estrategista da Banca Jurídica',
+    'Veterano de Simulados Jurídicos',
+    'Mestre do Processo',
+    'Guardião do Vade Mecum',
+    'Referência Jurídica',
+    'Mestre Jurista',
+    'Elite do Direito',
+    'Lenda Jurídica',
+    'Jurista Honorário',
+    'Aprovado Lendário',
+  ],
+  fiscalizacao: [
+    'Aspirante ao Controle Externo',
+    'Explorador das Contas Públicas',
+    'Leitor de Normas de Auditoria',
+    'Caçador de Questões de Controle',
+    'Auditor em Treino',
+    'Analista de Contas Públicas',
+    'Especialista em Fiscalização',
+    'Mestre da Auditoria Governamental',
+    'Estrategista da Banca',
+    'Auditor de Simulados',
+    'Especialista em Controle Externo',
+    'Guardião do Erário',
+    'Referência em Auditoria Pública',
+    'Mestre do Controle Externo',
+    'Elite da Fiscalização',
+    'Lenda do Tribunal de Contas',
+    'Auditor Honorário',
+    'Aprovado Lendário',
+  ],
+  transito: [
+    'Aspirante à Carreira do Trânsito',
+    'Explorador do Código de Trânsito',
+    'Leitor do CTB',
+    'Caçador de Questões de Trânsito',
+    'Agente de Trânsito em Treino',
+    'Analista de Mobilidade',
+    'Especialista em Legislação de Trânsito',
+    'Mestre do CTB',
+    'Estrategista da Banca',
+    'Veterano de Simulados',
+    'Especialista em Segurança Viária',
+    'Guardião da Segurança no Trânsito',
+    'Referência em Mobilidade Urbana',
+    'Mestre do Trânsito',
+    'Elite da Segurança Viária',
+    'Lenda do Edital de Trânsito',
+    'Servidor Honorário do Trânsito',
+    'Aprovado Lendário',
+  ],
+  generica: [
+    'Calouro do Edital',
+    'Explorador do Edital',
+    'Leitor de Edital',
+    'Caçador de Questões',
+    'Concurseiro em Treino',
+    'Técnico em Formação',
+    'Analista de Conteúdo',
+    'Mestre dos Tópicos',
+    'Estrategista da Banca',
+    'Auditor de Simulados',
+    'Especialista da Banca',
+    'Guardião da Constância',
+    'Referência em Preparação',
+    'Mestre Concurseiro',
+    'Elite do Serviço Público',
+    'Lenda do Edital',
+    'Nomeado Honorário',
+    'Aprovado Lendário',
+  ],
+};
+
+const buildLadder = (family: PatenteFamilyId): XpLevel[] =>
+  PATENTE_NAMES[family].map((name, index) => ({
+    level: index + 1,
+    name,
+    minXp: XP_THRESHOLDS[index],
+    icon: PATENTE_FAMILIES[family].icon,
+  }));
+
+const PATENTE_LADDERS: Record<PatenteFamilyId, XpLevel[]> = {
+  ibge: buildLadder('ibge'),
+  bancario: buildLadder('bancario'),
+  previdencia: buildLadder('previdencia'),
+  enem: buildLadder('enem'),
+  ita: buildLadder('ita'),
+  juridico: buildLadder('juridico'),
+  fiscalizacao: buildLadder('fiscalizacao'),
+  transito: buildLadder('transito'),
+  generica: buildLadder('generica'),
+};
+
+/**
+ * Escada histórica (IBGE), mantida por compatibilidade: quem importava
+ * XP_LEVELS continua recebendo os mesmos 18 nomes/limiares de sempre.
+ * Para a escada do concurso ativo, use getPatenteLadder(contestId).
+ */
+export const XP_LEVELS: XpLevel[] = PATENTE_LADDERS.ibge;
+
+/**
+ * Família de patentes de um contestId real do app (bcb-2026,
+ * bb-escriturario, iprev-ma-2026, inss-tecnico, ibge-apm-2026, enem-2026,
+ * ita-2027, oab-exame-ordem, tj-ma-tecnico, mp-ma-tecnico, tce-ma-tecnico,
+ * detran-ma-assistente) ou de um concurso customizado derivado de template
+ * (contest-<template>-<sufixo>). O casamento é por TOKEN do id (sem acento),
+ * nunca por substring solta; id desconhecido cai na genérica e id ausente
+ * mantém a escada histórica do IBGE (compatibilidade das chamadas antigas).
+ */
+export function patenteFamilyForContest(
+  contestId?: string | null
+): PatenteFamilyId {
+  if (!contestId) return 'ibge';
+  const tokens = contestId
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const has = (...wanted: string[]) => wanted.some((t) => tokens.includes(t));
+  if (has('ibge', 'censo', 'recenseador')) return 'ibge';
+  if (has('bcb', 'bacen', 'bb', 'bnb', 'caixa', 'banco', 'bancario')) {
+    return 'bancario';
+  }
+  if (has('iprev', 'inss', 'previdencia', 'previdenciario')) return 'previdencia';
+  if (has('ita', 'ime')) return 'ita';
+  if (has('enem', 'vestibular', 'uema', 'fuvest', 'unicamp', 'sisu')) return 'enem';
+  if (
+    has('oab', 'tj', 'mp', 'trt', 'trf', 'tre', 'tribunal', 'advocacia', 'juridico', 'defensoria')
+  ) {
+    return 'juridico';
+  }
+  if (has('tce', 'tcu', 'cgu', 'sefaz', 'receita', 'fiscalizacao', 'controle')) {
+    return 'fiscalizacao';
+  }
+  if (has('detran', 'prf', 'transito')) return 'transito';
+  return 'generica';
+}
+
+/** Metadados (rótulo/ícone) da família de patentes do concurso. */
+export function getPatenteFamily(contestId?: string | null): PatenteFamily {
+  return PATENTE_FAMILIES[patenteFamilyForContest(contestId)];
+}
+
+/**
+ * Escada de 18 patentes do concurso (mesmos limiares em todas as famílias).
+ * Sem contestId, devolve a escada histórica do IBGE (XP_LEVELS), para
+ * chamadas antigas não mudarem de comportamento.
+ */
+export function getPatenteLadder(contestId?: string | null): XpLevel[] {
+  if (!contestId) return XP_LEVELS;
+  return PATENTE_LADDERS[patenteFamilyForContest(contestId)];
+}
+
+/** Patente correspondente a um XP na escada do concurso (só o rótulo muda). */
+export function patenteForXp(xp: number, contestId?: string | null): XpLevel {
+  const ladder = getPatenteLadder(contestId);
+  const total = Math.max(0, finite(xp));
+  let current = ladder[0];
+  for (const entry of ladder) {
+    if (total >= entry.minXp) current = entry;
+  }
+  return current;
+}
 
 export interface XpRule {
   id: string;
@@ -56,33 +412,35 @@ export const XP_RULES: XpRule[] = [
     id: 'questao-facil',
     label: 'Questão fácil certa',
     xp: '5 XP',
-    description: 'Acerto de primeira em questão fácil. Cada questão conta uma única vez.',
+    description: 'Acerto em questão fácil. Cada questão conta uma única vez: repetir o acerto não soma de novo nem reduz o XP já ganho.',
   },
   {
     id: 'questao-media',
     label: 'Questão média certa',
     xp: '8 XP',
-    description: 'Acerto de primeira em questão média (ou sem dificuldade registrada).',
+    description: 'Acerto em questão média (ou sem dificuldade registrada), uma única vez por questão.',
   },
   {
     id: 'questao-dificil',
     label: 'Questão difícil certa',
     xp: '12 XP',
-    description: 'Acerto de primeira em questão difícil: a que mais paga no treino.',
+    description: 'Acerto em questão difícil: a que mais paga no treino, uma única vez por questão.',
   },
   {
     id: 'questao-errada',
     label: 'Questão errada',
     xp: '2 XP',
-    description: 'Errar também ensina — mas paga pouco, para nunca valer a pena errar de propósito.',
+    description: 'Errar também ensina — mas paga pouco, para nunca valer a pena errar de propósito. Se a questão já foi acertada antes, o XP dela não regride.',
   },
   {
     id: 'erro-revisado',
     label: 'Erro revisado e acertado depois',
-    xp: 'até 11 XP',
+    xp: 'completa o valor da questão',
     description:
-      'Acertar na 2ª tentativa rende 50% do valor + 5 de bônus de revisão; da 3ª em diante, 30% + 5. ' +
-      'Sempre menos que acertar de primeira.',
+      'Errar paga 2 XP; acertar depois, na revisão, completa o valor cheio da questão ' +
+      '(5/8/12 XP conforme a dificuldade). Errar de propósito antes não rende mais que ' +
+      'acertar direto — o teto por questão é o mesmo — e repetir o acerto vale 0 XP ' +
+      'extra, nunca negativo: estudar mais nunca reduz seu XP.',
   },
   {
     id: 'topico-teoria',
@@ -179,6 +537,12 @@ export interface Achievement {
 }
 
 export interface Progression {
+  /** Concurso usado só para nomear a patente (XP/nível não dependem dele). */
+  contestId: string | null;
+  patenteFamily: PatenteFamilyId;
+  patenteFamilyLabel: string;
+  /** Escada de 18 patentes da família do concurso ativo. */
+  ladder: XpLevel[];
   totalXp: number;
   derivedXp: number;
   legacyXp: number;
@@ -223,16 +587,34 @@ export function legacyXpOf(state: UserStudyState): number {
 
 const QUESTION_XP: Record<string, number> = { facil: 5, medio: 8, dificil: 12 };
 
-function questionXp(answer: { isCorrect?: boolean; difficulty?: string; attempts?: number }): number {
-  if (!answer?.isCorrect) return 2;
-  const base = QUESTION_XP[answer.difficulty ?? 'medio'] ?? QUESTION_XP.medio;
-  const attempts = Math.max(1, Math.floor(finite(answer.attempts)) || 1);
-  if (attempts === 1) return base;
-  // Erro revisado: fração do valor + 5 de bônus, com teto abaixo do acerto
-  // de primeira (sem o teto, fácil/média pagariam mais errando antes:
-  // 5*0,5+5=7,5 > 5). O teto garante o anti-farm em toda dificuldade.
-  if (attempts === 2) return Math.min(base - 1, Math.round(base * 0.5) + 5);
-  return Math.min(base - 2, Math.round(base * 0.3) + 5);
+/**
+ * XP de uma questão respondida — MONOTÔNICO em relação a novas tentativas.
+ *
+ * Antes, o acerto pagava menos conforme `attempts` crescia (difícil:
+ * 12 -> 11 -> 9), então RE-ACERTAR no treino derrubava o XP derivado em
+ * 1-2 XP: estudar mais punia. O registro guarda só o último resultado +
+ * attempts, sem histórico — "errou, errou, acertou" e "acertou 3 vezes"
+ * são o mesmo registro {isCorrect: true, attempts: 3} — logo nenhum
+ * desconto por attempts é compatível com monotonicidade. A correção é o
+ * teto por questão: acertar vale o valor cheio da dificuldade, uma única
+ * vez por questão; repetir o acerto vale +0 (nunca negativo) e errar
+ * antes não rende mais que acertar direto (o teto é o mesmo), então o
+ * anti-farm continua valendo — repetir não farma, só não pune.
+ *
+ * `everCorrect` (opcional, gravado por quem registra a resposta) cobre o
+ * outro sentido: acertar e depois errar a mesma questão também não
+ * regride o XP dela. Sem o campo (histórico antigo), vale o último
+ * resultado, como antes.
+ */
+export function questionXpOf(answer: {
+  isCorrect?: boolean;
+  difficulty?: string;
+  attempts?: number;
+  everCorrect?: boolean;
+}): number {
+  const base = QUESTION_XP[answer?.difficulty ?? 'medio'] ?? QUESTION_XP.medio;
+  if (answer?.isCorrect || answer?.everCorrect) return base;
+  return 2;
 }
 
 function simuladoXp(sim: { score?: number; maxScore?: number; mode?: string }): number {
@@ -273,7 +655,17 @@ function localDayNumber(timestamp: number): number {
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
 }
 
-export function computeProgression(state: UserStudyState, now: number = Date.now()): Progression {
+export function computeProgression(
+  state: UserStudyState,
+  now: number = Date.now(),
+  contestId?: string | null
+): Progression {
+  // O concurso só nomeia a patente; XP/nível são derivados globais do
+  // estado e idênticos em qualquer escada (limiares únicos). Sem o
+  // parâmetro, usa o concurso ativo do próprio estado.
+  const resolvedContestId = contestId ?? state?.activeContestId ?? null;
+  const patenteFamily = patenteFamilyForContest(resolvedContestId);
+  const ladder = resolvedContestId ? PATENTE_LADDERS[patenteFamily] : XP_LEVELS;
   const answers = Object.values(asRecord(state?.answers));
   const topicProgress = Object.values(asRecord(state?.topicProgress));
   const simulados = asArray(state?.simulados);
@@ -309,7 +701,7 @@ export function computeProgression(state: UserStudyState, now: number = Date.now
 
   let questionsXp = 0;
   for (const answer of answers) {
-    const xp = questionXp(answer ?? {});
+    const xp = questionXpOf(answer ?? {});
     questionsXp += xp;
     addTimed(xp, answer?.answeredAt);
   }
@@ -428,12 +820,12 @@ export function computeProgression(state: UserStudyState, now: number = Date.now
     });
   }
 
-  // --- Nível ---------------------------------------------------------------
-  let current = XP_LEVELS[0];
-  for (const level of XP_LEVELS) {
+  // --- Nível (limiares únicos; a escada só muda os nomes) ------------------
+  let current = ladder[0];
+  for (const level of ladder) {
     if (totalXp >= level.minXp) current = level;
   }
-  const nextLevel = XP_LEVELS[current.level] ?? null;
+  const nextLevel = ladder[current.level] ?? null;
   const xpIntoLevel = totalXp - current.minXp;
   const xpForNextLevel = nextLevel ? nextLevel.minXp - current.minXp : 0;
   const xpRemaining = nextLevel ? nextLevel.minXp - totalXp : 0;
@@ -471,7 +863,9 @@ export function computeProgression(state: UserStudyState, now: number = Date.now
   const activeDays = activeDayNumbers.size;
 
   // --- Conquistas derivadas --------------------------------------------------
-  const passedSimulados = simulados.filter((sim) => sim?.passedCutoff).length;
+  const passedSimulados = simulados.filter(
+    (sim) => sim && effectivePassedCutoffForRecord(sim, state?.contests ?? []) === true
+  ).length;
   const achievement = (
     id: string,
     label: string,
@@ -502,14 +896,18 @@ export function computeProgression(state: UserStudyState, now: number = Date.now
     achievement('videos-10', 'Maratona de aulas', 'Assistir a 10 videoaulas.', videosCount, 10),
     achievement('primeira-redacao', 'Primeira redação', 'Salvar a primeira redação.', bestEssayByPrompt.size, 1),
     achievement('dias-ativos-7', 'Uma semana de estudo', 'Acumular 7 dias ativos de estudo.', activeDays, 7),
-    achievement('nivel-5', 'Recenseador em Treino', 'Alcançar o nível 5.', current.level, 5),
-    achievement('nivel-10', 'Auditor de Simulados', 'Alcançar o nível 10.', current.level, 10),
+    achievement('nivel-5', ladder[4].name, `Alcançar o nível 5 (${ladder[4].name}).`, current.level, 5),
+    achievement('nivel-10', ladder[9].name, `Alcançar o nível 10 (${ladder[9].name}).`, current.level, 10),
   ];
 
   const estimatedDaysToNextLevel =
     nextLevel && weekXp > 0 ? Math.ceil(xpRemaining / (weekXp / 7)) : null;
 
   return {
+    contestId: resolvedContestId,
+    patenteFamily,
+    patenteFamilyLabel: PATENTE_FAMILIES[patenteFamily].label,
+    ladder,
     totalXp,
     derivedXp,
     legacyXp,

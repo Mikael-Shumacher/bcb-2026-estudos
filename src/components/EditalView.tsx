@@ -65,6 +65,13 @@ const TopicNoteInput: React.FC<{
 interface EditalViewProps {
   state: UserStudyState;
   contestConfig: ContestConfig;
+  /**
+   * Deep-link de tópico (recomendação/Seu dia/CommandPalette): abre o
+   * acordeão da disciplina, expande os subitens e rola/foca/destaca o
+   * card do tópico. nonce muda a cada pedido; tópico fora do concurso
+   * ativo é ignorado (troca de concurso limpa o pedido no App).
+   */
+  navRequest?: { subjectId?: SubjectId; topicId?: string; nonce: number };
   onUpdateTopic: (topicId: string, patch: Partial<TopicProgress>) => void;
   onMarkTopicReviewedToday: (topicId: string) => void;
   onGoToQuestions: (subjectId: SubjectId, topicId?: string) => void;
@@ -72,9 +79,14 @@ interface EditalViewProps {
   onOpenVadeMecum?: (lawId?: string) => void;
 }
 
+// Nonce já consumido (módulo, não ref): voltar manualmente à aba
+// não re-rola/re-foca o destino de um deep-link antigo.
+let lastHandledEditalNavNonce = 0;
+
 export const EditalView: React.FC<EditalViewProps> = ({
   state,
   contestConfig,
+  navRequest,
   onUpdateTopic,
   onMarkTopicReviewedToday,
   onGoToQuestions,
@@ -86,6 +98,40 @@ export const EditalView: React.FC<EditalViewProps> = ({
   const [expandAllDetails, setExpandAllDetails] = useState(false);
   const [openDetailsMap, setOpenDetailsMap] = useState<Record<string, boolean>>({});
   const [openSubjectId, setOpenSubjectId] = useState<SubjectId | null>(contestConfig.subjects[0]?.id ?? 'portugues');
+  const [highlightTopicId, setHighlightTopicId] = useState<string | null>(null);
+  const topicCardRefs = useRef(new Map<string, HTMLDivElement>());
+
+  // Deep-link: limpa filtros que esconderiam o tópico, abre acordeão +
+  // subitens e, após o render, rola até o card e foca nele (tabIndex -1)
+  // com destaque temporário. Reduced-motion: salto direto, sem animação.
+  useEffect(() => {
+    const topicId = navRequest?.topicId;
+    if (!topicId || !navRequest || navRequest.nonce === lastHandledEditalNavNonce) return;
+    const owner = contestConfig.subjects.find((subj) => subj.topics.some((t) => t.id === topicId));
+    if (!owner) return;
+    lastHandledEditalNavNonce = navRequest.nonce;
+    setStatusFilter('all');
+    setEditalQuery('');
+    setOpenSubjectId(owner.id);
+    setOpenDetailsMap((prev) => ({ ...prev, [topicId]: true }));
+    setHighlightTopicId(topicId);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const raf = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const el = topicCardRefs.current.get(topicId);
+        if (!el) return;
+        el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        el.focus({ preventScroll: true });
+      });
+    });
+    const timer = window.setTimeout(() => setHighlightTopicId(null), 2800);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+    // contestConfig entra pela busca do dono do tópico; o nonce é o gatilho.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navRequest?.nonce, navRequest?.topicId]);
 
   useEffect(() => {
     if (!contestConfig.subjects.some((s) => s.id === openSubjectId)) {
@@ -451,7 +497,17 @@ export const EditalView: React.FC<EditalViewProps> = ({
                     const detailsOpen = Boolean(openDetailsMap[topic.id] || queryNorm.length > 0);
 
                     return (
-                      <div key={topic.id} className={`topic-item-card${isMastered ? ' is-mastered' : ''}`}>
+                      <div
+                        key={topic.id}
+                        ref={(el) => {
+                          if (el) topicCardRefs.current.set(topic.id, el);
+                          else topicCardRefs.current.delete(topic.id);
+                        }}
+                        tabIndex={-1}
+                        role="group"
+                        aria-label={`Tópico ${topic.code}: ${topic.title}`}
+                        className={`topic-item-card${isMastered ? ' is-mastered' : ''}${highlightTopicId === topic.id ? ' refino-topic-highlight' : ''}`}
+                      >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <strong className="topic-title u-fs-90">
                             <span className="u-ink-brand">[{topic.code}]</span> {topic.title}

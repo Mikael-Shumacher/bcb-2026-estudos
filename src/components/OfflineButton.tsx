@@ -4,20 +4,36 @@ import {
   downloadContestForOffline,
   formatOfflineSize,
   getOfflineStatus,
+  setOfflinePackagePreference,
+  type OfflinePackageKind,
   type OfflineProgress,
   type OfflineStatus,
 } from '../services/offlineCache';
 
 /**
- * Botão "Baixar para offline" do painel: garante no Cache Storage o shell +
- * telas de Questões/Simulados + acervo do concurso ativo (ver
- * services/offlineCache.ts), com estado visível de download/atualização.
+ * Botão "Baixar para offline" do painel, com escolha de pacote:
+ * Essencial (painel, questões, simulados e revisão do concurso ativo) ou
+ * Completo (+ biblioteca de estudos, vídeos, redação e busca rápida).
+ * Tamanhos reais por concurso vêm do manifesto do build
+ * (services/offlineCache.ts); a escolha fica lembrada no aparelho.
  */
+
+const KIND_LABEL: Record<OfflinePackageKind, string> = {
+  essencial: 'Essencial',
+  completo: 'Completo',
+};
+
+const KIND_DESCRIPTION: Record<OfflinePackageKind, string> = {
+  essencial: 'Painel, questões, simulados e revisão',
+  completo: 'Tudo do Essencial + biblioteca de estudos, vídeos, redação e busca rápida',
+};
+
 export const OfflineButton: React.FC<{ contestId: string; contestName: string }> = ({
   contestId,
   contestName,
 }) => {
   const [status, setStatus] = useState<OfflineStatus | null>(null);
+  const [kind, setKind] = useState<OfflinePackageKind>('completo');
   const [progress, setProgress] = useState<OfflineProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const shortName = contestName.split('—')[0].trim();
@@ -28,21 +44,43 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
     setError(null);
     getOfflineStatus(contestId)
       .then((next) => {
-        if (!cancelled) setStatus(next);
+        if (cancelled) return;
+        setStatus(next);
+        setKind(next.kind);
       })
       .catch(() => {
-        if (!cancelled) setStatus({ state: 'not-downloaded' });
+        if (!cancelled) setStatus({ state: 'not-downloaded', kind: 'completo' });
       });
     return () => {
       cancelled = true;
     };
   }, [contestId]);
 
+  const handleSelectKind = useCallback(
+    (nextKind: OfflinePackageKind) => {
+      if (nextKind === kind || progress !== null) return;
+      setKind(nextKind);
+      setError(null);
+      setOfflinePackagePreference(nextKind);
+      // Mantém o status anterior visível enquanto confere o novo pacote
+      // (tamanhos já conhecidos; muda só baixado/atualização/troca).
+      getOfflineStatus(contestId, nextKind)
+        .then((next) => setStatus(next))
+        .catch(() => undefined);
+    },
+    [contestId, kind, progress]
+  );
+
   const handleDownload = useCallback(async () => {
     setError(null);
-    setProgress({ doneBytes: 0, totalBytes: status?.totalBytes ?? 0, doneFiles: 0, totalFiles: 0 });
+    setProgress({
+      doneBytes: 0,
+      totalBytes: status?.sizes?.[kind] ?? status?.totalBytes ?? 0,
+      doneFiles: 0,
+      totalFiles: 0,
+    });
     try {
-      const next = await downloadContestForOffline(contestId, setProgress);
+      const next = await downloadContestForOffline(contestId, kind, setProgress);
       setStatus(next);
     } catch (downloadError) {
       setError(
@@ -53,7 +91,7 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
     } finally {
       setProgress(null);
     }
-  }, [contestId, status?.totalBytes]);
+  }, [contestId, kind, status?.sizes, status?.totalBytes]);
 
   if (status?.state === 'unsupported') return null;
 
@@ -62,23 +100,83 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
     downloading && progress.totalBytes > 0
       ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100))
       : 0;
-  const sizeLabel = formatOfflineSize(status?.totalBytes ?? status?.downloadedBytes);
+  const sizeLabel = formatOfflineSize(status?.sizes?.[kind] ?? status?.totalBytes);
+  const downloadedKind = status?.downloadedKind;
+  const switching = Boolean(downloadedKind && downloadedKind !== kind);
+  const downloadedSizeLabel = formatOfflineSize(status?.downloadedBytes);
+  const freedLabel =
+    switching && kind === 'essencial' && status?.sizes
+      ? formatOfflineSize(status.sizes.completo - status.sizes.essencial)
+      : '';
+
+  const statusText = downloading
+    ? `Baixando o pacote ${KIND_LABEL[kind]}… ${percent}% (${progress.doneFiles}/${progress.totalFiles} arquivos)`
+    : status === null
+      ? 'Verificando o que já está salvo neste aparelho…'
+      : switching && downloadedKind
+        ? `Você tem o pacote ${KIND_LABEL[downloadedKind]} baixado${downloadedSizeLabel ? ` (${downloadedSizeLabel})` : ''}. ` +
+          (kind === 'essencial'
+            ? `Trocar para o Essencial não baixa nada novo e libera${freedLabel ? ` cerca de ${freedLabel}` : ' espaço'} neste aparelho; biblioteca, vídeos, redação e busca rápida passam a precisar de internet.`
+            : 'Trocar para o Completo baixa só a diferença (biblioteca, vídeos, redação e busca rápida).')
+        : status.state === 'downloaded'
+          ? `Pronto para usar sem internet — pacote ${KIND_LABEL[kind]}${sizeLabel ? ` (${sizeLabel} salvos)` : ''}. ${
+              kind === 'essencial'
+                ? 'Painel, questões, simulados e revisão deste concurso abrem offline.'
+                : 'Questões, simulados, biblioteca, vídeos e redação deste concurso abrem offline.'
+            }`
+          : status.state === 'update-available'
+            ? `Há uma versão nova do pacote ${KIND_LABEL[kind]}${sizeLabel ? ` (${sizeLabel})` : ''}. Atualize para estudar offline com o conteúdo mais recente.`
+            : `Baixe o pacote ${KIND_LABEL[kind]} deste concurso${sizeLabel ? ` (${sizeLabel})` : ''} para estudar sem internet. Os outros concursos não entram no pacote.`;
 
   return (
     <section className="card u-stack-12" aria-label="Estudar offline">
       <h2 className="section-h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <Download size={18} color="var(--brand)" /> Estudar offline — {shortName}
       </h2>
+      <div
+        role="radiogroup"
+        aria-label="Pacote offline"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: 8,
+        }}
+      >
+        {(['essencial', 'completo'] as const).map((option) => {
+          const optionSize = formatOfflineSize(status?.sizes?.[option]);
+          const selected = kind === option;
+          return (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className={selected ? 'btn btn-primary' : 'btn btn-outline'}
+              onClick={() => handleSelectKind(option)}
+              disabled={downloading || status === null}
+              style={{
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                textAlign: 'left',
+                gap: 2,
+                padding: '10px 12px',
+                height: 'auto',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                {KIND_LABEL[option]}
+                {optionSize ? ` • ${optionSize}` : ''}
+                {downloadedKind === option && <CheckCircle2 size={15} aria-label="baixado" />}
+              </span>
+              <span style={{ fontSize: '0.82rem', fontWeight: 400, lineHeight: 1.35 }}>
+                {KIND_DESCRIPTION[option]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
       <p className="u-p-90" role="status" aria-live="polite">
-        {downloading
-          ? `Baixando… ${percent}% (${progress.doneFiles}/${progress.totalFiles} arquivos)`
-          : status === null
-            ? 'Verificando o que já está salvo neste aparelho…'
-            : status.state === 'downloaded'
-              ? `Pronto para usar sem internet${sizeLabel ? ` (${sizeLabel} salvos)` : ''}. Questões e simulados deste concurso abrem offline.`
-              : status.state === 'update-available'
-                ? `Há uma versão nova do acervo${sizeLabel ? ` (${sizeLabel})` : ''}. Atualize para estudar offline com o conteúdo mais recente.`
-                : `Baixe o acervo deste concurso${sizeLabel ? ` (${sizeLabel})` : ''} para treinar questões e simulados sem internet. Os outros concursos não entram no pacote.`}
+        {statusText}
       </p>
       {downloading && (
         <progress
@@ -94,7 +192,7 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
         </p>
       )}
       <div className="btn-row">
-        {status?.state === 'downloaded' && !downloading ? (
+        {status?.state === 'downloaded' && !switching && !downloading ? (
           <button type="button" className="btn btn-outline" onClick={handleDownload}>
             <CheckCircle2 size={16} /> Baixado{sizeLabel ? ` • ${sizeLabel}` : ''} — verificar de novo
           </button>
@@ -106,12 +204,18 @@ export const OfflineButton: React.FC<{ contestId: string; contestName: string }>
             disabled={downloading || status === null}
             aria-busy={downloading}
           >
-            {status?.state === 'update-available' ? <RefreshCw size={16} /> : <Download size={16} />}
+            {status?.state === 'update-available' && !switching ? (
+              <RefreshCw size={16} />
+            ) : (
+              <Download size={16} />
+            )}
             {downloading
               ? `Baixando ${percent}%…`
-              : status?.state === 'update-available'
-                ? 'Atualizar download offline'
-                : `Baixar para offline${sizeLabel ? ` (${sizeLabel})` : ''}`}
+              : switching
+                ? `Trocar para o pacote ${KIND_LABEL[kind]}${sizeLabel ? ` (${sizeLabel})` : ''}`
+                : status?.state === 'update-available'
+                  ? `Atualizar pacote ${KIND_LABEL[kind]}`
+                  : `Baixar pacote ${KIND_LABEL[kind]}${sizeLabel ? ` (${sizeLabel})` : ''}`}
           </button>
         )}
       </div>

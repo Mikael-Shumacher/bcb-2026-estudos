@@ -1,12 +1,16 @@
 import {
   AppSettings,
   CloudBackendConfig,
+  ContestConfig,
   DailyActivityCounters,
+  SimuladoRecord,
   SyncedDeviceInfo,
   UserStudyState,
 } from '../types';
 import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
+import { BUILTIN_CONTEST_CONFIGS, getContestConfig } from '../data/contestEngine';
 import { mergeQuestionReview, normalizeQuestionReview } from './reviewQueue';
+import { readStoredCutoff } from './cutoff';
 import {
   BUILTIN_BCB_CONTEST,
   BUILTIN_ENEM_CONTEST,
@@ -418,7 +422,9 @@ function zeroDailyCounters(): DailyActivityCounters {
 
 function normalizeDailyCounters(value: unknown): DailyActivityCounters {
   const rec = isPlainRecord(value) ? value : {};
-  const out = zeroDailyCounters();
+  // Campos desconhecidos (versão mais nova) atravessam; os contadores
+  // conhecidos são sobrescritos saneados logo abaixo.
+  const out = { ...rec, ...zeroDailyCounters() } as DailyActivityCounters;
   for (const field of DAILY_COUNTER_FIELDS) {
     out[field] = Math.max(0, finiteOr(rec[field], 0));
   }
@@ -463,13 +469,18 @@ function normalizeDailyActivity(saved: unknown): UserStudyState['dailyActivity']
     }
     const total = sumDailyCounters(byDevice);
     dailyActivity[date] = {
+      // Campos desconhecidos do dia (versão mais nova) são preservados.
+      ...(act as unknown as Record<string, unknown>),
       date,
       questionsAnswered: total.questionsAnswered,
       questionsCorrect: total.questionsCorrect,
       studyMinutes: total.studyMinutes,
       flashcardsReviewed: total.flashcardsReviewed,
       ...(Object.keys(byDevice).length > 0 ? { byDevice } : {}),
-    };
+    } as UserStudyState['dailyActivity'][string];
+    if (Object.keys(byDevice).length === 0) {
+      delete (dailyActivity[date] as unknown as Record<string, unknown>).byDevice;
+    }
   }
   return dailyActivity;
 }
@@ -583,10 +594,190 @@ export function recordSyncMeta(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Simulados: selo de corte recalculado na leitura + campos desconhecidos
+//
+// O passedCutoff antigo do IBGE/IPREV era sempre true (mínimos 0/0 no
+// config da época) e ficou gravado errado no histórico. A normalização
+// relê cada registro com a regra do concurso (readStoredCutoff) e
+// corrige o selo quando o corte é determinável dos dados gravados,
+// preservando o valor original em passedCutoffAsRecorded — histórico
+// nunca é apagado nem reescrito destrutivamente, e todos os
+// consumidores do campo (Dashboard, lista de simulados, analytics,
+// conquista de XP) passam a ler o selo certo sem tocar em componente.
+// Indeterminável (sem contestId, sem detalhe por disciplina, treino de
+// um bloco só): o gravado fica como está e a exibição deve usar
+// effectivePassedCutoffForRecord (null = sem leitura de corte).
+// Como mergeStudyStates normaliza os dois lados, um aparelho em versão
+// antiga que regrave o selo errado é corrigido de novo no merge do
+// aparelho novo, que regrava o valor certo no remoto.
+// ---------------------------------------------------------------------------
+
+const IBGE_SUBJECT_IDS: ReadonlySet<string> = new Set(['portugues', 'rlm', 'ibge_tecnicos']);
+
+/**
+ * Registro antigo sem contestId, mas inequivocamente do IBGE:
+ * `ibge_tecnicos` só existe na grade do IBGE, as disciplinas são só as
+ * três dele e os blocos batem com o bySubject (Gerais = Português +
+ * Matemática, Específicos = Técnicos). Qualquer outra assinatura sem
+ * contestId continua sem concurso conhecido — não se inventa a regra.
+ */
+function looksLikeLegacyIbgeSimulado(record: SimuladoRecord): boolean {
+  const bySubject = (isPlainRecord(record.bySubject) ? record.bySubject : {}) as Record<
+    string,
+    { correct: number; total: number } | undefined
+  >;
+  const subjectIds = Object.keys(bySubject).filter(
+    (id) => isPlainRecord(bySubject[id]) && finiteOr(bySubject[id].total, 0) > 0
+  );
+  const detailSubjectIds = Array.isArray(record.questionDetails)
+    ? [...new Set(record.questionDetails.map((d) => d?.subjectId).filter(Boolean))]
+    : [];
+  const present = subjectIds.length > 0 ? subjectIds : detailSubjectIds;
+  if (!present.includes('ibge_tecnicos')) return false;
+  if (!present.every((id) => IBGE_SUBJECT_IDS.has(id))) return false;
+  if (subjectIds.length > 0) {
+    const totalOf = (id: string) => finiteOr(bySubject[id]?.total, 0);
+    if (finiteOr(record.especificosTotal, -1) !== totalOf('ibge_tecnicos')) return false;
+    if (finiteOr(record.geraisTotal, -1) !== totalOf('portugues') + totalOf('rlm')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function contestConfigForSimulado(
+  record: SimuladoRecord,
+  contests: UserStudyState['contests']
+): { contest: ContestConfig; inferredContestId?: string } | null {
+  if (record.contestId) {
+    const builtin = BUILTIN_CONTEST_CONFIGS[record.contestId];
+    if (builtin) return { contest: builtin };
+    const profile = contests.find((c) => c.id === record.contestId);
+    return profile ? { contest: getContestConfig(profile) } : null;
+  }
+  if (looksLikeLegacyIbgeSimulado(record)) {
+    return {
+      contest: BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'],
+      inferredContestId: 'ibge-apm-2026',
+    };
+  }
+  return null;
+}
+
+/**
+ * Selo efetivo de um registro para exibição: resolve o concurso do
+ * registro (contestId ou assinatura legada do IBGE) e devolve
+ * boolean | null (null = sem leitura de corte honesta). É a leitura
+ * que Dashboard/Simulados/analytics devem usar no lugar de
+ * `record.passedCutoff` direto, para o indeterminável não aparecer
+ * como aprovado/reprovado.
+ */
+export function effectivePassedCutoffForRecord(
+  record: SimuladoRecord,
+  contests: UserStudyState['contests'] = []
+): boolean | null {
+  const resolved = contestConfigForSimulado(record, contests);
+  if (!resolved) return null;
+  const withContestId = resolved.inferredContestId
+    ? { ...record, contestId: resolved.inferredContestId }
+    : record;
+  return readStoredCutoff(withContestId, resolved.contest).passed;
+}
+
+function normalizeSimulados(
+  value: unknown,
+  contests: UserStudyState['contests']
+): SimuladoRecord[] {
+  return asArray<SimuladoRecord>(value)
+    .filter((record) => isPlainRecord(record))
+    .map((record) => {
+      const resolved = contestConfigForSimulado(record, contests);
+      if (!resolved) return record;
+      const withContestId = resolved.inferredContestId
+        ? { ...record, contestId: resolved.inferredContestId }
+        : record;
+      const reading = readStoredCutoff(withContestId, resolved.contest);
+      if (reading.passed === null || reading.passed === record.passedCutoff) {
+        return withContestId;
+      }
+      return {
+        ...withContestId,
+        passedCutoff: reading.passed,
+        // Migração não destrutiva: o selo como foi gravado fica aqui.
+        ...(typeof record.passedCutoff === 'boolean' &&
+        record.passedCutoffAsRecorded === undefined
+          ? { passedCutoffAsRecorded: record.passedCutoff }
+          : {}),
+      };
+    });
+}
+
+/** Chaves conhecidas do estado; o resto é campo de versão mais nova. */
+const KNOWN_STATE_KEYS: ReadonlySet<string> = new Set([
+  'version',
+  'updatedAt',
+  'activeContestId',
+  'contests',
+  'answers',
+  'favorites',
+  'topicProgress',
+  'readArticles',
+  'articleNotes',
+  'questionNotes',
+  'readBooks',
+  'bookReadChapters',
+  'favoriteBooks',
+  'customBooks',
+  'vadeHighlights',
+  'readVadeArticles',
+  'favoriteVadeArticles',
+  'watchedVideos',
+  'favoriteVideos',
+  'videoNotes',
+  'customVideos',
+  'customQuestions',
+  'customFlashcards',
+  'flashcardProgress',
+  'questionReview',
+  'simulados',
+  'essays',
+  'studySessions',
+  'dailyActivity',
+  'eventLog',
+  'devices',
+  'dailyGoalQuestions',
+  'dailyGoalMinutes',
+  'settings',
+  'kanbanTasks',
+  'completedDriveIds',
+  'completedEnemUnitItems',
+  'syncPresenceAt',
+]);
+
+/**
+ * Campos de topo desconhecidos (gravados por versão mais nova do app).
+ * Ausente ≠ apagado: sem tombstone para campo desconhecido, o merge
+ * preserva a união dos dois lados (conflito: estado mais novo vence)
+ * em vez de descartar — era assim que o campo novo da fila de revisão
+ * sumia quando um aparelho velho sincronizava por cima. O preço,
+ * assumido: campo futuro apagado de propósito num aparelho pode
+ * ressuscitar do outro até existir tombstone para ele.
+ */
+function unknownStateFields(state: UserStudyState): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(state as unknown as Record<string, unknown>)) {
+    if (!KNOWN_STATE_KEYS.has(key) && value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
 /**
  * Normaliza um estado vindo de fora (IndexedDB antigo, backup importado,
  * Gist/repo/API): campos com tipo errado viram o padrão em vez de quebrar
  * a UI (ex.: answers como array, contests sem customTopics, metas NaN).
+ * Campos de topo desconhecidos atravessam a normalização (spread de
+ * `saved` abaixo) para a escrita seguinte não apagá-los do remoto.
  */
 export function normalizeStudyState(savedInput: Partial<UserStudyState> | null | undefined): UserStudyState {
   const saved = (isPlainRecord(savedInput) ? savedInput : {}) as Partial<UserStudyState>;
@@ -637,7 +828,8 @@ export function normalizeStudyState(savedInput: Partial<UserStudyState> | null |
     // Fila "Revisar hoje": sanitiza o salvo e materializa a entrada das
     // questões erradas de estado antigo (vencimento answeredAt + 1 dia).
     questionReview: normalizeQuestionReview(answers, saved.questionReview),
-    simulados: asArray(saved.simulados),
+    // Selo de corte antigo recalculado na leitura (ver normalizeSimulados).
+    simulados: normalizeSimulados(saved.simulados, contests),
     essays: asArray(saved.essays),
     studySessions: asArray(saved.studySessions),
     dailyActivity,
@@ -826,25 +1018,27 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
     if (!existing || localStamp >= remoteStamp) {
       const resolvedTopicId = preservedResolvedTopicId(rec, existing);
       answers[qid] = {
+        // Campos desconhecidos do perdedor sobrevivem sob o vencedor.
+        ...(existing ?? {}),
         ...rec,
         ...(resolvedTopicId ? { resolvedTopicId } : {}),
         attempts: Math.max(rec.attempts ?? 1, existing?.attempts ?? 0),
+        // everCorrect é monotônico: acerto em qualquer aparelho vale p/ sempre.
+        everCorrect: rec.everCorrect || rec.isCorrect || existing?.everCorrect || existing?.isCorrect || undefined,
       };
+      if (!resolvedTopicId) delete answers[qid].resolvedTopicId;
     } else {
       // Remoto mais novo, mas o local pode ter tentado mais vezes ou ter o
       // resolvedTopicId que o remoto não tem: não perder nenhum dos dois.
       const resolvedTopicId = preservedResolvedTopicId(existing, rec);
-      if (
-        (rec.attempts ?? 0) > (existing.attempts ?? 0) ||
-        resolvedTopicId !== existing.resolvedTopicId
-      ) {
-        answers[qid] = {
-          ...existing,
-          ...(resolvedTopicId ? { resolvedTopicId } : {}),
-          attempts:
-            (rec.attempts ?? 0) > (existing.attempts ?? 0) ? rec.attempts : existing.attempts,
-        };
-      }
+      answers[qid] = {
+        ...rec,
+        ...existing,
+        ...(resolvedTopicId ? { resolvedTopicId } : {}),
+        attempts: Math.max(rec.attempts ?? 0, existing.attempts ?? 0) || undefined,
+        everCorrect: rec.everCorrect || rec.isCorrect || existing.everCorrect || existing.isCorrect || undefined,
+      };
+      if (!resolvedTopicId) delete answers[qid].resolvedTopicId;
     }
   }
 
@@ -885,25 +1079,49 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
   }
   for (const chapters of Object.values(bookReadChapters)) chapters.sort((a, b) => a - b);
 
+  // LWW pelo carimbo, mas contador nunca regride (max) e campo
+  // desconhecido do perdedor sobrevive sob o vencedor — aparelho em
+  // versão antiga sincronizando não apaga o que não conhece.
   const topicProgress = { ...remote.topicProgress };
   for (const [tid, tp] of Object.entries(local.topicProgress)) {
     const existing = topicProgress[tid];
-    if (!existing || tp.updatedAt >= existing.updatedAt) {
+    if (!existing) {
       topicProgress[tid] = tp;
+      continue;
     }
+    const winner = tp.updatedAt >= existing.updatedAt ? tp : existing;
+    const loser = winner === tp ? existing : tp;
+    topicProgress[tid] = {
+      ...loser,
+      ...winner,
+      reviewCount: Math.max(tp.reviewCount ?? 0, existing.reviewCount ?? 0),
+      lastReviewedAt: Math.max(tp.lastReviewedAt ?? 0, existing.lastReviewedAt ?? 0) || undefined,
+    };
   }
 
   const flashcardProgress = { ...(remote.flashcardProgress ?? {}) };
   for (const [cid, fp] of Object.entries(local.flashcardProgress ?? {})) {
     const existing = flashcardProgress[cid];
-    if (!existing || fp.lastReviewedAt >= existing.lastReviewedAt) {
+    if (!existing) {
       flashcardProgress[cid] = fp;
+      continue;
     }
+    const winner = fp.lastReviewedAt >= existing.lastReviewedAt ? fp : existing;
+    const loser = winner === fp ? existing : fp;
+    flashcardProgress[cid] = {
+      ...loser,
+      ...winner,
+      reviewsCount: Math.max(fp.reviewsCount ?? 0, existing.reviewsCount ?? 0),
+    };
   }
 
   // Fila "Revisar hoje": por questão vence o registro mais recente
   // (updatedAt; empate prefere o mais avançado/dominado) e os
-  // contadores entram pelo max — nunca regride. A reconciliação com
+  // contadores entram pelo max — nunca regride. Lado sem o campo
+  // (aparelho em versão antiga que descartou a fila ao sincronizar)
+  // não apaga a fila do outro: ausente ≠ vazio, a união por questão
+  // preserva estágio/dominada e a escrita seguinte regrava a fila no
+  // remoto. A reconciliação com
   // as respostas já mescladas reabre a entrada se um erro mais novo
   // que o registro veio do outro aparelho (ex.: dominou aqui, errou
   // lá depois). Registro dominado é o tombstone: sem erro novo, a
@@ -1071,28 +1289,49 @@ export function mergeStudyStates(localInput: UserStudyState, remoteInput: UserSt
         if (!existing) {
           byDevice[deviceId] = normalized;
         } else {
+          // Contadores conhecidos por max; desconhecidos do outro lado
+          // sobrevivem (local entra por último neste laço).
+          const mergedCounters = { ...existing, ...normalized } as DailyActivityCounters;
           for (const field of DAILY_COUNTER_FIELDS) {
-            existing[field] = Math.max(existing[field], normalized[field]);
+            mergedCounters[field] = Math.max(existing[field], normalized[field]);
           }
+          byDevice[deviceId] = mergedCounters;
         }
       }
     }
     const total = sumDailyCounters(byDevice);
+    // Campos desconhecidos do dia: união, estado mais novo vence conflito.
+    const olderDay = localNewer ? remote.dailyActivity[date] : local.dailyActivity[date];
+    const newerDay = localNewer ? local.dailyActivity[date] : remote.dailyActivity[date];
     dailyActivity[date] = {
+      ...((olderDay ?? {}) as unknown as Record<string, unknown>),
+      ...((newerDay ?? {}) as unknown as Record<string, unknown>),
       date,
       questionsAnswered: total.questionsAnswered,
       questionsCorrect: total.questionsCorrect,
       studyMinutes: total.studyMinutes,
       flashcardsReviewed: total.flashcardsReviewed,
       ...(Object.keys(byDevice).length > 0 ? { byDevice } : {}),
-    };
+    } as UserStudyState['dailyActivity'][string];
+    if (Object.keys(byDevice).length === 0) {
+      delete (dailyActivity[date] as unknown as Record<string, unknown>).byDevice;
+    }
   }
 
   const activeContestId = localNewer
     ? local.activeContestId || BUILTIN_IPREV_MA_CONTEST.id
     : remote.activeContestId || BUILTIN_IPREV_MA_CONTEST.id;
 
+  // Campos de topo desconhecidos (versão mais nova): união dos dois
+  // lados, conflito pelo estado mais novo. Sem isso, o merge descartava
+  // qualquer campo futuro que viesse do remoto — inclusive, na época,
+  // a fila de revisão quando um aparelho velho sincronizava por cima.
+  const unknownFields = localNewer
+    ? { ...unknownStateFields(remote), ...unknownStateFields(local) }
+    : { ...unknownStateFields(local), ...unknownStateFields(remote) };
+
   return {
+    ...unknownFields,
     version: Math.max(local.version, remote.version, 6),
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, Date.now()),
     activeContestId: contests.some((c) => c.id === activeContestId)

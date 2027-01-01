@@ -58,10 +58,10 @@ const KanbanBoardSection = lazy(() =>
 import { ProgressBar } from './ProgressBar';
 import { OfflineButton } from './OfflineButton';
 import { NextStepCard } from './NextStepCard';
-import { recommendNextStep, type TimeBudgetMin } from '../services/recommendation';
+import { recommendNextStep, type NavigateOptions, type TimeBudgetMin } from '../services/recommendation';
 import { getDueReviews } from '../services/reviewQueue';
 import { DAY_MS, downloadFile } from '../services/shared';
-import { getTodayISO } from '../services/storage';
+import { effectivePassedCutoffForRecord, getTodayISO } from '../services/storage';
 
 function calendarDayUtc(dateString: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
@@ -88,7 +88,7 @@ interface DashboardViewProps {
   onOpenContests: () => void;
   // topicId opcional: o App já aceita (handleNavigate) e abre o treino no
   // tópico; o NextStepCard usa para deep-link da recomendação.
-  onNavigate: (section: MainSection, subjectFilter?: SubjectId, topicId?: string) => void;
+  onNavigate: (section: MainSection, subjectFilter?: SubjectId, topicId?: string, opts?: NavigateOptions) => void;
   onLogStudyMinutes: (minutes: number, subjectId: SubjectId | 'redacao' | 'geral') => void;
   onUpdateGoals: (questions: number, minutes: number) => void;
   onUpsertKanbanTask?: (task: KanbanTaskItem) => void;
@@ -133,6 +133,26 @@ const GoalInput: React.FC<{
 
 /** Aba "semana" e local ao Dashboard: DashboardSubTab (types.ts) segue
  *  intacto e o App nao depende dele (verificado por grep). */
+/** Tabs com teclado (ARIA tabs, ativação automática): ←/→ circulam,
+ *  Home/End extremos; combinado ao roving tabindex nas abas. */
+function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+  const tabs = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])')
+  );
+  const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (idx < 0 || tabs.length === 0) return;
+  e.preventDefault();
+  const next =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? tabs.length - 1
+        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[next].focus();
+  tabs[next].click();
+}
+
 type DashTab = DashboardSubTab | 'semana';
 type WeekTab = 'ciclo' | 'metas' | 'calendario';
 
@@ -363,6 +383,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ]
   );
 
+  // Próximo tópico pendente do edital (teoria ou questões por fazer):
+  // destino da linha "Edital visto" do Seu dia (deep-link no tópico).
+  const nextPendingTopic = useMemo(() => {
+    for (const subj of contestConfig.subjects) {
+      for (const topic of subj.topics) {
+        const prog = state.topicProgress[topic.id];
+        if (!(prog?.theoryDone && prog?.practiceDone)) return { subj, topic };
+      }
+    }
+    return null;
+  }, [contestConfig.subjects, state.topicProgress]);
+
   const cycleList = useMemo(
     () =>
       [...analytics.bySubject]
@@ -401,14 +433,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="contest-theme-pill">{contestTheme.themeName}</span>
             </div>
             <p className="page-sub dashc-header-meta">
-              {activeContest.orgao} • Banca {activeContest.banca} • Prova{' '}
-              {activeContest.examDate.split('-').reverse().join('/')}
-              {isPastExamDate ? ' • edital histórico' : ''}
+              {activeContest.orgao} • Banca {activeContest.banca} •{' '}
+              {isPastExamDate
+                ? `Aguardando novo edital (última prova ${activeContest.examDate.split('-').reverse().join('/')})`
+                : `Prova ${activeContest.examDate.split('-').reverse().join('/')}`}
             </p>
           </div>
         </div>
 
-        <div className="tablist-row dashc-tabs" role="tablist" aria-label="Visões do painel">
+        <div className="tablist-row dashc-tabs" role="tablist" aria-label="Visões do painel" onKeyDown={handleTablistKeyDown}>
           {(
             [
               { id: 'hoje', label: 'Hoje', icon: Home },
@@ -424,6 +457,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               role="tab"
               className="tab-item dashc-tab"
               aria-selected={subTab === id}
+              tabIndex={subTab === id ? 0 : -1}
               aria-label={id === 'progressao' ? 'Progressão e patentes' : id === 'plano' ? 'Plano e Kanban' : label}
               onClick={() => setSubTab(id)}
             >
@@ -460,14 +494,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="stat-label">
                   <Calendar size={14} aria-hidden="true" /> Prova
                 </span>
-                <span className="dash-stat-value tabular">
-                  {isPastExamDate ? 'Histórico' : activeDaysToExam === 0 ? 'Hoje' : activeDaysToExam}
+                <span className={`dash-stat-value tabular${isPastExamDate ? ' refino-stat-aguardando' : ''}`}>
+                  {isPastExamDate ? 'Aguardando edital' : activeDaysToExam === 0 ? 'Hoje' : activeDaysToExam}
                   {!isPastExamDate && activeDaysToExam > 0 && (
                     <span className="stat-unit"> {activeDaysToExam === 1 ? 'dia' : 'dias'}</span>
                   )}
                 </span>
                 <span className="kpi-sub tabular">
-                  {activeContest.examDate.split('-').reverse().join('/')} • Banca {activeContest.banca}
+                  {isPastExamDate
+                    ? `Última prova ${activeContest.examDate.split('-').reverse().join('/')} • sem nova data`
+                    : `${activeContest.examDate.split('-').reverse().join('/')} • Banca ${activeContest.banca}`}
                 </span>
               </div>
               <div className="dash-stat">
@@ -544,7 +580,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             </div>
             <div className="dashc-day-rows">
-              <button type="button" className="dashc-day-row" onClick={() => onNavigate('revisar')}>
+              <button
+                type="button"
+                className="dashc-day-row"
+                onClick={() => onNavigate('revisar', undefined, undefined, { reviewTab: 'flashcards' })}
+                aria-label={`Revisões devidas: ${dueReviews.total}. Abrir a fila de revisão`}
+              >
                 <span className="dashc-day-icon"><Repeat size={16} aria-hidden="true" /></span>
                 <span className="dashc-day-text">
                   <strong>Revisões devidas</strong>
@@ -566,11 +607,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="dashc-day-value tabular">{currentBlock ? `${currentBlock.minutes} min` : '—'}</span>
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
-              <button type="button" className="dashc-day-row" onClick={() => setSubTab('evolucao')}>
+              <button
+                type="button"
+                className="dashc-day-row"
+                onClick={() =>
+                  nextPendingTopic
+                    ? onNavigate('revisar', nextPendingTopic.subj.id, nextPendingTopic.topic.id, {
+                        editalTopic: true,
+                      })
+                    : onNavigate('revisar', undefined, undefined, { reviewTab: 'checklist' })
+                }
+                aria-label={
+                  nextPendingTopic
+                    ? `Edital visto: ${analytics.editalSeenTopics} de ${analytics.editalTotalTopics} tópicos. Abrir o edital no próximo tópico pendente: ${nextPendingTopic.topic.code} ${nextPendingTopic.topic.title}`
+                    : `Edital visto: ${analytics.editalSeenTopics} de ${analytics.editalTotalTopics} tópicos. Abrir o checklist do edital`
+                }
+              >
                 <span className="dashc-day-icon"><Activity size={16} aria-hidden="true" /></span>
                 <span className="dashc-day-text">
                   <strong>Edital visto</strong>
-                  <span className="tabular">{analytics.editalSeenTopics}/{analytics.editalTotalTopics} tópicos</span>
+                  <span className="tabular">
+                    {analytics.editalSeenTopics}/{analytics.editalTotalTopics} tópicos
+                    {nextPendingTopic ? ` • próximo: ${nextPendingTopic.topic.code}` : ''}
+                  </span>
                 </span>
                 <span className="dashc-day-value tabular">{analytics.overallProgressPct}%</span>
                 <ChevronRight size={16} aria-hidden="true" />
@@ -588,12 +647,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <section className="card dash-week" aria-label="Sua semana: ciclo, metas e calendário">
             <div className="dash-week-head">
               <h2 className="section-h2">Sua semana</h2>
-              <div className="tablist-row dash-week-tabs" role="tablist" aria-label="Ciclo, metas e calendário">
+              <div className="tablist-row dash-week-tabs" role="tablist" aria-label="Ciclo, metas e calendário" onKeyDown={handleTablistKeyDown}>
                 <button
                   type="button"
                   role="tab"
                   className="tab-item"
-                  aria-selected={weekTab === 'ciclo'}
+                  aria-selected={weekTab === 'ciclo'} tabIndex={weekTab === 'ciclo' ? 0 : -1}
                   onClick={() => setWeekTab('ciclo')}
                 >
                   <Repeat size={14} aria-hidden="true" /> Ciclo
@@ -602,7 +661,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   role="tab"
                   className="tab-item"
-                  aria-selected={weekTab === 'metas'}
+                  aria-selected={weekTab === 'metas'} tabIndex={weekTab === 'metas' ? 0 : -1}
                   onClick={() => setWeekTab('metas')}
                 >
                   <Target size={14} aria-hidden="true" /> Metas
@@ -611,7 +670,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   role="tab"
                   className="tab-item"
-                  aria-selected={weekTab === 'calendario'}
+                  aria-selected={weekTab === 'calendario'} tabIndex={weekTab === 'calendario' ? 0 : -1}
                   onClick={() => setWeekTab('calendario')}
                 >
                   <Calendar size={14} aria-hidden="true" /> Calendário
@@ -779,11 +838,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="header-top-row">
                           <strong className="u-fs-88">{c.name}</strong>
                           <span className="tag" style={{ color: themeInk(c.color) }}>
-                            {isPast ? 'Histórico' : `${daysLeft}d`}
+                            {isPast ? 'Aguardando edital' : `${daysLeft}d`}
                           </span>
                         </div>
                         <div className="u-note-78">
-                          Prova: <strong>{formatDateBR(c.examDate)}</strong>{isPast ? ' • edital histórico' : ` • Banca ${c.banca}`}
+                          {isPast ? (
+                            <>Última prova: <strong>{formatDateBR(c.examDate)}</strong> • aguardando novo edital, sem nova data</>
+                          ) : (
+                            <>Prova: <strong>{formatDateBR(c.examDate)}</strong> • Banca {c.banca}</>
+                          )}
                         </div>
                         <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
                           {!isPast && <a
@@ -1259,7 +1322,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       className="chart-bar"
                       style={{
                         height: `${Math.max(8, sim.pct)}%`,
-                        background: sim.passed ? 'var(--success)' : 'var(--warning)',
+                        background: sim.passed === null ? 'var(--muted)' : sim.passed ? 'var(--success)' : 'var(--warning)',
                       }}
                     />
                     <span className="chart-lbl">{sim.label}</span>
@@ -1384,6 +1447,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                   {day.topic && <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{day.topic.title}</div>}
                   <div className="u-note-82">{day.action}</div>
+                  {day.topic && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ marginTop: 8, minHeight: 44 }}
+                      onClick={() =>
+                        onNavigate('revisar', day.subject.id, day.topic?.id, { editalTopic: true })
+                      }
+                      aria-label={`Abrir no edital o tópico ${day.topic.code}: ${day.topic.title}`}
+                    >
+                      Abrir no edital <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               )) : analytics.weeklyPlan.map((day) => (
                 <div key={day.dayLabel} className="subject-row-card">
@@ -1413,7 +1489,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <strong>{sim.title}</strong>
                       <span
                         className="tag"
-                        style={{ color: sim.passedCutoff ? 'var(--success)' : 'var(--danger)' }}
+                        style={{
+                          color: (() => {
+                            const passed = effectivePassedCutoffForRecord(sim, state.contests);
+                            return passed === null ? 'inherit' : passed ? 'var(--success)' : 'var(--danger)';
+                          })(),
+                        }}
                       >
                         {sim.score.toFixed(1)}/{sim.maxScore.toFixed(1)} pts
                       </span>

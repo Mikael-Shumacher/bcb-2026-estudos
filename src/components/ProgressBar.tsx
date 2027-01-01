@@ -5,7 +5,7 @@ interface ProgressBarProps {
   value: number;
   /** Rótulo acessível do que está progredindo (ex.: "Progresso do edital"). */
   label: string;
-  tone?: 'success' | 'brand';
+  tone?: 'success' | 'brand' | 'warning' | 'danger';
   size?: 'md' | 'sm' | 'xs';
 }
 
@@ -25,7 +25,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ value, label, tone = '
       aria-valuemax={100}
       aria-valuenow={pct}
     >
-      <div className={`progress-fill${tone === 'success' ? ' is-success' : ''}`} style={{ width: `${pct}%` }} />
+      <div className={`progress-fill${tone !== 'brand' ? ` is-${tone}` : ''}`} style={{ width: `${pct}%` }} />
     </div>
   );
 };

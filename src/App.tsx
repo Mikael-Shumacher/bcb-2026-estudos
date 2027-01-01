@@ -46,6 +46,7 @@ import {
 import {
   createInitialStudyState,
   DEFAULT_SETTINGS,
+  effectivePassedCutoffForRecord,
   getOrCreateDeviceInfo,
   getTodayISO,
   loadCloudAuth,
@@ -69,6 +70,7 @@ import {
   type PomodoroPendingCredit,
 } from './services/pomodoroState';
 import { DAY_MS } from './services/shared';
+import type { NavigateOptions } from './services/recommendation';
 import { computeNextSm2 } from './services/spacedRepetition';
 import { computeProgression } from './services/xpEngine';
 import {
@@ -184,6 +186,29 @@ function resolvedTopicIdForAnswer(
   return previous?.resolvedTopicId || resolved;
 }
 
+/**
+ * Tabs com teclado (padrão ARIA tabs, ativação automática): ←/→ circulam,
+ * Home/End vão aos extremos; o clique do botão focado ativa a aba.
+ * Combinado ao roving tabindex (só a aba selecionada entra no Tab).
+ */
+function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+  const tabs = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])')
+  );
+  const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (idx < 0 || tabs.length === 0) return;
+  e.preventDefault();
+  const next =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? tabs.length - 1
+        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[next].focus();
+  tabs[next].click();
+}
+
 export const App: React.FC = () => {
   const { toasts, dismiss, error: toastError, success: toastSuccess, info: toastInfo } = useAppToast();
   const [section, setSection] = useState<MainSection>('painel');
@@ -204,6 +229,16 @@ export const App: React.FC = () => {
     nonce: number;
   }>({
     subjectId: 'all',
+    nonce: 0,
+  });
+  // Deep-links (mesmo padrão nonce dos navReq acima): tópico do Edital e
+  // modo de simulado recomendado. nonce 0 = nenhum pedido pendente.
+  const [editalNavReq, setEditalNavReq] = useState<{
+    subjectId?: SubjectId;
+    topicId?: string;
+    nonce: number;
+  }>({ nonce: 0 });
+  const [simuladoNavReq, setSimuladoNavReq] = useState<{ questions?: number; nonce: number }>({
     nonce: 0,
   });
   const questionSubjectFilter = questionNavReq.subjectId;
@@ -659,6 +694,7 @@ export const App: React.FC = () => {
                 answeredAt: Date.now(),
                 timeSpentSec,
                 attempts: (prevAns?.attempts ?? 0) + 1,
+                everCorrect: prevAns?.everCorrect || prevAns?.isCorrect || isCorrect || undefined,
                 errorReason: isCorrect ? undefined : prevAns?.errorReason,
               },
             },
@@ -708,6 +744,7 @@ export const App: React.FC = () => {
               answeredAt: Date.now(),
               timeSpentSec: timeSpentSec ?? Math.max(5, Math.round(record.durationSec / Math.max(1, pairs.length))),
               attempts: (previousAnswer?.attempts ?? 0) + 1,
+              everCorrect: previousAnswer?.everCorrect || previousAnswer?.isCorrect || isCorrect || undefined,
               errorReason: isCorrect ? undefined : previousAnswer?.errorReason,
             };
           }
@@ -748,7 +785,7 @@ export const App: React.FC = () => {
           subjectId: 'geral',
           label: `Concluiu ${record.title} — ${record.score.toFixed(1)}/${record.maxScore.toFixed(1)} pts`,
           value: record.score,
-          success: record.passedCutoff,
+          success: effectivePassedCutoffForRecord(record) ?? undefined,
         }
       );
     },
@@ -1069,6 +1106,8 @@ export const App: React.FC = () => {
     (contestId: string) => {
       setQuestionNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
       setLibraryNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
+      setEditalNavReq((r) => ({ nonce: r.nonce + 1 }));
+      setSimuladoNavReq((r) => ({ nonce: r.nonce + 1 }));
       mutateState((prev) => ({ ...prev, activeContestId: contestId }));
     },
     [mutateState]
@@ -1091,6 +1130,8 @@ export const App: React.FC = () => {
     (contestId: string) => {
       setQuestionNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
       setLibraryNavReq((r) => ({ subjectId: 'all', nonce: r.nonce + 1 }));
+      setEditalNavReq((r) => ({ nonce: r.nonce + 1 }));
+      setSimuladoNavReq((r) => ({ nonce: r.nonce + 1 }));
       mutateState((prev) => {
         const remaining = (prev.contests ?? [BUILTIN_IPREV_MA_CONTEST, BUILTIN_BCB_CONTEST, BUILTIN_IBGE_CONTEST]).filter(
           (c) => c.id !== contestId || c.isBuiltin
@@ -1737,12 +1778,37 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleNavigate = (targetSection: MainSection, subjectFilter?: SubjectId, topicId?: string) => {
+  const handleNavigate = (
+    targetSection: MainSection,
+    subjectFilter?: SubjectId,
+    topicId?: string,
+    opts?: NavigateOptions
+  ) => {
+    // Deep-link de tópico: Edital (Revisar → Checklist) já no tópico certo.
+    // Sem scrollTo aqui: quem rola/foca/destaca é o EditalView ao receber
+    // o navRequest (respeitando prefers-reduced-motion).
+    if (opts?.editalTopic && topicId) {
+      setEditalNavReq((r) => ({ subjectId: subjectFilter, topicId, nonce: r.nonce + 1 }));
+      setSection('revisar');
+      setReviewTab('checklist');
+      setDrawerOpen(false);
+      return;
+    }
+    // Deep-link de simulado: aba Simulados já no modo recomendado
+    // (card destacado/focado no SimuladosView, sem iniciar sozinho).
+    if (opts?.simuladoQuestions) {
+      setSimuladoNavReq((r) => ({ questions: opts.simuladoQuestions, nonce: r.nonce + 1 }));
+      setSection('questoes');
+      setQuestionsTab('simulados');
+      setDrawerOpen(false);
+      return;
+    }
     if (subjectFilter) {
       setQuestionNavReq((r) => ({ subjectId: subjectFilter, topicId, nonce: r.nonce + 1 }));
     }
     setSection(targetSection);
     if (targetSection === 'questoes') setQuestionsTab('treino');
+    if (targetSection === 'revisar' && opts?.reviewTab) setReviewTab(opts.reviewTab);
     setDrawerOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -2017,14 +2083,14 @@ export const App: React.FC = () => {
           {section === 'estudar' && (
             <div className="view-stack">
               <div className="card compact-subnav">
-                <div className="tablist-row tabs-3" role="tablist" aria-label="Área de estudos">
-                  <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'livros'} onClick={() => setStudyTab('livros')}>
+                <div className="tablist-row tabs-3" role="tablist" aria-label="Área de estudos" onKeyDown={handleTablistKeyDown}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'livros'} tabIndex={studyTab === 'livros' ? 0 : -1} onClick={() => setStudyTab('livros')}>
                     Livros &amp; Textos
                   </button>
-                  <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'videos'} onClick={() => setStudyTab('videos')}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'videos'} tabIndex={studyTab === 'videos' ? 0 : -1} onClick={() => setStudyTab('videos')}>
                     Videoaulas
                   </button>
-                  <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'redacao'} onClick={() => setStudyTab('redacao')}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={studyTab === 'redacao'} tabIndex={studyTab === 'redacao' ? 0 : -1} onClick={() => setStudyTab('redacao')}>
                     {contestConfig.hasDiscursiva ? 'Redação / Discursiva' : 'Redação (Treino)'}
                   </button>
                 </div>
@@ -2082,11 +2148,11 @@ export const App: React.FC = () => {
           {section === 'questoes' && (
             <div className="view-stack">
               <div className="card compact-subnav">
-                <div className="tablist-row" role="tablist" aria-label="Modo de questões">
-                  <button type="button" role="tab" className="tab-item" aria-selected={questionsTab === 'treino'} onClick={() => setQuestionsTab('treino')}>
+                <div className="tablist-row" role="tablist" aria-label="Modo de questões" onKeyDown={handleTablistKeyDown}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={questionsTab === 'treino'} tabIndex={questionsTab === 'treino' ? 0 : -1} onClick={() => setQuestionsTab('treino')}>
                     Treino
                   </button>
-                  <button type="button" role="tab" className="tab-item" aria-selected={questionsTab === 'simulados'} onClick={() => setQuestionsTab('simulados')}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={questionsTab === 'simulados'} tabIndex={questionsTab === 'simulados' ? 0 : -1} onClick={() => setQuestionsTab('simulados')}>
                     Simulados Oficiais
                   </button>
                 </div>
@@ -2110,6 +2176,7 @@ export const App: React.FC = () => {
                   key={activeContest.id}
                   state={state}
                   contestConfig={contestConfig}
+                  navRequest={simuladoNavReq}
                   onFinishSimulado={handleFinishSimulado}
                   onCreateFlashcardFromQuestion={handleCreateFlashcardFromQuestion}
                 />
@@ -2121,11 +2188,11 @@ export const App: React.FC = () => {
           {section === 'revisar' && (
             <div className="view-stack">
               <div className="card compact-subnav">
-                <div className="tablist-row" role="tablist" aria-label="Ferramentas de revisão">
-                  <button type="button" role="tab" className="tab-item" aria-selected={reviewTab === 'checklist'} onClick={() => setReviewTab('checklist')}>
+                <div className="tablist-row" role="tablist" aria-label="Ferramentas de revisão" onKeyDown={handleTablistKeyDown}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={reviewTab === 'checklist'} tabIndex={reviewTab === 'checklist' ? 0 : -1} onClick={() => setReviewTab('checklist')}>
                     Checklist
                   </button>
-                  <button type="button" role="tab" className="tab-item" aria-selected={reviewTab === 'flashcards'} onClick={() => setReviewTab('flashcards')}>
+                  <button type="button" role="tab" className="tab-item" aria-selected={reviewTab === 'flashcards'} tabIndex={reviewTab === 'flashcards' ? 0 : -1} onClick={() => setReviewTab('flashcards')}>
                     Flashcards &amp; Agenda
                   </button>
                 </div>
@@ -2135,6 +2202,7 @@ export const App: React.FC = () => {
                 <EditalView
                   state={state}
                   contestConfig={contestConfig}
+                  navRequest={editalNavReq}
                   onUpdateTopic={handleUpdateTopic}
                   onMarkTopicReviewedToday={handleMarkTopicReviewedToday}
                   onGoToQuestions={(subj, topicId) => handleNavigate('questoes', subj, topicId)}
@@ -2319,11 +2387,11 @@ export const App: React.FC = () => {
           contestConfig={contestConfig}
           pomoRunning={pomoRunning}
           onNavigate={handleNavigate}
-          onOpenSimulados={() => {
-            setQuestionsTab('simulados');
-            setSection('questoes');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
+          onOpenSimulados={() =>
+            handleNavigate('questoes', undefined, undefined, {
+              simuladoQuestions: contestConfig.totalQuestions,
+            })
+          }
           onOpenFlashcards={() => {
             setReviewTab('flashcards');
             setSection('revisar');

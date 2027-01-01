@@ -28,6 +28,7 @@ import type {
 import type { VadeLaw } from '../data/vadeMecum';
 import { ARTICLE_INDEX } from '../data/materialsIndex';
 import { normalizeSearch } from '../services/shared';
+import type { NavigateOptions } from '../services/recommendation';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -36,7 +37,7 @@ interface CommandPaletteProps {
   activeContestId: string;
   contestConfig: ContestConfig;
   pomoRunning: boolean;
-  onNavigate: (section: MainSection, subjectFilter?: SubjectId, topicId?: string) => void;
+  onNavigate: (section: MainSection, subjectFilter?: SubjectId, topicId?: string, opts?: NavigateOptions) => void;
   onOpenSimulados: () => void;
   onOpenFlashcards: () => void;
   onOpenStudyLibrary: (subjectId: SubjectId | 'redacao', topicId?: string) => void;
@@ -259,12 +260,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       run: onOpenSettings,
     });
 
+    const todayIso = (() => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    })();
     for (const c of contests) {
+      const examPast = c.examDate < todayIso;
       push({
         id: `contest-${c.id}`,
         category: 'Concursos',
         title: c.name,
-        subtitle: `${c.banca} • Prova em ${c.examDate.split('-').reverse().join('/')}${c.id === activeContestId ? ' • Ativo' : ''}`,
+        subtitle: examPast
+          ? `${c.banca} • Aguardando novo edital (última prova ${c.examDate.split('-').reverse().join('/')})${c.id === activeContestId ? ' • Ativo' : ''}`
+          : `${c.banca} • Prova em ${c.examDate.split('-').reverse().join('/')}${c.id === activeContestId ? ' • Ativo' : ''}`,
         keywords: `${c.name} ${c.orgao} ${c.cargo} ${c.banca}`,
         icon: <Award size={16} />,
         run: () => onSelectContest(c.id),
@@ -289,10 +297,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           id: `topic-${t.id}`,
           category: 'Tópicos do Edital',
           title: `${s.shortName}: ${t.title}`,
-          subtitle: `[${t.code}] Abrir questões deste tópico`,
-          keywords: `${s.name} ${s.shortName} ${t.code} ${t.title} ${t.details}`,
-          icon: <HelpCircle size={16} />,
-          run: () => onNavigate('questoes', s.id, t.id),
+          subtitle: `[${t.code}] Abrir no edital — conteúdo, vídeo e questões deste tópico`,
+          keywords: `${s.name} ${s.shortName} ${t.code} ${t.title} ${t.details} edital estudar`,
+          icon: <BookOpen size={16} />,
+          run: () => onNavigate('revisar', s.id, t.id, { editalTopic: true }),
         });
       }
     }

@@ -160,7 +160,11 @@ function sanitizeRecord(questionId: string, raw: unknown): QuestionReviewProgres
   const updatedAt = finiteOr(rec.updatedAt, 0);
   if (nextReviewAt <= 0 || updatedAt <= 0) return null;
   const masteredAt = finiteOr(rec.masteredAt, 0);
-  return {
+  // Campos desconhecidos (versão mais nova do app) atravessam a
+  // sanitização: aparelho em versão antiga não apaga o que não conhece
+  // ao sincronizar de volta. Os conhecidos são sobrescritos saneados.
+  const out: QuestionReviewProgress = {
+    ...(raw as Record<string, unknown>),
     questionId,
     stage: Math.min(
       QUESTION_REVIEW_INTERVALS_DAYS.length - 1,
@@ -170,9 +174,11 @@ function sanitizeRecord(questionId: string, raw: unknown): QuestionReviewProgres
     lastReviewedAt: Math.max(0, finiteOr(rec.lastReviewedAt, 0)),
     reviewsCount: Math.max(0, Math.floor(finiteOr(rec.reviewsCount, 0))),
     lapses: Math.max(0, Math.floor(finiteOr(rec.lapses, 0))),
-    ...(masteredAt > 0 ? { masteredAt } : {}),
     updatedAt,
-  };
+  } as QuestionReviewProgress;
+  if (masteredAt > 0) out.masteredAt = masteredAt;
+  else delete out.masteredAt;
+  return out;
 }
 
 /**
@@ -188,7 +194,10 @@ export function effectiveQuestionReview(
   record: QuestionReviewProgress | undefined
 ): QuestionReviewProgress | undefined {
   if (answer && !answer.isCorrect && answer.answeredAt > (record?.updatedAt ?? 0)) {
-    return {
+    const reopened: QuestionReviewProgress = {
+      // Preserva campos desconhecidos do registro anterior; o
+      // masteredAt sai (erro novo reabre a questão dominada).
+      ...(record ?? {}),
       questionId: answer.questionId,
       stage: 0,
       nextReviewAt: answer.answeredAt + DAY_MS,
@@ -198,6 +207,8 @@ export function effectiveQuestionReview(
         (record?.lapses ?? 0) + (record && (record.masteredAt || record.stage > 0) ? 1 : 0),
       updatedAt: answer.answeredAt,
     };
+    delete reopened.masteredAt;
+    return reopened;
   }
   return record;
 }
@@ -234,6 +245,16 @@ export function normalizeQuestionReview(
  * relógio prefere o mais avançado (dominada > estágio maior).
  * reviewsCount/lapses entram pelo max, como attempts nas respostas:
  * sincronizar de novo nunca regride contador.
+ *
+ * Ausente ≠ vazio: lado sem o campo (aparelho em versão antiga que
+ * sincronizou por cima e descartou a fila) ou sem a questão nunca
+ * apaga a entrada do outro lado — a união por questão preserva
+ * estágio, dominada (tombstone) e contadores, e o aparelho novo
+ * regrava a fila no próximo sync. O limite honesto: se a única cópia
+ * da fila estava no remoto e o aparelho velho a sobrescreveu antes de
+ * qualquer aparelho novo sincronizar de volta, o avanço se perde e a
+ * fila é rederivada das respostas (estágio 0) — isso não é
+ * controlável daqui, só não perder de novo no merge seguinte.
  */
 export function mergeQuestionReview(
   a: Record<string, QuestionReviewProgress> | undefined,
@@ -260,12 +281,32 @@ export function mergeQuestionReview(
         : rank(left) >= rank(right)
           ? left
           : right;
+    const loser = winner === left ? right : left;
+    // Reset mais novo sobre registro avançado/dominado é uma reabertura
+    // (lapse). Se o vencedor já traz o lapse contado (transição feita
+    // num aparelho que tinha o registro), lapses dele é maior que o do
+    // perdedor e o max basta. Se o vencedor foi derivado da resposta
+    // errada num aparelho sem a fila (lapses 0), o lapse ainda não foi
+    // contado: max + 1.
+    const reopened =
+      !winner.masteredAt &&
+      winner.stage === 0 &&
+      (loser.masteredAt !== undefined || loser.stage > 0) &&
+      winner.updatedAt > loser.updatedAt &&
+      winner.lapses <= loser.lapses;
     out[id] = {
+      // Campos desconhecidos do perdedor sobrevivem sob o vencedor
+      // (versão mais nova pode ter gravado algo que este lado não tem).
+      ...loser,
       ...winner,
       reviewsCount: Math.max(left.reviewsCount, right.reviewsCount),
-      lapses: Math.max(left.lapses, right.lapses),
+      lapses: Math.max(left.lapses, right.lapses) + (reopened ? 1 : 0),
       lastReviewedAt: Math.max(left.lastReviewedAt, right.lastReviewedAt),
     };
+    // masteredAt é tombstone do vencedor: se o vencedor é um reset por
+    // erro novo (sem masteredAt), o do perdedor não pode ressuscitar
+    // pelo spread acima.
+    if (!winner.masteredAt) delete out[id].masteredAt;
   }
   return out;
 }
@@ -299,7 +340,8 @@ function transitionQuestionReview(
     ) {
       return cur;
     }
-    return {
+    const reset: QuestionReviewProgress = {
+      ...(cur ?? {}),
       questionId,
       stage: 0,
       nextReviewAt: now + QUESTION_REVIEW_INTERVALS_DAYS[0] * DAY_MS,
@@ -308,6 +350,8 @@ function transitionQuestionReview(
       lapses: (cur?.lapses ?? 0) + (cur && (cur.masteredAt || cur.stage > 0) ? 1 : 0),
       updatedAt: now,
     };
+    delete reset.masteredAt;
+    return reset;
   }
 
   // Acerto: só avança quem está na fila e já venceu (dia do
@@ -632,6 +676,7 @@ export function applyReviewResult(
         answeredAt: now,
         timeSpentSec: input.timeSpentSec ?? prevAnswer?.timeSpentSec ?? 0,
         attempts: (prevAnswer?.attempts ?? 0) + 1,
+        everCorrect: prevAnswer?.everCorrect || prevAnswer?.isCorrect || isCorrect || undefined,
         errorReason: isCorrect ? undefined : prevAnswer?.errorReason,
       },
     },

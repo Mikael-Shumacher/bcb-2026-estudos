@@ -7,6 +7,31 @@ import type {
   SubjectId,
   SubjectInfo,
 } from '../types';
+import {
+  effectivePassedCutoff,
+  evaluateCutoff,
+  getQuestionDetails,
+  readStoredCutoff,
+  type CutoffCheck,
+  type CutoffInput,
+  type CutoffReading,
+  type CutoffRule,
+  type StoredCutoffReading,
+  type StoredCutoffReason,
+} from './cutoff';
+
+export {
+  effectivePassedCutoff,
+  evaluateCutoff,
+  getQuestionDetails,
+  readStoredCutoff,
+  type CutoffCheck,
+  type CutoffInput,
+  type CutoffReading,
+  type CutoffRule,
+  type StoredCutoffReading,
+  type StoredCutoffReason,
+};
 
 /**
  * Análise pós-simulado (pura e testável — sem React, sem banco de questões).
@@ -40,6 +65,12 @@ import type {
  * - `buildQuestionDetails(...)`  monta o detalhe a gravar ao finalizar.
  * - `analyzeSimulado(record, contest, history?, options?)` relatório completo.
  * - `evaluateCutoff(...)`        só a leitura contra os cortes oficiais.
+ * - `readStoredCutoff(record, contest?)` / `effectivePassedCutoff(...)`
+ *   relê o selo de um registro gravado (o `passedCutoff` antigo do
+ *   IBGE/IPREV era sempre `true`): recalcula dos agregados/detalhe e
+ *   devolve `null` honesto quando o registro não tem dado suficiente
+ *   para decidir — nunca inventa aprovado/reprovado. A normalização
+ *   do storage usa isso para corrigir o selo na leitura.
  * - `compareWithPrevious(...)`   evolução vs. simulados anteriores.
  * - `buildReviewNext(analysis)`  fila "revisar antes do próximo" (também
  *   vem em `analysis.reviewNext`): itens ordenados por impacto (pontos
@@ -109,41 +140,6 @@ export interface PointLoss {
   pct: number;
 }
 
-export interface CutoffCheck {
-  id: string;
-  label: string;
-  /** Exigido (questões, ou nota 0–10 no IPREV). */
-  required: number;
-  achieved: number;
-  unit: 'questoes' | 'nota';
-  passed: boolean;
-  /** Quanto faltou (0 se passou), na unidade do check. */
-  missing: number;
-  /** Folga acima do mínimo (0 se não passou). */
-  surplus: number;
-}
-
-export type CutoffRule = 'ibge' | 'bcb' | 'iprev' | 'generico';
-
-export interface CutoffReading {
-  rule: CutoffRule;
-  /** false em treino reduzido/focado: mínimos escalados proporcionalmente. */
-  isOfficialSize: boolean;
-  /** false quando o modo não permite ler o corte (ex.: só uma disciplina). */
-  applicable: boolean;
-  /** null quando não aplicável ou sem mínimo configurado. */
-  passed: boolean | null;
-  checks: CutoffCheck[];
-  /** Nota 0–10 ponderada (IPREV); null nos demais. */
-  grade10: number | null;
-  /**
-   * IPREV abaixo do corte: mínimo de acertos adicionais para atingir
-   * 6,00 no melhor caso (convertendo primeiro as de maior peso).
-   */
-  missingQuestionsBestCase: number | null;
-  summary: string;
-  notes: string[];
-}
 
 export interface TimeAnalysis {
   totalSec: number;
@@ -279,22 +275,6 @@ function pctOf(correct: number, total: number): number {
   return total > 0 ? round1((correct / total) * 100) : 0;
 }
 
-/** Detalhe válido do registro, ou null (registro antigo/malformado). */
-export function getQuestionDetails(
-  record: SimuladoRecordWithDetail | null | undefined
-): SimuladoQuestionDetail[] | null {
-  const raw = record?.questionDetails;
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-  const clean = raw.filter(
-    (d): d is SimuladoQuestionDetail =>
-      Boolean(d) &&
-      typeof d.questionId === 'string' &&
-      typeof d.subjectId === 'string' &&
-      typeof d.topicId === 'string' &&
-      typeof d.correctIndex === 'number'
-  );
-  return clean.length > 0 ? clean : null;
-}
 
 /**
  * Monta o detalhe a gravar no registro ao finalizar. `resolveTopicId`
@@ -337,198 +317,6 @@ export function buildQuestionDetails(input: {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Cortes oficiais
-// ---------------------------------------------------------------------------
-
-export interface CutoffInput {
-  contest: ContestConfig;
-  mode: SimuladoRecord['mode'];
-  totalQuestions: number;
-  geraisCorrect: number;
-  geraisTotal: number;
-  especificosCorrect: number;
-  especificosTotal: number;
-  /** Acertos por disciplina (para o mínimo ≥1/disciplina do IBGE). */
-  bySubjectCorrect?: Partial<Record<SubjectId, { correct: number; total: number }>>;
-}
-
-function check(
-  id: string,
-  label: string,
-  required: number,
-  achieved: number,
-  unit: CutoffCheck['unit']
-): CutoffCheck {
-  const passed = achieved >= required;
-  return {
-    id,
-    label,
-    required: round2(required),
-    achieved: round2(achieved),
-    unit,
-    passed,
-    missing: passed ? 0 : round2(required - achieved),
-    surplus: passed ? round2(achieved - required) : 0,
-  };
-}
-
-/**
- * Leitura contra os mínimos/cortes oficiais do concurso:
- * - IBGE Recenseador (60 = 15+15+30): ≥18 acertos no total E ≥1 por disciplina.
- * - BCB (80 = 30 gerais peso 1,0 + 50 específicos peso 1,2): ≥15 nos
- *   Gerais E ≥25 nos Específicos (discursiva fora do objetivo).
- * - IPREV (50 = 20 peso 1 + 30 peso 2): média ponderada ≥6,00, sem
- *   mínimo por bloco.
- * - Demais: percentuais `minGeraisPct`/`minEspecificosPct` do config.
- * Em treino reduzido os mínimos de questões escalam proporcionalmente
- * (teto) e `isOfficialSize` é false — nunca apresenta treino como oficial.
- */
-export function evaluateCutoff(input: CutoffInput): CutoffReading {
-  const { contest } = input;
-  const geraisTotal = Math.max(0, finite(input.geraisTotal));
-  const espTotal = Math.max(0, finite(input.especificosTotal));
-  const total = Math.max(0, finite(input.totalQuestions)) || geraisTotal + espTotal;
-  const correct = finite(input.geraisCorrect) + finite(input.especificosCorrect);
-  const isOfficialSize = input.mode === 'completo_80' && total === contest.totalQuestions;
-  const applicable = geraisTotal > 0 && espTotal > 0;
-  const scaleNote = isOfficialSize
-    ? []
-    : ['Treino reduzido: mínimos escalados proporcionalmente ao tamanho deste simulado.'];
-
-  if (!applicable) {
-    return {
-      rule: ruleOf(contest.id),
-      isOfficialSize,
-      applicable: false,
-      passed: null,
-      checks: [],
-      grade10: null,
-      missingQuestionsBestCase: null,
-      summary: 'Corte oficial não se aplica a este formato (simulado de um bloco/disciplina só).',
-      notes: scaleNote,
-    };
-  }
-
-  if (contest.id === 'ibge-apm-2026') {
-    const requiredTotal = Math.ceil((18 * total) / 60);
-    const checks: CutoffCheck[] = [
-      check('total', `Total (mínimo ${isOfficialSize ? '18 de 60' : `${requiredTotal} de ${total}`})`, requiredTotal, correct, 'questoes'),
-    ];
-    for (const subject of contest.subjects) {
-      const info = input.bySubjectCorrect?.[subject.id];
-      if (!info || info.total <= 0) continue;
-      checks.push(
-        check(`disciplina:${subject.id}`, `${subject.shortName} (mínimo 1)`, 1, info.correct, 'questoes')
-      );
-    }
-    const passed = checks.every((c) => c.passed);
-    const failed = checks.filter((c) => !c.passed);
-    return {
-      rule: 'ibge',
-      isOfficialSize,
-      applicable: true,
-      passed,
-      checks,
-      grade10: null,
-      missingQuestionsBestCase: null,
-      summary: passed
-        ? `Habilitado no critério IBGE: ${correct}/${total} (mínimo ${requiredTotal}) e pelo menos 1 acerto em cada disciplina.`
-        : `Fora do critério IBGE: faltou ${failed
-            .map((c) => (c.id === 'total' ? `${c.missing} acerto(s) no total` : `1 acerto em ${c.label.replace(' (mínimo 1)', '')}`))
-            .join(' e ')}.`,
-      notes: scaleNote,
-    };
-  }
-
-  if (contest.id === 'iprev-ma-2026') {
-    const grade10 = ((input.geraisCorrect / geraisTotal) * 10 + (input.especificosCorrect / espTotal) * 10 * 2) / 3;
-    const passed = grade10 >= 6;
-    // Melhor caso: converter erradas de Específicos (peso 2) antes das de Gerais.
-    let missingQuestionsBestCase: number | null = null;
-    if (!passed) {
-      let g = input.geraisCorrect;
-      let e = input.especificosCorrect;
-      let added = 0;
-      const grade = () => ((g / geraisTotal) * 10 + (e / espTotal) * 10 * 2) / 3;
-      while (grade() < 6 && (e < espTotal || g < geraisTotal)) {
-        if (e < espTotal) e += 1;
-        else g += 1;
-        added += 1;
-      }
-      missingQuestionsBestCase = added;
-    }
-    return {
-      rule: 'iprev',
-      isOfficialSize,
-      applicable: true,
-      passed,
-      checks: [check('media', 'Média ponderada (mínimo 6,00)', 6, grade10, 'nota')],
-      grade10: round2(grade10),
-      missingQuestionsBestCase,
-      summary: passed
-        ? `Habilitado: média ponderada ${grade10.toFixed(2).replace('.', ',')} (mínimo 6,00), sem mínimo por bloco.`
-        : `Abaixo da habilitação: média ${grade10.toFixed(2).replace('.', ',')} de 6,00 — faltaram ${round2(6 - grade10)
-            .toFixed(2)
-            .replace('.', ',')} ponto(s) de média (≈${missingQuestionsBestCase} acerto(s) a mais no melhor caso, priorizando Específicos de peso 2).`,
-      notes: scaleNote,
-    };
-  }
-
-  const isBcb = contest.id === 'bcb-2026';
-  const requiredGerais = isBcb
-    ? Math.ceil((15 * geraisTotal) / 30)
-    : Math.ceil((geraisTotal * contest.minGeraisPct) / 100);
-  const requiredEsp = isBcb
-    ? Math.ceil((25 * espTotal) / 50)
-    : Math.ceil((espTotal * contest.minEspecificosPct) / 100);
-  if (!isBcb && contest.minGeraisPct <= 0 && contest.minEspecificosPct <= 0) {
-    return {
-      rule: 'generico',
-      isOfficialSize,
-      applicable: true,
-      passed: null,
-      checks: [],
-      grade10: null,
-      missingQuestionsBestCase: null,
-      summary: 'Este concurso não tem mínimo eliminatório configurado no app.',
-      notes: scaleNote,
-    };
-  }
-  const checks = [
-    check('gerais', `Gerais (mínimo ${requiredGerais} de ${geraisTotal})`, requiredGerais, input.geraisCorrect, 'questoes'),
-    check('especificos', `Específicos (mínimo ${requiredEsp} de ${espTotal})`, requiredEsp, input.especificosCorrect, 'questoes'),
-  ];
-  const passed = checks.every((c) => c.passed);
-  const failed = checks.filter((c) => !c.passed);
-  return {
-    rule: isBcb ? 'bcb' : 'generico',
-    isOfficialSize,
-    applicable: true,
-    passed,
-    checks,
-    grade10: null,
-    missingQuestionsBestCase: null,
-    summary: passed
-      ? `Acima dos mínimos eliminatórios: Gerais ${input.geraisCorrect}/${geraisTotal} (mín. ${requiredGerais}) e Específicos ${input.especificosCorrect}/${espTotal} (mín. ${requiredEsp}).`
-      : `Eliminado pelo mínimo de bloco: faltou ${failed
-          .map((c) => `${c.missing} acerto(s) em ${c.id === 'gerais' ? 'Gerais' : 'Específicos'}`)
-          .join(' e ')} (Gerais ${input.geraisCorrect}/${geraisTotal}, Específicos ${input.especificosCorrect}/${espTotal}).`,
-    notes: [
-      ...scaleNote,
-      ...(isBcb
-        ? ['Discursiva do BCB (60 pontos, mínimo 30) não entra neste simulado objetivo.']
-        : []),
-    ],
-  };
-}
-
-function ruleOf(contestId: string): CutoffRule {
-  if (contestId === 'ibge-apm-2026') return 'ibge';
-  if (contestId === 'bcb-2026') return 'bcb';
-  if (contestId === 'iprev-ma-2026') return 'iprev';
-  return 'generico';
-}
 
 // ---------------------------------------------------------------------------
 // Comparação com anteriores

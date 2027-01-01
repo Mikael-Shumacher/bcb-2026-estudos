@@ -3,7 +3,7 @@ import { EXAM_METADATA, SUBJECT_MAP } from '../data/syllabus';
 import { BUILTIN_CONTEST_CONFIGS } from '../data/contestEngine';
 import { ARTICLE_INDEX, BOOK_INDEX, VIDEO_INDEX } from '../data/materialsIndex';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
-import { getTodayISO } from './storage';
+import { effectivePassedCutoffForRecord, getTodayISO } from './storage';
 import { effectiveAnswerTopicId } from './topicMastery';
 import { DAY_MS } from './shared';
 
@@ -80,7 +80,7 @@ export interface StudyAnalyticsSummary {
     label: string;
     dateLabel: string;
     pct: number;
-    passed: boolean;
+    passed: boolean | null;
     scoreText: string;
   }[];
   weeklyPlan: {
@@ -217,7 +217,7 @@ export function computeStudyAnalytics(
         label: `S${i + 1}`,
         dateLabel: `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`,
         pct,
-        passed: sim.passedCutoff,
+        passed: effectivePassedCutoffForRecord(sim, state.contests),
         scoreText: `${sim.score.toFixed(1)}/${sim.maxScore.toFixed(1)}`,
       };
     });

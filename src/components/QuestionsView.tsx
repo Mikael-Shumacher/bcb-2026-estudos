@@ -1225,16 +1225,16 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </div>
               <div className="grid-2 u-gap-10">
                 <div>
-                  <label className="field-label">Disciplina destino</label>
-                  <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+                  <label className="field-label" htmlFor="import-pdf-subj">Disciplina destino</label>
+                  <select id="import-pdf-subj" className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                     {contestConfig.subjects.map((s) => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="field-label">Nome da Banca / Prova</label>
-                  <input className="input" value={pdfBancaName} onChange={(e) => setPdfBancaName(e.target.value)} placeholder="Ex.: FGV / FCC / TJ-MA" />
+                  <label className="field-label" htmlFor="import-pdf-banca">Nome da Banca / Prova</label>
+                  <input id="import-pdf-banca" className="input" value={pdfBancaName} onChange={(e) => setPdfBancaName(e.target.value)} placeholder="Ex.: FGV / FCC / TJ-MA" />
                 </div>
               </div>
               <div className="grid-2 u-gap-10">
@@ -1292,16 +1292,17 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               </div>
               <div className="grid-3 u-gap-10">
                 <div>
-                  <label className="field-label">Ano da Prova</label>
-                  <select className="select" value={enemYear} onChange={(e) => setEnemYear(Number(e.target.value))}>
+                  <label className="field-label" htmlFor="import-enem-year">Ano da Prova</label>
+                  <select id="import-enem-year" className="select" value={enemYear} onChange={(e) => setEnemYear(Number(e.target.value))}>
                     {[2023, 2022, 2021, 2020, 2019, 2018].map((y) => (
                       <option key={y} value={y}>ENEM {y}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="field-label">Área / Disciplina</label>
+                  <label className="field-label" htmlFor="import-enem-area">Área / Disciplina</label>
                   <select
+                    id="import-enem-area"
                     className="select"
                     value={enemDiscipline}
                     onChange={(e) => setEnemDiscipline(e.target.value as EnemDisciplineFilter)}
@@ -1315,8 +1316,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="field-label">Quantidade</label>
-                  <select className="select" value={enemLimit} onChange={(e) => setEnemLimit(Number(e.target.value))}>
+                  <label className="field-label" htmlFor="import-enem-limit">Quantidade</label>
+                  <select id="import-enem-limit" className="select" value={enemLimit} onChange={(e) => setEnemLimit(Number(e.target.value))}>
                     <option value={10}>10 questões</option>
                     <option value={15}>15 questões</option>
                     <option value={25}>25 questões</option>
@@ -1409,20 +1410,20 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <div className="grid-2 u-gap-8">
                   <input
                     className="input"
-                    placeholder="URL do endpoint JSON (ex.: https://api.exemplo/questoes?banca=FCC)"
+                    aria-label="URL do endpoint JSON" placeholder="URL do endpoint JSON (ex.: https://api.exemplo/questoes?banca=FCC)"
                     value={extApiUrl}
                     onChange={(e) => setExtApiUrl(e.target.value)}
                   />
                   <input
                     type="password"
                     className="input"
-                    placeholder="API Key / Bearer Token (opcional)"
+                    aria-label="API Key ou token Bearer (opcional)" placeholder="API Key / Bearer Token (opcional)"
                     value={extApiKey}
                     onChange={(e) => setExtApiKey(e.target.value)}
                   />
                 </div>
                 <div className="grid-2 u-gap-8">
-                  <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+                  <select className="select" aria-label="Disciplina destino" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                     {contestConfig.subjects.map((s) => (
                       <option key={s.id} value={s.id}>Destino: {s.shortName}</option>
                     ))}
@@ -1467,11 +1468,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <div className="grid-2">
                 <input
                   className="input"
-                  placeholder="Nome da Lei (ex.: Lei 6.107/94 MA ou CF/88)"
+                  aria-label="Nome da lei" placeholder="Nome da Lei (ex.: Lei 6.107/94 MA ou CF/88)"
                   value={lawTitleInput}
                   onChange={(e) => setLawTitleInput(e.target.value)}
                 />
-                <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+                <select className="select" aria-label="Disciplina destino" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                   {contestConfig.subjects.map((s) => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
@@ -1480,7 +1481,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <textarea
                 className="textarea"
                 rows={6}
-                placeholder={'Cole aqui os artigos da lei...\nEx.: Art. 17. A posse ocorrerá no prazo de trinta dias contados da publicação do ato de provimento, prorrogável por igual período.'}
+                aria-label="Texto da lei" placeholder={'Cole aqui os artigos da lei...\nEx.: Art. 17. A posse ocorrerá no prazo de trinta dias contados da publicação do ato de provimento, prorrogável por igual período.'}
                 value={lawRawText}
                 onChange={(e) => setLawRawText(e.target.value)}
               />
@@ -1509,16 +1510,16 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           ) : importTab === 'create' ? (
             <form onSubmit={handleCreateQuestion} className="u-grid-10">
-              <select className="select" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
+              <select className="select" aria-label="Disciplina destino" value={newSubj} onChange={(e) => setNewSubj(e.target.value as SubjectId)}>
                 {contestConfig.subjects.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
-              <textarea className="textarea" rows={3} placeholder="Enunciado da questão..." value={newStmt} onChange={(e) => setNewStmt(e.target.value)} required />
+              <textarea className="textarea" rows={3} aria-label="Enunciado da questão" placeholder="Enunciado da questão..." value={newStmt} onChange={(e) => setNewStmt(e.target.value)} required />
               <div className="u-grid-6">
                 <input
                   className="input"
-                  placeholder="URL da imagem/figura do enunciado (opcional — ex.: https://...)"
+                  aria-label="URL da imagem do enunciado (opcional)" placeholder="URL da imagem/figura do enunciado (opcional — ex.: https://...)"
                   value={newImageUrl.startsWith('data:') ? 'Imagem offline anexada ✓' : newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                 />
@@ -1551,7 +1552,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <input
                   key={letter}
                   className="input"
-                  placeholder={`Alternativa ${letter}`}
+                  aria-label={`Alternativa ${letter}`} placeholder={`Alternativa ${letter}`}
                   value={newOpts[idx]}
                   onChange={(e) => {
                     const copy = [...newOpts] as [string, string, string, string, string];
@@ -1566,7 +1567,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   <option key={l} value={i}>Gabarito: {l}</option>
                 ))}
               </select>
-              <textarea className="textarea" rows={2} placeholder="Explicação / Comentário..." value={newExp} onChange={(e) => setNewExp(e.target.value)} />
+              <textarea className="textarea" rows={2} aria-label="Explicação ou comentário" placeholder="Explicação / Comentário..." value={newExp} onChange={(e) => setNewExp(e.target.value)} />
               <button type="submit" className="btn btn-primary">Salvar na Conta</button>
             </form>
           ) : (
@@ -1574,7 +1575,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <div className="u-note-80">
                 Cole JSON ou CSV (<code>subjectId;Enunciado;A;B;C;D;E;Gabarito;Explicacao</code>):
               </div>
-              <textarea className="textarea" rows={6} value={bulkText} onChange={(e) => setBulkText(e.target.value)} />
+              <textarea className="textarea" rows={6} aria-label="Questões em JSON ou CSV para importar" value={bulkText} onChange={(e) => setBulkText(e.target.value)} />
               <button type="button" className="btn btn-primary" onClick={handleBulkImport}>
                 <Upload size={15} /> Importar Questões
               </button>

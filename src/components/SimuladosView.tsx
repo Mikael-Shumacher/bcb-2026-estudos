@@ -35,6 +35,7 @@ import {
   type SimuladoRecordWithDetail,
 } from '../services/simuladoAnalysis';
 import { SimuladoAnalysis } from './SimuladoAnalysis';
+import { effectivePassedCutoffForRecord } from '../services/storage';
 import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { FormattedText } from './FormattedText';
@@ -43,6 +44,13 @@ import { LETTERS } from '../services/shared';
 interface SimuladosViewProps {
   state: UserStudyState;
   contestConfig: ContestConfig;
+  /**
+   * Deep-link do simulado recomendado: nº de questões sugerido; a tela
+   * abre já no modo certo (total=completo, metade=meio, 20=rápido) com
+   * o card destacado e o botão de iniciar focado — sem iniciar sozinho
+   * (rascunho em andamento nunca é descartado por navegação).
+   */
+  navRequest?: { questions?: number; nonce: number };
   onFinishSimulado: (
     record: SimuladoRecord,
     // timeSpentSec: tempo medido por questão (coordenador pode gravar no
@@ -140,9 +148,33 @@ function saveDraft(draft: SavedSimuladoDraft | null, contestId: string) {
   }
 }
 
+/** Tabs com teclado (ARIA tabs, ativação automática): ←/→, Home/End. */
+function handleTablistKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+  const tabs = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])')
+  );
+  const idx = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (idx < 0 || tabs.length === 0) return;
+  e.preventDefault();
+  const next =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? tabs.length - 1
+        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[next].focus();
+  tabs[next].click();
+}
+
+// Nonce já consumido (módulo, não ref): voltar manualmente à aba
+// não re-rola/re-foca o destino de um deep-link antigo.
+let lastHandledSimNavNonce = 0;
+
 export const SimuladosView: React.FC<SimuladosViewProps> = ({
   state,
   contestConfig,
+  navRequest,
   onFinishSimulado,
   onCreateFlashcardFromQuestion,
 }) => {
@@ -166,6 +198,45 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   );
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'blank' | 'marked' | 'correct'>('all');
   const [reviewSubjectFilter, setReviewSubjectFilter] = useState<SubjectId | 'all'>('all');
+  const [outrosModosOpen, setOutrosModosOpen] = useState(false);
+  const [highlightSimMode, setHighlightSimMode] = useState<SimuladoRecord['mode'] | null>(null);
+  const simSelectionRef = useRef<HTMLDivElement>(null);
+
+  // Deep-link: mapeia o nº recomendado p/ o modo, expande "Outros modos"
+  // quando preciso e foca o botão de iniciar daquele card (destaque
+  // temporário; reduced-motion = salto direto). Só na tela de seleção:
+  // simulado em andamento/resultado não é sequestrado pela navegação.
+  useEffect(() => {
+    const questions = navRequest?.questions;
+    if (!questions || !navRequest || navRequest.nonce === lastHandledSimNavNonce) return;
+    if (activeQuestions || finishedResult || historyAnalysisId) return;
+    if (!bankReady) return;
+    lastHandledSimNavNonce = navRequest.nonce;
+    const mode: SimuladoRecord['mode'] =
+      questions >= contestConfig.totalQuestions
+        ? 'completo_80'
+        : questions >= Math.round(contestConfig.totalQuestions / 2)
+          ? 'meio_40'
+          : 'rapido_20';
+    if (mode !== 'completo_80') setOutrosModosOpen(true);
+    setHighlightSimMode(mode);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const raf = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const btn = simSelectionRef.current?.querySelector<HTMLButtonElement>(
+          `[data-refino-sim-start="${mode}"]`
+        );
+        if (!btn) return;
+        btn.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        btn.focus({ preventScroll: true });
+      });
+    });
+    const timer = window.setTimeout(() => setHighlightSimMode(null), 2800);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [navRequest, activeQuestions, finishedResult, historyAnalysisId, bankReady, contestConfig.totalQuestions]);
   const draftRef = useRef<SavedSimuladoDraft | null>(pendingDraft);
   const lastDraftContentRef = useRef('');
   draftRef.current = pendingDraft;
@@ -612,8 +683,9 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       especificosTotal: espTotal,
       score: Math.round(score * 100) / 100,
       maxScore: Math.round(maxScore * 100) / 100,
-      // Sem corte aplicável (treino de um bloco só), não reprova.
-      passedCutoff: cutoff.passed ?? true,
+      // Sem corte aplicável (treino de um bloco só): grava false e a
+      // exibição tri-state mostra "sem corte oficial" (true inflava conquista).
+      passedCutoff: cutoff.passed ?? false,
       bySubject,
       contestId: contestConfig.id,
       questionDetails,
@@ -778,9 +850,18 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 <div className="stat-value tabular" style={{ color: '#f7d16c' }}>
                   {record.score.toFixed(1)} / {record.maxScore.toFixed(1)} pts
                 </div>
-                <div style={{ fontWeight: 700, marginTop: 4, color: record.passedCutoff ? '#6ee7b7' : '#fca5a5' }}>
-                  {record.passedCutoff ? 'APROVADO NO CRITÉRIO DE CORTE DO EDITAL' : 'ABAIXO DO MÍNIMO ELIMINATÓRIO'}
-                </div>
+                {(() => {
+                  const passed = effectivePassedCutoffForRecord(record, state.contests);
+                  return (
+                    <div style={{ fontWeight: 700, marginTop: 4, color: passed === null ? '#e5e7eb' : passed ? '#6ee7b7' : '#fca5a5' }}>
+                      {passed === null
+                        ? 'SEM LEITURA DE CORTE (REGISTRO ANTIGO)'
+                        : passed
+                          ? 'APROVADO NO CRITÉRIO DE CORTE DO EDITAL'
+                          : 'ABAIXO DO MÍNIMO ELIMINATÓRIO'}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
             <div style={{ marginTop: 14 }}>
@@ -825,7 +906,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     const displayPapers = relatedPapers.length > 0 ? relatedPapers : getPastExamPapers().slice(0, 4);
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div ref={simSelectionRef} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         {pendingDraft && (
           <div
             className="card"
@@ -900,7 +981,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             </div>
             );
           })}
-          <div className="card u-stack-10 sim-primary-card">
+          <div className={`card u-stack-10 sim-primary-card${highlightSimMode === 'completo_80' ? ' refino-sim-highlight' : ''}`}>
             <span className="tag u-tag-brand">
               {hasExclusive ? 'Questões inéditas • fora do banco de treino' : 'Padrão Completo do Edital'}
             </span>
@@ -918,7 +999,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                   : `Restam ${exclusiveRemaining} de ${exclusiveExams.length} cadernos inéditos sem fazer; o próximo é o ${exclusivePick.exam.title}.`}
               </p>
             )}
-            <button type="button" className="btn btn-primary btn-lg u-mt-auto" onClick={() => startSimulado('completo_80')}>
+            <button type="button" data-refino-sim-start="completo_80" className="btn btn-primary btn-lg u-mt-auto" onClick={() => startSimulado('completo_80')}>
               <Play size={16} /> Iniciar Simulado Completo{hasExclusive ? ' inédito' : ''} ({contestConfig.totalQuestions}q)
             </button>
           </div>
@@ -926,7 +1007,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
         {/* Modos secundários recolhidos: a tela abre no caminho principal
             (caderno inédito / prova completa); o resto fica a 1 toque. */}
-        <details className="card u-stack-10">
+        <details
+          className="card u-stack-10"
+          open={outrosModosOpen}
+          onToggle={(e) => setOutrosModosOpen(e.currentTarget.open)}
+        >
           <summary style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, minHeight: 44, cursor: 'pointer' }}>
             <strong className="u-h-105">Outros modos de treino</strong>
             <span className="u-note-78">
@@ -951,15 +1036,27 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             </button>
           </div>
 
-          <div className="card u-stack-10">
+          <div className={`card u-stack-10${highlightSimMode === 'meio_40' ? ' refino-sim-highlight' : ''}`}>
             <span className="tag u-self-start">Treino Intermediário</span>
             <h2 className="u-h-110">Meio Simulado Proporcional ({halfCount} Questões)</h2>
             <p className="u-p-86">
               Metade proporcional das {contestConfig.subjects.length} matérias com os pesos exatos do edital ({contestConfig.banca}).
               {hasExclusive && <> Treino — questões do banco, não é caderno inédito.</>}
             </p>
-            <button type="button" className="btn u-mt-auto"  onClick={() => startSimulado('meio_40')}>
+            <button type="button" data-refino-sim-start="meio_40" className="btn u-mt-auto" onClick={() => startSimulado('meio_40')}>
               <Play size={16} /> Iniciar Meio Simulado ({halfCount}q)
+            </button>
+          </div>
+
+          <div className={`card u-stack-10${highlightSimMode === 'rapido_20' ? ' refino-sim-highlight' : ''}`}>
+            <span className="tag u-self-start">Sessão Curta</span>
+            <h2 className="u-h-110">Simulado Rápido Geral (20 Questões)</h2>
+            <p className="u-p-86">
+              Vinte questões mistas do edital em ritmo de prova — o formato da sessão de 25 minutos.
+              {hasExclusive && <> Treino — questões do banco, não é caderno inédito.</>}
+            </p>
+            <button type="button" data-refino-sim-start="rapido_20" className="btn u-mt-auto" onClick={() => startSimulado('rapido_20')}>
+              <Play size={16} /> Iniciar Simulado Rápido (20q)
             </button>
           </div>
 
@@ -1071,17 +1168,25 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                     >
                       Ver análise
                     </button>
-                    <span
-                      className="tag"
-                      style={{
-                        color: s.passedCutoff ? 'var(--success)' : 'var(--danger)',
-                        background: s.passedCutoff
-                          ? 'color-mix(in srgb, var(--success) 12%, transparent)'
-                          : 'color-mix(in srgb, var(--danger) 12%, transparent)',
-                      }}
-                    >
-                      {s.passedCutoff ? 'Aprovado no Corte' : 'Abaixo do Corte'}
-                    </span>
+                    {(() => {
+                      const passed = effectivePassedCutoffForRecord(s, state.contests);
+                      return (
+                        <span
+                          className="tag"
+                          style={{
+                            color: passed === null ? 'var(--muted)' : passed ? 'var(--success)' : 'var(--danger)',
+                            background:
+                              passed === null
+                                ? 'color-mix(in srgb, var(--muted) 12%, transparent)'
+                                : passed
+                                  ? 'color-mix(in srgb, var(--success) 12%, transparent)'
+                                  : 'color-mix(in srgb, var(--danger) 12%, transparent)',
+                          }}
+                        >
+                          {passed === null ? 'Sem leitura de corte' : passed ? 'Aprovado no Corte' : 'Abaixo do Corte'}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
@@ -1127,8 +1232,23 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               <div className="stat-value tabular" style={{ color: '#f7d16c' }}>
                 {finishedResult.score.toFixed(1)} / {finishedResult.maxScore.toFixed(1)} pts
               </div>
-              <div style={{ fontWeight: 700, marginTop: 4, color: finishedResult.passedCutoff ? '#6ee7b7' : '#fca5a5' }}>
-                {finishedResult.passedCutoff ? 'APROVADO NO CRITÉRIO DE CORTE DO EDITAL' : 'ABAIXO DO MÍNIMO ELIMINATÓRIO'}
+              <div
+                style={{
+                  fontWeight: 700,
+                  marginTop: 4,
+                  color:
+                    finishedAnalysis.cutoff.passed === null
+                      ? '#e5e7eb'
+                      : finishedAnalysis.cutoff.passed
+                        ? '#6ee7b7'
+                        : '#fca5a5',
+                }}
+              >
+                {finishedAnalysis.cutoff.passed === null
+                  ? 'TREINO FOCADO — SEM CORTE OFICIAL'
+                  : finishedAnalysis.cutoff.passed
+                    ? 'APROVADO NO CRITÉRIO DE CORTE DO EDITAL'
+                    : 'ABAIXO DO MÍNIMO ELIMINATÓRIO'}
               </div>
             </div>
           </div>
@@ -1181,7 +1301,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             </select>
           </div>
 
-          <div className="tablist-row" role="tablist" aria-label="Filtrar revisão do simulado">
+          <div className="tablist-row" role="tablist" aria-label="Filtrar revisão do simulado" onKeyDown={handleTablistKeyDown}>
             {(
               [
                 ['all', 'Todas'],
@@ -1197,6 +1317,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                 role="tab"
                 className="tab-item"
                 aria-selected={reviewFilter === key}
+                tabIndex={reviewFilter === key ? 0 : -1}
                 onClick={() => setReviewFilter(key)}
               >
                 {label}
