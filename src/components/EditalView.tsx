@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Play, Scale, Search } from 'lucide-react';
+import { BookOpen, CalendarCheck, CheckCircle2, ChevronDown, ExternalLink, HelpCircle, Play, Scale } from 'lucide-react';
 import { ContestConfig, SubjectId, TopicProgress, UserStudyState } from '../types';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../data/studyLibrary';
 import { FOCUSED_VIDEO_LESSONS } from '../data/focusedStudyAdditions';
@@ -7,6 +7,8 @@ import { ibgePlanDayFor } from '../data/ibgeStudyPlan';
 import { trailDayFor } from '../data/studyTrail';
 import { videoTopicIds } from '../data/videoTopicMap';
 import { normalizeSearch } from '../services/shared';
+import { ProgressBar } from './ProgressBar';
+import { SearchInput } from './SearchInput';
 
 interface EditalViewProps {
   state: UserStudyState;
@@ -145,9 +147,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
             <span>Progresso Consolidado neste Concurso (Tópicos + Livros + Vídeos)</span>
             <strong className="tabular">{globalPct}%</strong>
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${globalPct}%`, background: 'var(--success)' }} />
-          </div>
+          <ProgressBar value={globalPct} label="Progresso consolidado neste concurso" />
         </div>
 
         <div className="filter-bar">
@@ -164,27 +164,12 @@ export const EditalView: React.FC<EditalViewProps> = ({
             <option value="review_due">Revisão pendente hoje</option>
           </select>
 
-          <div style={{ position: 'relative' }}>
-            <Search
-              size={15}
-              style={{
-                position: 'absolute',
-                left: 10,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--muted)',
-              }}
-            />
-            <input
-              type="search"
-              className="input"
-              style={{ paddingLeft: 32 }}
-              placeholder="Buscar no edital (ex.: OAM, 7.4, 236, crase, LGPD)..."
-              aria-label="Buscar no conteúdo programático do edital"
-              value={editalQuery}
-              onChange={(e) => setEditalQuery(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            value={editalQuery}
+            onChange={setEditalQuery}
+            placeholder="Buscar no edital (ex.: OAM, 7.4, 236, crase, LGPD)..."
+            ariaLabel="Buscar no conteúdo programático do edital"
+          />
 
           <button
             type="button"
@@ -199,8 +184,8 @@ export const EditalView: React.FC<EditalViewProps> = ({
 
 
       {(contestConfig.id === 'ibge-apm-2026' || trailDay) && (
-        <section className="card callout-box" aria-label="Trilha de estudos" style={{ display: 'grid', gap: 10 }}>
-          <strong style={{ color: 'var(--brand)', fontSize: '0.95rem' }}>
+        <section className="card trail-card" aria-label="Trilha de estudos">
+          <strong className="trail-title">
             {ibgePlanDay
               ? `Trilha de hoje (${String(ibgePlanDay.day).padStart(2, '0')}/01): ${ibgePlanDay.label}`
               : planDay
@@ -208,17 +193,17 @@ export const EditalView: React.FC<EditalViewProps> = ({
                 : 'Trilha IBGE até a prova de 31/01'}
           </strong>
           {planTopics.length > 0 ? (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div className="trail-topics">
               {planTopics.map(({ subj, topic }) => {
                 const p = state.topicProgress[topic.id];
                 const done = Boolean(p && p.theoryDone && p.practiceDone);
                 return (
-                  <div key={topic.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.88rem' }}>
-                      <span style={{ color: 'var(--brand)', fontWeight: 700 }}>[{topic.code}]</span> {topic.title}
+                  <div key={topic.id} className={`trail-topic${done ? ' is-done' : ''}`}>
+                    <span className="trail-topic-title">
+                      <span style={{ color: 'var(--contest-ink, var(--brand))', fontWeight: 700 }}>[{topic.code}]</span> {topic.title}
                       {done ? ' ✓' : ''}
                     </span>
-                    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="trail-topic-actions">
                       {onOpenStudyLibrary && (
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenStudyLibrary(subj.id, topic.id)}>
                           <BookOpen size={14} /> Conteúdo + vídeo
@@ -233,7 +218,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
               })}
             </div>
           ) : (
-            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--muted)' }}>
+            <p className="trail-empty">
               {ibgePlanDay
                 ? 'Dia de simulado/revisão no plano — sem tópico novo. '
                 : ''}
@@ -255,12 +240,11 @@ export const EditalView: React.FC<EditalViewProps> = ({
       {/* Diretrizes oficiais do conteúdo programático (legislação, doutrina e súmulas) */}
       {contestConfig.editalPreamble && contestConfig.editalPreamble.length > 0 && (
         <section
-          className="card callout-box"
+          className="card callout-box edital-preamble"
           aria-label="Diretrizes Oficiais do Conteúdo Programático"
-          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
         >
           <div className="header-top-row" style={{ gap: 8 }}>
-            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand)', fontSize: '0.92rem' }}>
+            <strong className="edital-preamble-title">
               <Scale size={16} /> Diretrizes Oficiais do Edital — Legislação, Doutrina e Súmulas
             </strong>
             {onOpenVadeMecum && (
@@ -274,7 +258,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
             )}
           </div>
           {contestConfig.editalPreamble.map((line, i) => (
-            <p key={i} style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55 }}>
+            <p key={i}>
               {line}
             </p>
           ))}
@@ -325,16 +309,12 @@ export const EditalView: React.FC<EditalViewProps> = ({
                     </span>
                     <span className="tag tabular">{doneInSubj}/{subj.topics.length} vistos ({pctSubj}%)</span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>{subj.name}</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.96rem', overflowWrap: 'break-word' }}>{subj.name}</div>
+                  <div className="subject-progress">
+                    <ProgressBar value={pctSubj} label={`Progresso em ${subj.name}`} size="xs" />
+                  </div>
                 </div>
-                <ChevronDown
-                  size={18}
-                  style={{
-                    flexShrink: 0,
-                    transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s ease',
-                  }}
-                />
+                <ChevronDown size={18} className={`accordion-chevron${isOpen ? ' is-open' : ''}`} aria-hidden="true" />
               </button>
 
               {isOpen && (
@@ -363,9 +343,9 @@ export const EditalView: React.FC<EditalViewProps> = ({
                     const detailsOpen = Boolean(openDetailsMap[topic.id] || queryNorm.length > 0);
 
                     return (
-                      <div key={topic.id} className="topic-item-card">
+                      <div key={topic.id} className={`topic-item-card${isMastered ? ' is-mastered' : ''}`}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: '0.9rem' }}>
+                          <strong className="topic-title" style={{ fontSize: '0.9rem' }}>
                             <span style={{ color: 'var(--brand)' }}>[{topic.code}]</span> {topic.title}
                           </strong>
                           {isMastered && (
@@ -427,7 +407,7 @@ export const EditalView: React.FC<EditalViewProps> = ({
                           {onOpenStudyLibrary && topicVideoIds.has(topic.id) && (
                             <button
                               type="button"
-                              className="btn btn-sm"
+                              className="btn btn-outline btn-sm"
                               onClick={() => onOpenStudyLibrary(subj.id, topic.id)}
                               title="Abrir o tópico com a videoaula"
                             >
@@ -460,8 +440,8 @@ export const EditalView: React.FC<EditalViewProps> = ({
                           <input
                             type="text"
                             className="input"
-                            style={{ fontSize: '0.82rem' }}
                             placeholder="Sua anotação sobre este tópico..."
+                            aria-label={`Anotação sobre ${topic.title}`}
                             value={tp.notes}
                             onChange={(e) => onUpdateTopic(topic.id, { notes: e.target.value })}
                           />

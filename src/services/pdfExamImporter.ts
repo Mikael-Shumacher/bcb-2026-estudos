@@ -63,6 +63,7 @@ export async function importQuestionsFromPdfFiles(params: {
   }
 
   const out: Question[] = [];
+  const usedIds = new Set<string>();
   const prefix = `PDF-${Date.now().toString(36)}`;
 
   for (let i = 0; i < matches.length; i++) {
@@ -89,14 +90,20 @@ export async function importQuestionsFromPdfFiles(params: {
     }
 
     const letters = ['A', 'B', 'C', 'D', 'E'].filter((l) => Boolean(optMap[l]));
-    if (letters.length < 4) continue;
+    // Sem A-D em sequência, as letras exibidas deslocariam do gabarito.
+    if (letters.length < 4 || letters.slice(0, 4).join('') !== 'ABCD') continue;
     const options = letters.map((l) => optMap[l]);
 
     const ansLetter = gabMap[cur.qNum] || 'A';
     const correctIndex = Math.max(0, letters.indexOf(ansLetter));
 
+    // Numeração que reinicia (por disciplina/bloco) gerava IDs repetidos
+    // e a importação descartava as questões duplicadas.
+    let questionId = `${prefix}-Q${cur.qNum}`;
+    if (usedIds.has(questionId)) questionId = `${questionId}-${out.length + 1}`;
+    usedIds.add(questionId);
     out.push({
-      id: `${prefix}-Q${cur.qNum}`,
+      id: questionId,
       subjectId: params.subjectId,
       topicId: `${params.subjectId}-pdf`,
       topicTitle: `Importada de PDF • Q.${cur.qNum}`,

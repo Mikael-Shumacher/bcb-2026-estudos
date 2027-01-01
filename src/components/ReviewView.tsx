@@ -65,10 +65,14 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     [contestConfig.subjects]
   );
 
-  const allCards = useMemo(
-    () => [...state.customFlashcards, ...INITIAL_FLASHCARDS].filter((c) => activeSubjectIds.has(c.subjectId)),
-    [state.customFlashcards, activeSubjectIds]
-  );
+  const allCards = useMemo(() => {
+    const seen = new Set<string>();
+    return [...state.customFlashcards, ...INITIAL_FLASHCARDS].filter((c) => {
+      if (!activeSubjectIds.has(c.subjectId) || seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
+  }, [state.customFlashcards, activeSubjectIds]);
 
   const now = Date.now();
 
@@ -152,6 +156,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (tag === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
 
     if (!flipped && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();
@@ -337,13 +342,19 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           {!activeCard ? (
             <div className="card" style={{ textAlign: 'center', padding: 32 }}>
               <CheckCircle2 size={34} color="var(--success)" />
-              <h2 style={{ margin: '10px 0 6px' }}>Tudo revisado por hoje!</h2>
+              <h2 style={{ margin: '10px 0 6px' }}>
+                {allCards.length === 0 ? 'Nenhum flashcard neste concurso ainda' : 'Tudo revisado por hoje!'}
+              </h2>
               <p style={{ margin: '0 0 14px', color: 'var(--muted)' }}>
-                Você zerou os cartões pendentes nesse filtro. Desmarque &ldquo;Apenas pendentes&rdquo; para revisar livremente.
+                {allCards.length === 0
+                  ? 'Crie um flashcard pessoal ou vire uma questão errada em flashcard para começar.'
+                  : 'Você zerou os cartões pendentes nesse filtro. Desmarque \u201cApenas pendentes\u201d para revisar livremente.'}
               </p>
-              <button type="button" className="btn btn-primary" onClick={() => setOnlyDue(false)}>
-                Revisar Todos os Cartões
-              </button>
+              {allCards.length > 0 && (
+                <button type="button" className="btn btn-primary" onClick={() => setOnlyDue(false)}>
+                  Revisar Todos os Cartões
+                </button>
+              )}
             </div>
           ) : (
             <div className="card flashcard-stage">
@@ -352,11 +363,11 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   <span
                     className="tag"
                     style={{
-                      background: `color-mix(in srgb, ${SUBJECT_MAP[activeCard.subjectId].color} 15%, transparent)`,
-                      color: `color-mix(in srgb, ${SUBJECT_MAP[activeCard.subjectId].color} 62%, var(--text))`,
+                      background: `color-mix(in srgb, ${(SUBJECT_MAP[activeCard.subjectId]?.color ?? '#888')} 15%, transparent)`,
+                      color: `color-mix(in srgb, ${(SUBJECT_MAP[activeCard.subjectId]?.color ?? '#888')} 62%, var(--text))`,
                     }}
                   >
-                    {SUBJECT_MAP[activeCard.subjectId].shortName}
+                    {SUBJECT_MAP[activeCard.subjectId]?.shortName ?? activeCard.subjectId}
                   </span>
                   <span className="tag">{activeCard.tag}</span>
                   <span className="tag tabular">
@@ -566,8 +577,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             <div className="grid-2">
               {visibleSheets.map((sheet) => (
                 <article key={sheet.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <span className="tag" style={{ alignSelf: 'flex-start', color: `color-mix(in srgb, ${SUBJECT_MAP[sheet.subjectId].color} 62%, var(--text))` }}>
-                    {SUBJECT_MAP[sheet.subjectId].name}
+                  <span className="tag" style={{ alignSelf: 'flex-start', color: `color-mix(in srgb, ${(SUBJECT_MAP[sheet.subjectId]?.color ?? '#888')} 62%, var(--text))` }}>
+                    {SUBJECT_MAP[sheet.subjectId]?.name ?? sheet.subjectId}
                   </span>
                   <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{sheet.title}</h2>
                   <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>{sheet.subtitle}</div>

@@ -19,7 +19,6 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Search,
   Sparkles,
   Star,
   Type,
@@ -34,6 +33,8 @@ import { ALL_SUBJECTS, SUBJECT_MAP, TOPIC_TO_SUBJECT } from '../data/syllabus';
 import { VADE_MECUM_LAWS, VADE_MECUM_PDF_LINKS } from '../data/vadeMecum';
 import { deleteLocalPdf, getLocalPdfUrl, listLocalPdfs, saveLocalPdf, StoredPdfMeta } from '../services/idbStorage';
 import { DriveCatalogSection } from './DriveCatalogSection';
+import { ProgressBar } from './ProgressBar';
+import { SearchInput } from './SearchInput';
 import { LETTERS, normalizeSearch } from '../services/shared';
 
 const VisualLab = lazy(() =>
@@ -569,22 +570,21 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
             );
             if (topicVideos.length === 0) return null;
             return (
-              <section aria-label="Videoaula deste tópico" style={{ display: 'grid', gap: 10 }}>
-                <h2 style={{ margin: 0, fontSize: '1.05em', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <section aria-label="Videoaula deste tópico" className="reader-video">
+                <h2 className="reader-video-heading">
                   <Play size={16} /> Videoaula deste tópico
                 </h2>
                 {topicVideos.map((video) => {
                   const watched = state.watchedVideos.includes(video.id);
                   return (
-                    <div key={video.id} className="callout-box" style={{ display: 'grid', gap: 8 }}>
+                    <div key={video.id} className="reader-video-card">
                       {playingVideoId === video.id ? (
-                        <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 10, overflow: 'hidden', background: '#000' }}>
+                        <div className="video-frame-wrap">
                           <iframe
                             title={video.title}
                             src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?rel=0&autoplay=1&hl=pt`}
                             allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
                             allowFullScreen
-                            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
                           />
                         </div>
                       ) : (
@@ -592,25 +592,24 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                           type="button"
                           onClick={() => setPlayingVideoId(video.id)}
                           aria-label={`Assistir: ${video.title}`}
-                          style={{ position: 'relative', padding: 0, border: 0, borderRadius: 10, overflow: 'hidden', cursor: 'pointer', background: '#000', aspectRatio: '16 / 9' }}
+                          className="reader-video-thumb"
                         >
                           <img
                             src={`https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg`}
                             alt=""
                             loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: 0.85 }}
                           />
-                          <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                            <span style={{ background: 'rgba(0,0,0,0.65)', color: '#fff', borderRadius: 999, padding: '10px 18px', display: 'inline-flex', gap: 8, alignItems: 'center', fontWeight: 700 }}>
+                          <span className="reader-video-play">
+                            <span>
                               <Play size={18} /> Assistir aqui
                             </span>
                           </span>
                         </button>
                       )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <div style={{ minWidth: 0 }}>
-                          <strong style={{ fontSize: '0.9em' }}>{video.title}</strong>
-                          <div style={{ fontSize: '0.8em', color: 'var(--muted)' }}>{video.channel} • {video.topicTag}</div>
+                      <div className="reader-video-meta">
+                        <div className="reader-video-meta-copy">
+                          <strong>{video.title}</strong>
+                          <div>{video.channel} • {video.topicTag}</div>
                         </div>
                         {onToggleWatchedVideo && (
                           <button
@@ -962,9 +961,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
           </div>
 
           {totalChs > 0 && (
-            <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${chPct}%`, background: 'var(--success)' }} />
-            </div>
+            <ProgressBar value={chPct} label="Capítulos lidos deste livro" />
           )}
 
           <p style={{ margin: 0, lineHeight: 1.7 }}>{openBook.description}</p>
@@ -1116,26 +1113,12 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
               {showAllCatalog ? 'Acervo: Todos Editais' : `Só ${contestConfig.name.split('—')[0].trim()}`}
             </button>
 
-            <div style={{ position: 'relative' }}>
-              <Search
-                size={15}
-                style={{
-                  position: 'absolute',
-                  left: 10,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--muted)',
-                }}
-              />
-              <input
-                type="search"
-                className="input"
-                style={{ paddingLeft: 32 }}
-                placeholder="Buscar termo, lei, SQL, LGPD, AFO..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Buscar termo, lei, SQL, LGPD, AFO..."
+              ariaLabel="Buscar na biblioteca de estudos"
+            />
 
             <label
               style={{
@@ -1538,11 +1521,11 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                     </option>
                   ))}
                 </select>
-                <input
-                  className="input"
-                  placeholder="Buscar artigo ou palavra-chave (ex.: art. 37, posse, dolo, 5 anos)..."
+                <SearchInput
                   value={vadeQuery}
-                  onChange={(e) => setVadeQuery(e.target.value)}
+                  onChange={setVadeQuery}
+                  placeholder="Buscar artigo ou palavra-chave (ex.: art. 37, posse, dolo, 5 anos)..."
+                  ariaLabel="Buscar artigo ou palavra-chave no Vade Mecum"
                 />
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600 }}>
                   <input
@@ -1609,9 +1592,7 @@ export const StudyLibraryView: React.FC<StudyLibraryViewProps> = ({
                   </button>
                 </div>
               </div>
-              <div className="progress-track" style={{ height: 6 }}>
-                <div className="progress-fill" style={{ width: `${readPct}%`, background: 'var(--success)' }} />
-              </div>
+              <ProgressBar value={readPct} label="Artigos lidos desta lei" size="sm" />
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
                 <span style={{ fontSize: '0.76rem', color: 'var(--muted)', alignSelf: 'center' }}>PDFs Oficiais (Senado/Planalto):</span>
                 {VADE_MECUM_PDF_LINKS.map((pdf) => (

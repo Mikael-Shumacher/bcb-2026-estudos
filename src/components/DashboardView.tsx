@@ -40,6 +40,7 @@ import {
 } from '../services/calendarService';
 import { KanbanBoardSection } from './KanbanBoardSection';
 import { DAY_MS, downloadFile } from '../services/shared';
+import { getTodayISO } from '../services/storage';
 
 function calendarDayUtc(dateString: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
@@ -73,6 +74,40 @@ interface DashboardViewProps {
   onGenerateWeaknessKanbanTasks?: () => void;
 }
 
+/** Input de meta com rascunho local: confirma no blur/Enter. Antes, cada
+ *  tecla gravava o estado e limpar o campo saltava para o padrão, tornando
+ *  impossível digitar valores como 30 (virava 5 -> 50). */
+const GoalInput: React.FC<{
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (value: number) => void;
+}> = ({ value, min, max, onCommit }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const parsed = Number(draft);
+    setDraft(null);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      onCommit(Math.max(min, Math.min(max, Math.round(parsed))));
+    }
+  };
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      className="input"
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
+    />
+  );
+};
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   activeContest,
@@ -91,7 +126,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [calendarSnap, setCalendarSnap] = useState<OnlineCalendarSnapshot | null>(null);
   const [cycleIdx, setCycleIdx] = useState<number>(() => {
     try {
-      return Number(localStorage.getItem('concursos_cycle_idx_v1') || '0') || 0;
+      const parsed = Number(localStorage.getItem('concursos_cycle_idx_v1') || '0');
+      return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
     } catch {
       return 0;
     }
@@ -193,7 +229,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   const handleExportCSV = () => {
-    downloadFile(`concursos-relatorio-${new Date().toISOString().slice(0, 10)}.csv`, exportAnalyticsCSV(state), 'text/csv;charset=utf-8');
+    downloadFile(`concursos-relatorio-${getTodayISO()}.csv`, exportAnalyticsCSV(state), 'text/csv;charset=utf-8');
   };
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
@@ -313,7 +349,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* Calendário Online + Foco Principal nas 3 Provas */}
           {(() => {
-            const todayISO = calendarSnap?.todayISO ?? new Date().toISOString().slice(0, 10);
+            const todayISO = calendarSnap?.todayISO ?? getTodayISO();
             const nextHoliday = (calendarSnap?.holidays ?? []).find((h) => h.date >= todayISO);
             const others = [...state.contests]
               .filter((c) => c.id !== activeContest.id)
@@ -627,28 +663,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="grid-2" style={{ marginTop: 10 }}>
                   <label className="field-label">
                     Questões / dia
-                    <input
-                      type="number"
+                    <GoalInput
+                      value={state.dailyGoalQuestions}
                       min={5}
                       max={300}
-                      className="input"
-                      value={state.dailyGoalQuestions}
-                      onChange={(e) =>
-                        onUpdateGoals(Math.max(5, Number(e.target.value) || 25), state.dailyGoalMinutes)
-                      }
+                      onCommit={(v) => onUpdateGoals(v, state.dailyGoalMinutes)}
                     />
                   </label>
                   <label className="field-label">
                     Minutos / dia
-                    <input
-                      type="number"
+                    <GoalInput
+                      value={state.dailyGoalMinutes}
                       min={15}
                       max={720}
-                      className="input"
-                      value={state.dailyGoalMinutes}
-                      onChange={(e) =>
-                        onUpdateGoals(state.dailyGoalQuestions, Math.max(15, Number(e.target.value) || 90))
-                      }
+                      onCommit={(v) => onUpdateGoals(state.dailyGoalQuestions, v)}
                     />
                   </label>
                 </div>
@@ -769,8 +797,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     if (pomodoro) {
                       pomodoro.onSaveSessionNow();
                     } else {
-                      const mins = Math.max(1, Math.round((localPomoPresetMin * 60 - localSecondsLeft) / 60));
-                      onLogStudyMinutes(mins, localPomoSubject);
+                      const mins = Math.round((localPomoPresetMin * 60 - localSecondsLeft) / 60);
+                      if (mins >= 1) onLogStudyMinutes(mins, localPomoSubject);
                       setLocalRunning(false);
                       setLocalSecondsLeft(localPomoPresetMin * 60);
                     }
@@ -1189,7 +1217,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </p>
             ) : (
               <div style={{ display: 'grid', gap: 8 }}>
-                {state.simulados.slice(0, 8).map((sim) => (
+                {[...state.simulados].sort((a, b) => b.createdAt - a.createdAt).slice(0, 8).map((sim) => (
                   <div key={sim.id} className="subject-row-card">
                     <div className="header-top-row">
                       <strong>{sim.title}</strong>
@@ -1218,7 +1246,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </p>
             ) : (
               <div style={{ display: 'grid', gap: 6 }}>
-                {state.eventLog.slice(0, 12).map((ev) => (
+                {[...state.eventLog].sort((a, b) => b.timestamp - a.timestamp).slice(0, 12).map((ev) => (
                   <div key={ev.id} className="event-row">
                     <span className="tag">{ev.type}</span>
                     <span style={{ flex: 1, fontSize: '0.84rem' }}>{ev.label}</span>

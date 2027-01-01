@@ -180,6 +180,13 @@ function mapRawEnemItem(item: EnemApiQuestion): Question | null {
   };
 }
 
+function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = 20000): Promise<Response> {
+  const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+    ? AbortSignal.timeout(timeoutMs)
+    : undefined;
+  return fetch(url, { ...init, ...(signal ? { signal } : {}) });
+}
+
 export async function fetchEnemPublicQuestions(params: {
   year: number;
   discipline: EnemDisciplineFilter;
@@ -188,31 +195,41 @@ export async function fetchEnemPublicQuestions(params: {
 }): Promise<Question[]> {
   const { year, discipline, limit, offset = 0 } = params;
   const fetchLimit = Math.min(50, Math.max(limit * 2, 20));
-  const url = `https://api.enem.dev/v1/exams/${year}/questions?limit=${fetchLimit}&offset=${offset}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`API ENEM retornou status ${res.status}`);
-  }
-  const data = (await res.json()) as { questions?: EnemApiQuestion[] };
-  const rawList = data.questions || [];
-
   const out: Question[] = [];
-  for (const item of rawList) {
-    if (out.length >= limit) break;
-    if (discipline === 'ingles') {
-      if (item.language !== 'ingles') continue;
-    } else if (discipline === 'linguagens') {
-      if (item.language && item.language !== 'portugues') continue;
-      if (item.discipline !== 'linguagens') continue;
-    } else if (discipline === 'all') {
-      if (item.language && item.language !== 'portugues' && item.language !== 'ingles') continue;
-    } else {
-      if (item.discipline !== discipline) continue;
+  const seenIds = new Set<string>();
+  // Paginar até juntar `limit` questões da disciplina: uma única página
+  // fazia a 2ª importação dizer "nenhuma nova" com a prova cheia de itens.
+  for (let page = 0; page < 6 && out.length < limit; page++) {
+    const pageOffset = offset + page * fetchLimit;
+    const url = `https://api.enem.dev/v1/exams/${year}/questions?limit=${fetchLimit}&offset=${pageOffset}`;
+    const res = await fetchWithTimeout(url);
+    if (!res.ok) {
+      throw new Error(`API ENEM retornou status ${res.status}`);
     }
-    const mapped = mapRawEnemItem(item);
-    if (mapped) out.push(mapped);
+    const data = (await res.json()) as { questions?: EnemApiQuestion[] };
+    const rawList = data.questions || [];
+    if (rawList.length === 0) break;
+    for (const item of rawList) {
+      if (out.length >= limit) break;
+      if (!item || typeof item !== 'object') continue;
+      if (discipline === 'ingles') {
+        if (item.language !== 'ingles') continue;
+      } else if (discipline === 'linguagens') {
+        if (item.language && item.language !== 'portugues') continue;
+        if (item.discipline !== 'linguagens') continue;
+      } else if (discipline === 'all') {
+        if (item.language && item.language !== 'portugues' && item.language !== 'ingles') continue;
+      } else {
+        if (item.discipline !== discipline) continue;
+      }
+      const mapped = mapRawEnemItem(item);
+      if (mapped && !seenIds.has(mapped.id)) {
+        seenIds.add(mapped.id);
+        out.push(mapped);
+      }
+    }
+    if (rawList.length < fetchLimit) break;
   }
-
   return out;
 }
 
@@ -243,7 +260,7 @@ export async function repairExistingEnemImages(
     await Promise.all(
       chunk.map(async ({ idx, year, qNum }) => {
         try {
-          const res = await fetch(`https://api.enem.dev/v1/exams/${year}/questions/${qNum}`);
+          const res = await fetchWithTimeout(`https://api.enem.dev/v1/exams/${year}/questions/${qNum}`);
           if (!res.ok) return;
           const raw = (await res.json()) as EnemApiQuestion;
           const rebuilt = mapRawEnemItem(raw);
@@ -287,7 +304,7 @@ export async function fetchExternalQuestionsApi(params: {
     headers['x-api-key'] = key;
   }
 
-  const res = await fetch(url, { headers });
+  const res = await fetchWithTimeout(url, { headers });
   if (!res.ok) {
     throw new Error(`A API retornou HTTP ${res.status}`);
   }
@@ -305,6 +322,7 @@ export async function fetchExternalQuestionsApi(params: {
   const out: Question[] = [];
   const stamp = Date.now().toString(36);
   rawArr.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
     const stmt = String(item.statement ?? item.enunciado ?? item.pergunta ?? item.text ?? '').trim();
     const rawOpts = item.options ?? item.alternativas ?? item.choices;
     let opts: string[] = [];
@@ -318,11 +336,17 @@ export async function fetchExternalQuestionsApi(params: {
         .map((s) => s.trim())
         .filter(Boolean);
     } else if (rawOpts && typeof rawOpts === 'object') {
-      opts = ['a', 'b', 'c', 'd', 'e', 'A', 'B', 'C', 'D', 'E']
-        .map((k) => (rawOpts as Record<string, unknown>)[k])
-        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+      // Só minúsculas OU maiúsculas: juntar as duas duplicava as opções.
+      const record = rawOpts as Record<string, unknown>;
+      const keys = ['a', 'b', 'c', 'd', 'e'].some((k) => typeof record[k] === 'string')
+        ? ['a', 'b', 'c', 'd', 'e']
+        : ['A', 'B', 'C', 'D', 'E'];
+      opts = keys
+        .map((k) => record[k])
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        .map((v) => v.trim());
     }
-    if (!stmt || opts.length < 4) return;
+    if (!stmt || opts.length < 4 || opts.length > 5) return;
 
     const rawImages = item.images ?? item.files ?? item.image ?? item.imagem;
     const images: string[] = Array.isArray(rawImages)
@@ -333,7 +357,7 @@ export async function fetchExternalQuestionsApi(params: {
 
     let correctIndex = 0;
     const rawGab = item.correctIndex ?? item.gabarito ?? item.resposta ?? item.correctAlternative;
-    if (typeof rawGab === 'number' && rawGab >= 0 && rawGab < opts.length) {
+    if (typeof rawGab === 'number' && Number.isInteger(rawGab) && rawGab >= 0 && rawGab < opts.length) {
       correctIndex = rawGab;
     } else if (typeof rawGab === 'string') {
       const letterIdx = ['A', 'B', 'C', 'D', 'E'].indexOf(rawGab.trim().toUpperCase());

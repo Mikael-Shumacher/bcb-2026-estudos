@@ -52,6 +52,44 @@ interface QuestionsViewProps {
   onOpenStudyLibrary?: (subjectId: SubjectId, topicId?: string) => void;
 }
 
+/**
+ * Anotação com rascunho local: salva ao sair do campo (e ao desmontar),
+ * não a cada tecla — antes cada caractere gravava o estado inteiro no
+ * IndexedDB/localStorage e contava como pendência de sync.
+ */
+const QuestionNoteBox: React.FC<{
+  questionId: string;
+  initial: string;
+  onSave?: (questionId: string, note: string) => void;
+}> = ({ questionId, initial, onSave }) => {
+  const [draft, setDraft] = useState(initial);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const savedRef = useRef(initial);
+  useEffect(() => {
+    return () => {
+      if (draftRef.current !== savedRef.current) onSave?.(questionId, draftRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionId]);
+  return (
+    <textarea
+      className="textarea"
+      rows={2}
+      aria-label="Minha anotação nesta questão"
+      placeholder="Ex.: Pegadinha da banca — lembrar do prazo de 5 dias úteis nos Embargos..."
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== savedRef.current) {
+          savedRef.current = draft;
+          onSave?.(questionId, draft);
+        }
+      }}
+    />
+  );
+};
+
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   state,
   contestConfig,
@@ -76,6 +114,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   // Modo Foco: 1 questão por vez!
   const [cursor, setCursor] = useState(0);
   const [draftSelection, setDraftSelection] = useState<number | null>(null);
+  // Questão congelada após confirmar: com filtro de status (pendentes/erros),
+  // responder tira a questão da lista e ela sumia antes de ver o gabarito.
+  const [frozenQuestion, setFrozenQuestion] = useState<Question | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [manualShowExplanation, setManualShowExplanation] = useState(false);
   const [questionSec, setQuestionSec] = useState(0);
@@ -122,6 +163,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     if (!navRequest) return;
     setSubjectId(navRequest.subjectId);
     setTopicId(navRequest.topicId ?? 'all');
+    setFrozenQuestion(null);
     setCursor(0);
     if (navRequest.topicId) setShowFilters(true);
   }, [navRequest?.nonce, navRequest?.subjectId, navRequest?.topicId]);
@@ -187,10 +229,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     [subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, search, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
+  // Só ao trocar de concurso: antes, importar questões mudava a contagem
+  // e resetava o cursor no meio do treino.
   useEffect(() => {
     setCursor(0);
+    setFrozenQuestion(null);
     setOnlyTargetedForContest(contestTargetedCount > 0);
-  }, [contestConfig.id, contestTargetedCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contestConfig.id]);
 
   const rawQuestion = queryRes.items[0] ?? null;
 
@@ -205,13 +251,27 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rawQuestion?.id, wrongRetrySeeds[rawQuestion?.id ?? ''], shuffleSeed]);
 
-  const currentQuestion = useMemo(() => {
+  const liveQuestion = useMemo(() => {
     if (!rawQuestion) return null;
     if (activeOptionSeed > 0) {
       return reshuffleQuestionOptions(rawQuestion, activeOptionSeed);
     }
     return rawQuestion;
   }, [rawQuestion, activeOptionSeed]);
+  const currentQuestion = frozenQuestion ?? liveQuestion;
+  const canGoNext = frozenQuestion
+    ? Boolean(
+        liveQuestion &&
+          (liveQuestion.id !== frozenQuestion.id || cursor + 1 < queryRes.totalMatched)
+      )
+    : cursor + 1 < queryRes.totalMatched;
+
+  // Cursor fora do fim após a lista encolher (ex.: última pendente respondida)
+  useEffect(() => {
+    if (!frozenQuestion && queryRes.totalMatched > 0 && cursor >= queryRes.totalMatched) {
+      setCursor(queryRes.totalMatched - 1);
+    }
+  }, [frozenQuestion, queryRes.totalMatched, cursor]);
 
   // Reset seleção e cronômetro quando muda de questão:
   // APENAS questões acertadas ficam marcadas como já feitas! Erradas ficam livres para refazer sem revelar o gabarito.
@@ -225,17 +285,53 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       setDraftSelection(null);
       setRevealed(false);
     }
-    setQuestionSec(0);
     setEliminatedOpts({});
     setShowNoteBox(false);
     setManualShowExplanation(false);
   }, [currentQuestion?.id, activeOptionSeed]);
 
-  // Cronômetro real por questão (para telemetria)
+  // Cronômetro por questão (telemetria): relógio de parede contando só o
+  // tempo com a aba visível — setInterval puro sofria throttling em
+  // segundo plano e subcontava; tempo fora da aba não é tempo de questão.
+  const timerBaseRef = useRef(0);
+  const timerStartRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!currentQuestion || revealed) return;
-    const id = window.setInterval(() => setQuestionSec((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
+    timerBaseRef.current = 0;
+    timerStartRef.current = null;
+    setQuestionSec(0);
+  }, [currentQuestion?.id]);
+  useEffect(() => {
+    if (!currentQuestion || revealed) {
+      if (timerStartRef.current !== null) {
+        timerBaseRef.current += Math.floor((Date.now() - timerStartRef.current) / 1000);
+        timerStartRef.current = null;
+        setQuestionSec(timerBaseRef.current);
+      }
+      return;
+    }
+    if (document.visibilityState === 'visible' && timerStartRef.current === null) {
+      timerStartRef.current = Date.now();
+    }
+    const tick = () => {
+      if (timerStartRef.current !== null) {
+        setQuestionSec(timerBaseRef.current + Math.floor((Date.now() - timerStartRef.current) / 1000));
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' && timerStartRef.current !== null) {
+        timerBaseRef.current += Math.floor((Date.now() - timerStartRef.current) / 1000);
+        timerStartRef.current = null;
+        setQuestionSec(timerBaseRef.current);
+      } else if (document.visibilityState === 'visible' && timerStartRef.current === null) {
+        timerStartRef.current = Date.now();
+      }
+    };
+    const id = window.setInterval(tick, 500);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [currentQuestion?.id, revealed]);
 
   const topicsForSubject =
@@ -264,7 +360,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   };
 
   const handleConfirmAnswer = () => {
-    if (!currentQuestion || draftSelection === null) return;
+    if (!currentQuestion || draftSelection === null || revealed) return;
+    setFrozenQuestion(currentQuestion);
     const isCorrect = draftSelection === currentQuestion.correctIndex;
     if (!isCorrect) {
       lastWrongInSessionRef.current = currentQuestion.id;
@@ -281,11 +378,21 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   const goNext = () => {
     bumpRetryIfWrongOnLeave();
+    if (frozenQuestion) {
+      setFrozenQuestion(null);
+      // Se a questão respondida saiu da lista filtrada, o cursor já aponta
+      // para a próxima; avançar de novo pularia uma questão.
+      if (liveQuestion && liveQuestion.id === frozenQuestion.id && cursor + 1 < queryRes.totalMatched) {
+        setCursor((c) => c + 1);
+      }
+      return;
+    }
     if (cursor + 1 < queryRes.totalMatched) setCursor((c) => c + 1);
   };
 
   const goPrev = () => {
     bumpRetryIfWrongOnLeave();
+    setFrozenQuestion(null);
     if (cursor > 0) setCursor((c) => c - 1);
   };
 
@@ -293,8 +400,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
     if (importOpen) return;
+    // Não roubar Ctrl/Cmd/Alt+tecla do navegador (Ctrl+F, Ctrl+A etc.)
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    // Enter/Espaço com botão focado é clique nativo, não atalho global.
+    if (tag === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
     if (!currentQuestion) return;
 
     const key = e.key.toUpperCase();
@@ -375,6 +486,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   };
 
   const clearQuestionFilters = () => {
+    setFrozenQuestion(null);
     setSubjectId('all');
     setTopicId('all');
     setDifficulty('all');
@@ -426,6 +538,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               className="btn btn-sm"
               onClick={() => {
                 bumpRetryIfWrongOnLeave();
+                setFrozenQuestion(null);
                 setShuffleSeed(Math.floor(Math.random() * 1e9) + 1);
                 setCursor(0);
               }}
@@ -538,6 +651,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
                 <input
                   type="search"
+                  aria-label="Buscar questões"
                   className="input"
                   style={{ paddingLeft: 32 }}
                   placeholder="Buscar palavra, lei ou ID..."
@@ -612,11 +726,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               <span
                 className="tag"
                 style={{
-                  background: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId].color} 15%, transparent)`,
-                  color: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId].color} 62%, var(--text))`,
+                  background: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId]?.color ?? '#888'} 15%, transparent)`,
+                  color: `color-mix(in srgb, ${SUBJECT_MAP[currentQuestion.subjectId]?.color ?? '#888'} 62%, var(--text))`,
                 }}
               >
-                {SUBJECT_MAP[currentQuestion.subjectId].shortName}
+                {SUBJECT_MAP[currentQuestion.subjectId]?.shortName ?? currentQuestion.subjectId}
               </span>
               <span className="tag tabular">
                 {cursor + 1} / {queryRes.totalMatched.toLocaleString('pt-BR')}
@@ -662,14 +776,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           {showNoteBox && (
             <div style={{ marginBottom: 10, padding: 10, borderRadius: 10, background: 'var(--bg-soft)', border: '1px solid var(--border)' }}>
               <label className="field-label" style={{ marginBottom: 4 }}>Minha Anotação / Macete nesta Questão (salvo offline e sincronizado):</label>
-              <textarea
-                className="textarea"
-                rows={2}
-                placeholder="Ex.: Pegadinha da banca — lembrar do prazo de 5 dias úteis nos Embargos..."
-                value={qNotes[currentQuestion.id] ?? ''}
-                onChange={(e) => {
-                  onSaveQuestionNote?.(currentQuestion.id, e.target.value);
-                }}
+              <QuestionNoteBox
+                key={currentQuestion.id}
+                questionId={currentQuestion.id}
+                initial={qNotes[currentQuestion.id] ?? ''}
+                onSave={onSaveQuestionNote}
               />
             </div>
           )}
@@ -695,12 +806,16 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       opacity: isEliminated ? 0.42 : 1,
                       textDecoration: isEliminated ? 'line-through' : 'none',
                     }}
+                    aria-disabled={revealed || undefined}
                     onClick={() => {
+                      // Gabarito revelado: alternativas travadas. Antes,
+                      // clicar desrevelava e permitia refazer/farmar a
+                      // mesma questão já sabendo a resposta.
+                      if (revealed) return;
                       if (isEliminated) {
                         setEliminatedOpts((prev) => ({ ...prev, [idx]: false }));
                       }
                       setDraftSelection(idx);
-                      if (revealed) setRevealed(false);
                     }}
                   >
                     <span className="option-letter">{LETTERS[idx]}</span>
@@ -754,11 +869,24 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     <XCircle size={18} /> Gabarito: {LETTERS[currentQuestion.correctIndex]}
                   </span>
                 )}
+                {!frozenQuestion && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ marginLeft: 'auto' }}
+                    onClick={() => {
+                      setDraftSelection(null);
+                      setRevealed(false);
+                    }}
+                  >
+                    Refazer
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-primary"
-                  style={{ marginLeft: 'auto' }}
-                  disabled={cursor + 1 >= queryRes.totalMatched}
+                  style={frozenQuestion ? { marginLeft: 'auto' } : undefined}
+                  disabled={!canGoNext}
                   onClick={goNext}
                 >
                   Próxima Questão <ChevronRight size={16} />
@@ -865,19 +993,25 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--muted)' }}>
               <span>Ir para #</span>
               <input
+                key={cursor}
                 type="number"
                 min={1}
                 max={queryRes.totalMatched}
                 className="input tabular"
                 style={{ width: 78, minHeight: 34, padding: '4px 8px' }}
-                value={cursor + 1}
-                onChange={(e) => {
-                  const n = Math.max(1, Math.min(queryRes.totalMatched, Number(e.target.value) || 1));
+                defaultValue={cursor + 1}
+                aria-label="Ir para a questão número"
+                onBlur={(e) => {
+                  const n = Math.max(1, Math.min(queryRes.totalMatched, Number(e.target.value) || cursor + 1));
+                  setFrozenQuestion(null);
                   setCursor(n - 1);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
                 }}
               />
             </div>
-            <button type="button" className="btn btn-sm" disabled={cursor + 1 >= queryRes.totalMatched} onClick={goNext}>
+            <button type="button" className="btn btn-sm" disabled={!canGoNext} onClick={goNext}>
               Próxima <ChevronRight size={15} />
             </button>
           </div>
@@ -1286,7 +1420,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           )}
 
-          {importFeedback && <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--brand)' }}>{importFeedback}</div>}
+          {importFeedback && <div role="status" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--brand)' }}>{importFeedback}</div>}
         </div>
       </dialog>
     </div>

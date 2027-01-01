@@ -58,6 +58,7 @@ export async function saveLocalPdf(file: File, contestId: string): Promise<Store
     tx.oncomplete = () =>
       resolve({ id: rec.id, name: rec.name, sizeBytes: rec.sizeBytes, contestId: rec.contestId, addedAt: rec.addedAt });
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Transação abortada'));
   });
 }
 
@@ -66,14 +67,18 @@ export async function listLocalPdfs(): Promise<StoredPdfMeta[]> {
     const db = await openDb();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_PDFS, 'readonly');
-      const req = tx.objectStore(STORE_PDFS).getAll();
+      // Cursor em vez de getAll: não materializa todos os blobs só p/ listar.
+      const metas: StoredPdfMeta[] = [];
+      const req = tx.objectStore(STORE_PDFS).openCursor();
       req.onsuccess = () => {
-        const rows = (req.result as StoredPdfRecord[]) || [];
-        resolve(
-          rows
-            .map(({ id, name, sizeBytes, contestId, addedAt }) => ({ id, name, sizeBytes, contestId, addedAt }))
-            .sort((a, b) => b.addedAt - a.addedAt)
-        );
+        const cursor = req.result;
+        if (!cursor) {
+          resolve(metas.sort((a, b) => b.addedAt - a.addedAt));
+          return;
+        }
+        const { id, name, sizeBytes, contestId, addedAt } = cursor.value as StoredPdfRecord;
+        metas.push({ id, name, sizeBytes, contestId, addedAt });
+        cursor.continue();
       };
       req.onerror = () => reject(req.error);
     });

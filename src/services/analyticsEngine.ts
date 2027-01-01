@@ -196,7 +196,7 @@ export function computeStudyAnalytics(
     { reason: 'desatencao', label: 'Desatenção' },
     { reason: 'lei_formula', label: 'Esqueci Lei/Fórmula' },
   ];
-  const wrongWithReason = allAnswers.filter((a) => !a.isCorrect && a.errorReason);
+  const wrongWithReason = contestAnswers.filter((a) => !a.isCorrect && a.errorReason);
   const errorReasonStats = reasonLabels.map(({ reason, label }) => {
     const count = wrongWithReason.filter((a) => a.errorReason === reason).length;
     const pct = wrongWithReason.length > 0 ? Math.round((count / wrongWithReason.length) * 100) : 0;
@@ -205,6 +205,7 @@ export function computeStudyAnalytics(
 
   // Simulado trend (last 10 chronological)
   const simuladoTrend = [...state.simulados]
+    .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 10)
     .reverse()
     .map((sim, i) => {
@@ -244,7 +245,10 @@ export function computeStudyAnalytics(
       if (tp && (tp.theoryDone || tp.videoDone || tp.reviewDone || tp.practiceDone)) {
         topicsSeen++;
         editalSeenTopics++;
-        if (tp.nextReviewAt && tp.nextReviewAt <= now) dueReviewsCount++;
+        // Mesmo fallback da Agenda (ReviewView): sem nextReviewAt, vence
+        // 1 dia após a última atualização — senão os contadores divergem.
+        const nextReviewAt = tp.nextReviewAt ?? tp.updatedAt + DAY_MS;
+        if (nextReviewAt <= now) dueReviewsCount++;
       }
     }
 
@@ -303,9 +307,12 @@ export function computeStudyAnalytics(
     projectedEspecificosHits >= minEspHits;
 
   // Flashcards due & mastered (scoped to active contest)
-  const allFlashcards = [...state.customFlashcards, ...INITIAL_FLASHCARDS].filter((fc) =>
-    activeSubjectIds.has(fc.subjectId)
-  );
+  const seenCardIds = new Set<string>();
+  const allFlashcards = [...state.customFlashcards, ...INITIAL_FLASHCARDS].filter((fc) => {
+    if (!activeSubjectIds.has(fc.subjectId) || seenCardIds.has(fc.id)) return false;
+    seenCardIds.add(fc.id);
+    return true;
+  });
   let dueFlashcardsCount = 0;
   let masteredFlashcardsCount = 0;
   for (const fc of allFlashcards) {
@@ -355,7 +362,7 @@ export function computeStudyAnalytics(
     (a, b) => (a.accuracy ?? -5) - (b.accuracy ?? -5) || b.maxPoints - a.maxPoints
   );
   const dayNames = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-  const weeklyPlan = dayNames.map((dayLabel, idx) => {
+  const weeklyPlan = sortedForPlan.length === 0 ? [] : dayNames.map((dayLabel, idx) => {
     const primary = sortedForPlan[idx % sortedForPlan.length];
     const secondary = sortedForPlan[(idx + 3) % sortedForPlan.length];
     const focusAction =
@@ -376,8 +383,20 @@ export function computeStudyAnalytics(
   const todayMinutes = todayAct?.studyMinutes ?? 0;
   const todayFlashcards = todayAct?.flashcardsReviewed ?? 0;
 
-  const examDateMs = new Date(cfg.examDate || EXAM_METADATA.dataProva).getTime();
-  const daysToExam = Math.max(0, Math.ceil((examDateMs - now) / DAY_MS));
+  // Diferença em dias de calendário local: parsear 'YYYY-MM-DD' como UTC
+  // fazia "faltam 0 dias" já na véspera à noite (UTC-3).
+  const examIso = cfg.examDate || EXAM_METADATA.dataProva;
+  const examMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(examIso);
+  const daysToExam = examMatch
+    ? Math.max(
+        0,
+        Math.round(
+          (Date.UTC(Number(examMatch[1]), Number(examMatch[2]) - 1, Number(examMatch[3])) -
+            Date.UTC(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate())) /
+            DAY_MS
+        )
+      )
+    : Math.max(0, Math.ceil((new Date(examIso).getTime() - now) / DAY_MS));
 
   // Smart next step
   let nextRecommendedAction: StudyAnalyticsSummary['nextRecommendedAction'];
@@ -442,12 +461,16 @@ export function computeStudyAnalytics(
 
 export function exportAnalyticsCSV(state: UserStudyState): string {
   const header = 'Data;QuestaoID;Disciplina;Topico;Acertou;TempoSegundos';
+  const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
   const rows = Object.values(state.answers)
     .sort((a, b) => b.answeredAt - a.answeredAt)
     .map((a) => {
-      const dateStr = new Date(a.answeredAt).toISOString();
+      const dt = new Date(a.answeredAt);
+      const dateStr = Number.isNaN(dt.getTime())
+        ? ''
+        : `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
       const subj = SUBJECT_MAP[a.subjectId]?.name ?? a.subjectId;
-      return `${dateStr};${a.questionId};"${subj}";${a.topicId};${a.isCorrect ? 'SIM' : 'NAO'};${a.timeSpentSec}`;
+      return [dateStr, cell(a.questionId), cell(subj), cell(a.topicId), a.isCorrect ? 'SIM' : 'NAO', String(a.timeSpentSec ?? '')].join(';');
     });
   return [header, ...rows].join('\n');
 }

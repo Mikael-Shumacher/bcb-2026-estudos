@@ -60,7 +60,30 @@ function loadDraft(contestId: string): SavedSimuladoDraft | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedSimuladoDraft;
     if (!parsed || parsed.contestId !== contestId || !Array.isArray(parsed.questionIds) || parsed.questionIds.length === 0) return null;
-    return parsed;
+    const questionIds = Array.from(
+      new Set(parsed.questionIds.filter((id): id is string => typeof id === 'string' && id.length > 0))
+    );
+    if (questionIds.length === 0) return null;
+    const cleanSelections: Record<string, number> = {};
+    for (const [id, sel] of Object.entries(parsed.selections ?? {})) {
+      if (Number.isInteger(sel) && sel >= 0 && sel <= 4) cleanSelections[id] = sel;
+    }
+    return {
+      ...parsed,
+      questionIds,
+      selections: cleanSelections,
+      markedForReview: parsed.markedForReview ?? {},
+      elapsedSec:
+        typeof parsed.elapsedSec === 'number' && Number.isFinite(parsed.elapsedSec)
+          ? Math.max(0, Math.floor(parsed.elapsedSec))
+          : 0,
+      currentIdx:
+        typeof parsed.currentIdx === 'number' && Number.isFinite(parsed.currentIdx)
+          ? Math.max(0, Math.floor(parsed.currentIdx))
+          : 0,
+      savedAt: typeof parsed.savedAt === 'number' && Number.isFinite(parsed.savedAt) ? parsed.savedAt : Date.now(),
+      simTitle: typeof parsed.simTitle === 'string' ? parsed.simTitle : 'Simulado em andamento',
+    };
   } catch {
     return null;
   }
@@ -123,10 +146,27 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     setPendingDraft(loadDraft(contestConfig.id));
   }, [contestConfig.id]);
 
+  // Cronômetro de parede: setInterval +1 sofria throttling com a aba em
+  // segundo plano e o simulado ganhava tempo que não existe na prova.
+  const startedAtRef = useRef<number | null>(null);
   useEffect(() => {
     if (!activeQuestions || finishedResult) return;
-    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
+    if (startedAtRef.current === null) {
+      startedAtRef.current = Date.now() - elapsedSec * 1000;
+    }
+    const tick = () => {
+      if (startedAtRef.current !== null) {
+        setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)));
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeQuestions, finishedResult]);
 
   // Save meaningful changes immediately and the timer at most every five seconds.
@@ -210,7 +250,21 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     return Math.round(count * minPerQ * 60);
   };
 
-  const resetActiveRun = (questions: Question[], mode: SimuladoRecord['mode'], title: string, optionSeeds: Record<string, number> = {}) => {
+  const finalizedRef = useRef(false);
+  const resetActiveRun = (rawQuestions: Question[], mode: SimuladoRecord['mode'], title: string, optionSeeds: Record<string, number> = {}) => {
+    // IDs repetidos colapsam nas seleções (chave por id) e contam 2x.
+    const questions = rawQuestions.filter((q, i) => rawQuestions.findIndex((x) => x.id === q.id) === i);
+    if (questions.length === 0) return;
+    if (
+      pendingDraft &&
+      !window.confirm(
+        `Há um simulado em andamento ("${pendingDraft.simTitle}"). Iniciar outro descarta esse progresso. Continuar?`
+      )
+    ) {
+      return;
+    }
+    finalizedRef.current = false;
+    startedAtRef.current = Date.now();
     draftRef.current = null;
     lastDraftContentRef.current = '';
     saveDraft(null, contestConfig.id);
@@ -315,6 +369,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     setMarkedForReview(Object.fromEntries(
       Object.entries(pendingDraft.markedForReview ?? {}).filter(([id]) => rebuiltIds.has(id))
     ));
+    finalizedRef.current = false;
+    startedAtRef.current = Date.now() - (pendingDraft.elapsedSec ?? 0) * 1000;
     setElapsedSec(pendingDraft.elapsedSec ?? 0);
     setCurrentIdx(Math.min(Math.max(0, pendingDraft.currentIdx ?? 0), rebuilt.length - 1));
     setFinishedResult(null);
@@ -328,7 +384,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   const finalizeNow = () => {
-    if (!activeQuestions) return;
+    if (!activeQuestions || finalizedRef.current) return;
+    finalizedRef.current = true;
     let geraisCorrect = 0;
     let geraisTotal = 0;
     let espCorrect = 0;
@@ -339,7 +396,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     const answerPairs: { question: Question; selectedIndex: number }[] = [];
 
     for (const q of activeQuestions) {
-      const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId];
+      const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId] ?? {
+        id: q.subjectId, name: q.subjectId, shortName: q.subjectId, module: 'gerais' as const,
+        weight: 1, examQuestions: 0, maxPoints: 0, color: '#888', topics: [],
+      };
       const sel = selections[q.id];
       const ok = sel === q.correctIndex;
       maxScore += subj.weight;
@@ -691,7 +751,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Seus Simulados Anteriores ({state.simulados.length})</h2>
             <div style={{ display: 'grid', gap: 8 }}>
-              {state.simulados.slice(0, 10).map((s) => (
+              {[...state.simulados].sort((a, b) => b.createdAt - a.createdAt).slice(0, 10).map((s) => (
                 <div
                   key={s.id}
                   style={{
@@ -787,7 +847,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             {presentSubjects.map((sid) => {
               const info = finishedResult.bySubject[sid];
               if (!info) return null;
-              const s = contestSubjMap[sid] ?? SUBJECT_MAP[sid];
+              const s = contestSubjMap[sid] ?? SUBJECT_MAP[sid] ?? { shortName: sid, weight: 1, color: '#888' };
               const pct = info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0;
               const pts = Math.round(info.correct * s.weight * 10) / 10;
               const maxPts = Math.round(info.total * s.weight * 10) / 10;
@@ -866,7 +926,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {filteredReview.map(({ q, idx, sel, isMarked }) => {
                 const ok = sel === q.correctIndex;
-                const s = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId];
+                const s = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId] ?? { shortName: q.subjectId, weight: 1, color: '#888' };
                 const hasFlashcard = flashcardIdSet.has(`FC-Q-${q.id}`);
                 return (
                   <div key={q.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14 }}>
@@ -915,8 +975,11 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   }
 
   // Execução ativa do simulado
-  const q = activeQuestions[currentIdx];
-  const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId];
+  const q = activeQuestions[Math.min(currentIdx, activeQuestions.length - 1)];
+  const subj = contestSubjMap[q.subjectId] ?? SUBJECT_MAP[q.subjectId] ?? {
+    id: q.subjectId, name: q.subjectId, shortName: q.subjectId, module: 'gerais' as const,
+    weight: 1, examQuestions: 0, maxScore: 0, maxPoints: 0, color: '#888', topics: [],
+  };
   const answeredCount = Object.keys(selections).length;
   const blankCount = activeQuestions.length - answeredCount;
   const markedCount = Object.values(markedForReview).filter(Boolean).length;

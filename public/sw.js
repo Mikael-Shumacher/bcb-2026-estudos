@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bcb-2026-pwa-v24';
+const CACHE_NAME = 'bcb-2026-pwa-v25';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -41,7 +41,9 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(CORE_ASSETS);
+        // addAll é tudo-ou-nada: um ícone 404 impedia o SW novo de instalar
+        // e o app ficava preso na versão antiga.
+        await Promise.all(CORE_ASSETS.map((asset) => cache.add(asset).catch(() => {})));
         await precacheInitialAssets(cache);
       })
       .then(() => self.skipWaiting())
@@ -65,6 +67,22 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   }
 });
+
+function staleWhileRevalidate(request) {
+  return caches.open(CACHE_NAME).then((cache) =>
+    cache.match(request).then((cached) => {
+      const network = fetch(request)
+        .then((response) => {
+          if (response && (response.status === 200 || response.type === 'opaque')) {
+            cache.put(request, response.clone()).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => cached || new Response('Offline', { status: 503 }));
+      return cached || network;
+    })
+  );
+}
 
 function cacheFirst(request) {
   return caches.open(CACHE_NAME).then((cache) =>
@@ -111,16 +129,25 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Assets do build têm hash no nome (imutáveis): cache-first é seguro e
-  // evita baixar de novo a cada abertura. Imagens locais idem.
-  if (url.pathname.includes('/assets/') || url.pathname.includes('/questions/')) {
+  // evita baixar de novo a cada abertura.
+  if (url.pathname.includes('/assets/')) {
     event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  // Imagens de questões têm nome fixo e podem ser corrigidas num deploy:
+  // stale-while-revalidate mostra a cacheada e atualiza em segundo plano
+  // (cache-first puro congelava a imagem errada até trocar o CACHE_NAME).
+  if (url.pathname.includes('/questions/')) {
+    event.respondWith(staleWhileRevalidate(request));
     return;
   }
 
   // Network-first with instant offline cache fallback so updates apply immediately when online
   // and the entire app still works 100% offline when disconnected!
-  event.respondWith(
-    fetch(request)
+  // Navegação com rede lenta: não esperar o fetch travar para mostrar o
+  // app cacheado; a resposta tardia ainda atualiza o cache.
+  const networkFirst = fetch(request)
       .then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
@@ -134,6 +161,17 @@ self.addEventListener('fetch', (event) => {
           if (request.mode === 'navigate') return caches.match('./index.html');
           return new Response('Offline', { status: 503 });
         })
-      )
-  );
+      );
+  if (request.mode === 'navigate') {
+    const timeoutFallback = new Promise((resolve) => {
+      setTimeout(() => {
+        caches.match('./index.html').then((cached) => {
+          if (cached) resolve(cached);
+        });
+      }, 3500);
+    });
+    event.respondWith(Promise.race([networkFirst, timeoutFallback]));
+  } else {
+    event.respondWith(networkFirst);
+  }
 });
