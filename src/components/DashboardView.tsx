@@ -61,7 +61,7 @@ import { OfflineButton } from './OfflineButton';
 import { NextStepCard } from './NextStepCard';
 import { recommendNextStep, type NavigateOptions, type TimeBudgetMin } from '../services/recommendation';
 import { getDueReviews } from '../services/reviewQueue';
-import { DAY_MS, downloadFile } from '../services/shared';
+import { DAY_MS, downloadFile, isImplausibleExamDistance } from '../services/shared';
 import { effectivePassedCutoffForRecord, getTodayISO } from '../services/storage';
 
 function calendarDayUtc(dateString: string): number | null {
@@ -357,7 +357,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Raw contest/subject hex colors can be unreadable on dark surfaces; mixing
   // toward the theme text color keeps the hue while adapting to light/dark themes.
-  const themeInk = (rawColor: string) => `color-mix(in srgb, ${rawColor} 62%, var(--text))`;
+  // 45% (não 62%): a tag de dias da lista de concursos cruza a cor de cada
+  // concurso com o tema ativo qualquer — a 62% o pior caso era 3,36:1 e a
+  // 55% (receita de Questões) ainda 3,96:1; a 45% o pior é 4,92:1 (AA).
+  // Recalculado em scripts/testes-qa3-kanban-lab.ts.
+  const themeInk = (rawColor: string) => `color-mix(in srgb, ${rawColor} 45%, var(--text))`;
   const contestTheme = useMemo(() => getContestTheme(activeContest), [activeContest]);
 
   const customDone = activeContest.customTopics.filter((t) => t.done).length;
@@ -857,7 +861,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {priorityContests.map((c) => {
                     const rawDaysLeft = diffDaysISO(todayISO, c.examDate);
                     const hasValidDate = Number.isFinite(rawDaysLeft);
-                    const isPast = hasValidDate && rawDaysLeft < 0;
+                    // Relógio do aparelho anos fora: não mostrar countdown absurdo como fato.
+                    const implausible = hasValidDate && isImplausibleExamDistance(rawDaysLeft);
+                    const isPast = hasValidDate && !implausible && rawDaysLeft < 0;
                     const daysLeft = hasValidDate ? Math.max(0, rawDaysLeft) : 0;
                     const isCurrent = c.id === activeContest.id;
                     const gcalUrl = buildGoogleCalendarUrl({
@@ -880,11 +886,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="header-top-row">
                           <strong className="u-fs-88">{c.name}</strong>
                           <span className="tag" style={{ color: themeInk(c.color) }}>
-                            {!hasValidDate ? 'Sem data válida' : isPast ? 'Aguardando edital' : `${daysLeft}d`}
+                            {!hasValidDate ? 'Sem data válida' : implausible ? 'Confira a data do aparelho' : isPast ? 'Aguardando edital' : `${daysLeft}d`}
                           </span>
                         </div>
                         <div className="u-note-78">
-                          {!hasValidDate ? (
+                          {implausible ? (
+                            <>A distância até a prova não parece plausível — confira a data e a hora deste aparelho</>
+                          ) : !hasValidDate ? (
                             <>Data da prova inválida neste perfil — confira em Editar Datas / Editais</>
                           ) : isPast ? (
                             <>Última prova: <strong>{formatDateBR(c.examDate)}</strong> • aguardando novo edital, sem nova data</>
@@ -893,7 +901,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           )}
                         </div>
                         <div className="btn-row" style={{ marginTop: 4, flexWrap: 'wrap' }}>
-                          {hasValidDate && !isPast && <a
+                          {hasValidDate && !isPast && !implausible && <a
                             href={gcalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -902,7 +910,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           >
                             <ExternalLink size={12} /> Google Agenda
                           </a>}
-                          {hasValidDate && !isPast && <button
+                          {hasValidDate && !isPast && !implausible && <button
                             type="button"
                             className="btn btn-sm"
                             onClick={() =>

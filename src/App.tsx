@@ -143,6 +143,7 @@ function prefetchSection(sectionId: MainSection): void {
   if (load) prefetchChunk(load);
 }
 import { ToastContainer } from './components/Toast';
+import { SectionErrorBoundary } from './components/SectionErrorBoundary';
 import { useAppToast } from './components/ToastContext';
 import { ALL_SUBJECTS } from './data/syllabus';
 
@@ -358,15 +359,27 @@ export const App: React.FC = () => {
   ]);
   const pomoSoundRef = useRef(pomoSoundEnabled);
   pomoSoundRef.current = pomoSoundEnabled;
+  const pomoSecondsLeftRef = useRef(pomoSecondsLeft);
+  pomoSecondsLeftRef.current = pomoSecondsLeft;
 
   const drawerRef = useRef<HTMLDialogElement>(null);
   const characterizationRef = useRef<HTMLDialogElement>(null);
   const syncTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    },
+    []
+  );
   const syncSequenceRef = useRef(0);
   const stateMutationRef = useRef(0);
   const stateRef = useRef(state);
   const authRef = useRef(auth);
-  const deviceRef = useRef(getOrCreateDeviceInfo());
+  // Lazy: useRef(getOrCreateDeviceInfo()) avaliaria a chamada em todo
+  // render — e ela grava no localStorage (escrita a cada tick do
+  // pomodoro numa sessão longa). Inicializa uma vez só.
+  const deviceRef = useRef<ReturnType<typeof getOrCreateDeviceInfo> | null>(null);
+  if (deviceRef.current === null) deviceRef.current = getOrCreateDeviceInfo();
   stateRef.current = state;
   authRef.current = auth;
 
@@ -641,7 +654,7 @@ export const App: React.FC = () => {
       event?: Omit<StudyEvent, 'id' | 'deviceId' | 'timestamp'>,
       options?: { deferCloudSync?: boolean; skipSyncMeta?: boolean }
     ) => {
-      const dev = deviceRef.current;
+      const dev = deviceRef.current!;
       dev.lastSeenAt = Date.now();
       const rawUpdated = updater(stateRef.current);
       // Tombstones de presença + dailyActivity por aparelho: o diff entre
@@ -1570,7 +1583,7 @@ export const App: React.FC = () => {
       return;
     }
     if (!pomoEndAtRef.current) {
-      pomoEndAtRef.current = Date.now() + pomoSecondsLeft * 1000;
+      pomoEndAtRef.current = Date.now() + pomoSecondsLeftRef.current * 1000;
     }
     const timer = window.setInterval(() => {
       const endAt = pomoEndAtRef.current;
@@ -1600,14 +1613,16 @@ export const App: React.FC = () => {
       }
     }, 500);
     return () => window.clearInterval(timer);
-  }, [pomoRunning, pomoMode, pomoPresetMin, pomoBreakMin, pomoSubject, handleLogStudyMinutes, pomoSecondsLeft]);
+    // pomoSecondsLeft fora das deps (via ref): incluído, o intervalo
+    // era destruído/recriado a cada tick de 1s durante toda a sessão.
+  }, [pomoRunning, pomoMode, pomoPresetMin, pomoBreakMin, pomoSubject, handleLogStudyMinutes]);
 
   const handleTogglePomodoro = useCallback(() => {
     if (pomoRunning) {
       pomoEndAtRef.current = null;
       setPomoRunning(false);
     } else {
-      pomoEndAtRef.current = Date.now() + pomoSecondsLeft * 1000;
+      pomoEndAtRef.current = Date.now() + pomoSecondsLeftRef.current * 1000;
       setPomoRunning(true);
     }
   }, [pomoRunning, pomoSecondsLeft]);
@@ -2144,7 +2159,12 @@ export const App: React.FC = () => {
               <kbd className="kbd-hint hide-xs">Ctrl K</kbd>
             </button>
 
-            <span className={`pill topbar-online-pill ${isOnline ? 'online' : 'offline'}`} title={isOnline ? 'Conectado' : 'Modo Offline Ativo'}>
+            <span
+              className={`pill topbar-online-pill ${isOnline ? 'online' : 'offline'}`}
+              role="status"
+              aria-label={isOnline ? 'Online' : 'Offline'}
+              title={isOnline ? 'Conectado' : 'Modo Offline Ativo'}
+            >
               {isOnline ? <Cloud size={13} /> : <CloudOff size={13} />}
               <span className="hide-xs">{isOnline ? 'Online' : 'Offline'}</span>
             </span>
@@ -2215,6 +2235,18 @@ export const App: React.FC = () => {
               </button>
             </div>
           )}
+          <SectionErrorBoundary
+            label={
+              section === 'painel'
+                ? 'o Painel'
+                : section === 'estudar'
+                  ? 'a área de estudos'
+                  : section === 'questoes'
+                    ? 'Questões & Simulados'
+                    : 'Revisão & Checklist'
+            }
+            resetKey={`${section}|${studyTab}|${questionsTab}|${reviewTab}|${activeContest.id}`}
+          >
           <Suspense fallback={<div className="card" role="status" aria-busy="true" style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>Carregando módulo...</div>}>
           {/* 1. PAINEL & EVOLUÇÃO */}
           {section === 'painel' && (
@@ -2379,6 +2411,7 @@ export const App: React.FC = () => {
             </div>
           )}
           </Suspense>
+          </SectionErrorBoundary>
         </main>
       </div>
 
@@ -2493,6 +2526,10 @@ export const App: React.FC = () => {
       </dialog>
 
       {/* Multi-Concursos Dialog */}
+      <SectionErrorBoundary
+        label="esta janela"
+        resetKey={`${contestDialogOpen}|${syncDialogOpen}|${settingsDialogOpen}|${paletteOpen}|${characterizationOpen}`}
+      >
       <Suspense fallback={null}>
         <ContestDialog
           open={contestDialogOpen}
@@ -2590,6 +2627,7 @@ export const App: React.FC = () => {
           </div>
         </dialog>
       </Suspense>
+      </SectionErrorBoundary>
 
       {/* Sistema Global de Notificações (Toast) */}
       <ToastContainer toasts={toasts} onDismiss={dismiss} />

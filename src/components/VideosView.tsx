@@ -26,6 +26,19 @@ import { extractYouTubeId } from '../services/githubSync';
 import { matchesSearchTokens, normalizeSearch, searchTokens } from '../services/shared';
 import { ProgressBar } from './ProgressBar';
 import { SearchInput } from './SearchInput';
+import {
+  buildYouTubeEmbedUrl,
+  captionsCommands,
+  companionNote,
+  displayDurationHint,
+  isYouTubeMessageOrigin,
+  listeningMessage,
+  parsePlayerEvent,
+  playerCommand,
+  resolveActiveOnFilter,
+  selectCompanionArticles,
+  YOUTUBE_EMBED_ORIGIN,
+} from './videoPlayer';
 
 type VideoSubjectId = SubjectId | 'redacao';
 
@@ -180,19 +193,19 @@ export const VideosView: React.FC<VideosViewProps> = ({
       if (onlyFavorites && !favoriteSet.has(v.id)) return false;
       if (tokens.length === 0) return true;
       return matchesSearchTokens(
-        normalizeSearch(`${v.title} ${v.channel} ${v.topicTag}`),
+        normalizeSearch(`${v.title} ${v.channel} ${v.topicTag} ${v.durationHint ?? ''}`),
         tokens
       );
     });
   }, [allVideos, subjectFilter, topicFilter, onlyUnwatched, onlyFavorites, deferredSearch, watchedSet, favoriteSet]);
 
+  // Filtrar/buscar NUNCA troca nem para o player: digitar na busca com um
+  // vídeo tocando substituía a aula ativa pela 1ª do resultado (ou anulava
+  // com resultado vazio), reiniciando a reprodução. Só preenche quando
+  // ainda não há aula ativa; troca é sempre seleção explícita.
   useEffect(() => {
-    if (filtered.length > 0 && !filtered.some((video) => video.id === activeVideo?.id)) {
-      setActiveVideo(filtered[0]);
-    } else if (filtered.length === 0) {
-      setActiveVideo(null);
-    }
-  }, [filtered, activeVideo?.id]);
+    setActiveVideo((current) => resolveActiveOnFilter(current, filtered));
+  }, [filtered]);
 
   const videoGroups = useMemo(() => {
     const contestMap = new Map<string, VideoLesson[]>();
@@ -222,12 +235,16 @@ export const VideosView: React.FC<VideosViewProps> = ({
       .sort((a, b) => a.id === 'general' ? 1 : b.id === 'general' ? -1 : 0);
   }, [filtered, contestFilter, selectedContest, contestConfig.subjects, contestOptions]);
 
-  const companionArticles = useMemo(
-    () => !activeVideo ? [] : activeVideo.topicId
-      ? STUDY_ARTICLES.filter((a) => a.topicId === activeVideo.topicId)
-      : STUDY_ARTICLES.filter((a) => a.subjectId === activeVideo.subjectId),
+  // Leitura silenciosa mostra capítulo da APOSTILA (mesmo tópico do edital
+  // ou genérico da disciplina), nunca resumo/transcrição do vídeo — o
+  // vínculo real (`kind`) alimenta o rótulo honesto da tela.
+  const companion = useMemo(
+    () => !activeVideo
+      ? { articles: [], kind: 'none' as const }
+      : selectCompanionArticles(activeVideo, STUDY_ARTICLES),
     [activeVideo]
   );
+  const companionArticles = companion.articles;
   const [silentChapterIdx, setSilentChapterIdx] = useState(0);
   useEffect(() => {
     setSilentChapterIdx(0);
@@ -381,6 +398,57 @@ export const VideosView: React.FC<VideosViewProps> = ({
     setOnlyFavorites(false);
     setSearch('');
   };
+
+  // Player vivo via YouTube IFrame API (postMessage, sem script externo):
+  // alternar CC ou entrar no modo sem fone NÃO remonta o iframe, então o
+  // vídeo não reinicia nem perde a posição. `readyVideoId` só vale para o
+  // vídeo que avisou onReady; comando antes disso seria perdido, por isso
+  // legenda/pausa são (re)aplicadas quando o player fica pronto.
+  const playerFrameRef = useRef<HTMLIFrameElement>(null);
+  const [readyVideoId, setReadyVideoId] = useState<string | null>(null);
+  const playerReady = readyVideoId !== null && readyVideoId === activeVideo?.youtubeId;
+  const sendPlayerCommand = (command: object) => {
+    playerFrameRef.current?.contentWindow?.postMessage(
+      JSON.stringify(command),
+      YOUTUBE_EMBED_ORIGIN
+    );
+  };
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!isYouTubeMessageOrigin(event.origin)) return;
+      if (event.source !== playerFrameRef.current?.contentWindow) return;
+      // Qualquer evento do player prova que a API responde (onReady pode
+      // ter passado antes do handshake em conexões rápidas).
+      if (parsePlayerEvent(event.data) !== null) {
+        setReadyVideoId(activeVideo?.youtubeId ?? null);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [activeVideo?.youtubeId]);
+  // Legenda: aplica no player vivo (toggle e troca de vídeo). Sem onReady
+  // (ex.: embed bloqueado), nada é forçado — o vídeo segue tocando e o
+  // cc_load_policy inicial cobre o padrão ligado.
+  useEffect(() => {
+    if (!playerReady) {
+      // Re-pede o handshake: quando o player responder, este efeito roda
+      // de novo e aplica a preferência — sem remontar o iframe.
+      if (activeVideo) sendPlayerCommand(listeningMessage(activeVideo.youtubeId));
+      return;
+    }
+    captionsCommands(captionsOn).forEach(sendPlayerCommand);
+    // sendPlayerCommand é estável o bastante (ref); fora das deps de propósito.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerReady, captionsOn, activeVideo?.youtubeId]);
+  // Sem fone com player pronto: pausa e mantém o iframe montado (oculto),
+  // preservando a posição ao voltar. Sem onReady, o iframe desmonta como
+  // antes — nunca deixar áudio tocando escondido sem poder pausar.
+  useEffect(() => {
+    if (playerReady && studyMode === 'silent_read') {
+      sendPlayerCommand(playerCommand('pauseVideo'));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerReady, studyMode]);
 
   const playerCardRef = useRef<HTMLDivElement>(null);
   // No layout de 1 coluna (<=1080px) o player fica ACIMA da playlist:
@@ -554,7 +622,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 onClick={() => setStudyMode('silent_read')}
               >
                 <VolumeX size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} aria-hidden="true" />
-                Sem Fone (Ler Offline)
+                Sem fone (ler apostila)
               </button>
             </div>
 
@@ -564,25 +632,32 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 className={`btn btn-sm ${captionsOn ? 'btn-primary' : ''}`}
                 aria-pressed={captionsOn}
                 onClick={() => setCaptionsOn((c) => !c)}
-                title="Ativar legendas automáticas no YouTube quando disponíveis"
+                title={captionsOn
+                  ? 'Desativar legendas (sem reiniciar o vídeo)'
+                  : 'Ativar legendas quando disponíveis (sem reiniciar o vídeo)'}
               >
                 <Subtitles size={14} /> CC: {captionsOn ? 'ON' : 'OFF'}
               </button>
             )}
           </div>
 
-          {studyMode === 'video' ? (
-            isOnline ? (
-              <div className="video-frame-wrap">
-                <iframe
-                  key={`${activeVideo.youtubeId}-${captionsOn}`}
-                  src={`https://www.youtube-nocookie.com/embed/${activeVideo.youtubeId}?rel=0&cc_load_policy=${captionsOn ? 1 : 0}&hl=pt`}
-                  title={activeVideo.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : (
+          {/* Iframe montado uma vez por vídeo: CC e modo sem fone agem no
+              player vivo via API, sem remontar/reiniciar. No sem fone ele
+              só continua montado (oculto e pausado) se já avisou onReady. */}
+          {((studyMode === 'video' && isOnline) || (studyMode === 'silent_read' && playerReady)) && (
+            <div className="video-frame-wrap" hidden={studyMode !== 'video'} aria-hidden={studyMode !== 'video' || undefined}>
+              <iframe
+                ref={playerFrameRef}
+                key={activeVideo.youtubeId}
+                src={buildYouTubeEmbedUrl(activeVideo.youtubeId, window.location.origin)}
+                title={activeVideo.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                onLoad={() => sendPlayerCommand(listeningMessage(activeVideo.youtubeId))}
+              />
+            </div>
+          )}
+          {studyMode === 'video' && !isOnline && (
               <div
                 className="video-frame-wrap"
                 style={{
@@ -600,18 +675,19 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 <WifiOff size={28} />
                 <strong>Sem internet no momento</strong>
                 <span style={{ fontSize: '0.84rem', maxWidth: 380 }}>
-                  Troque para <strong>Sem Fone (Ler Offline)</strong> acima para estudar esta matéria em texto agora!
+                  Troque para <strong>Sem fone (ler apostila)</strong> acima para ler o capítulo da apostila
+                  desta disciplina agora — não é resumo nem transcrição do vídeo.
                 </span>
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => setStudyMode('silent_read')}>
-                  <BookOpen size={14} /> Abrir Resumo Offline
+                  <BookOpen size={14} /> Abrir leitura da apostila
                 </button>
               </div>
-            )
-          ) : (
+          )}
+          {studyMode === 'silent_read' && (
             <div
               tabIndex={0}
               role="region"
-              aria-label="Resumo offline da aula (rolável)"
+              aria-label="Leitura da apostila da disciplina, sem resumo do vídeo (rolável)"
               style={{
                 border: '1px solid var(--border)',
                 borderRadius: 12,
@@ -627,7 +703,12 @@ export const VideosView: React.FC<VideosViewProps> = ({
             >
               <div className="header-top-row">
                 <span className="tag" style={{ color: 'var(--brand)' }}>
-                  <VolumeX size={12} /> Leitura Silenciosa • 100% Offline
+                  <VolumeX size={12} /> Leitura silenciosa •{' '}
+                  {companion.kind === 'topic'
+                    ? 'apostila do mesmo tópico'
+                    : companion.kind === 'subject'
+                      ? 'apostila da disciplina'
+                      : 'sem capítulo vinculado'}
                 </span>
                 <button
                   type="button"
@@ -652,9 +733,17 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   ))}
                 </select>
               )}
+              <p className="video-silent-note">{companionNote(companion.kind)}</p>
               {companionArticle ? (
                 <>
                   <h3 style={{ margin: 0, fontSize: '1.06rem' }}>{companionArticle.title}</h3>
+                  {(companionArticle.subtitle || companionArticle.readTimeMin > 0) && (
+                    <div className="video-silent-meta">
+                      {companionArticle.subtitle}
+                      {companionArticle.subtitle && companionArticle.readTimeMin > 0 ? ' • ' : ''}
+                      {companionArticle.readTimeMin > 0 ? `leitura de ~${companionArticle.readTimeMin} min` : ''}
+                    </div>
+                  )}
                   {companionArticle.sections.map((sec, idx) => (
                     <div key={idx} style={{ display: 'grid', gap: 6, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
                       <strong style={{ color: 'var(--brand)', fontSize: '0.94rem' }}>{sec.heading}</strong>
@@ -678,7 +767,8 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 </>
               ) : (
                 <p style={{ margin: 0, fontSize: '0.9rem' }}>
-                  Abra a biblioteca de Apostilas para consultar o material completo desta disciplina.
+                  Esta aula não tem capítulo da apostila vinculado. Abra a biblioteca de Apostilas para
+                  consultar o material completo desta disciplina.
                 </p>
               )}
             </div>
@@ -692,6 +782,9 @@ export const VideosView: React.FC<VideosViewProps> = ({
                 </span>
                 <span className="tag">{activeVideo.topicTag}</span>
                 <span className="tag">{activeVideo.channel}</span>
+                {displayDurationHint(activeVideo.durationHint) && (
+                  <span className="tag">{displayDurationHint(activeVideo.durationHint)}</span>
+                )}
               </div>
               <h2 style={{ margin: 0, fontSize: '1.06rem', overflowWrap: 'break-word', textWrap: 'balance' }}>{activeVideo.title}</h2>
             </div>
@@ -894,6 +987,16 @@ export const VideosView: React.FC<VideosViewProps> = ({
           </div>
 
           <div className="video-playlist-items" style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 4 }}>
+            {filtered.length === 0 && (
+              <div className="video-playlist-empty">
+                <span>Nenhuma aula neste filtro. A aula em reprodução não foi interrompida.</span>
+                {hasActiveFilters && (
+                  <button type="button" className="btn btn-sm" onClick={clearFilters}>
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+            )}
             {videoGroups.map((group) => (
               <React.Fragment key={group.id}>
                 {contestFilter === 'all' && (
@@ -914,6 +1017,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
               const isCurrent = activeVideo !== null && vid.id === activeVideo.id;
               const isEssential = contestFilter !== 'all' && vid.contestId === selectedContestId;
               const isCuratedSupport = contestFilter !== 'all' && !isEssential && curatedVideoIds.has(vid.id);
+              const durationHint = displayDurationHint(vid.durationHint);
               return (
                 <button
                   key={vid.id}
@@ -921,7 +1025,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                   onClick={() => selectVideo(vid)}
                   className={`video-playlist-item ${isCurrent ? 'is-current' : ''}`}
                   aria-current={isCurrent ? 'true' : undefined}
-                  aria-label={`${vid.title} — ${getSubjName(vid.subjectId)}, ${watched ? 'vista' : 'não vista'}${fav ? ', favorita' : ''}${isCurrent ? ', aula atual' : ''}`}
+                  aria-label={`${vid.title} — ${getSubjName(vid.subjectId)}${durationHint ? `, ${durationHint}` : ''}, ${watched ? 'vista' : 'não vista'}${fav ? ', favorita' : ''}${isCurrent ? ', aula atual' : ''}`}
                 >
                   <div className={`video-playlist-icon ${watched ? 'is-watched' : ''}`} aria-hidden="true">
                     {watched ? <CheckCircle2 size={16} /> : <Play size={15} />}
@@ -933,6 +1037,7 @@ export const VideosView: React.FC<VideosViewProps> = ({
                     </div>
                     <div className="video-item-meta">
                       {getSubjName(vid.subjectId)} • {vid.topicTag}
+                      {durationHint && <span className="video-item-duration"> • {durationHint}</span>}
                     </div>
                   </div>
                   {(isEssential || isCuratedSupport) && (

@@ -1,4 +1,4 @@
-import { DAY_MS, downloadFile, localTodayISO } from './shared';
+import { DAY_MS, downloadFile, fetchWithTimeout, localTodayISO } from './shared';
 
 export interface BrazilHoliday {
   date: string; // YYYY-MM-DD
@@ -126,13 +126,29 @@ export async function syncOnlineCalendar(): Promise<OnlineCalendarSnapshot> {
   // Fetch official Brazil holidays + HTTP date header from BrasilAPI
   if (typeof navigator === 'undefined' || navigator.onLine) {
     try {
-      const [curRes, nextRes] = await Promise.all([
-        fetch(`https://brasilapi.com.br/api/feriados/v1/${year}`),
-        fetch(`https://brasilapi.com.br/api/feriados/v1/${year + 1}`),
-      ]);
+      // Timeout curto: feriado é enfeite do painel — rede pendurada
+      // (captive portal, 2G) não pode segurar a sincronização para
+      // sempre nem atrasar o "hoje" recalculado abaixo. O ano seguinte
+      // é opcional: a falha dele não derruba os feriados deste ano
+      // (antes o Promise.all rejeitava os dois juntos).
+      const curRes = await fetchWithTimeout(
+        `https://brasilapi.com.br/api/feriados/v1/${year}`,
+        {},
+        8_000
+      );
       if (curRes.ok) {
         const curList = validHolidays(await curRes.json());
-        const nextList = nextRes.ok ? validHolidays(await nextRes.json()) : [];
+        let nextList: BrazilHoliday[] = [];
+        try {
+          const nextRes = await fetchWithTimeout(
+            `https://brasilapi.com.br/api/feriados/v1/${year + 1}`,
+            {},
+            8_000
+          );
+          if (nextRes.ok) nextList = validHolidays(await nextRes.json());
+        } catch {
+          // Sem os feriados do ano que vem por ora; os deste ano valem.
+        }
         if (curList.length === 0) throw new Error('Feriados indisponíveis');
         holidays = [...curList, ...nextList];
         syncedOnline = true;

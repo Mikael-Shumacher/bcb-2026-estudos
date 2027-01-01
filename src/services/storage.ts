@@ -11,7 +11,7 @@ import { canonicalVideoId, normalizeVideoIds } from '../data/videoCuration';
 import { BUILTIN_CONTEST_CONFIGS, getContestConfig } from '../data/contestEngine';
 import { mergeQuestionReview, normalizeQuestionReview } from './reviewQueue';
 import { readStoredCutoff } from './cutoff';
-import { ERROR_REASONS, finiteOr } from './shared';
+import { ERROR_REASONS, finiteOr, localTodayISO } from './shared';
 import {
   BUILTIN_BCB_CONTEST,
   BUILTIN_ENEM_CONTEST,
@@ -84,11 +84,7 @@ function normalizeVideoNotes(notes: Record<string, string> | undefined): Record<
 }
 
 export function getTodayISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return localTodayISO();
 }
 
 export function getOrCreateDeviceInfo(): SyncedDeviceInfo {

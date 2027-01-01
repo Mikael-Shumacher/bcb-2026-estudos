@@ -46,6 +46,54 @@ export function contestExamDateLabel(examDate: unknown, todayISO: string): strin
 
 const COLOR_SWATCHES = ['#0b4f8a', '#0d9488', '#ca8a04', '#7c3aed', '#dc2626', '#0284c7'];
 
+/**
+ * Monta o concurso manual só com o que o usuário digitou (QA3): campo em
+ * branco vira "A definir"/data vazia — nunca banca, data ou tópicos
+ * inventados (antes: FGV, 15/08/2027 e 3 tópicos pré-preenchidos eram
+ * salvos como se fossem do edital). Data vazia já é tratada como
+ * "a definir" em contestExamDateLabel/Dashboard, sem countdown falso.
+ */
+export function buildCustomContestProfile(
+  input: {
+    name: string;
+    orgao: string;
+    cargo: string;
+    banca: string;
+    examDate: string;
+    color: string;
+    rawTopics: string;
+  },
+  now: number = Date.now()
+): ContestProfile {
+  const stamp = now.toString(36);
+  const customTopics = input.rawTopics
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, idx) => {
+      const colonIdx = line.indexOf(':');
+      return colonIdx > 0
+        ? {
+            id: `ct-${stamp}-${idx}`,
+            subject: line.slice(0, colonIdx).trim(),
+            title: line.slice(colonIdx + 1).trim(),
+            done: false,
+          }
+        : { id: `ct-${stamp}-${idx}`, subject: 'Edital', title: line, done: false };
+    });
+  return {
+    id: `contest-custom-${stamp}`,
+    name: input.name.trim(),
+    orgao: input.orgao.trim() || 'A definir',
+    cargo: input.cargo.trim() || 'A definir',
+    banca: input.banca.trim() || 'A definir',
+    examDate: input.examDate || '',
+    color: input.color,
+    customTopics,
+    createdAt: now,
+  };
+}
+
 export const ContestDialog: React.FC<ContestDialogProps> = ({
   open,
   onClose,
@@ -64,12 +112,11 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   const [name, setName] = useState('');
   const [orgao, setOrgao] = useState('');
   const [cargo, setCargo] = useState('');
-  const [banca, setBanca] = useState('FGV');
-  const [examDate, setExamDate] = useState('2027-08-15');
+  // Sem padrões inventados: em branco = "a definir" ao salvar.
+  const [banca, setBanca] = useState('');
+  const [examDate, setExamDate] = useState('');
   const [color, setColor] = useState(COLOR_SWATCHES[1]);
-  const [rawTopics, setRawTopics] = useState(
-    'Português: Interpretação e Gramática\nRLM: Lógica e Matemática Financeira\nDireito: Constitucional e Administrativo'
-  );
+  const [rawTopics, setRawTopics] = useState('');
 
   // Adicionar tópico rápido em concurso customizado
   const [quickSubject, setQuickSubject] = useState('');
@@ -93,7 +140,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
       orgao: tpl.orgao,
       cargo: tpl.cargo,
       banca: tpl.banca,
-      examDate: tpl.examDate || '2027-09-20',
+      examDate: tpl.examDate || '',
       color: tpl.color,
       notes: tpl.description,
       customTopics: tpl.topics.map((t, idx) => ({
@@ -112,44 +159,23 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const parsedTopics = rawTopics
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line, idx) => {
-        const colonIdx = line.indexOf(':');
-        if (colonIdx > 0) {
-          return {
-            id: `ct-${Date.now().toString(36)}-${idx}`,
-            subject: line.slice(0, colonIdx).trim(),
-            title: line.slice(colonIdx + 1).trim(),
-            done: false,
-          };
-        }
-        return {
-          id: `ct-${Date.now().toString(36)}-${idx}`,
-          subject: 'Edital',
-          title: line,
-          done: false,
-        };
-      });
-
-    const created: ContestProfile = {
-      id: `contest-custom-${Date.now().toString(36)}`,
-      name: name.trim(),
-      orgao: orgao.trim() || 'Órgão Público',
-      cargo: cargo.trim() || 'Cargo Alvo',
-      banca: banca.trim() || 'A definir',
-      examDate: examDate || '2027-10-01',
+    const created = buildCustomContestProfile({
+      name,
+      orgao,
+      cargo,
+      banca,
+      examDate,
       color,
-      customTopics: parsedTopics,
-      createdAt: Date.now(),
-    };
+      rawTopics,
+    });
     onAddContest(created);
     onSelectContest(created.id);
     setName('');
     setOrgao('');
     setCargo('');
+    setBanca('');
+    setExamDate('');
+    setRawTopics('');
     setTab('meus');
   };
 
@@ -162,10 +188,12 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
   };
 
   return (
+    // QA3: sem width inline de 740px — o CSS limita todo dialog a 540px
+    // (max-width vence width), então o pedido nunca valeu; remover é a
+    // correção menos perceptível (zero mudança visual) e honesta.
     <dialog
       ref={dialogRef}
       className="modal-dialog"
-      style={{ width: 'min(740px, 95vw)' }}
       aria-labelledby="contest-dialog-title"
       onClose={onClose}
       onCancel={(e) => {
@@ -201,7 +229,7 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
           </button>
           <button type="button" role="tab" className="tab-item" aria-selected={tab === 'novo'} tabIndex={tab === 'novo' ? 0 : -1} onClick={() => setTab('novo')}>
             <FolderPlus size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-            Importar Edital
+            Criar Concurso
           </button>
         </div>
 
@@ -391,6 +419,11 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
         {/* ABA 3: CRIAR CONCURSO PERSONALIZADO */}
         {tab === 'novo' && (
           <form onSubmit={handleCreateCustom} style={{ display: 'grid', gap: 10 }}>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--muted)' }}>
+              Cadastro <strong>manual</strong>: nada é importado automaticamente de um edital.
+              Preencha com os dados que você tem; campo em branco fica como{' '}
+              <strong>“a definir”</strong> (sem banca, data ou tópicos inventados).
+            </p>
             <div className="grid-2">
               <label className="field-label">
                 Nome do Concurso *
@@ -423,16 +456,16 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
                 />
               </label>
               <label className="field-label">
-                Banca
+                Banca (se já souber)
                 <input
                   className="input"
-                  autoComplete="off" autoCapitalize="words" enterKeyHint="next" placeholder="FGV, Cebraspe, FCC..."
+                  autoComplete="off" autoCapitalize="words" enterKeyHint="next" placeholder="Ex.: FGV, Cebraspe, FCC"
                   value={banca}
                   onChange={(e) => setBanca(e.target.value)}
                 />
               </label>
               <label className="field-label">
-                Data Prevista da Prova
+                Data da Prova (se já houver)
                 <input
                   type="date"
                   className="input"
@@ -467,10 +500,11 @@ export const ContestDialog: React.FC<ContestDialogProps> = ({
             </div>
 
             <label className="field-label">
-              Cole aqui os tópicos ou conteúdo programático do Edital (1 por linha)
+              Tópicos do conteúdo programático (1 por linha, opcional)
               <textarea
                 className="textarea"
                 rows={4}
+                placeholder={'Ex.:\nPortuguês: Interpretação e Gramática\nDireito: Constitucional e Administrativo'}
                 value={rawTopics}
                 onChange={(e) => setRawTopics(e.target.value)}
               />

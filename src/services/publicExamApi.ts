@@ -1,5 +1,5 @@
 import { Question, SubjectId } from '../types';
-import { LETTERS, stripUnsafeTextControls } from './shared';
+import { fetchWithTimeout as sharedFetchWithTimeout, LETTERS, stripUnsafeTextControls } from './shared';
 
 export interface EnemApiAlternative {
   letter: string;
@@ -238,10 +238,12 @@ function mapRawEnemItem(item: EnemApiQuestion): Question | null {
 }
 
 function fetchWithTimeout(url: string, init?: RequestInit, timeoutMs = 20000): Promise<Response> {
-  const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
-    ? AbortSignal.timeout(timeoutMs)
-    : undefined;
-  return fetch(url, { ...init, ...(signal ? { signal } : {}) });
+  return sharedFetchWithTimeout(
+    url,
+    init,
+    timeoutMs,
+    'Tempo esgotado ao falar com a API pública de questões. Verifique a conexão e tente de novo.'
+  );
 }
 
 export async function fetchEnemPublicQuestions(params: {

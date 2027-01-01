@@ -642,7 +642,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
           title: topic.title,
           reviewCount: tp.reviewCount ?? (tp.reviewDone ? 1 : 0),
           nextReviewAt: nextAt,
-          overdueDays: Math.max(0, Math.floor((now - nextAt) / DAY_MS)),
+          overdueDays: Math.min(365, Math.max(0, Math.floor((now - nextAt) / DAY_MS))), // teto: relógio anos fora não vira "atrasada há 2921d"
         };
         if (nextAt <= now) dueTopics.push(item);
         else upcomingTopics.push(item);

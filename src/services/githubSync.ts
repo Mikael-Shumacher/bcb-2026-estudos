@@ -1,6 +1,7 @@
 import { CloudBackendConfig, Question, SubjectId, SyncBackendMode, UserStudyState } from '../types';
 import { SUBJECT_MAP } from '../data/syllabus';
 import { mergeStudyStates } from './storage';
+import { fetchWithTimeout as sharedFetchWithTimeout } from './shared';
 
 const GIST_FILENAME = 'bcb-2026-estudos-sync.json';
 const REPO_DATA_PATH = 'bcb-2026-estudos-sync.json';
@@ -43,31 +44,11 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/**
- * Fetch com timeout: sem ele, uma requisição pendurada (rede que cai e
- * volta no meio do sync, captive portal) travava o "Sincronizando..."
- * para sempre e a fila de syncs abaixo nunca andava.
- */
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit = {},
-  timeoutMs = 30_000
-): Promise<Response> {
-  try {
-    const signal =
-      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(timeoutMs)
-        : undefined;
-    return await fetch(url, { ...init, ...(signal ? { signal } : {}) });
-  } catch (error) {
-    const name = error instanceof Error ? error.name : '';
-    if (name === 'TimeoutError' || name === 'AbortError') {
-      throw new Error(
-        'Tempo esgotado ao falar com o servidor de sincronização. Verifique a conexão e tente de novo.'
-      );
-    }
-    throw error;
-  }
+const SYNC_TIMEOUT_MESSAGE =
+  'Tempo esgotado ao falar com o servidor de sincronização. Verifique a conexão e tente de novo.';
+
+function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 30_000): Promise<Response> {
+  return sharedFetchWithTimeout(url, init, timeoutMs, SYNC_TIMEOUT_MESSAGE);
 }
 
 /** Procura os gists de sincronização paginando (antes só os 100 primeiros:

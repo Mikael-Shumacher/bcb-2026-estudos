@@ -488,7 +488,10 @@ export const EditalView: React.FC<EditalViewProps> = ({
               >
                 <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
-                    <span className="tag" style={{ color: `color-mix(in srgb, ${subj.color} 62%, var(--text))`, background: `color-mix(in srgb, ${subj.color} 14%, transparent)` }}>
+                    {/* 55% como em Questões: a 62% o pior caso (ITA escuro) era
+                        4,41:1; a 55% o pior entre as disciplinas do concurso
+                        ativo x claro/escuro é 5,05:1 (AA). Ver testes-qa3. */}
+                    <span className="tag" style={{ color: `color-mix(in srgb, ${subj.color} 55%, var(--text))`, background: `color-mix(in srgb, ${subj.color} 14%, transparent)` }}>
                       {subj.module === 'gerais' ? 'Gerais' : 'Específicos'} • {subj.examQuestions > 0 ? `${subj.examQuestions}q` : 'quantidade não detalhada'}
                     </span>
                     <span className="tag tabular">{doneInSubj}/{subj.topics.length} vistos ({pctSubj}%)</span>

@@ -222,18 +222,21 @@ function safeDeadDecls(rules: Rule[]): string[] {
 // foi revertida. Estudo profundo de bugs visuais (4 grupos, só bug claro):
 // appends escopados p/ overflow 320px, contraste AA, hover de alternativa
 // revelada, chip pressed, feedback de erro, safe-area e alvos de toque —
-// sem redesign. Qualquer mudança visual nova quebra este hash de
-// propósito — recalcule só para mudança intencional e documente aqui.
-const EXPECTED_CSS_MAP_HASH = 'a75efc366cd76ff02005c553153d644a14828345ce7493c297ee37e0c10dfec5';
+// sem redesign. QA 3 (pendências/sistemas, appends qa3-* escopados:
+// vídeos, diálogos/offline, kanban/lab/patente, print) + remoção das 7
+// declarações originais que os overrides tornaram mortas. Qualquer mudança
+// visual nova quebra este hash de propósito — recalcule só para mudança
+// intencional e documente aqui.
+const EXPECTED_CSS_MAP_HASH = '426dc50013a800a347f81a92167cd29878007ed17f9238f81cbd926d689531e8';
 
 describe('app.css consolidado (QA redundâncias)', () => {
   const css = readFileSync(`${process.cwd()}/src/styles/app.css`, 'utf8');
   const rules = parseCss(css);
 
-  test('mapa final seletor→declarações idêntico ao baseline PR #24 + invisíveis + fluidez 2A + bugs visuais', () => {
+  test('mapa final seletor→declarações idêntico ao baseline PR #24 + invisíveis + fluidez 2A + bugs visuais + QA3', () => {
     const map = finalMap(rules);
-    assert.equal(map.size, 1188);
-    assert.equal([...map.values()].reduce((n, v) => n + v.size, 0), 4300);
+    assert.equal(map.size, 1224);
+    assert.equal([...map.values()].reduce((n, v) => n + v.size, 0), 4410);
     assert.equal(mapHash(map), EXPECTED_CSS_MAP_HASH);
   });
 

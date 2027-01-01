@@ -26,7 +26,11 @@ import {
 } from '../data/questionEngine';
 import { getShortContestLabel } from '../data/contestThemes';
 import { resolveQuestionTopicIdForContest } from '../data/ibgePortuguesTopicMap';
-import { QuestionBankLoading, useQuestionBank } from './QuestionBankGate';
+import {
+  QuestionBankErrorBanner,
+  QuestionBankLoading,
+  useQuestionBankState,
+} from './QuestionBankGate';
 import { EnemDisciplineFilter, fetchEnemPublicQuestions, fetchExternalQuestionsApi, repairExistingEnemImages } from '../services/publicExamApi';
 import { parseImportedQuestions } from '../services/githubSync';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
@@ -99,7 +103,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 }) => {
   // Banco do concurso via dynamic import por grupo (questionBankGroups):
   // enquanto baixa, contadores/consulta ficam vazios e a tela mostra skeleton.
-  const bankReady = useQuestionBank(contestConfig.id);
+  // QA3: erro de carga é estado próprio (banner + retry), não "pronto vazio"
+  // culpando os filtros; o que já está no aparelho continua acessível.
+  const bank = useQuestionBankState(contestConfig.id);
+  const bankReady = bank.status !== 'loading';
+  const bankError = bank.status === 'error';
   const [subjectId, setSubjectId] = useState<SubjectId | 'all'>(navRequest?.subjectId ?? 'all');
   const [topicId, setTopicId] = useState<string>(navRequest?.topicId ?? 'all');
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
@@ -147,7 +155,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [extApiUrl, setExtApiUrl] = useState('');
   const [extApiKey, setExtApiKey] = useState('');
   const [extApiLoading, setExtApiLoading] = useState(false);
-  const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const [importFeedback, setImportFeedbackState] = useState<{
+    text: string;
+    kind: 'success' | 'error' | 'info';
+  } | null>(null);
+  // QA3: erro e sucesso tinham a mesma cor (marca); kind decide cor/role.
+  const setImportFeedback = (
+    text: string | null,
+    kind: 'success' | 'error' | 'info' = 'success'
+  ) => setImportFeedbackState(text ? { text, kind } : null);
   const [newSubj, setNewSubj] = useState<SubjectId>(contestConfig.subjects[0]?.id ?? 'portugues');
   const [newStmt, setNewStmt] = useState('');
   const [newImageUrl, setNewImageUrl] = useState('');
@@ -193,14 +209,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       bankReady
         ? getSubjectQuestionCounts(state.customQuestions, contestConfig.subjects, contestConfig.id)
         : ({} as Record<SubjectId, number>),
-    [bankReady, state.customQuestions, contestConfig.subjects, contestConfig.id]
+    [bankReady, bank.status, state.customQuestions, contestConfig.subjects, contestConfig.id]
   );
   const contestTargetedCount = useMemo(
     () =>
       bankReady
         ? getContestTargetedQuestionCount(state.customQuestions, contestConfig.subjects, contestConfig.id)
         : 0,
-    [bankReady, state.customQuestions, contestConfig.subjects, contestConfig.id]
+    [bankReady, bank.status, state.customQuestions, contestConfig.subjects, contestConfig.id]
   );
 
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Math.random() * 1e9) + 1);
@@ -236,7 +252,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.customQuestions,
         contestConfig.subjects
       ),
-    [bankReady, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, deferredSearch, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [bankReady, bank.status, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, deferredSearch, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
   );
 
   // Só ao trocar de concurso: antes, importar questões mudava a contagem
@@ -246,7 +262,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setFrozenQuestion(null);
     setOnlyTargetedForContest(contestTargetedCount > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contestConfig.id, bankReady]);
+  }, [contestConfig.id, bank.status]);
 
   const rawQuestion = queryRes.items[0] ?? null;
 
@@ -563,7 +579,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const handleCreateQuestion = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStmt.trim() || newOpts.some((o) => !o.trim())) {
-      setImportFeedback('Preencha o enunciado e todas as 5 alternativas.');
+      setImportFeedback('Preencha o enunciado e todas as 5 alternativas.', 'error');
       return;
     }
     const subj = SUBJECT_MAP[newSubj];
@@ -594,14 +610,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     try {
       const parsed = parseImportedQuestions(bulkText);
       if (parsed.length === 0) {
-        setImportFeedback('Nenhuma questão válida encontrada. Verifique o formato JSON ou CSV.');
+        setImportFeedback('Nenhuma questão válida encontrada. Verifique o formato JSON ou CSV.', 'error');
         return;
       }
       onAddCustomQuestions(parsed);
       setBulkText('');
       setImportFeedback(`${parsed.length} questão(ões) importada(s) com sucesso!`);
     } catch {
-      setImportFeedback('Formato inválido. Confira o JSON ou CSV com ponto e vírgula.');
+      setImportFeedback('Formato inválido. Confira o JSON ou CSV com ponto e vírgula.', 'error');
     }
   };
 
@@ -624,8 +640,19 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   return (
     <div className="view-stack">
-      <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
-      <div className="question-bank-note">Questões autorais de treino alinhadas ao concurso selecionado; itens de provas anteriores aparecem identificados como prova real.</div>
+      {bankError && (
+        <QuestionBankErrorBanner
+          contestName={contestConfig.name}
+          retrying={bank.retrying}
+          onRetry={bank.retry}
+        />
+      )}
+      {!bankError && (
+        <>
+          <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
+          <div className="question-bank-note">Questões autorais de treino alinhadas ao concurso selecionado; itens de provas anteriores aparecem identificados como prova real.</div>
+        </>
+      )}
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
       <div className="card u-stack-10">
         <div className="question-toolbar">
@@ -901,13 +928,32 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
       {/* Card Único em Modo Foco (1 questão por vez — limpo e confortável em qualquer tela) */}
       {!currentQuestion ? (
-        <div className="card empty-state empty-state-pad32">
-          <span>Nenhuma questão encontrada para esses filtros.</span>
-          <span>Ajuste disciplina, tópico ou status — ou limpe tudo para voltar ao banco completo.</span>
-          <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
-            Limpar filtros
-          </button>
-        </div>
+        bankError ? (
+          <div className="card empty-state empty-state-pad32" role="alert">
+            <span>O banco de questões não foi baixado, então não há o que listar ainda.</span>
+            <span>
+              Isso não é efeito dos filtros: reconecte e tente de novo, ou baixe o pacote
+              offline no painel quando estiver com internet.
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={bank.retry}
+              disabled={bank.retrying}
+              aria-busy={bank.retrying}
+            >
+              {bank.retrying ? 'Tentando…' : 'Tentar baixar de novo'}
+            </button>
+          </div>
+        ) : (
+          <div className="card empty-state empty-state-pad32">
+            <span>Nenhuma questão encontrada para esses filtros.</span>
+            <span>Ajuste disciplina, tópico ou status — ou limpe tudo para voltar ao banco completo.</span>
+            <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
+              Limpar filtros
+            </button>
+          </div>
+        )
       ) : (
         <article className="card focus-question-card">
           <div className="header-top-row">
@@ -1301,7 +1347,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       bancaName: pdfBancaName.trim() || 'PDF Importado',
                     });
                     if (extracted.length === 0) {
-                      setImportFeedback('Nenhuma questão numerada (ex.: 01) ... A) ... E)) foi detectada nesse PDF.');
+                      setImportFeedback('Nenhuma questão numerada (ex.: 01) ... A) ... E)) foi detectada nesse PDF.', 'error');
                     } else {
                       onAddCustomQuestions(extracted);
                       setPdfExamFile(null);
@@ -1309,7 +1355,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       setImportFeedback(`${extracted.length} questão(ões) extraída(s) do PDF e salva(s) offline!`);
                     }
                   } catch (err) {
-                    setImportFeedback(`Erro ao processar PDF: ${err instanceof Error ? err.message : 'arquivo inválido'}`);
+                    setImportFeedback(`Erro ao processar PDF: ${err instanceof Error ? err.message : 'arquivo inválido'}`, 'error');
                   } finally {
                     setPdfLoading(false);
                   }
@@ -1383,7 +1429,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       });
                       const fresh = fetched.filter((q) => !existingIds.has(q.id));
                       if (fresh.length === 0) {
-                        setImportFeedback('Nenhuma questão nova encontrada (ou todas deste bloco já foram importadas).');
+                        setImportFeedback('Nenhuma questão nova encontrada (ou todas deste bloco já foram importadas).', 'error');
                       } else {
                         onAddCustomQuestions(fresh);
                         const imgCount = fresh.filter(
@@ -1394,7 +1440,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                         );
                       }
                     } catch (err) {
-                      setImportFeedback(`Erro ao consultar API pública: ${err instanceof Error ? err.message : 'verifique sua conexão'}`);
+                      setImportFeedback(`Erro ao consultar API pública: ${err instanceof Error ? err.message : 'verifique sua conexão'}`, 'error');
                     } finally {
                       setEnemLoading(false);
                     }
@@ -1416,10 +1462,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                           onAddCustomQuestions(updated);
                           setImportFeedback(`${fixedCount} questão(ões) ENEM salva(s) receberam as figuras oficiais!`);
                         } else {
-                          setImportFeedback('Todas as questões ENEM salvas verificadas já estão atualizadas ou sem figuras externas.');
+                          setImportFeedback('Todas as questões ENEM salvas verificadas já estão atualizadas ou sem figuras externas.', 'info');
                         }
                       } catch {
-                        setImportFeedback('Não foi possível reparar as imagens agora. Verifique sua conexão.');
+                        setImportFeedback('Não foi possível reparar as imagens agora. Verifique sua conexão.', 'error');
                       } finally {
                         setEnemRepairing(false);
                       }
@@ -1477,13 +1523,13 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                           defaultBanca: contestConfig.banca,
                         });
                         if (imported.length === 0) {
-                          setImportFeedback('O endpoint respondeu, mas nenhuma questão no formato padrão foi encontrada.');
+                          setImportFeedback('O endpoint respondeu, mas nenhuma questão no formato padrão foi encontrada.', 'error');
                         } else {
                           onAddCustomQuestions(imported);
                           setImportFeedback(`${imported.length} questão(ões) importada(s) da API externa e salva(s) offline!`);
                         }
                       } catch (err) {
-                        setImportFeedback(`Erro na API externa: ${err instanceof Error ? err.message : 'verifique URL/CORS/chave'}`);
+                        setImportFeedback(`Erro na API externa: ${err instanceof Error ? err.message : 'verifique URL/CORS/chave'}`, 'error');
                       } finally {
                         setExtApiLoading(false);
                       }
@@ -1531,7 +1577,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                     contestConfig.banca
                   );
                   if (generated.length === 0) {
-                    setImportFeedback('Cole pelo menos um artigo ou parágrafo com 35+ caracteres.');
+                    setImportFeedback('Cole pelo menos um artigo ou parágrafo com 35+ caracteres.', 'error');
                     return;
                   }
                   onAddCustomQuestions(generated);
@@ -1578,7 +1624,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                       const file = e.target.files?.[0];
                       if (!file) return;
                       if (file.size > 800 * 1024) {
-                        setImportFeedback('Imagem muito grande. Use um arquivo de até 800 KB.');
+                        setImportFeedback('Imagem muito grande. Use um arquivo de até 800 KB.', 'error');
                         return;
                       }
                       const reader = new FileReader();
@@ -1627,7 +1673,19 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </div>
           )}
 
-          {importFeedback && <div role="status" className="u-fs84-600-brand">{importFeedback}</div>}
+          {importFeedback && (
+            <div
+              role={importFeedback.kind === 'error' ? 'alert' : 'status'}
+              className={`import-feedback is-${importFeedback.kind}`}
+            >
+              {importFeedback.kind === 'error' ? (
+                <XCircle size={16} aria-hidden="true" />
+              ) : importFeedback.kind === 'success' ? (
+                <CheckCircle2 size={16} aria-hidden="true" />
+              ) : null}
+              <span>{importFeedback.text}</span>
+            </div>
+          )}
         </div>
       </dialog>
     </div>
