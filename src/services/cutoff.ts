@@ -70,14 +70,28 @@ export function getQuestionDetails(
 ): SimuladoQuestionDetail[] | null {
   const raw = record?.questionDetails;
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const clean = raw.filter(
-    (d): d is SimuladoQuestionDetail =>
-      Boolean(d) &&
-      typeof d.questionId === 'string' &&
-      typeof d.subjectId === 'string' &&
-      typeof d.topicId === 'string' &&
-      typeof d.correctIndex === 'number'
-  );
+  const clean = raw
+    .filter(
+      (d): d is SimuladoQuestionDetail =>
+        Boolean(d) &&
+        typeof d.questionId === 'string' &&
+        typeof d.subjectId === 'string' &&
+        typeof d.topicId === 'string' &&
+        typeof d.correctIndex === 'number' &&
+        Number.isFinite(d.correctIndex)
+    )
+    .map((d) => {
+      // isCorrect é derivado de selectedIndex × correctIndex quando a
+      // seleção está gravada: detalhe corrompido/sincronizado com
+      // isCorrect=true e selectedIndex=null (branco) contava como
+      // acerto respondido na análise e no selo. Sem seleção gravada
+      // (undefined, registro antigo), mantém o isCorrect como está.
+      if (typeof d.selectedIndex === 'number' || d.selectedIndex === null) {
+        const derived = d.selectedIndex === d.correctIndex;
+        return derived === d.isCorrect ? d : { ...d, isCorrect: derived };
+      }
+      return d;
+    });
   return clean.length > 0 ? clean : null;
 }
 
@@ -133,7 +147,16 @@ export function evaluateCutoff(input: CutoffInput): CutoffReading {
   const geraisTotal = Math.max(0, finite(input.geraisTotal));
   const espTotal = Math.max(0, finite(input.especificosTotal));
   const total = Math.max(0, finite(input.totalQuestions)) || geraisTotal + espTotal;
-  const correct = finite(input.geraisCorrect) + finite(input.especificosCorrect);
+  // Acertos saneados (finito, 0..total do bloco): NaN vazava p/ a nota
+  // do IPREV ("média NaN, faltaram ≈0 acertos") e p/ os checks do BCB,
+  // e acerto > total aprovava com folga inventada. Quem tem registro
+  // gravado inconsistente é barrado antes, em readStoredCutoff.
+  const geraisCorrect = Math.min(geraisTotal, Math.max(0, finite(input.geraisCorrect)));
+  const especificosCorrect = Math.min(
+    espTotal,
+    Math.max(0, finite(input.especificosCorrect))
+  );
+  const correct = geraisCorrect + especificosCorrect;
   const isOfficialSize = input.mode === 'completo_80' && total === contest.totalQuestions;
   const applicable = geraisTotal > 0 && espTotal > 0;
   const scaleNote = isOfficialSize
@@ -162,7 +185,7 @@ export function evaluateCutoff(input: CutoffInput): CutoffReading {
     const missingSubjects: SubjectId[] = [];
     for (const subject of contest.subjects) {
       const info = input.bySubjectCorrect?.[subject.id];
-      if (!info || info.total <= 0) {
+      if (!info || !(finite(info.total) > 0)) {
         // Disciplina sem dado no registro. Em treino reduzido ela pode
         // simplesmente não ter entrado na composição (fora da leitura);
         // em tamanho oficial, ausência é falta de dado — não é acerto.
@@ -170,7 +193,13 @@ export function evaluateCutoff(input: CutoffInput): CutoffReading {
         continue;
       }
       checks.push(
-        check(`disciplina:${subject.id}`, `${subject.shortName} (mínimo 1)`, 1, info.correct, 'questoes')
+        check(
+          `disciplina:${subject.id}`,
+          `${subject.shortName} (mínimo 1)`,
+          1,
+          Math.min(finite(info.total), Math.max(0, finite(info.correct))),
+          'questoes'
+        )
       );
     }
     const failed = checks.filter((c) => !c.passed);
@@ -211,13 +240,13 @@ export function evaluateCutoff(input: CutoffInput): CutoffReading {
   }
 
   if (contest.id === 'iprev-ma-2026') {
-    const grade10 = ((input.geraisCorrect / geraisTotal) * 10 + (input.especificosCorrect / espTotal) * 10 * 2) / 3;
+    const grade10 = ((geraisCorrect / geraisTotal) * 10 + (especificosCorrect / espTotal) * 10 * 2) / 3;
     const passed = grade10 >= 6;
     // Melhor caso: converter erradas de Específicos (peso 2) antes das de Gerais.
     let missingQuestionsBestCase: number | null = null;
     if (!passed) {
-      let g = input.geraisCorrect;
-      let e = input.especificosCorrect;
+      let g = geraisCorrect;
+      let e = especificosCorrect;
       let added = 0;
       const grade = () => ((g / geraisTotal) * 10 + (e / espTotal) * 10 * 2) / 3;
       while (grade() < 6 && (e < espTotal || g < geraisTotal)) {
@@ -265,8 +294,8 @@ export function evaluateCutoff(input: CutoffInput): CutoffReading {
     };
   }
   const checks = [
-    check('gerais', `Gerais (mínimo ${requiredGerais} de ${geraisTotal})`, requiredGerais, input.geraisCorrect, 'questoes'),
-    check('especificos', `Específicos (mínimo ${requiredEsp} de ${espTotal})`, requiredEsp, input.especificosCorrect, 'questoes'),
+    check('gerais', `Gerais (mínimo ${requiredGerais} de ${geraisTotal})`, requiredGerais, geraisCorrect, 'questoes'),
+    check('especificos', `Específicos (mínimo ${requiredEsp} de ${espTotal})`, requiredEsp, especificosCorrect, 'questoes'),
   ];
   const passed = checks.every((c) => c.passed);
   const failed = checks.filter((c) => !c.passed);
@@ -279,10 +308,10 @@ export function evaluateCutoff(input: CutoffInput): CutoffReading {
     grade10: null,
     missingQuestionsBestCase: null,
     summary: passed
-      ? `Acima dos mínimos eliminatórios: Gerais ${input.geraisCorrect}/${geraisTotal} (mín. ${requiredGerais}) e Específicos ${input.especificosCorrect}/${espTotal} (mín. ${requiredEsp}).`
+      ? `Acima dos mínimos eliminatórios: Gerais ${geraisCorrect}/${geraisTotal} (mín. ${requiredGerais}) e Específicos ${especificosCorrect}/${espTotal} (mín. ${requiredEsp}).`
       : `Eliminado pelo mínimo de bloco: faltou ${failed
           .map((c) => `${c.missing} acerto(s) em ${c.id === 'gerais' ? 'Gerais' : 'Específicos'}`)
-          .join(' e ')} (Gerais ${input.geraisCorrect}/${geraisTotal}, Específicos ${input.especificosCorrect}/${espTotal}).`,
+          .join(' e ')} (Gerais ${geraisCorrect}/${geraisTotal}, Específicos ${especificosCorrect}/${espTotal}).`,
     notes: [
       ...scaleNote,
       ...(isBcb
@@ -427,7 +456,19 @@ export function readStoredCutoff(
         info.total < 0 ||
         info.correct > info.total
     );
-  if (inconsistent) {
+  // bySubject cobrindo TODAS as disciplinas do edital tem de fechar
+  // com os agregados: sem isso, um bySubject inventado/corrompido
+  // (1 acerto em cada disciplina somando 3, com 18 nos agregados)
+  // aprovava no IBGE pelo mínimo de 1/disciplina que nunca existiu.
+  // Cobertura parcial continua valendo (disciplina fora do treino).
+  const subjectInfos = contest.subjects.map((s) => bySubjectCorrect[s.id]);
+  const bySubjectInconsistent =
+    subjectInfos.every((info) => info && info.total > 0) &&
+    (subjectInfos.reduce((sum, info) => sum + (info?.total ?? 0), 0) !==
+      geraisTotal + especificosTotal ||
+      subjectInfos.reduce((sum, info) => sum + (info?.correct ?? 0), 0) !==
+        geraisCorrect + especificosCorrect);
+  if (inconsistent || bySubjectInconsistent) {
     return { ...base, passed: null, reason: 'dados-inconsistentes', contestId: contest.id };
   }
   if (record.mode === 'materia' || geraisTotal <= 0 || especificosTotal <= 0) {

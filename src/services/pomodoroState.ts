@@ -76,6 +76,15 @@ export function dateISOOf(epochMs: number): string {
   return `${y}-${m}-${day}`;
 }
 
+/** '2027-99-99' casa o formato mas não é data: crédito cairia num dia fantasma. */
+function isRealDateISO(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return dateISOOf(d.getTime()) === value;
+}
+
 export function phaseTotalSec(p: Pick<PersistedPomodoro, 'mode' | 'presetMin' | 'breakMin'>): number {
   return (p.mode === 'focus' ? p.presetMin : p.breakMin) * 60;
 }
@@ -92,23 +101,28 @@ export function normalizePersistedPomodoro(input: unknown): PersistedPomodoro {
   const totalSec = (mode === 'focus' ? presetMin : breakMin) * 60;
   const running = raw.running === true && typeof raw.endAt === 'number' && Number.isFinite(raw.endAt);
   const pending = raw.pendingCredit;
+  const pendingMinutes =
+    pending && typeof pending.minutes === 'number' && Number.isFinite(pending.minutes)
+      ? clamp(Math.round(pending.minutes), 0, 180)
+      : 0;
   const pendingCredit: PomodoroPendingCredit | null =
     pending &&
     typeof pending === 'object' &&
     typeof pending.sessionId === 'string' &&
-    pending.sessionId &&
-    typeof pending.minutes === 'number' &&
-    pending.minutes > 0 &&
+    pending.sessionId.trim() &&
+    pendingMinutes > 0 &&
     typeof pending.endedAt === 'number' &&
-    Number.isFinite(pending.endedAt)
+    Number.isFinite(pending.endedAt) &&
+    pending.endedAt > 0
       ? {
           sessionId: pending.sessionId,
-          minutes: Math.round(pending.minutes),
-          subjectId: (pending.subjectId ?? 'geral') as PomodoroPendingCredit['subjectId'],
-          dateISO:
-            typeof pending.dateISO === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pending.dateISO)
-              ? pending.dateISO
-              : dateISOOf(pending.endedAt),
+          minutes: pendingMinutes,
+          subjectId: (typeof pending.subjectId === 'string' && pending.subjectId
+            ? pending.subjectId
+            : 'geral') as PomodoroPendingCredit['subjectId'],
+          dateISO: isRealDateISO(pending.dateISO)
+            ? (pending.dateISO as string)
+            : dateISOOf(pending.endedAt),
           endedAt: pending.endedAt,
         }
       : null;
@@ -126,7 +140,7 @@ export function normalizePersistedPomodoro(input: unknown): PersistedPomodoro {
     soundEnabled: raw.soundEnabled !== false,
     cyclesCompleted: Math.max(0, Math.floor(finiteOr(raw.cyclesCompleted, 0))),
     pendingCredit,
-    savedAt: finiteOr(raw.savedAt, 0),
+    savedAt: Math.max(0, finiteOr(raw.savedAt, 0)),
   };
 }
 

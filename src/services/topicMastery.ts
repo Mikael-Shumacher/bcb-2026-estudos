@@ -108,11 +108,17 @@ export function computeTopicMastery(
   const video = Boolean(progress?.videoDone);
   const review = Boolean(progress?.reviewDone);
   const practice = Boolean(progress?.practiceDone);
-  const reviewCount = progress?.reviewCount ?? 0;
+  const reviewCount =
+    typeof progress?.reviewCount === 'number' && Number.isFinite(progress.reviewCount)
+      ? Math.max(0, Math.floor(progress.reviewCount))
+      : 0;
   const stepsDone = [theory, video, review, practice].filter(Boolean).length;
 
-  const answered = Math.max(0, answers?.total ?? 0);
-  const correct = Math.min(answered, Math.max(0, answers?.correct ?? 0));
+  // NaN de estado externo vazava p/ answered/correct/accuracy/score.
+  const saneCount = (value: number | undefined) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  const answered = saneCount(answers?.total);
+  const correct = Math.min(answered, saneCount(answers?.correct));
   const accuracy = answered > 0 ? correct / answered : null;
 
   const scorePct = Math.round(

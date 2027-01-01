@@ -272,9 +272,18 @@ function plural(n: number, one: string, many: string): string {
 }
 
 function calendarDaysBetween(from: Date, isoDate: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!match) return null;
-  const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const target = Date.UTC(year, month - 1, day);
+  const check = new Date(target);
+  // Data inexistente (31/02, 29/02 em ano não bissexto) não pode "rolar"
+  // para o mês seguinte via Date.UTC e virar um countdown inventado.
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return null;
+  }
   const start = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
   return Math.round((target - start) / DAY_MS);
 }
@@ -309,6 +318,22 @@ function urgencyBonus(daysToExam: number): number {
 /** Questões de treino que cabem no orçamento (~1,6 min/q com correção). */
 function questionsForBudget(budget: TimeBudgetMin): number {
   return budget === 25 ? 15 : budget === 60 ? 30 : 60;
+}
+
+/**
+ * Questões do simulado que o deep-link realmente abre: os modos reais da
+ * tela são rápido (20), meio (metade do total oficial) e completo (total).
+ * Recomendar um número fora disso (ex.: 40 no IBGE, cujo meio é 30)
+ * fazia o card prometer 40 e abrir o meio-simulado de 30. Escolhe o maior
+ * modo que cabe no orçamento (~1,5 min/q): ENEM (180q) em 1h cai no
+ * rápido e em 3h no meio (90q), nunca num completo de 180 em 3h.
+ */
+function simuladoQuestionsForBudget(contest: ContestConfig, budget: TimeBudgetMin): number {
+  const total = Math.max(0, Math.round(contest.totalQuestions));
+  const half = Math.round(total / 2);
+  if (budget === 25) return total > 0 ? Math.min(20, total) : 20;
+  if (budget === 60) return half > 0 && half <= 40 ? half : total > 0 ? Math.min(20, total) : 20;
+  return total > 0 && total <= 120 ? total : half > 0 ? half : 20;
 }
 
 function deriveTrail(
@@ -372,8 +397,25 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
     ? (input.timeBudgetMin ?? 60)
     : 60;
   const examDate = input.examDate ?? contest.examDate;
-  const daysToExam = input.daysToExam ?? calendarDaysBetween(today, examDate) ?? 999;
-  const trail = input.trail === undefined ? deriveTrail(contest, today) : input.trail;
+  const calendarDays = calendarDaysBetween(today, examDate);
+  const examDateValid = calendarDays !== null;
+  // Override não-finito (NaN/Infinity vindo de estado corrompido) é
+  // ignorado; sem data válida o resultado usa o sentinela 999 e nenhuma
+  // frase mostra countdown (ver semCountdown abaixo).
+  const daysToExam =
+    input.daysToExam !== undefined && Number.isFinite(input.daysToExam)
+      ? Math.trunc(input.daysToExam)
+      : calendarDays ?? 999;
+  // As trilhas por data são amarradas à data oficial do plano: se o
+  // perfil editou a data da prova, o rótulo da trilha ("faltam 60 dias")
+  // passaria a mentir — nesse caso não deriva trilha (o restante do
+  // motor segue com a data editada).
+  const trail =
+    input.trail === undefined
+      ? examDate === contest.examDate
+        ? deriveTrail(contest, today)
+        : null
+      : input.trail;
 
   // --- Estado por tópico do edital ativo -----------------------------------
   const contestTopicIds = new Set<string>();
@@ -407,12 +449,14 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
   const topicsSeen = topics.filter((t) => t.mastery.level > 0).length;
   const totalTopics = topics.length;
 
+  const safeCount = (value: number | undefined) =>
+    value !== undefined && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
   const dueReviews = input.dueReviews
-    ? {
-        count: Math.max(0, Math.floor(input.dueReviews.count)),
-        overdue: Math.max(0, Math.floor(input.dueReviews.overdue ?? 0)),
-        source: 'externa' as const,
-      }
+    ? (() => {
+        const count = safeCount(input.dueReviews.count);
+        // overdue é subconjunto de count; NaN aqui envenenava o score.
+        return { count, overdue: Math.min(count, safeCount(input.dueReviews.overdue)), source: 'externa' as const };
+      })()
     : { ...deriveDueReviews(input, contestTopicIds, today), source: 'derivada' as const };
 
   const candidates: ScoredCandidate[] = [];
@@ -423,15 +467,23 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
   // "aguardando novo edital". Nenhuma regra trata como véspera/hoje e o
   // estudo NÃO trava: os gates de prazo usam `horizonte` (aberto quando
   // não há data futura) e nenhuma frase mostra countdown negativo.
-  const aguardandoEdital = daysToExam < 0;
-  const horizonte = aguardandoEdital ? Number.POSITIVE_INFINITY : daysToExam;
+  const aguardandoEdital = examDateValid && daysToExam < 0;
+  // Sem countdown honesto: prova vencida ou data inválida/ausente (sem
+  // override numérico). Horizonte aberto, nenhuma frase inventa prazo.
+  const semCountdown =
+    aguardandoEdital ||
+    (!examDateValid && !(input.daysToExam !== undefined && Number.isFinite(input.daysToExam)));
+  const horizonte = semCountdown ? Number.POSITIVE_INFINITY : daysToExam;
+  const examDateLabel = examDateValid ? formatDateBR(examDate) : 'data a confirmar';
   const examPhrase = aguardandoEdital
     ? 'aguardando novo edital (a última prova já foi aplicada, sem nova data registrada)'
-    : daysToExam === 0
-      ? 'a prova é hoje'
-      : daysToExam === 1
-        ? 'a prova é amanhã'
-        : `faltam ${daysToExam} dias para a prova (${formatDateBR(examDate)})`;
+    : semCountdown
+      ? 'sem data de prova válida registrada neste perfil'
+      : daysToExam === 0
+        ? 'a prova é hoje'
+        : daysToExam === 1
+          ? 'a prova é amanhã'
+          : `faltam ${daysToExam} dias para a prova (${examDateLabel})`;
 
   // --- 1. Prova hoje / já passou -------------------------------------------
   if (daysToExam <= 0) {
@@ -440,7 +492,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
         ? {
             id: 'prova-hoje',
             titulo: 'Dia de prova: revisão leve e logística',
-            porque: `A prova é hoje (${formatDateBR(examDate)}): nada de tópico novo — resumos, documento e local valem mais que qualquer conteúdo.`,
+            porque: `A prova é hoje (${examDateLabel}): nada de tópico novo — resumos, documento e local valem mais que qualquer conteúdo.`,
             ctaLabel: 'Revisar resumos',
             destino: { section: 'revisar' },
             minutosEstimados: Math.min(budget, 25),
@@ -450,7 +502,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
         : {
             id: 'aguardando-edital',
             titulo: 'Aguardando novo edital: manter o ritmo sem countdown',
-            porque: `A última prova registrada foi em ${formatDateBR(examDate)} e ainda não há nova data neste perfil — nada de contagem regressiva inventada. O estudo continua valendo: revise o desempenho e siga o plano até o próximo edital sair.`,
+            porque: `A última prova registrada foi em ${examDateLabel} e ainda não há nova data neste perfil — nada de contagem regressiva inventada. O estudo continua valendo: revise o desempenho e siga o plano até o próximo edital sair.`,
             ctaLabel: 'Ver revisão',
             destino: { section: 'revisar', reviewTab: 'flashcards' },
             minutosEstimados: Math.min(budget, 25),
@@ -468,7 +520,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
       {
         id: 'vespera',
         titulo: 'Véspera: caderno de erros e resumos, sem conteúdo novo',
-        porque: `${daysToExam === 1 ? 'A prova é amanhã' : `Faltam só ${daysToExam} dias`} (${formatDateBR(examDate)}): consolidar o que já viu rende mais que abrir tópico novo.`,
+        porque: `${daysToExam === 1 ? 'A prova é amanhã' : `Faltam só ${daysToExam} dias`} (${examDateLabel}): consolidar o que já viu rende mais que abrir tópico novo.`,
         ctaLabel: 'Revisar agora',
         destino: { section: 'revisar' },
         minutosEstimados: Math.min(budget, 50),
@@ -519,7 +571,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
         titulo: fitsAll
           ? `Zerar as ${count} ${plural(count, 'revisão vencida', 'revisões vencidas')}`
           : `Revisões vencidas: primeira leva de ~${Math.max(1, Math.floor(minutes / 3))}`,
-        porque: `${count} ${plural(count, 'revisão está vencida', 'revisões estão vencidas')}${overdue > 0 ? `, ${overdue} em atraso` : ''} — revisar no prazo é o que fixa o conteúdo ${aguardandoEdital ? 'enquanto o novo edital não sai' : `até ${formatDateBR(examDate)}`}.`,
+        porque: `${count} ${plural(count, 'revisão está vencida', 'revisões estão vencidas')}${overdue > 0 ? `, ${overdue} em atraso` : ''} — revisar no prazo é o que fixa o conteúdo ${semCountdown ? 'enquanto o novo edital não sai' : `até ${examDateLabel}`}.`,
         ctaLabel: 'Revisar agora',
         destino: { section: 'revisar', reviewTab: 'flashcards' },
         minutosEstimados: minutes,
@@ -532,7 +584,9 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
 
   // --- 5. Trilha de hoje ------------------------------------------------------
   if (trail && !aguardandoEdital && horizonte > 2 && trail.phase !== 'antes' && trail.phase !== 'depois') {
-    const pending = trail.topicIds
+    // Tópico repetido na trilha não conta como "+1 tópico da trilha";
+    // id inexistente ou de outro concurso cai fora pelo byTopicId.
+    const pending = [...new Set(trail.topicIds)]
       .map((id) => byTopicId.get(id))
       .filter((t): t is TopicCandidate => t !== undefined && t.mastery.level < 4);
     if (pending.length > 0) {
@@ -580,7 +634,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
         `topic:${focus.topic.id}`
       );
     } else if (trail.phase === 'simulado' || trail.phase === 'reta-final') {
-      const questions = budget === 25 ? 20 : budget === 60 ? 40 : contest.totalQuestions;
+      const questions = simuladoQuestionsForBudget(contest, budget);
       push(
         {
           id: 'trilha-simulado',
@@ -659,7 +713,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
 
   // --- 7. Simulado (fora da trilha) ------------------------------------------
   const lastSimuladoDays =
-    input.lastSimuladoAt != null
+    input.lastSimuladoAt != null && Number.isFinite(input.lastSimuladoAt)
       ? Math.max(0, Math.floor((today.getTime() - input.lastSimuladoAt) / DAY_MS))
       : null;
   const simuladoStale =
@@ -667,12 +721,12 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
   if (
     budget >= 60 &&
     horizonte >= 3 &&
-    (aguardandoEdital || daysToExam <= 45) &&
+    (semCountdown || daysToExam <= 45) &&
     answeredInContest >= 30 &&
     simuladoStale &&
     (lastSimuladoDays === null || lastSimuladoDays >= 3)
   ) {
-    const questions = budget === 60 ? 40 : contest.totalQuestions;
+    const questions = simuladoQuestionsForBudget(contest, budget);
     const lastPhrase =
       lastSimuladoDays === null
         ? 'você ainda não fez nenhum simulado registrado'
@@ -727,24 +781,35 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
   }
 
   // --- 9. Fechar a meta diária -------------------------------------------------
+  const todayQuestions =
+    input.todayQuestions !== undefined && Number.isFinite(input.todayQuestions)
+      ? Math.max(0, Math.floor(input.todayQuestions))
+      : undefined;
+  const dailyGoalQuestions =
+    input.dailyGoalQuestions !== undefined && Number.isFinite(input.dailyGoalQuestions)
+      ? Math.floor(input.dailyGoalQuestions)
+      : undefined;
   if (
-    input.todayQuestions !== undefined &&
-    input.dailyGoalQuestions !== undefined &&
-    input.dailyGoalQuestions > 0 &&
-    input.todayQuestions < input.dailyGoalQuestions &&
+    todayQuestions !== undefined &&
+    dailyGoalQuestions !== undefined &&
+    dailyGoalQuestions > 0 &&
+    todayQuestions < dailyGoalQuestions &&
     horizonte > 2 &&
     heaviestSubject
   ) {
-    const missing = input.dailyGoalQuestions - input.todayQuestions;
+    const missing = dailyGoalQuestions - todayQuestions;
+    // A sessão escolhida limita o sugerido: meta de 300 num bloco de
+    // 25 min não vira "~25 min • 300 questões".
+    const suggested = Math.min(missing, questionsForBudget(budget));
     push(
       {
         id: 'meta-diaria',
         titulo: `Fechar a meta de hoje: faltam ${missing} ${plural(missing, 'questão', 'questões')}`,
-        porque: `Você fez ${input.todayQuestions}/${input.dailyGoalQuestions} questões hoje; fechar a meta mantém a constância ${aguardandoEdital ? 'enquanto aguarda o novo edital' : `até ${formatDateBR(examDate)}`}.`,
+        porque: `Você fez ${todayQuestions}/${dailyGoalQuestions} questões hoje; fechar a meta mantém a constância ${semCountdown ? 'enquanto aguarda o novo edital' : `até ${examDateLabel}`}${suggested < missing ? ` — nesta sessão, ${suggested} já adiantam bem` : ''}.`,
         ctaLabel: 'Treinar agora',
         destino: { section: 'questoes', subjectId: heaviestSubject.id },
-        minutosEstimados: Math.min(budget, Math.max(10, Math.round(missing * 1.6))),
-        questoesSugeridas: missing,
+        minutosEstimados: Math.min(budget, Math.max(10, Math.round(suggested * 1.6))),
+        questoesSugeridas: suggested,
         score: 455,
         regra: 'meta-diaria',
         subjectId: heaviestSubject.id,
@@ -760,7 +825,7 @@ export function recommendNextStep(input: RecommendationInput): RecommendationRes
       {
         id: 'manutencao',
         titulo: `Manutenção: questões mistas de ${heaviestSubject.shortName}`,
-        porque: `${topicsSeen}/${totalTopics} tópicos do edital já vistos e ${sharePhrase(contest, heaviestSubject, share)} — questões mistas seguram o ritmo ${aguardandoEdital ? 'enquanto aguarda o novo edital' : 'até a prova'}.`,
+        porque: `${topicsSeen}/${totalTopics} tópicos do edital já vistos e ${sharePhrase(contest, heaviestSubject, share)} — questões mistas seguram o ritmo ${semCountdown ? 'enquanto aguarda o novo edital' : 'até a prova'}.`,
         ctaLabel: 'Treinar agora',
         destino: { section: 'questoes', subjectId: heaviestSubject.id },
         minutosEstimados: budget,
