@@ -112,7 +112,7 @@ describe('seleção por concurso e filtros combinados', () => {
     assert.equal(sem.totalMatched, com.totalMatched);
     const neg = queryQuestionPage(filter({ contestId: ibge.id, page: -1 }), {}, [], [], ibge.subjects);
     assert.equal(neg.items.length, 10);
-    assert.equal(neg.totalMatched, 2233); // 2.053 + lote ibge-ces4 (180)
+    assert.equal(neg.totalMatched, neg.totalInBank); // banco visível (quarentena fora)
     const combo = queryQuestionPage(
       filter({ source: 'prova_real', difficulty: 'dificil', banca: 'fgv' }),
       {},

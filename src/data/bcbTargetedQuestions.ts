@@ -54,7 +54,7 @@ const SEEDS: Seed[] = [
   {
     subjectId: 'cidadania', topicId: 'cid-1', topicTitle: CID1, difficulty: 'medio',
     statement: 'Um técnico cumpre literalmente o texto de uma norma interna, mas a utiliza para favorecer um interesse privado, sem qualquer ganho para o serviço. À luz da ética no serviço público, essa conduta é:',
-    correct: 'Incompatível com a função pública, pois o servidor deve agir não apenas conforme a lei, mas também com honestidade e voltado ao interesse público.',
+    correct: 'Incompatível com a função pública, ainda que o texto literal da norma tenha sido cumprido.',
     distractors: [
       'Compatível com a ética pública, porque esta se resume ao cumprimento literal das normas.',
       'Questão apenas de moral privada, sem repercussão na esfera funcional.',
@@ -93,7 +93,7 @@ const SEEDS: Seed[] = [
   {
     subjectId: 'cidadania', topicId: 'cid-1', topicTitle: CID1, difficulty: 'facil',
     statement: 'Fora do horário de trabalho, um servidor exige atendimento privilegiado em estabelecimento privado invocando o cargo que ocupa no Banco Central. Essa conduta:',
-    correct: 'Viola a ética da função pública, pois o cargo existe para servir ao cidadão, e não para obter vantagens pessoais.',
+    correct: 'Viola a ética da função pública, ainda que não haja prejuízo financeiro ao erário.',
     distractors: [
       'É legítima, porque fora do expediente o servidor age apenas como particular.',
       'Só seria irregular se houvesse prejuízo financeiro ao órgão.',
@@ -522,7 +522,7 @@ const SEEDS: Seed[] = [
   {
     subjectId: 'direito', topicId: 'dir-3', topicTitle: DIR3, difficulty: 'dificil',
     statement: 'Pela teoria dos motivos determinantes, se a Administração declara o motivo de um ato discricionário e esse motivo se revela falso ou inexistente:',
-    correct: 'O ato é inválido, pois a Administração fica vinculada ao motivo declarado.',
+    correct: 'O ato é inválido, ainda que outro motivo pudesse justificá-lo.',
     distractors: [
       'O ato permanece válido, porque atos discricionários não precisam de motivo.',
       'O ato só é inválido se também houver vício de competência.',
@@ -714,7 +714,7 @@ const SEEDS: Seed[] = [
   {
     subjectId: 'orcamentaria_financeira', topicId: 'gof-3', topicTitle: GOF3, difficulty: 'medio',
     statement: 'A contratação de serviço técnico especializado de natureza predominantemente intelectual, prestado por profissional de notória especialização, quando inviável a competição, enquadra-se como:',
-    correct: 'Inexigibilidade de licitação, porque a competição é inviável.',
+    correct: 'Inexigibilidade de licitação.',
     distractors: [
       'Dispensa de licitação por valor, qualquer que seja o montante.',
       'Pregão, por se tratar de serviço comum.',

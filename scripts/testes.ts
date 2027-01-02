@@ -12,10 +12,30 @@ import { describe, test } from 'node:test';
 import { BUILTIN_CONTEST_CONFIGS } from '../src/data/contestEngine';
 import {
   buildSimuladoQuestions,
+  getExclusiveSimuladosForContest,
+  getQuestionById,
+  getSubjectQuestionCounts,
   pickExclusiveExam,
+  queryQuestionPage,
   questionModelKey,
+  reshuffleQuestionOptions,
   type ExclusiveExam,
+  type QuestionFilter,
 } from '../src/data/questionEngine';
+import {
+  __setQuarantineForTests,
+  quarantineReason,
+  quarantinedQuestionIds,
+} from '../src/data/questionQuarantine';
+import {
+  explanationLetterDivergence,
+  hasEquivalentOptions,
+  loteBiases,
+  missingBaseTextSuspect,
+  similarPairs,
+  vocabularyIssues,
+} from './bancoQualidade';
+import type { Question } from '../src/types';
 import { createInitialStudyState, effectivePassedCutoffForRecord, mergeStudyStates, normalizeStudyState } from '../src/services/storage';
 import { computeProgression, formatXpNumber, getPatenteLadder, legacyXpOf, patenteFamilyForContest, patenteForXp, questionXpOf, XP_LEVELS } from '../src/services/xpEngine';
 import {
@@ -823,6 +843,298 @@ describe('renderizador de questão (parser puro, sem DOM)', () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// Rodada qualidade do banco: quarentena, motor e travas.
+// ---------------------------------------------------------------------------
+describe('quarentena de questão quebrada', () => {
+  const ibge = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'];
+  const filter = (overrides: Partial<QuestionFilter> = {}): QuestionFilter => ({
+    subjectId: 'all',
+    topicId: 'all',
+    difficulty: 'all',
+    source: 'all',
+    status: 'all',
+    contestId: ibge.id,
+    contestName: ibge.name,
+    contestBanca: ibge.banca,
+    search: '',
+    page: 0,
+    pageSize: 100000,
+    ...overrides,
+  });
+  const withQuarantine = (ids: string[], run: () => void) => {
+    // Soma ao registro real (que pode ter entradas das frentes de dados):
+    // substituir ressuscitaria as quarentenadas reais durante o teste.
+    const merged: Record<string, { reason: string; since: string }> = {};
+    for (const id of quarantinedQuestionIds()) {
+      const entry = quarantineReason(id);
+      if (entry) merged[id] = entry;
+    }
+    for (const id of ids) merged[id] = { reason: 'teste', since: '2027-01-02' };
+    __setQuarantineForTests(merged);
+    try {
+      run();
+    } finally {
+      __setQuarantineForTests(null);
+    }
+  };
+
+  test('sai do treino em todo status, dos contadores e do gêmeo de conteúdo', () => {
+    const bank = queryQuestionPage(filter(), {}, [], [], ibge.subjects);
+    const target = bank.items.find((q) => q.source === 'curada') as Question;
+    const twin: Question = { ...target, id: 'COPIA-GEMEA-TESTE', source: 'propria' };
+    const answers = {
+      [target.id]: answer({ questionId: target.id, isCorrect: false, answeredAt: NOW - 3 * 86400000 }),
+    };
+    withQuarantine([target.id], () => {
+      for (const status of ['all', 'unanswered', 'wrong', 'correct', 'favorites'] as const) {
+        const page = queryQuestionPage(
+          filter({ status }),
+          answers,
+          [target.id],
+          [twin],
+          ibge.subjects
+        );
+        assert.ok(!page.items.some((q) => q.id === target.id), `status ${status} vazou a quarentenada`);
+        assert.ok(!page.items.some((q) => q.id === twin.id), `status ${status} vazou o gêmeo`);
+      }
+      const page = queryQuestionPage(filter(), answers, [], [twin], ibge.subjects);
+      assert.equal(page.totalInBank, bank.totalInBank - 1);
+      assert.ok(page.stats.quarantined >= 1, 'contador de quarentenadas deveria ser honesto');
+      const counts = getSubjectQuestionCounts([], ibge.subjects, ibge.id);
+      assert.equal(
+        Object.values(counts).reduce((sum, n) => sum + n, 0),
+        page.totalInBank
+      );
+      // Histórico continua resolvível: passado não é reescrito.
+      assert.equal(getQuestionById(target.id)?.id, target.id);
+    });
+    // Fora da quarentena, volta normalmente (o registro real pode ter
+    // outras entradas; o contador volta ao valor de antes do teste).
+    const restored = queryQuestionPage(filter(), {}, [], [], ibge.subjects);
+    assert.ok(restored.items.some((q) => q.id === target.id));
+    assert.equal(restored.stats.quarantined, bank.stats.quarantined);
+    assert.equal(restored.totalInBank, bank.totalInBank);
+  });
+
+  test('sai do caderno inédito e do simulado do banco', () => {
+    const examA = getExclusiveSimuladosForContest(ibge.id)[0];
+    const target = examA.questions[0];
+    withQuarantine([target.id], () => {
+      const exams = getExclusiveSimuladosForContest(ibge.id);
+      assert.equal(exams[0].questions.length, examA.questions.length - 1);
+      const completo = buildSimuladoQuestions('completo_80', [], undefined, ibge.subjects, {
+        id: ibge.id, name: ibge.name, banca: ibge.banca,
+        totalQuestions: ibge.totalQuestions,
+        generalQuestions: ibge.generalQuestions,
+        specificQuestions: ibge.specificQuestions,
+      }, []);
+      assert.ok(!completo.some((q) => q.id === target.id));
+      assert.equal(completo.length, examA.questions.length - 1);
+    });
+    const custom: Question = {
+      id: 'CUSTOM-QUARENTENA-TESTE',
+      subjectId: 'portugues',
+      topicId: 'pt-1',
+      topicTitle: 'Teste',
+      difficulty: 'medio',
+      source: 'propria',
+      banca: 'Teste',
+      statement: 'Questão própria de teste para quarentena no simulado por matéria?',
+      options: ['um.', 'dois.', 'três.', 'quatro.', 'cinco.'],
+      correctIndex: 0,
+      explanation: 'Explicação de teste suficientemente longa para a questão sintética.',
+    };
+    const bcb = BUILTIN_CONTEST_CONFIGS['bcb-2026'];
+    withQuarantine([custom.id], () => {
+      const materia = buildSimuladoQuestions('materia', [custom], 'portugues', bcb.subjects, {
+        id: bcb.id, name: bcb.name, banca: bcb.banca, totalQuestions: bcb.totalQuestions,
+      });
+      assert.ok(!materia.some((q) => q.id === custom.id));
+    });
+  });
+
+  test('sai da fila Revisar hoje sem tocar histórico nem XP', () => {
+    const state = createInitialStudyState();
+    state.answers = {
+      'quebrada-1': answer({ questionId: 'quebrada-1', isCorrect: false, answeredAt: NOW - 3 * 86400000 }),
+      'saudavel-1': answer({ questionId: 'saudavel-1', isCorrect: false, answeredAt: NOW - 3 * 86400000 }),
+    };
+    const xpBefore = computeProgression(state, NOW).totalXp;
+    withQuarantine(['quebrada-1'], () => {
+      const due = getDueReviews(state, NOW);
+      assert.ok(!due.items.some((item) => item.id === 'quebrada-1'));
+      assert.ok(due.items.some((item) => item.id === 'saudavel-1'));
+      assert.equal(due.quarantinedCount, 1);
+      assert.equal(computeProgression(state, NOW).totalXp, xpBefore);
+      assert.ok(state.answers['quebrada-1'], 'resposta antiga não pode ser apagada');
+    });
+    const dueAfter = getDueReviews(state, NOW);
+    assert.ok(dueAfter.items.some((item) => item.id === 'quebrada-1'));
+    assert.equal(dueAfter.quarantinedCount, 0);
+  });
+});
+
+describe('motor do banco: reshuffle, busca e filtros combinados', () => {
+  const synthetic = (overrides: Partial<Question> = {}): Question => ({
+    id: 'SINTETICA-1',
+    subjectId: 'portugues',
+    topicId: 'pt-1',
+    topicTitle: 'Teste',
+    difficulty: 'medio',
+    source: 'curada',
+    banca: 'Teste',
+    statement: 'Enunciado sintético de teste do motor de questões?',
+    options: ['alfa.', 'beta.', 'gama.', 'delta.', 'épsilon.'],
+    correctIndex: 4,
+    explanation: 'Explicação sintética sem citar letra de alternativa alguma aqui.',
+    ...overrides,
+  });
+
+  test('reshuffle não embaralha questão cuja explicação cita a letra', () => {
+    const cited = synthetic({ explanation: 'E. O pois pode ser conjunção explicativa ou causal.' });
+    for (const seed of [1, 7, 42, 999]) {
+      const shuffled = reshuffleQuestionOptions(cited, seed);
+      assert.equal(shuffled.correctIndex, 4);
+      assert.deepEqual(shuffled.options, cited.options);
+    }
+    const plain = synthetic();
+    const moved = [1, 7, 42, 999].some(
+      (seed) => reshuffleQuestionOptions(plain, seed).correctIndex !== 4
+    );
+    assert.ok(moved, 'questão sem citação continua embaralhando');
+    const shuffled = reshuffleQuestionOptions(plain, 42);
+    assert.equal(shuffled.options[shuffled.correctIndex], 'épsilon.');
+  });
+
+  test('busca encontra termo que só aparece numa alternativa', () => {
+    const ibge = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'];
+    const custom = synthetic({
+      id: 'CUSTOM-BUSCA-TESTE',
+      source: 'propria',
+      options: ['subsistência familiar.', 'beta.', 'gama.', 'delta.', 'épsilon.'],
+      correctIndex: 0,
+    });
+    const page = queryQuestionPage(
+      {
+        subjectId: 'all', topicId: 'all', difficulty: 'all', source: 'all', status: 'all',
+        contestId: ibge.id, contestName: ibge.name, contestBanca: ibge.banca,
+        search: 'subsistencia', page: 0, pageSize: 100000,
+      },
+      {}, [], [custom], ibge.subjects
+    );
+    assert.ok(page.items.some((q) => q.id === custom.id));
+  });
+
+  test('filtros combinados: contadores coerentes e esgotamento honesto', () => {
+    const ibge = BUILTIN_CONTEST_CONFIGS['ibge-apm-2026'];
+    const base: QuestionFilter = {
+      subjectId: 'all', topicId: 'all', difficulty: 'all', source: 'all', status: 'all',
+      contestId: ibge.id, contestName: ibge.name, contestBanca: ibge.banca,
+      search: '', page: 0, pageSize: 100000,
+    };
+    const combo = queryQuestionPage(
+      { ...base, difficulty: 'dificil', source: 'curada', banca: 'Cesgranrio' },
+      {}, [], [], ibge.subjects
+    );
+    assert.equal(combo.totalMatched, combo.stats.pool);
+    assert.equal(combo.stats.unseen, combo.stats.pool);
+    assert.ok(combo.items.every((q) => q.difficulty === 'dificil' && q.source === 'curada'));
+    // Responder o banco inteiro esgota "Só não respondidas" sem mentir
+    // nos contadores de erradas/acertadas.
+    const bank = queryQuestionPage(base, {}, [], [], ibge.subjects);
+    const answers: Record<string, ReturnType<typeof answer>> = {};
+    bank.items.forEach((q, i) => {
+      answers[q.id] = answer({
+        questionId: q.id, subjectId: q.subjectId, topicId: q.topicId,
+        isCorrect: i % 2 === 0, answeredAt: NOW - 86400000,
+      });
+    });
+    const exhausted = queryQuestionPage({ ...base, status: 'unanswered' }, answers, [], [], ibge.subjects);
+    assert.equal(exhausted.totalMatched, 0);
+    assert.equal(exhausted.stats.unseen, 0);
+    assert.equal(exhausted.stats.wrong + exhausted.stats.correct, exhausted.stats.pool);
+    const wrong = queryQuestionPage({ ...base, status: 'wrong' }, answers, [], [], ibge.subjects);
+    assert.equal(wrong.totalMatched, wrong.stats.wrong);
+  });
+});
+
+describe('travas de qualidade do banco (predicados)', () => {
+  const synthetic = (overrides: Partial<Question> = {}): Question => ({
+    id: 'SINTETICA-1',
+    subjectId: 'portugues',
+    topicId: 'pt-1',
+    topicTitle: 'Teste',
+    difficulty: 'medio',
+    source: 'curada',
+    banca: 'FGV',
+    statement: 'Enunciado sintético de teste das travas de qualidade?',
+    options: ['alfa.', 'beta.', 'gama.', 'delta.', 'épsilon.'],
+    correctIndex: 0,
+    explanation: 'Explicação sintética suficientemente longa para o teste das travas.',
+    ...overrides,
+  });
+
+  test('alternativas equivalentes: número formatado sim, crase não', () => {
+    assert.ok(hasEquivalentOptions(synthetic({ options: ['1.000', '1000', '2', '3', '4'] })));
+    assert.ok(hasEquivalentOptions(synthetic({ options: ['R$ 10,00', '10', '2', '3', '4'] })));
+    assert.ok(!hasEquivalentOptions(synthetic({
+      options: ['obedeceu às diretrizes.', 'obedeceu as diretrizes.', 'obedeceu à diretrizes.', 'x.', 'y.'],
+    })));
+  });
+
+  test('explicação afirmando outra letra é detectada; discutir alternativas não', () => {
+    assert.equal(
+      explanationLetterDivergence(synthetic({
+        correctIndex: 2,
+        explanation: 'C. O gabarito oficial foi a letra E. Eu discordo da banca neste item.',
+      })),
+      'E'
+    );
+    assert.equal(
+      explanationLetterDivergence(synthetic({
+        correctIndex: 2,
+        explanation: 'D. A alternativa errada é a primeira, pelo motivo explicado aqui.',
+      })),
+      'D'
+    );
+    assert.equal(
+      explanationLetterDivergence(synthetic({
+        correctIndex: 0,
+        explanation: 'Na letra B, o verbo pede preposição; na letra C, falta crase. A correta é a primeira.',
+      })),
+      null
+    );
+  });
+
+  test('texto-base ausente, vocabulário, viés de lote e similaridade', () => {
+    assert.ok(missingBaseTextSuspect(synthetic({ statement: 'Tomando o trecho acima como período composto, há:' })));
+    assert.ok(!missingBaseTextSuspect(synthetic({
+      statement: '“A equipe percorreu todas as vias previstas no roteiro.” No trecho acima, o verbo indica:',
+    })));
+    assert.ok(vocabularyIssues(synthetic({ banca: 'Desconhecida' }), new Set()).length > 0);
+    assert.ok(vocabularyIssues(
+      synthetic({ examInfo: { banca: 'FGV', orgao: 'X', ano: 1800, cargo: 'Y', contestId: 'nada' } }),
+      new Set(['bcb-2026'])
+    ).length >= 2);
+    assert.equal(vocabularyIssues(synthetic(), new Set()).length, 0);
+    const biased = Array.from({ length: 50 }, (_, i) =>
+      synthetic({ id: `LOTE-X-${i}`, correctIndex: 0 })
+    );
+    assert.equal(loteBiases(biased).length, 1);
+    const balanced = Array.from({ length: 50 }, (_, i) =>
+      synthetic({ id: `LOTE-Y-${i}`, correctIndex: i % 5 })
+    );
+    assert.equal(loteBiases(balanced).length, 0);
+    const dup = [
+      synthetic({ id: 'DUP-1' }),
+      synthetic({ id: 'DUP-2' }),
+      synthetic({ id: 'DUP-3', statement: 'Outro enunciado completamente diferente do primeiro?' }),
+    ];
+    assert.equal(similarPairs(dup).count, 1);
+  });
+});
+
 // QA adversarial (rodada pós-PR #21): persistência/sync, questões/XP,
 // dashboard/offline e extras — módulos próprios p/ não colidir nomes.
 import './testes-qa-persistencia';
@@ -855,3 +1167,4 @@ import './testes-qa3-dialogos';
 import './testes-qa3-kanban-lab';
 import './testes-qa3-sistemas';
 import './testes-anti-repeticao';
+import './testes-qualidade-banco';
