@@ -27,6 +27,7 @@ import { IBGE_HARD_QUESTIONS } from '../src/data/ibgeHardQuestions';
 import { IBGE_CES_QUESTIONS } from '../src/data/ibgeCesQuestions';
 import { IBGE_CES2_QUESTIONS } from '../src/data/ibgeCes2Questions';
 import { IBGE_CES3_QUESTIONS } from '../src/data/ibgeCes3Questions';
+import { IBGE_CES4_QUESTIONS } from '../src/data/ibgeCes4Questions';
 import { IBGE_VERTICALIZED_QUESTIONS } from '../src/data/ibgeVerticalizedQuestions';
 import { IBGE_CHALLENGE_QUESTIONS } from '../src/data/ibgeChallengeQuestions';
 import { IBGE_RECENSEADOR_TOPICS } from '../src/data/ibgeRecenseadorProgram';
@@ -39,10 +40,12 @@ import { EXPANDED_CURATED_PART2 } from '../src/data/expandedCuratedPart2';
 import { CONTEST_TARGETED_QUESTIONS } from '../src/data/contestTargetedQuestions';
 import { ADDITIONAL_TARGETED_QUESTIONS } from '../src/data/additionalTargetedQuestions';
 import { BCB_TARGETED_QUESTIONS } from '../src/data/bcbTargetedQuestions';
+import { BCB_QUESTOES_TREINO2 } from '../src/data/bcbQuestoesTreino2';
 import { ENEM_AUTORAIS_HUMANAS_GEO } from '../src/data/enemAutoraisHumanasGeo';
 import { ENEM_ITA_AUTORAIS_NATUREZA_INGLES } from '../src/data/enemItaAutoraisNaturezaIngles';
 import { OAB_AUTORAIS } from '../src/data/oabAutorais';
 import { IPREV_TARGETED_QUESTIONS } from '../src/data/iprevTargetedQuestions';
+import { IPREV_QUESTOES_TREINO2 } from '../src/data/iprevQuestoesTreino2';
 import { IPREV_VERTICALIZED_QUESTIONS } from '../src/data/iprevVerticalizedQuestions';
 import { BOOK_RESOURCES, INITIAL_VIDEOS, STUDY_ARTICLES } from '../src/data/studyLibrary';
 import { VIDEO_TOPIC_ASSIGNMENTS, videoTopicIdsForContest } from '../src/data/videoTopicMap';
@@ -180,10 +183,13 @@ const staticGroups: [string, Question[]][] = [
   ['IBGE Cesgranrio', IBGE_CES_QUESTIONS],
   ['IBGE Cesgranrio 2', IBGE_CES2_QUESTIONS],
   ['IBGE Cesgranrio 3', IBGE_CES3_QUESTIONS],
+  ['IBGE Cesgranrio 4', IBGE_CES4_QUESTIONS],
   ['prática focada', FOCUSED_PRACTICE_QUESTIONS],
   ['cadernos exclusivos', IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions)],
   ['BCB direcionadas', BCB_TARGETED_QUESTIONS],
+  ['BCB treino 2', BCB_QUESTOES_TREINO2],
   ['IPREV direcionadas', IPREV_TARGETED_QUESTIONS],
+  ['IPREV treino 2', IPREV_QUESTOES_TREINO2],
   ['IPREV verticalizadas', IPREV_VERTICALIZED_QUESTIONS],
 ];
 for (const [group, questions] of staticGroups) {
@@ -674,6 +680,102 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
 }
 
 // ---------------------------------------------------------------------------
+// Lote 4 autoral IBGE (ibge-ces4-*): 180 questões de treino no padrão
+// Cesgranrio, dificuldade mista com peso difícil e rotulagem honesta de
+// autoral (nunca prova_real). Distribuição pela auditoria de
+// profundidade: CT 91 (vale 30/60), MAT 56, LP 33 concentrado nos
+// tópicos rasos. Travas: mínimo por tópico, formatação nova (comando
+// em parágrafo próprio, incisos em linhas próprias), zero EXCETO,
+// gabaritos distribuídos e anti-repetição contra treino + inéditas.
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const t of a) if (b.has(t)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const lote = IBGE_CES4_QUESTIONS;
+  if (lote.length !== 180) erros.push(`IBGE Cesgranrio 4: ${lote.length} questões, esperado 180`);
+  const ces4Ids = new Set(lote.map((q) => q.id));
+  if (ces4Ids.size !== lote.length) erros.push('IBGE Cesgranrio 4: IDs duplicados no lote');
+  const bySubject = new Map<string, number>();
+  const byDifficulty = new Map<string, number>();
+  const byAnswer = new Map<number, number>();
+  const perTopic = new Map<string, number>();
+  let withLineItems = 0;
+  for (const q of lote) {
+    bySubject.set(q.subjectId, (bySubject.get(q.subjectId) ?? 0) + 1);
+    byDifficulty.set(q.difficulty, (byDifficulty.get(q.difficulty) ?? 0) + 1);
+    byAnswer.set(q.correctIndex, (byAnswer.get(q.correctIndex) ?? 0) + 1);
+    perTopic.set(q.topicId, (perTopic.get(q.topicId) ?? 0) + 1);
+    if (/\n(I{1,3}|IV|V)\. /.test(q.statement) || q.statement.includes('\n— <b>')) withLineItems += 1;
+  }
+  if (bySubject.get('ibge_tecnicos') !== 91 || bySubject.get('rlm') !== 56 || bySubject.get('portugues') !== 33) {
+    erros.push(`IBGE Cesgranrio 4: distribuição ${JSON.stringify([...bySubject])}, esperado CT 91/MAT 56/LP 33`);
+  }
+  if ((byDifficulty.get('dificil') ?? 0) < 90 || (byDifficulty.get('medio') ?? 0) < 40 || (byDifficulty.get('facil') ?? 0) < 15) {
+    erros.push(`IBGE Cesgranrio 4: dificuldade não é mista com peso difícil (${JSON.stringify([...byDifficulty])})`);
+  }
+  for (let i = 0; i < 5; i++) {
+    if ((byAnswer.get(i) ?? 0) < 30) erros.push(`IBGE Cesgranrio 4: gabarito ${'ABCDE'[i]} só ${byAnswer.get(i) ?? 0} vezes (mínimo 30)`);
+  }
+  if (withLineItems < 8) erros.push(`IBGE Cesgranrio 4: só ${withLineItems} questões com incisos/itens em linhas próprias (mínimo 8)`);
+  const minPerTopic = (topicId: string) =>
+    topicId.startsWith('ibge-rec-ct-') || topicId.startsWith('ibge-rec-mat-') ? 4
+    : topicId === 'ibge-rec-pt-01' ? 5
+    : topicId === 'ibge-rec-pt-03' || topicId === 'ibge-rec-pt-06' ? 4
+    : topicId === 'ibge-rec-pt-04' || topicId === 'ibge-rec-pt-07' ? 1
+    : 3;
+  for (const topic of [
+    ...IBGE_RECENSEADOR_TOPICS.ibge_tecnicos,
+    ...IBGE_RECENSEADOR_TOPICS.rlm,
+    ...IBGE_RECENSEADOR_TOPICS.portugues,
+  ]) {
+    if ((perTopic.get(topic.id) ?? 0) < minPerTopic(topic.id)) {
+      erros.push(`IBGE Cesgranrio 4 ${topic.code}: só ${perTopic.get(topic.id) ?? 0} questões (mínimo ${minPerTopic(topic.id)})`);
+    }
+  }
+  const bank = runQuery(ibgeConfig, { pageSize: 100000 }).items
+    .filter((q) => !ces4Ids.has(q.id));
+  const others = [
+    ...bank,
+    ...IBGE_EXCLUSIVE_SIMULADOS.flatMap((exam) => exam.questions),
+  ].map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
+  const seen: { id: string; norm: string; tokens: Set<string> }[] = [];
+  for (const q of lote) {
+    const label = `IBGE Cesgranrio 4/${q.id}`;
+    if (!/^ibge-ces4-(ct|mat|lp)\d{2}-\d{2}$/.test(q.id)) erros.push(`${label}: id fora do padrão ibge-ces4-*`);
+    if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas`);
+    if (q.statement.trim().length < 220) erros.push(`${label}: contextualização curta demais para o padrão Cesgranrio`);
+    if (!q.statement.includes('\n\n')) erros.push(`${label}: comando deveria vir em parágrafo próprio (\\n\\n)`);
+    if (q.explanation.trim().length < 220 || !q.explanation.includes('\n\n')) erros.push(`${label}: explicação curta ou sem formatação em parágrafos`);
+    if (/\bEXCETO\b/i.test(q.statement)) erros.push(`${label}: comando com EXCETO fora do padrão do lote`);
+    if (q.source !== 'curada' || !q.banca.includes('Autoral') || !q.banca.includes('não é prova real')) {
+      erros.push(`${label}: rotulagem de fonte não é autoral honesta (${q.source}/${q.banca})`);
+    }
+    if (q.examInfo?.contestId !== 'ibge-apm-2026') erros.push(`${label}: sem examInfo.contestId do IBGE`);
+    const norm = normalize(q.statement);
+    const tokens = tokensOf(q.statement);
+    for (const other of [...others, ...seen]) {
+      if (other.norm === norm) {
+        erros.push(`${label}: enunciado repetido (idêntico normalizado a ${other.id})`);
+        break;
+      }
+      if (jaccard(tokens, other.tokens) >= 0.8) {
+        erros.push(`${label}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+        break;
+      }
+    }
+    seen.push({ id: q.id, norm, tokens });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Simulados inéditos IBGE: o simulado completo só pode usar questões fora
 // do banco de treino (pool simuladoOnly). Trava: pool disjunto do banco
 // (ID e enunciado normalizado, similaridade >= 0,8 falha), cada caderno
@@ -1033,7 +1135,9 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   // explicação que ensina.
   const targetedGroups: [string, string, Question[]][] = [
     ['BCB direcionadas', 'bcb-2026', BCB_TARGETED_QUESTIONS],
+    ['BCB treino 2', 'bcb-2026', BCB_QUESTOES_TREINO2],
     ['IPREV direcionadas', 'iprev-ma-2026', IPREV_TARGETED_QUESTIONS],
+    ['IPREV treino 2', 'iprev-ma-2026', IPREV_QUESTOES_TREINO2],
   ];
   for (const [group, contestId, questions] of targetedGroups) {
     const topicIds = new Set(
@@ -1241,6 +1345,90 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   }
   if (!legacyProg.breakdown.some((item) => item.id === 'legado-preservado' && item.xp === 1000)) {
     erros.push('XP: diferença legada não itemizada como XP preservado do sistema antigo');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lotes de treino BCB/IPREV nº 2 (rodada "Aba de Questões"): autorais no
+// padrão da banca (FGV/FCC), rotulagem honesta de treino, cobertura por
+// tópico (BCB 2x45; IPREV 1x87 + reforço nos rasos), explicação substantiva,
+// gabaritos distribuídos e anti-repetição (normalizado, números mascarados,
+// similaridade >= 0,8 falha) contra o banco de treino, os cadernos inéditos
+// de simulado e dentro do próprio lote.
+// ---------------------------------------------------------------------------
+{
+  const normalize = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/\d+([.,]\d+)?/g, '#').replace(/[^a-z# ]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  const tokensOf = (text: string) => new Set(normalize(text).split(' ').filter(Boolean));
+  const jaccard = (a: Set<string>, b: Set<string>) => {
+    let inter = 0;
+    for (const token of a) if (b.has(token)) inter += 1;
+    return inter / (a.size + b.size - inter || 1);
+  };
+  const lotesTreino2: {
+    label: string; contestId: string; questions: Question[];
+    exclusive: { questions: Question[] }[]; minTotal: number; minPerTopic: number; idPattern: RegExp;
+  }[] = [
+    {
+      label: 'BCB treino 2', contestId: 'bcb-2026', questions: BCB_QUESTOES_TREINO2,
+      exclusive: BCB_EXCLUSIVE_SIMULADOS, minTotal: 90, minPerTopic: 2, idPattern: /^BCB-TR2-/,
+    },
+    {
+      label: 'IPREV treino 2', contestId: 'iprev-ma-2026', questions: IPREV_QUESTOES_TREINO2,
+      exclusive: IPREV_EXCLUSIVE_SIMULADOS, minTotal: 110, minPerTopic: 1, idPattern: /^IPREV-TR2-/,
+    },
+  ];
+  for (const lote of lotesTreino2) {
+    const contest = BUILTIN_CONTEST_CONFIGS[lote.contestId];
+    const topicIds = contest.subjects.flatMap((subject) => subject.topics.map((topic) => topic.id));
+    const lotIds = new Set(lote.questions.map((q) => q.id));
+    if (lotIds.size !== lote.questions.length) erros.push(`${lote.label}: IDs duplicados no lote`);
+    if (lote.questions.length < lote.minTotal) {
+      erros.push(`${lote.label}: só ${lote.questions.length} questões (mínimo ${lote.minTotal})`);
+    }
+    const perTopic = new Map<string, number>();
+    const gabaritos = [0, 0, 0, 0, 0];
+    const bank = runQuery(contest, { pageSize: 100000 }).items.filter((q) => !lotIds.has(q.id));
+    const others = [
+      ...bank,
+      ...lote.exclusive.flatMap((exam) => exam.questions),
+    ].map((q) => ({ id: q.id, norm: normalize(q.statement), tokens: tokensOf(q.statement) }));
+    const seen: { id: string; norm: string; tokens: Set<string> }[] = [];
+    for (const q of lote.questions) {
+      const label = `${lote.label}/${q.id}`;
+      if (!lote.idPattern.test(q.id)) erros.push(`${label}: id fora do padrão do lote`);
+      if (q.options.length !== 5) erros.push(`${label}: esperado 5 alternativas, tem ${q.options.length}`);
+      if (q.statement.trim().length < 40) erros.push(`${label}: enunciado curto demais`);
+      if (q.explanation.trim().length < 140) erros.push(`${label}: explicação curta demais (não ensina)`);
+      if (q.examInfo?.contestId !== lote.contestId) erros.push(`${label}: sem examInfo.contestId do concurso`);
+      if (!q.banca.includes('Treino autoral')) erros.push(`${label}: rotulagem de fonte deveria declarar treino autoral`);
+      if (q.simuladoOnly) erros.push(`${label}: questão de treino marcada simuladoOnly (sumiria do banco)`);
+      perTopic.set(q.topicId, (perTopic.get(q.topicId) ?? 0) + 1);
+      gabaritos[q.correctIndex] += 1;
+      const norm = normalize(q.statement);
+      const tokens = tokensOf(q.statement);
+      for (const other of [...others, ...seen]) {
+        if (other.norm === norm) {
+          erros.push(`${label}: enunciado repetido (idêntico normalizado a ${other.id})`);
+          break;
+        }
+        if (jaccard(tokens, other.tokens) >= 0.8) {
+          erros.push(`${label}: enunciado quase repetido de ${other.id} (similaridade >= 0,8)`);
+          break;
+        }
+      }
+      seen.push({ id: q.id, norm, tokens });
+    }
+    for (const topicId of topicIds) {
+      if ((perTopic.get(topicId) ?? 0) < lote.minPerTopic) {
+        erros.push(`${lote.label} ${topicId}: só ${perTopic.get(topicId) ?? 0} questões no lote (mínimo ${lote.minPerTopic})`);
+      }
+    }
+    if (gabaritos.some((count) => count < lote.questions.length * 0.15)) {
+      erros.push(`${lote.label}: gabaritos mal distribuídos (${gabaritos.join('/')})`);
+    }
   }
 }
 
