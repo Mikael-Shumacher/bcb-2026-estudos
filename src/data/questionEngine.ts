@@ -8,6 +8,24 @@ import {
   type QuestionBankGroupId,
 } from './questionBankGroups';
 import type { PastExamPaper } from './realExams';
+import {
+  buildHistoryIndex,
+  classifyEntries,
+  orderForCorrectRedo,
+  orderForTraining,
+  orderForWrongReview,
+  questionSourceLabel,
+  selectionStats,
+  type AnswerLike,
+  type ClassifiedEntry,
+  type HistoryIndex,
+  type ReviewLike,
+  type SelectionEntry,
+  type SelectionStats,
+} from '../services/questionSelection';
+
+export { questionSourceLabel };
+export type { SelectionStats };
 
 export { mapIbgePortuguesQuestion, resolveIbgePortuguesTopicId, resolveQuestionTopicIdForContest } from './ibgePortuguesTopicMap';
 export { mapIprevQuestion, resolveIprevTopicId } from './iprevTopicMap';
@@ -71,6 +89,7 @@ const CURATED_PART_ORDER = [
   'pdfPortugues',
   'pdfRlm',
   'bcbTargeted',
+  'bcbTreino2',
   'contestTargeted',
   'additionalTargeted',
   'secundarios',
@@ -82,8 +101,10 @@ const CURATED_PART_ORDER = [
   'ibgeCes',
   'ibgeCes2',
   'ibgeCes3',
+  'ibgeCes4',
   'iprevVerticalized',
   'iprevTargeted',
+  'iprevTreino2',
   'curated',
   'portugues',
   'expanded1',
@@ -105,31 +126,42 @@ let assembledCurated: Question[] | null = null;
 let realOrLawRefSet: Set<Question> | null = null;
 
 /**
- * Cache de UMA consulta (a última) de queryQuestionPage, independente de
- * página: navegar Anterior/Próxima só muda `page`, mas sem cache cada
- * clique revarria o banco inteiro (medido: ~150–275 ms por chamada no
- * BCB em desktop; mais no celular). A chave cobre todos os campos do
- * filtro exceto page/pageSize + identidade de answers/favorites/
- * customQuestions/contestSubjects (estado é imutável no App: qualquer
- * mudança gera referência nova e fura o cache). Banco (re)carregado
- * invalida via invalidateAssembledBank/geradores extras.
+ * Caches da consulta de questões (motor anti-repetição):
+ * - Pool do filtro-base (disciplina/tópico/concurso/busca/...), SEM
+ *   status/dificuldade/fonte/banca e SEM o histórico: responder uma
+ *   questão não invalida o pool, só reclassifica/reordena as entradas
+ *   (antes, cada resposta revarria o banco inteiro — centenas de ms
+ *   por questão no BCB). Até 6 pools (alternar filtros não reconstrói).
+ * - Banco visível (getBankQuestions) por identidade das entradas.
+ * - Índice id -> questão p/ resolver o histórico (gêmeo de conteúdo,
+ *   cooldown de modelo) em O(1) por resposta, mesmo com 50 mil.
+ * - Índice de histórico por identidade do mapa de respostas.
+ * Banco (re)carregado invalida tudo via invalidateAssembledBank.
  */
-interface QueryPageCache {
+interface PoolCacheEntry {
   key: string;
-  answeredMap: unknown;
-  favorites: unknown;
   customQuestions: unknown;
   contestSubjects: unknown;
-  ordered: Question[];
-  totalInBank: number;
-  targetedCount: number;
+  entries: SelectionEntry[];
 }
-let queryPageCache: QueryPageCache | null = null;
+const poolCache: PoolCacheEntry[] = [];
+/** Identidade estável p/ "sem questões próprias" ( [] novo a cada chamada furava o cache). */
+const EMPTY_CUSTOM_QUESTIONS: Question[] = [];
+let bankQuestionsCache: {
+  customQuestions: unknown;
+  contestSubjects: unknown;
+  contestId?: string;
+  questions: Question[];
+} | null = null;
+let questionIdIndex: Map<string, Question> | null = null;
+const historyIndexCache = new WeakMap<object, { review: unknown; index: HistoryIndex }>();
 
 function invalidateAssembledBank(): void {
   assembledCurated = null;
   realOrLawRefSet = null;
-  queryPageCache = null;
+  poolCache.length = 0;
+  bankQuestionsCache = null;
+  questionIdIndex = null;
 }
 
 function registerCuratedPart(id: CuratedPartId, questions: Question[]): void {
@@ -217,24 +249,27 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
   },
   bcb: {
     load: async () => {
-      const [bcbTargeted, curated, exclusive] = await Promise.all([
+      const [bcbTargeted, bcbTreino2, curated, exclusive] = await Promise.all([
         import('./bcbTargetedQuestions'),
+        import('./bcbQuestoesTreino2'),
         import('./curatedQuestions'),
         import('./bcbSimExclusiveSimulados'),
       ]);
       registerCuratedPart('bcbTargeted', bcbTargeted.BCB_TARGETED_QUESTIONS);
+      registerCuratedPart('bcbTreino2', bcbTreino2.BCB_QUESTOES_TREINO2);
       registerCuratedPart('curated', curated.CURATED_QUESTIONS);
       bcbExclusiveSimulados = exclusive.BCB_EXCLUSIVE_SIMULADOS;
     },
     loadSyncNode: () => {
       registerCuratedPart('bcbTargeted', require('./bcbTargetedQuestions').BCB_TARGETED_QUESTIONS);
+      registerCuratedPart('bcbTreino2', require('./bcbQuestoesTreino2').BCB_QUESTOES_TREINO2);
       registerCuratedPart('curated', require('./curatedQuestions').CURATED_QUESTIONS);
       bcbExclusiveSimulados = require('./bcbSimExclusiveSimulados').BCB_EXCLUSIVE_SIMULADOS;
     },
   },
   ibge: {
     load: async () => {
-      const [verticalized, challenge, bulk, hard, ces, ces2, ces3, exclusive] = await Promise.all([
+      const [verticalized, challenge, bulk, hard, ces, ces2, ces3, ces4, exclusive] = await Promise.all([
         import('./ibgeVerticalizedQuestions'),
         import('./ibgeChallengeQuestions'),
         import('./ibgeBulkQuestions'),
@@ -242,6 +277,7 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
         import('./ibgeCesQuestions'),
         import('./ibgeCes2Questions'),
         import('./ibgeCes3Questions'),
+        import('./ibgeCes4Questions'),
         import('./ibgeExclusiveSimulados'),
       ]);
       registerCuratedPart('ibgeVerticalized', verticalized.IBGE_VERTICALIZED_QUESTIONS);
@@ -251,6 +287,7 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
       registerCuratedPart('ibgeCes', ces.IBGE_CES_QUESTIONS);
       registerCuratedPart('ibgeCes2', ces2.IBGE_CES2_QUESTIONS);
       registerCuratedPart('ibgeCes3', ces3.IBGE_CES3_QUESTIONS);
+      registerCuratedPart('ibgeCes4', ces4.IBGE_CES4_QUESTIONS);
       ibgeExclusiveSimulados = exclusive.IBGE_EXCLUSIVE_SIMULADOS;
     },
     loadSyncNode: () => {
@@ -261,23 +298,27 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
       registerCuratedPart('ibgeCes', require('./ibgeCesQuestions').IBGE_CES_QUESTIONS);
       registerCuratedPart('ibgeCes2', require('./ibgeCes2Questions').IBGE_CES2_QUESTIONS);
       registerCuratedPart('ibgeCes3', require('./ibgeCes3Questions').IBGE_CES3_QUESTIONS);
+      registerCuratedPart('ibgeCes4', require('./ibgeCes4Questions').IBGE_CES4_QUESTIONS);
       ibgeExclusiveSimulados = require('./ibgeExclusiveSimulados').IBGE_EXCLUSIVE_SIMULADOS;
     },
   },
   iprev: {
     load: async () => {
-      const [verticalized, targeted, exclusive] = await Promise.all([
+      const [verticalized, targeted, treino2, exclusive] = await Promise.all([
         import('./iprevVerticalizedQuestions'),
         import('./iprevTargetedQuestions'),
+        import('./iprevQuestoesTreino2'),
         import('./iprevSimCadernos'),
       ]);
       registerCuratedPart('iprevVerticalized', verticalized.IPREV_VERTICALIZED_QUESTIONS);
       registerCuratedPart('iprevTargeted', targeted.IPREV_TARGETED_QUESTIONS);
+      registerCuratedPart('iprevTreino2', treino2.IPREV_QUESTOES_TREINO2);
       iprevExclusiveSimulados = exclusive.IPREV_EXCLUSIVE_SIMULADOS;
     },
     loadSyncNode: () => {
       registerCuratedPart('iprevVerticalized', require('./iprevVerticalizedQuestions').IPREV_VERTICALIZED_QUESTIONS);
       registerCuratedPart('iprevTargeted', require('./iprevTargetedQuestions').IPREV_TARGETED_QUESTIONS);
+      registerCuratedPart('iprevTreino2', require('./iprevQuestoesTreino2').IPREV_QUESTOES_TREINO2);
       iprevExclusiveSimulados = require('./iprevSimCadernos').IPREV_EXCLUSIVE_SIMULADOS;
     },
   },
@@ -330,11 +371,11 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
     load: async () => {
       const extra = await import('./extraQuestions');
       extraSubjectGenerator = extra.generateExtraSubjectQuestion;
-      queryPageCache = null;
+      invalidateAssembledBank();
     },
     loadSyncNode: () => {
       extraSubjectGenerator = require('./extraQuestions').generateExtraSubjectQuestion;
-      queryPageCache = null;
+      invalidateAssembledBank();
     },
   },
   secundarios: {
@@ -2771,7 +2812,35 @@ function questionStemKey(q: Question): string {
   return normalizeDedupText(q.statement);
 }
 
+/**
+ * Cache das chaves de identidade por objeto de questão: normalizar
+ * enunciado+alternativas (regex de nomes/cidades/unidades) custava
+ * ~1s por pool de ~800 questões e era refeito a cada consulta.
+ * Questões do banco são imutáveis; objeto novo = chave nova.
+ */
+const questionKeyCache = new WeakMap<
+  Question,
+  { variant?: string; model?: string; content?: string; contentModel?: string }
+>();
+function cachedKey(
+  q: Question,
+  kind: 'variant' | 'model' | 'content' | 'contentModel',
+  compute: () => string
+): string {
+  let slot = questionKeyCache.get(q);
+  if (!slot) {
+    slot = {};
+    questionKeyCache.set(q, slot);
+  }
+  if (slot[kind] === undefined) slot[kind] = compute();
+  return slot[kind] as string;
+}
+
 function questionVariantKey(q: Question): string {
+  return cachedKey(q, 'variant', () => questionVariantKeyUncached(q));
+}
+
+function questionVariantKeyUncached(q: Question): string {
   // Metadados de apresentação (banca, explicação, dificuldade, lei) NÃO diferenciam
   // variantes: duas questões com o mesmo enunciado e alternativas são a mesma questão.
   return JSON.stringify([
@@ -2829,6 +2898,10 @@ function normalizeModelText(text: string): string {
  * em cada simulado.
  */
 export function questionModelKey(q: Question): string {
+  return cachedKey(q, 'model', () => questionModelKeyUncached(q));
+}
+
+function questionModelKeyUncached(q: Question): string {
   return JSON.stringify([
     q.subjectId,
     q.topicId,
@@ -2847,15 +2920,19 @@ export function questionModelKey(q: Question): string {
  * mesmo se o gabarito cadastrado divergir entre as cópias.
  */
 function questionContentKey(q: Question): string {
-  return JSON.stringify([questionStemKey(q), [...normalizedOptions(q)].sort()]);
+  return cachedKey(q, 'content', () =>
+    JSON.stringify([questionStemKey(q), [...normalizedOptions(q)].sort()])
+  );
 }
 
 /** Modelo de conteúdo (ignora números), idem sem disciplina/tópico. */
 function questionContentModelKey(q: Question): string {
-  return JSON.stringify([
-    normalizeModelText(q.statement),
-    q.options.map(normalizeModelText).sort(),
-  ]);
+  return cachedKey(q, 'contentModel', () =>
+    JSON.stringify([
+      normalizeModelText(q.statement),
+      q.options.map(normalizeModelText).sort(),
+    ])
+  );
 }
 
 const uniqueIndexCache = new Map<SubjectId, number[]>();
@@ -2932,6 +3009,15 @@ function getBankQuestions(
   contestSubjects?: SubjectInfo[],
   contestId?: string
 ): Question[] {
+  const customKey = customQuestions.length === 0 ? EMPTY_CUSTOM_QUESTIONS : customQuestions;
+  if (
+    bankQuestionsCache &&
+    bankQuestionsCache.customQuestions === customKey &&
+    bankQuestionsCache.contestSubjects === contestSubjects &&
+    bankQuestionsCache.contestId === contestId
+  ) {
+    return bankQuestionsCache.questions;
+  }
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSet = new Set(activeSubjects.map((s) => s.id));
   const seen = new Set<string>();
@@ -2950,24 +3036,39 @@ function getBankQuestions(
       add(generateQuestionAt(subject.id, index));
     }
   }
+  bankQuestionsCache = { customQuestions: customKey, contestSubjects, contestId, questions };
   return questions;
+}
+
+/**
+ * Índice id -> questão de todo o banco carregado (inclui inéditas de
+ * simulado), primeira ocorrência vencendo na mesma precedência de
+ * sempre: reais, lei seca, livros em PDF, curadas, cadernos exclusivos.
+ * Sem ele, resolver um histórico de 50 mil respostas era 50 mil
+ * varreduras lineares do banco.
+ */
+function getQuestionIdIndex(): Map<string, Question> {
+  if (!questionIdIndex) {
+    questionIdIndex = new Map();
+    const add = (q: Question) => {
+      if (!questionIdIndex!.has(q.id)) questionIdIndex!.set(q.id, q);
+    };
+    realExamQuestions.forEach(add);
+    vadeLawQuestions.forEach(add);
+    pdfBookQuestions().forEach(add);
+    allCuratedQuestions().forEach(add);
+    for (const exam of [...ibgeExclusiveSimulados, ...bcbExclusiveSimulados, ...iprevExclusiveSimulados]) {
+      exam.questions.forEach(add);
+    }
+  }
+  return questionIdIndex;
 }
 
 export function getQuestionById(id: string, customQuestions: Question[] = []): Question | null {
   const custom = customQuestions.find((q) => q.id === id);
   if (custom) return custom;
-  const real = realExamQuestions.find((q) => q.id === id);
-  if (real) return real;
-  const vade = vadeLawQuestions.find((q) => q.id === id);
-  if (vade) return vade;
-  const fromPdf = pdfBookQuestions().find((q) => q.id === id);
-  if (fromPdf) return fromPdf;
-  const curated = allCuratedQuestions().find((q) => q.id === id);
-  if (curated) return curated;
-  const exclusiveSimQuestion = [...ibgeExclusiveSimulados, ...bcbExclusiveSimulados, ...iprevExclusiveSimulados]
-    .flatMap((exam) => exam.questions)
-    .find((q) => q.id === id);
-  if (exclusiveSimQuestion) return exclusiveSimQuestion;
+  const indexed = getQuestionIdIndex().get(id);
+  if (indexed) return indexed;
 
   const match = /^GEN-([A-Z]+)-(\d{4})$/.exec(id);
   if (match) {
@@ -2988,6 +3089,12 @@ export interface QuestionFilter {
   topicId: string | 'all';
   difficulty: Difficulty | 'all';
   source: 'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real';
+  /**
+   * 'unanswered' = nunca respondida (nem errada: errada volta pela
+   * fila espaçada/Caderno de Erros). Antes incluía as erradas e elas
+   * reapareciam na hora. 'all' inclui respondidas, mas sempre depois
+   * de todas as não-vistas do filtro.
+   */
   status: 'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites';
   banca?: string;
   contestId?: string;
@@ -2997,9 +3104,30 @@ export interface QuestionFilter {
   onlyRealAndLaw?: boolean;
   onlyWithImages?: boolean;
   shuffleSeed?: number;
+  /** Ids já apresentados nesta sessão (snapshot ao embaralhar). */
+  sessionSeenIds?: string[];
+  /** Relógio injetável p/ testes do vencimento da fila espaçada. */
+  now?: number;
   search: string;
   page: number;
   pageSize: number;
+}
+
+export interface QuestionPageResult {
+  items: Question[];
+  totalMatched: number;
+  totalInBank: number;
+  targetedCount: number;
+  /** Contadores honestos do filtro atual (status ignorado). */
+  stats: SelectionStats & { favorites: number };
+  /** Contadores por dimensão (cada um ignorando a própria dimensão). */
+  breakdowns: {
+    difficulty: Record<Difficulty, number>;
+    source: Record<Question['source'], number>;
+    banca: Record<string, number>;
+  };
+  /** Adaptativo declarado: ativo só com histórico suficiente. */
+  adaptive: { active: boolean; recentAccuracy: number | null };
 }
 
 function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
@@ -3017,23 +3145,27 @@ export function reshuffleQuestionOptions(q: Question, seed: number): Question {
   return permuteQuestionOptions(q, seed);
 }
 
+const foldText = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 export function queryQuestionPage(
   filter: QuestionFilter,
-  answeredMap: Record<string, { isCorrect: boolean }>,
+  answeredMap: Record<string, AnswerLike>,
   favorites: string[],
   customQuestions: Question[],
-  contestSubjects?: SubjectInfo[]
-): { items: Question[]; totalMatched: number; totalInBank: number; targetedCount: number } {
+  contestSubjects?: SubjectInfo[],
+  options?: { reviewProgress?: Record<string, ReviewLike> }
+): QuestionPageResult {
   const favSet = new Set(favorites);
+  const reviewProgress = options?.reviewProgress;
+  const now = filter.now ?? Date.now();
   // Busca/banca sem acento nem caixa: "funcao" encontra "função" (o
   // usuário digita sem acento no celular; antes retornava 0 resultados).
-  const fold = (text: string) =>
-    text
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-  const searchLower = fold(filter.search.trim());
-  const bancaLower = fold((filter.banca ?? 'all').trim());
+  const searchLower = foldText(filter.search.trim());
+  const bancaLower = foldText((filter.banca ?? 'all').trim());
   // Página/tamanho saneados: page negativa ou pageSize inválido
   // devolvia lista vazia com totalMatched > 0 (slice com início < 0).
   const page = Number.isFinite(filter.page) ? Math.max(0, Math.floor(filter.page)) : 0;
@@ -3041,56 +3173,33 @@ export function queryQuestionPage(
     Number.isFinite(filter.pageSize) && filter.pageSize > 0
       ? Math.floor(filter.pageSize)
       : 20;
-  const cacheKey = [
-    filter.subjectId, filter.topicId, filter.difficulty, filter.source, filter.status,
-    filter.banca ?? '', filter.contestId ?? '', filter.contestName ?? '', filter.contestBanca ?? '',
-    filter.onlyTargetedForContest ? 1 : 0, filter.onlyRealAndLaw ? 1 : 0,
-    filter.onlyWithImages ? 1 : 0, filter.shuffleSeed ?? 0, filter.search,
-  ].join('\u0001');
-  if (
-    queryPageCache &&
-    queryPageCache.key === cacheKey &&
-    queryPageCache.answeredMap === answeredMap &&
-    queryPageCache.favorites === favorites &&
-    queryPageCache.customQuestions === customQuestions &&
-    queryPageCache.contestSubjects === contestSubjects
-  ) {
-    const start = page * pageSize;
-    return {
-      items: queryPageCache.ordered.slice(start, start + pageSize),
-      totalMatched: queryPageCache.ordered.length,
-      totalInBank: queryPageCache.totalInBank,
-      targetedCount: queryPageCache.targetedCount,
-    };
-  }
-  const storeCache = (ordered: Question[]): void => {
-    queryPageCache = {
-      key: cacheKey, answeredMap, favorites, customQuestions, contestSubjects,
-      ordered, totalInBank, targetedCount,
-    };
-  };
   const activeSubjects = contestSubjects && contestSubjects.length > 0 ? contestSubjects : ALL_SUBJECTS;
   const activeSubjectSet = new Set(activeSubjects.map((s) => s.id));
   const ctx = (q: Question) =>
     contextualizeGeneratedQuestion(q, filter.contestId, filter.contestName, filter.contestBanca);
+  const relevanceOf = (q: Question): number => {
+    if (!filter.contestId) return 0;
+    if (isQuestionDirectlyTargeted(q, filter.contestId) || q.source === 'propria' || q.source === 'importada') return 0;
+    if (matchesContestBanca(q, filter.contestBanca)) return 1;
+    return 2;
+  };
+  const toEntry = (q: Question): SelectionEntry => ({
+    question: q,
+    contentKey: questionContentKey(q),
+    modelKey: questionModelKey(q),
+    relevance: relevanceOf(q),
+    topicKey: resolveQuestionTopicIdForContest(q, filter.contestId),
+  });
 
-  const matches = (q: Question): boolean => {
-    // Inédita (simuladoOnly) nunca entra no banco de treino; mas quem já
-    // a respondeu num caderno precisa achá-la no Caderno de Erros /
-    // Acertadas / Favoritas — a fila de revisão e o "Só de Erros" já a
-    // incluem, e o filtro de status a escondia (lógica derivada divergente).
-    if (
-      q.simuladoOnly &&
-      filter.status !== 'wrong' &&
-      filter.status !== 'correct' &&
-      filter.status !== 'favorites'
-    ) {
-      return false;
-    }
+  // Filtro-base do pool: tudo exceto status/dificuldade/fonte/banca
+  // (dimensões com contador próprio, aplicadas sobre o pool cacheado).
+  const baseMatches = (q: Question, allowSimuladoOnly = false): boolean => {
+    // Inédita (simuladoOnly) nunca entra no banco de treino; quem já a
+    // respondeu num caderno a acha no Caderno de Erros / Acertadas /
+    // Favoritas pelos extras abaixo.
+    if (q.simuladoOnly && !allowSimuladoOnly) return false;
     if (filter.onlyRealAndLaw && !isRealOrLawQuestion(q)) return false;
-    if (filter.subjectId === 'all' && !activeSubjectSet.has(q.subjectId)) {
-      return false;
-    }
+    if (filter.subjectId === 'all' && !activeSubjectSet.has(q.subjectId)) return false;
     if (filter.subjectId !== 'all' && q.subjectId !== filter.subjectId) return false;
     if (!isQuestionCompatibleWithContest(q, filter.contestId)) return false;
     if (filter.onlyTargetedForContest && filter.contestId && !isQuestionDirectlyTargeted(q, filter.contestId)) {
@@ -3099,23 +3208,12 @@ export function queryQuestionPage(
     // No IBGE, Português genérico (pt-*) filtra pelo tópico LP mapeado
     // (ibgePortuguesTopicMap); nos demais concursos, pelo topicId original.
     if (filter.topicId !== 'all' && resolveQuestionTopicIdForContest(q, filter.contestId) !== filter.topicId) return false;
-    if (filter.difficulty !== 'all' && q.difficulty !== filter.difficulty) return false;
-    if (filter.source !== 'all' && q.source !== filter.source) return false;
-    if (bancaLower !== 'all' && !fold(q.banca).includes(bancaLower)) return false;
     if (filter.onlyWithImages) {
       const hasImg = (q.images && q.images.length > 0) || (q.optionImages && q.optionImages.some(Boolean));
       if (!hasImg) return false;
     }
-
-    const ans = answeredMap[q.id];
-    // Apenas questões ACERTADAS contam como concluídas; questões erradas permanecem livres para refazer!
-    if (filter.status === 'unanswered' && ans && ans.isCorrect) return false;
-    if (filter.status === 'wrong' && (!ans || ans.isCorrect)) return false;
-    if (filter.status === 'correct' && (!ans || !ans.isCorrect)) return false;
-    if (filter.status === 'favorites' && !favSet.has(q.id)) return false;
-
     if (searchLower) {
-      const hay = fold(
+      const hay = foldText(
         `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''} ${q.banca}`
       );
       if (!hay.includes(searchLower)) return false;
@@ -3123,124 +3221,198 @@ export function queryQuestionPage(
     return true;
   };
 
+  const poolKey = [
+    filter.subjectId, filter.topicId, filter.contestId ?? '', filter.contestName ?? '',
+    filter.contestBanca ?? '', filter.onlyTargetedForContest ? 1 : 0,
+    filter.onlyRealAndLaw ? 1 : 0, filter.onlyWithImages ? 1 : 0, filter.search,
+  ].join('\u0001');
+  const poolCustomKey = customQuestions.length === 0 ? EMPTY_CUSTOM_QUESTIONS : customQuestions;
+  let pool = poolCache.find(
+    (entry) =>
+      entry.key === poolKey &&
+      entry.customQuestions === poolCustomKey &&
+      entry.contestSubjects === contestSubjects
+  )?.entries;
+  if (!pool) {
+    // TODAS as listas estáticas entram e o subfiltro decide a fonte:
+    // `source` não mora numa lista só — a maior parte das 'prova_real'
+    // (1.762 de 2.671 no BCB) e parte das 'gerada' vivem nas folhas
+    // curadas, e o recorte antigo por lista fazia o filtro "Provas
+    // Reais" devolver 2 questões no BCB e 1 no IBGE.
+    const rawStatic = [
+      ...customQuestions.filter((q) => baseMatches(q)),
+      ...realExamQuestions.filter((q) => baseMatches(q)),
+      ...vadeLawQuestions.filter((q) => baseMatches(q)),
+      ...allCuratedQuestions().filter((q) => baseMatches(q)),
+    ];
+    const collected: Question[] = [];
+    const seenStems = new Set<string>();
+    const pushUnique = (q: Question) => {
+      const canonicalKey = questionCanonicalKey(q);
+      if (!seenStems.has(canonicalKey)) {
+        seenStems.add(canonicalKey);
+        collected.push(q);
+      }
+    };
+    rawStatic.forEach(pushUnique);
+    if (!filter.onlyRealAndLaw && !filter.onlyTargetedForContest) {
+      const subjectsToScan: SubjectId[] =
+        filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
+      for (const sId of subjectsToScan) {
+        // Mesmo teto por modelo do banco visível (getBankQuestions), para a
+        // consulta e os contadores enxergarem exatamente o mesmo banco.
+        for (const localIdx of getCappedGeneratedIndices(sId)) {
+          const q = ctx(generateQuestionAt(sId, localIdx));
+          if (baseMatches(q)) pushUnique(q);
+        }
+      }
+    }
+    pool = collected.map(toEntry);
+    poolCache.push({ key: poolKey, customQuestions: poolCustomKey, contestSubjects, entries: pool });
+    if (poolCache.length > 6) poolCache.shift();
+  }
+
   const bankQuestions = getBankQuestions(customQuestions, activeSubjects, filter.contestId);
   const totalInBank = bankQuestions.length;
-
-  // Quantidade total de questões diretamente direcionadas ao concurso ativo
-  // (na disciplina atual ou em todas), já com compatibilidade e deduplicação.
   const inScopeSubject = (q: Question) =>
     filter.subjectId === 'all' ? activeSubjectSet.has(q.subjectId) : q.subjectId === filter.subjectId;
   const targetedCount = filter.contestId
     ? bankQuestions.filter((q) => inScopeSubject(q) && isQuestionDirectlyTargeted(q, filter.contestId)).length
     : 0;
 
-  // TODAS as listas estáticas entram e `matches` filtra pela fonte:
-  // `source` não mora numa lista só — a maior parte das 'prova_real'
-  // (1.762 de 2.671 no BCB) e parte das 'gerada' vivem nas folhas
-  // curadas, e o recorte antigo por lista fazia o filtro "Provas
-  // Reais" devolver 2 questões no BCB e 1 no IBGE.
-  const realMatches = realExamQuestions.filter(matches);
-  const vadeMatches = vadeLawQuestions.filter(matches);
-  const curatedMatches = allCuratedQuestions().filter(matches);
-  const customMatches = customQuestions.filter(matches);
+  // Histórico: índice por identidade do mapa (responder gera mapa novo
+  // e reindexa em O(respostas); navegar/filtrar reusa).
+  let history: HistoryIndex;
+  const cachedHistory = historyIndexCache.get(answeredMap);
+  if (cachedHistory && cachedHistory.review === reviewProgress) {
+    history = cachedHistory.index;
+  } else {
+    const customById = new Map(customQuestions.map((q) => [q.id, q]));
+    history = buildHistoryIndex(answeredMap, reviewProgress, (id) => {
+      const q = customById.get(id) ?? getQuestionById(id, customQuestions);
+      return q ? questionContentKey(ctx(q)) : null;
+    });
+    historyIndexCache.set(answeredMap, { review: reviewProgress, index: history });
+  }
 
-  const rawStatic = [...customMatches, ...realMatches, ...vadeMatches, ...curatedMatches];
-  const seed = filter.shuffleSeed ?? 0;
+  const matchesDifficulty = (q: Question) =>
+    filter.difficulty === 'all' || q.difficulty === filter.difficulty;
+  const matchesSource = (q: Question) => filter.source === 'all' || q.source === filter.source;
+  const matchesBanca = (q: Question) =>
+    bancaLower === 'all' || foldText(q.banca).includes(bancaLower);
 
-  // Priorização inteligente: 1º direcionadas ao concurso, 2º mesma banca, 3º demais compatíveis
-  const orderByContestRelevance = (list: Question[]): Question[] => {
-    if (!filter.contestId) return seed && !searchLower ? shuffleWithSeed(list, seed) : list;
-    const direct: Question[] = [];
-    const sameBanca: Question[] = [];
-    const others: Question[] = [];
-    for (const q of list) {
-      if (isQuestionDirectlyTargeted(q, filter.contestId) || q.source === 'propria' || q.source === 'importada') {
-        direct.push(q);
-      } else if (matchesContestBanca(q, filter.contestBanca)) {
-        sameBanca.push(q);
-      } else {
-        others.push(q);
-      }
-    }
-    if (seed && !searchLower) {
-      return [
-        ...shuffleWithSeed(direct, seed),
-        ...shuffleWithSeed(sameBanca, seed + 17),
-        ...shuffleWithSeed(others, seed + 31),
-      ];
-    }
-    return [...direct, ...sameBanca, ...others];
+  const classifiedPool = classifyEntries(pool, answeredMap, reviewProgress, history, now);
+  const inSubfilter = classifiedPool.filter(
+    (entry) =>
+      matchesDifficulty(entry.question) && matchesSource(entry.question) && matchesBanca(entry.question)
+  );
+  const stats = {
+    ...selectionStats(inSubfilter),
+    favorites: inSubfilter.filter((entry) => favSet.has(entry.question.id)).length,
   };
+  const breakdowns: QuestionPageResult['breakdowns'] = {
+    difficulty: { facil: 0, medio: 0, dificil: 0 },
+    source: { curada: 0, gerada: 0, importada: 0, propria: 0, prova_real: 0 },
+    banca: {},
+  };
+  for (const entry of classifiedPool) {
+    const q = entry.question;
+    if (matchesSource(q) && matchesBanca(q)) breakdowns.difficulty[q.difficulty]++;
+    if (matchesDifficulty(q) && matchesBanca(q)) breakdowns.source[q.source]++;
+    if (matchesDifficulty(q) && matchesSource(q)) {
+      breakdowns.banca[q.banca] = (breakdowns.banca[q.banca] ?? 0) + 1;
+    }
+  }
 
-  const staticItems = orderByContestRelevance(rawStatic);
-
-  const subjectsToScan: SubjectId[] =
-    filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
-
-  // Status = favorites / wrong / correct: we only need to check IDs in answeredMap or favorites!
+  const seed = filter.shuffleSeed ?? 0;
+  let ordered: ClassifiedEntry[];
   if (filter.status === 'wrong' || filter.status === 'correct' || filter.status === 'favorites') {
+    // Extras fora do pool de treino (inédita de simulado respondida,
+    // favorita de outro recorte): entram se passarem no filtro-base
+    // (simuladoOnly liberado) e no subfiltro, sem duplicar conteúdo
+    // que o pool já representa.
+    const poolIds = new Set(pool.map((entry) => entry.question.id));
+    const poolContent = new Set(pool.map((entry) => entry.contentKey));
     const idPool =
       filter.status === 'favorites'
         ? favorites
-        : Object.entries(answeredMap)
-            .filter(([, v]) => (filter.status === 'correct' ? v.isCorrect : !v.isCorrect))
-            .map(([k]) => k);
-    const allFound: Question[] = [];
-    const seenStems = new Set<string>();
+        : Object.keys(answeredMap).filter((id) =>
+            filter.status === 'correct'
+              ? answeredMap[id]?.isCorrect
+              : answeredMap[id] && !answeredMap[id].isCorrect
+          );
+    const extras: SelectionEntry[] = [];
+    const seenExtraContent = new Set<string>();
     for (const qid of idPool) {
-      const q = getQuestionById(qid, customQuestions);
-      if (!q) continue;
-      const contextualized = ctx(q);
-      if (matches(contextualized)) {
-        const key = questionCanonicalKey(contextualized);
-        if (!seenStems.has(key)) {
-          seenStems.add(key);
-          allFound.push(contextualized);
-        }
-      }
+      if (poolIds.has(qid)) continue;
+      const found = getQuestionById(qid, customQuestions);
+      if (!found) continue;
+      const q = ctx(found);
+      if (!baseMatches(q, true)) continue;
+      if (!matchesDifficulty(q) || !matchesSource(q) || !matchesBanca(q)) continue;
+      const entry = toEntry(q);
+      if (poolContent.has(entry.contentKey) || seenExtraContent.has(entry.contentKey)) continue;
+      seenExtraContent.add(entry.contentKey);
+      extras.push(entry);
     }
-    const orderedFound = orderByContestRelevance(allFound);
-    storeCache(orderedFound);
-    const start = page * pageSize;
-    return {
-      items: orderedFound.slice(start, start + pageSize),
-      totalMatched: orderedFound.length,
-      totalInBank,
-      targetedCount,
+    const classifiedExtras = classifyEntries(extras, answeredMap, reviewProgress, history, now);
+    const wanted = [...inSubfilter, ...classifiedExtras].filter((entry) => {
+      if (filter.status === 'favorites') return favSet.has(entry.question.id);
+      if (filter.status === 'correct') return entry.historyClass === 'correct';
+      return entry.historyClass === 'wrongDue' || entry.historyClass === 'wrongPending';
+    });
+    // Deduplica conteúdo gêmeo dentro do próprio pool (ids distintos).
+    const seenContent = new Set<string>();
+    const unique = wanted.filter((entry) => {
+      if (seenContent.has(entry.contentKey)) return false;
+      seenContent.add(entry.contentKey);
+      return true;
+    });
+    ordered =
+      filter.status === 'wrong'
+        ? orderForWrongReview(unique, seed)
+        : filter.status === 'correct'
+          ? orderForCorrectRedo(unique, seed)
+          : orderForTraining(unique, { seed, history });
+  } else {
+    const wanted =
+      filter.status === 'unanswered'
+        ? inSubfilter.filter((entry) => entry.historyClass === 'unseen')
+        : inSubfilter;
+    // Cooldown de modelo: respondido hoje ou já apresentado na sessão
+    // empurra as variantes não-vistas p/ depois das demais não-vistas.
+    const cooldownModelKeys = new Set<string>();
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    const modelKeyOfId = (id: string): string | null => {
+      const q = getQuestionById(id, customQuestions);
+      return q ? questionModelKey(ctx(q)) : null;
     };
+    for (const recent of history.recentIds) {
+      if (recent.answeredAt < startOfToday.getTime()) break;
+      const key = modelKeyOfId(recent.id);
+      if (key) cooldownModelKeys.add(key);
+    }
+    const sessionSeenIds = new Set(filter.sessionSeenIds ?? []);
+    for (const id of sessionSeenIds) {
+      const key = modelKeyOfId(id);
+      if (key) cooldownModelKeys.add(key);
+    }
+    ordered = orderForTraining(wanted, { seed, sessionSeenIds, cooldownModelKeys, history });
   }
 
-  // Filtra antes de deduplicar para preservar variantes de dificuldade, tópico, banca e imagem.
-  const collected: Question[] = [];
-  const seenStems = new Set<string>();
-  const pushUnique = (q: Question) => {
-    const canonicalKey = questionCanonicalKey(q);
-    if (!seenStems.has(canonicalKey)) {
-      seenStems.add(canonicalKey);
-      collected.push(q);
-    }
-  };
-  staticItems.forEach(pushUnique);
-
-  if (!filter.onlyRealAndLaw && !filter.onlyTargetedForContest && (filter.source === 'all' || filter.source === 'gerada')) {
-    for (const sId of subjectsToScan) {
-      // Mesmo teto por modelo do banco visível (getBankQuestions), para a
-      // consulta e os contadores enxergarem exatamente o mesmo banco.
-      for (const localIdx of getCappedGeneratedIndices(sId)) {
-        const q = ctx(generateQuestionAt(sId, localIdx));
-        if (matches(q)) pushUnique(q);
-      }
-    }
-  }
-
-  const orderedCollected = orderByContestRelevance(collected);
-  storeCache(orderedCollected);
   const start = page * pageSize;
   return {
-    items: orderedCollected.slice(start, start + pageSize),
-    totalMatched: orderedCollected.length,
+    items: ordered.slice(start, start + pageSize).map((entry) => entry.question),
+    totalMatched: ordered.length,
     totalInBank,
     targetedCount,
+    stats,
+    breakdowns,
+    adaptive: {
+      active: history.recentAccuracy !== null || history.topicStats.size > 0,
+      recentAccuracy: history.recentAccuracy,
+    },
   };
 }
 

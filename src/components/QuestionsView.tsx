@@ -22,6 +22,7 @@ import {
   getSubjectQuestionCounts,
   isQuestionDirectlyTargeted,
   queryQuestionPage,
+  questionSourceLabel,
   reshuffleQuestionOptions,
 } from '../data/questionEngine';
 import { getShortContestLabel } from '../data/contestThemes';
@@ -36,6 +37,7 @@ import { parseImportedQuestions } from '../services/githubSync';
 import { QuestionImagesBlock, QuestionOptionMedia } from './QuestionMedia';
 import { ERROR_REASONS, LETTERS } from '../services/shared';
 import { SearchInput } from './SearchInput';
+import { ProgressBar } from './ProgressBar';
 
 interface QuestionsViewProps {
   state: UserStudyState;
@@ -113,7 +115,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [difficulty, setDifficulty] = useState<Difficulty | 'all'>('all');
   const [source, setSource] = useState<'all' | 'curada' | 'gerada' | 'propria' | 'importada' | 'prova_real'>('all');
   const [bancaFilter, setBancaFilter] = useState<string>('all');
-  const [status, setStatus] = useState<'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites'>('all');
+  // Padrão anti-repetição: só questões nunca respondidas. Errada volta
+  // pela fila espaçada/Caderno de Erros; acertada, só no modo explícito.
+  const [status, setStatus] = useState<'all' | 'unanswered' | 'wrong' | 'correct' | 'favorites'>('unanswered');
   const [search, setSearch] = useState('');
   // Consulta ao banco pelo valor diferido: a tecla nunca espera a varredura.
   const deferredSearch = useDeferredValue(search);
@@ -220,6 +224,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   );
 
   const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Math.random() * 1e9) + 1);
+  // Já apresentadas nesta sessão: o snapshot entra na consulta ao
+  // embaralhar (não a cada questão, p/ não trocar a questão na tela) e
+  // empurra as já vistas p/ depois das não vistas na nova ordem.
+  const presentedRef = useRef<Set<string>>(new Set());
+  const [sessionSeenIds, setSessionSeenIds] = useState<string[]>([]);
   const [wrongRetrySeeds, setWrongRetrySeeds] = useState<Record<string, number>>({});
   const lastWrongInSessionRef = useRef<string | null>(null);
 
@@ -227,7 +236,19 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const queryRes = useMemo(
     () =>
       !bankReady
-        ? { items: [] as Question[], totalMatched: 0, totalInBank: 0, targetedCount: 0 }
+        ? {
+            items: [] as Question[],
+            totalMatched: 0,
+            totalInBank: 0,
+            targetedCount: 0,
+            stats: { pool: 0, unseen: 0, wrongDue: 0, wrongPending: 0, wrong: 0, correct: 0, favorites: 0 },
+            breakdowns: {
+              difficulty: { facil: 0, medio: 0, dificil: 0 },
+              source: { curada: 0, gerada: 0, importada: 0, propria: 0, prova_real: 0 },
+              banca: {} as Record<string, number>,
+            },
+            adaptive: { active: false, recentAccuracy: null },
+          }
         : queryQuestionPage(
         {
           subjectId,
@@ -243,6 +264,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           onlyRealAndLaw,
           onlyWithImages,
           shuffleSeed,
+          sessionSeenIds,
           search: deferredSearch,
           page: cursor,
           pageSize: 1,
@@ -250,9 +272,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         state.answers,
         state.favorites,
         state.customQuestions,
-        contestConfig.subjects
+        contestConfig.subjects,
+        { reviewProgress: state.questionReview }
       ),
-    [bankReady, bank.status, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, deferredSearch, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects]
+    [bankReady, bank.status, subjectId, topicId, difficulty, source, status, bancaFilter, contestConfig.id, contestConfig.name, contestConfig.banca, onlyTargetedForContest, onlyRealAndLaw, onlyWithImages, shuffleSeed, sessionSeenIds, deferredSearch, cursor, state.answers, state.favorites, state.customQuestions, contestConfig.subjects, state.questionReview]
   );
 
   // Só ao trocar de concurso: antes, importar questões mudava a contagem
@@ -285,6 +308,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     return rawQuestion;
   }, [rawQuestion, activeOptionSeed]);
   const currentQuestion = frozenQuestion ?? liveQuestion;
+  useEffect(() => {
+    if (currentQuestion) presentedRef.current.add(currentQuestion.id);
+  }, [currentQuestion?.id]);
   const canGoNext = frozenQuestion
     ? Boolean(
         liveQuestion &&
@@ -416,14 +442,14 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     (onlyRealAndLaw ? 1 : 0) +
     (onlyTargetedForContest ? 1 : 0) +
     (onlyWithImages ? 1 : 0) +
-    (status !== 'all' ? 1 : 0) +
+    (status !== 'unanswered' ? 1 : 0) +
     (search.trim() ? 1 : 0);
 
   const STATUS_LABELS: Record<typeof status, string> = {
-    all: 'Todas',
-    unanswered: 'Pendentes',
+    all: 'Todas (inclui já respondidas)',
+    unanswered: 'Só não respondidas',
     wrong: 'Caderno de Erros',
-    correct: 'Já acertadas',
+    correct: 'Já acertadas (refazer)',
     favorites: 'Favoritas',
   };
   const DIFFICULTY_LABELS: Record<Difficulty, string> = {
@@ -440,6 +466,15 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     importada: 'Importadas',
   };
   const activeTopic = topicsForSubject.find((t) => t.id === topicId);
+  // Contador da opção de banca: soma das bancas do pool que casam com o
+  // termo do filtro (mesma regra de substring sem acento da consulta).
+  const bancaCount = (term: string): number => {
+    const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const needle = fold(term);
+    return Object.entries(queryRes.breakdowns.banca)
+      .filter(([banca]) => fold(banca).includes(needle))
+      .reduce((sum, [, count]) => sum + count, 0);
+  };
   const filterChips: { key: string; label: string; clear: () => void }[] = [
     ...(subjectId !== 'all'
       ? [{
@@ -455,8 +490,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           clear: () => { setTopicId('all'); setCursor(0); },
         }]
       : []),
-    ...(status !== 'all'
-      ? [{ key: 'status', label: STATUS_LABELS[status], clear: () => { setStatus('all'); setCursor(0); } }]
+    ...(status !== 'unanswered'
+      ? [{ key: 'status', label: STATUS_LABELS[status], clear: () => { setStatus('unanswered'); setCursor(0); } }]
       : []),
     ...(difficulty !== 'all'
       ? [{ key: 'difficulty', label: DIFFICULTY_LABELS[difficulty], clear: () => { setDifficulty('all'); setCursor(0); } }]
@@ -631,7 +666,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     setOnlyRealAndLaw(false);
     setOnlyTargetedForContest(contestTargetedCount > 0);
     setOnlyWithImages(false);
-    setStatus('all');
+    setStatus('unanswered');
     setSearch('');
     setCursor(0);
   };
@@ -650,7 +685,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       {!bankError && (
         <>
           <div className="contest-question-summary">{getShortContestLabel(contestConfig.name)} · {queryRes.targetedCount} questões identificadas para este concurso</div>
-          <div className="question-bank-note">Questões autorais de treino alinhadas ao concurso selecionado; itens de provas anteriores aparecem identificados como prova real.</div>
+          <div className="question-bank-note">Cada questão declara a origem no cartão: prova real, autoral no padrão da banca ou gerada. O treino mostra primeiro as que você nunca respondeu.</div>
         </>
       )}
       {/* Barra Compacta de Controle (sem sobrecarregar a tela) */}
@@ -688,10 +723,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
               onClick={() => {
                 bumpRetryIfWrongOnLeave();
                 setFrozenQuestion(null);
+                setSessionSeenIds([...presentedRef.current]);
                 setShuffleSeed(Math.floor(Math.random() * 1e9) + 1);
                 setCursor(0);
               }}
-              title="Sortear nova ordem aleatória das questões"
+              title="Sortear nova ordem entre as não respondidas (já vistas não voltam na frente)"
             >
               <Shuffle size={14} /> Embaralhar
             </button>
@@ -710,6 +746,34 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             </button>
           </div>
         </div>
+
+        {queryRes.stats.pool > 0 && (
+          <div className="u-stack-8" role="status" aria-label="Progresso neste filtro">
+            <div className="u-row-wrap-6 tabular">
+              <strong>
+                {queryRes.stats.unseen.toLocaleString('pt-BR')} não respondidas de{' '}
+                {queryRes.stats.pool.toLocaleString('pt-BR')} neste filtro
+              </strong>
+              <span>
+                · {queryRes.stats.correct.toLocaleString('pt-BR')} acertadas ·{' '}
+                {queryRes.stats.wrongDue.toLocaleString('pt-BR')} erradas p/ revisar ·{' '}
+                {queryRes.stats.wrongPending.toLocaleString('pt-BR')} aguardando a fila espaçada
+              </span>
+            </div>
+            <ProgressBar
+              value={((queryRes.stats.pool - queryRes.stats.unseen) / queryRes.stats.pool) * 100}
+              label="Questões já respondidas neste filtro"
+              size="xs"
+            />
+            {queryRes.adaptive.active && (status === 'unanswered' || status === 'all') && (
+              <span className="u-note-72">
+                Ordem adaptativa entre as não respondidas: tópicos com menor aproveitamento
+                aparecem um pouco antes e a dificuldade acompanha seus últimos acertos.
+                Questão já respondida nunca volta na frente de uma não vista.
+              </span>
+            )}
+          </div>
+        )}
 
         {filterChips.length > 0 && (
           <div className="filter-chips" aria-label="Filtros ativos">
@@ -789,11 +853,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                   setCursor(0);
                 }}
               >
-                <option value="all">Status: Todas</option>
-                <option value="unanswered">Pendentes (Não acertadas)</option>
-                <option value="wrong">Caderno de Erros</option>
-                <option value="correct">Já acertadas</option>
-                <option value="favorites">Favoritas ({state.favorites.length})</option>
+                <option value="unanswered">Só não respondidas ({queryRes.stats.unseen.toLocaleString('pt-BR')})</option>
+                <option value="all">Todas, incl. já respondidas ({queryRes.stats.pool.toLocaleString('pt-BR')})</option>
+                <option value="wrong">Caderno de Erros ({queryRes.stats.wrong.toLocaleString('pt-BR')})</option>
+                <option value="correct">Já acertadas — refazer ({queryRes.stats.correct.toLocaleString('pt-BR')})</option>
+                <option value="favorites">Favoritas ({queryRes.stats.favorites.toLocaleString('pt-BR')} neste filtro)</option>
               </select>
 
               <select
@@ -806,9 +870,9 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 }}
               >
                 <option value="all">Dificuldade: Todas</option>
-                <option value="facil">Fácil</option>
-                <option value="medio">Médio</option>
-                <option value="dificil">Difícil (FGV)</option>
+                <option value="facil">Fácil ({queryRes.breakdowns.difficulty.facil.toLocaleString('pt-BR')})</option>
+                <option value="medio">Médio ({queryRes.breakdowns.difficulty.medio.toLocaleString('pt-BR')})</option>
+                <option value="dificil">Difícil ({queryRes.breakdowns.difficulty.dificil.toLocaleString('pt-BR')})</option>
               </select>
 
               <select
@@ -821,11 +885,11 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 }}
               >
                 <option value="all">Origem: Todo o acervo</option>
-                <option value="prova_real">★ Provas Reais (FGV/FCC/Cebraspe/ENEM/ITA/OAB)</option>
-                <option value="curada">Curadas &amp; Vade Mecum</option>
-                <option value="gerada">Motor Paramétrico</option>
-                <option value="propria">Minhas Questões</option>
-                <option value="importada">Importadas</option>
+                <option value="prova_real">★ Prova real ({queryRes.breakdowns.source.prova_real.toLocaleString('pt-BR')})</option>
+                <option value="curada">Autoral / curada — padrão da banca ({queryRes.breakdowns.source.curada.toLocaleString('pt-BR')})</option>
+                <option value="gerada">Gerada (motor) ({queryRes.breakdowns.source.gerada.toLocaleString('pt-BR')})</option>
+                <option value="propria">Minhas Questões ({queryRes.breakdowns.source.propria.toLocaleString('pt-BR')})</option>
+                <option value="importada">Importadas ({queryRes.breakdowns.source.importada.toLocaleString('pt-BR')})</option>
               </select>
 
               <select
@@ -838,17 +902,17 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 aria-label="Filtrar por banca examinadora"
               >
                 <option value="all">Banca: Todas</option>
-                <option value="INEP">INEP / ENEM (Oficial)</option>
-                <option value="ITA">ITA / DCTA (Exatas)</option>
-                <option value="OAB">OAB / FGV (Exame de Ordem)</option>
-                <option value="FCC">FCC (Maranhão / IPREV-MA)</option>
-                <option value="FGV">FGV (BCB / OAB)</option>
-                <option value="Cebraspe">Cebraspe (INSS / BCB)</option>
-                <option value="Cesgranrio">Cesgranrio (IBGE / Banco do Brasil)</option>
-                <option value="IBFC">IBFC (IBGE)</option>
-                <option value="EJEF">EJEF / TJ-MG (Técnico Judiciário)</option>
-                <option value="Consulplan">Consulplan (Provas Gerais / História)</option>
-                <option value="Vade Mecum">Lei Seca • Vade Mecum</option>
+                <option value="INEP">INEP / ENEM (Oficial) ({bancaCount('INEP').toLocaleString('pt-BR')})</option>
+                <option value="ITA">ITA / DCTA (Exatas) ({bancaCount('ITA').toLocaleString('pt-BR')})</option>
+                <option value="OAB">OAB / FGV (Exame de Ordem) ({bancaCount('OAB').toLocaleString('pt-BR')})</option>
+                <option value="FCC">FCC (Maranhão / IPREV-MA) ({bancaCount('FCC').toLocaleString('pt-BR')})</option>
+                <option value="FGV">FGV (BCB / OAB) ({bancaCount('FGV').toLocaleString('pt-BR')})</option>
+                <option value="Cebraspe">Cebraspe (INSS / BCB) ({bancaCount('Cebraspe').toLocaleString('pt-BR')})</option>
+                <option value="Cesgranrio">Cesgranrio (IBGE / Banco do Brasil) ({bancaCount('Cesgranrio').toLocaleString('pt-BR')})</option>
+                <option value="IBFC">IBFC (IBGE) ({bancaCount('IBFC').toLocaleString('pt-BR')})</option>
+                <option value="EJEF">EJEF / TJ-MG (Técnico Judiciário) ({bancaCount('EJEF').toLocaleString('pt-BR')})</option>
+                <option value="Consulplan">Consulplan (Provas Gerais / História) ({bancaCount('Consulplan').toLocaleString('pt-BR')})</option>
+                <option value="Vade Mecum">Lei Seca • Vade Mecum ({bancaCount('Vade Mecum').toLocaleString('pt-BR')})</option>
               </select>
 
               <SearchInput
@@ -947,11 +1011,56 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           </div>
         ) : (
           <div className="card empty-state empty-state-pad32">
-            <span>Nenhuma questão encontrada para esses filtros.</span>
-            <span>Ajuste disciplina, tópico ou status — ou limpe tudo para voltar ao banco completo.</span>
-            <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
-              Limpar filtros
-            </button>
+            {status === 'unanswered' && queryRes.stats.pool > 0 ? (
+              <>
+                <span>
+                  Você já respondeu todas as {queryRes.stats.pool.toLocaleString('pt-BR')}{' '}
+                  questões deste filtro — nada de repetir em silêncio.
+                </span>
+                <span>
+                  {queryRes.stats.wrongDue > 0
+                    ? `${queryRes.stats.wrongDue.toLocaleString('pt-BR')} errada(s) já venceram na fila espaçada.`
+                    : queryRes.stats.wrongPending > 0
+                      ? `${queryRes.stats.wrongPending.toLocaleString('pt-BR')} errada(s) ainda aguardam o prazo da fila espaçada (1/3/7/15 dias).`
+                      : 'Sem erradas aguardando: o próximo passo é refazer as dominadas ou ampliar o filtro.'}
+                </span>
+                <div className="btn-row u-wrap">
+                  {queryRes.stats.wrong > 0 && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => { setStatus('wrong'); setCursor(0); }}>
+                      Revisar erradas ({queryRes.stats.wrong.toLocaleString('pt-BR')})
+                    </button>
+                  )}
+                  {queryRes.stats.correct > 0 && (
+                    <button type="button" className="btn btn-sm" onClick={() => { setStatus('correct'); setCursor(0); }}>
+                      Refazer acertadas ({queryRes.stats.correct.toLocaleString('pt-BR')})
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-sm" onClick={clearQuestionFilters}>
+                    Ampliar o filtro
+                  </button>
+                </div>
+              </>
+            ) : status === 'wrong' && queryRes.stats.pool > 0 && queryRes.stats.wrong === 0 ? (
+              <>
+                <span>Nenhuma errada neste filtro. 🎉</span>
+                <span>
+                  {queryRes.stats.unseen > 0
+                    ? `Ainda há ${queryRes.stats.unseen.toLocaleString('pt-BR')} não respondidas aqui.`
+                    : 'E todas as questões deste filtro já foram respondidas.'}
+                </span>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => { setStatus('unanswered'); setCursor(0); }}>
+                  Só não respondidas
+                </button>
+              </>
+            ) : (
+              <>
+                <span>Nenhuma questão encontrada para esses filtros.</span>
+                <span>Ajuste disciplina, tópico ou status — ou limpe tudo para voltar ao banco completo.</span>
+                <button type="button" className="btn btn-primary btn-sm" onClick={clearQuestionFilters}>
+                  Limpar filtros
+                </button>
+              </>
+            )}
           </div>
         )
       ) : (
@@ -971,6 +1080,19 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 {cursor + 1} / {queryRes.totalMatched.toLocaleString('pt-BR')}
               </span>
               <span className="tag">{{ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' }[currentQuestion.difficulty]}</span>
+              <span className="tag" title="Origem da questão: prova real × autoral no padrão da banca × gerada">
+                {questionSourceLabel(currentQuestion)}
+              </span>
+              {!frozenQuestion && state.answers[currentQuestion.id] && (
+                <span className="tag" title="Você já respondeu esta questão antes (treino, simulado ou revisão)">
+                  {state.answers[currentQuestion.id].isCorrect
+                    ? 'Já acertada antes'
+                    : state.questionReview?.[currentQuestion.id] &&
+                        state.questionReview[currentQuestion.id].nextReviewAt > Date.now()
+                      ? `Errada antes · revisão em ${new Date(state.questionReview[currentQuestion.id].nextReviewAt).toLocaleDateString('pt-BR')}`
+                      : 'Errada antes · revisão vencida'}
+                </span>
+              )}
               {isQuestionDirectlyTargeted(currentQuestion, contestConfig.id) && (
                 <span className="tag tag-targeted">
                   🎯 Direcionada • {getShortContestLabel(contestConfig.name)}

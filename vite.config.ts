@@ -161,15 +161,15 @@ export default defineConfig({
           )
             return 'data-questions-comum';
           if (/\/src\/data\/focusedStudyAdditions\.ts$/.test(id)) return 'data-questions-focado';
-          if (/\/src\/data\/(bcbTargetedQuestions|curatedQuestions|bcbSimCadernoA|bcbSimCadernoB|bcbSimCadernoC|bcbSimExclusiveSimulados)\.ts$/.test(id))
+          if (/\/src\/data\/(bcbTargetedQuestions|bcbQuestoesTreino2|curatedQuestions|bcbSimCadernoA|bcbSimCadernoB|bcbSimCadernoC|bcbSimExclusiveSimulados)\.ts$/.test(id))
             return 'data-questions-bcb';
           if (
-            /\/src\/data\/(ibgeVerticalizedQuestions|ibgeChallengeQuestions|ibgeBulkQuestions|ibgeHardQuestions|ibgeHardTecnicosA|ibgeHardTecnicosB|ibgeHardTecnicosC|ibgeHardMatematicaA|ibgeHardMatematicaB|ibgeHardPortugues|ibgeCesQuestions|ibgeCesTecnicosA|ibgeCesTecnicosB|ibgeCesMatematica|ibgeCesPortugues|ibgeCes2Questions|ibgeCes2Tecnicos|ibgeCes2Matematica|ibgeCes2Portugues|ibgeCes3Questions|ibgeCes3Tecnicos|ibgeCes3Matematica|ibgeCes3Portugues|ibgeExclusiveSimulados|ibgeSimTecnicos|ibgeSimMatematica|ibgeSimPortugues)\.ts$/.test(
+            /\/src\/data\/(ibgeVerticalizedQuestions|ibgeChallengeQuestions|ibgeBulkQuestions|ibgeHardQuestions|ibgeHardTecnicosA|ibgeHardTecnicosB|ibgeHardTecnicosC|ibgeHardMatematicaA|ibgeHardMatematicaB|ibgeHardPortugues|ibgeCesQuestions|ibgeCesTecnicosA|ibgeCesTecnicosB|ibgeCesMatematica|ibgeCesPortugues|ibgeCes2Questions|ibgeCes2Tecnicos|ibgeCes2Matematica|ibgeCes2Portugues|ibgeCes3Questions|ibgeCes3Tecnicos|ibgeCes3Matematica|ibgeCes3Portugues|ibgeCes4Questions|ibgeCes4Tecnicos|ibgeCes4Matematica|ibgeCes4Portugues|ibgeCes4Seed|ibgeExclusiveSimulados|ibgeSimTecnicos|ibgeSimMatematica|ibgeSimPortugues)\.ts$/.test(
               id,
             )
           )
             return 'data-questions-ibge';
-          if (/\/src\/data\/(iprevVerticalizedQuestions|iprevTargetedQuestions|iprevSimTypes|iprevSimPortugues|iprevSimMatematica|iprevSimMaranhao|iprevSimInformatica|iprevSimEspecificos|iprevSimCadernos|iprevSimCadernoC)\.ts$/.test(id))
+          if (/\/src\/data\/(iprevVerticalizedQuestions|iprevTargetedQuestions|iprevQuestoesTreino2|iprevSimTypes|iprevSimPortugues|iprevSimMatematica|iprevSimMaranhao|iprevSimInformatica|iprevSimEspecificos|iprevSimCadernos|iprevSimCadernoC)\.ts$/.test(id))
             return 'data-questions-iprev';
           if (/\/src\/data\/(realExams|importedPdfExams|enemItaOabQuestions)\.ts$/.test(id))
             return 'data-provas-reais';

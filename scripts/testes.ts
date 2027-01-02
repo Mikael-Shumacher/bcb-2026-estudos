@@ -854,3 +854,4 @@ import './testes-qa3-videos';
 import './testes-qa3-dialogos';
 import './testes-qa3-kanban-lab';
 import './testes-qa3-sistemas';
+import './testes-anti-repeticao';
