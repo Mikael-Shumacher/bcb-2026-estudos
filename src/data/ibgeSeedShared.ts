@@ -92,7 +92,7 @@ export function buildIbgeSeedQuestions(
       correctIndex: correctPosition,
       explanation: seed.explanation,
       examInfo: {
-        banca: 'Cesgranrio',
+        banca: 'Cesgranrio (padrão autoral)',
         orgao: 'IBGE',
         ano: 2027,
         cargo: 'Recenseador',

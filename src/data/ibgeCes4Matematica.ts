@@ -38,8 +38,8 @@ const SEEDS: Seed[] = [
     explanation: 'Maior pedaço igual que divide as duas cordas sem sobra é o máximo divisor comum.\n\n— <b>Divisores comuns de 84 e 126:</b> 1, 2, 3, 6, 7, 14, 21 e <b>42</b>.\n— <b>Conferência:</b> 84 ÷ 42 = 2 pedaços; 126 ÷ 42 = 3 pedaços.\n\nA pegadinha é parar num divisor comum menor, como 21, ou usar a metade da maior corda, 63, que não divide os 84 metros.',
   },
   {
-    topicId: 'ibge-rec-mat-01', topicTitle: MAT1, difficulty: 'dificil',
-    statement: 'Para uma feira de sementes, uma associação separou 3 caixas com 24 pacotes cada uma e mais 2 pacotes avulsos de 15 unidades para completar a banca. Durante a manhã, foram distribuídos 47 pacotes aos visitantes que passaram pelo local.\n\nNesse caso, a quantidade de pacotes que restou na banca é igual a:',
+    topicId: 'ibge-rec-mat-01', topicTitle: MAT1, difficulty: 'medio',
+    statement: 'Para uma feira de sementes, uma associação separou 3 caixas com 24 pacotes cada uma e mais 2 conjuntos avulsos com 15 pacotes cada um para completar a banca. Durante a manhã, foram distribuídos 47 pacotes aos visitantes que passaram pelo local.\n\nNesse caso, a quantidade de pacotes que restou na banca é igual a:',
     correct: '55 pacotes',
     distractors: ['38 pacotes', '62 pacotes', '72 pacotes', '102 pacotes'],
     explanation: 'Respeite a ordem das operações: multiplicações antes da soma e da subtração.\n\n— <b>Total inicial:</b> 3 × 24 + 2 × 15 = 72 + 30 = 102 pacotes.\n— <b>Restante:</b> 102 − 47 = <b>55 pacotes</b>.\n\nA pegadinha é somar 3 + 24 e 2 + 15 antes de multiplicar, ou responder o total inicial, 102, esquecendo a distribuição da manhã.',
