@@ -230,7 +230,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     options: ['2.000,00.', '2.500,00.', '3.250,00.', '4.500,00.', '9.000,00.'],
     correctIndex: 2,
     explanation:
-      'Média ponderada pelo quadro oficial: (75 × 2.000 + 25 × 7.000) / 100 = (150.000 + 175.000) / 100 = R$ 3.250,00 (alternativa C).',
+      'Média ponderada pelo quadro oficial: (75 × 2.000 + 25 × 7.000) / 100 = (150.000 + 175.000) / 100 = R$ 3.250,00 (alternativa C). Média simples dos salários (2.000 + 7.000) / 2 = 4.500 é o distrator: os setores têm tamanhos diferentes, então a média é ponderada pelo número de funcionários.',
     lawRef: 'Prova Oficial ENEM 2023 • Matemática Q.137',
     examInfo: { banca: 'INEP / ENEM', orgao: 'MEC / INEP', ano: 2023, cargo: 'ENEM 2º Dia', contestId: 'enem-2026' },
   },
@@ -369,7 +369,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     options: ['1,3 A', '2,1 A', '3,0 A', '4,2 A', '5,25 A'],
     correctIndex: 2,
     explanation:
-      'R2 e R3 (ambos 6 Ω) estão em paralelo: Rp = 6 / 2 = 3 Ω. Em série com R1 = 4 Ω: Req = 4 + 3 = 7 Ω. Corrente total i = U / Req = 21 / 7 = 3,0 A.',
+      'R2 e R3 (ambos 6 Ω) estão em paralelo: Rp = 6 / 2 = 3 Ω. Em série com R1 = 4 Ω: Req = 4 + 3 = 7 Ω. Corrente total i = U / Req = 21 / 7 = 3,0 A. A corrente que atravessa R1 é a corrente total do circuito, pois R1 está em série com a associação em paralelo de R2 e R3.',
     lawRef: 'Leis de Ohm • Associação Mista',
   },
   {
@@ -403,7 +403,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     options: ['25 N', '50 N', '86,6 N', '100 N', '500 N'],
     correctIndex: 1,
     explanation:
-      'Como o bloco está em equilíbrio (repouso), Fat = Px = m · g · sen(30°) = 10 × 10 × 0,5 = 50 N.',
+      'Como o bloco está em equilíbrio (repouso), Fat = Px = m · g · sen(30°) = 10 × 10 × 0,5 = 50 N. Em repouso, o atrito estático equilibra exatamente a componente do peso ao longo do plano; ele só atinge o valor máximo na iminência de deslizar.',
     lawRef: 'Leis de Newton • Plano Inclinado',
   },
   {
@@ -449,7 +449,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     ],
     correctIndex: 0,
     explanation:
-      'Carbonila (C=O) entre dois carbonos secundários = cetona. Hidroxila (−OH) ligada a carbono saturado (sp³) = álcool.',
+      'Carbonila (C=O) entre dois carbonos secundários = cetona. Hidroxila (−OH) ligada a carbono saturado (sp³) = álcool. Se a carbonila estivesse na extremidade da cadeia, seria aldeído; hidroxila ligada a anel aromático seria fenol — a posição dos grupos decide a função.',
     lawRef: 'Funções Orgânicas • IUPAC',
   },
   {
@@ -489,7 +489,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     options: ['50 kcal', '500 kcal', '5.000 kcal', '15.000 kcal', '25.000 kcal'],
     correctIndex: 0,
     explanation:
-      'Capim: 50.000 kcal → Preá (C1): 5.000 kcal → Cobra (C2): 500 kcal → Gavião (C3): 50 kcal. Pirâmides de energia nunca são invertidas!',
+      'Capim: 50.000 kcal → Preá (C1): 5.000 kcal → Cobra (C2): 500 kcal → Gavião (C3): 50 kcal. Pirâmides de energia nunca são invertidas! Cada nível trófico retém cerca de 10% da energia do anterior; aplicar a eficiência três vezes, do produtor ao gavião, leva de 50.000 a 50 kcal.',
     lawRef: 'Ecologia • Fluxo de Energia',
   },
 
@@ -605,16 +605,16 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'fis-2',
     topicTitle: 'Termodinâmica — Rendimento de Carnot (ITA)',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'ITA / DCTA',
+    source: 'curada',
+    banca: 'Treino autoral • ITA / DCTA',
     statement:
-      '(Estilo ITA • Termodinâmica) Uma máquina térmica ideal de Carnot opera entre duas fontes térmicas às temperaturas constantes de 27 °C e 327 °C. Se ela recebe 1.200 J de calor por ciclo da fonte quente, qual o trabalho máximo realizado por ciclo?',
+      'Questão de treino — Uma máquina térmica ideal de Carnot opera entre duas fontes térmicas às temperaturas constantes de 27 °C e 327 °C. Se ela recebe 1.200 J de calor por ciclo da fonte quente, qual o trabalho máximo realizado por ciclo?',
     options: ['400 J', '600 J', '800 J', '900 J', '1.080 J'],
     correctIndex: 1,
     explanation:
       'Converter sempre para Kelvin! Tf = 27 + 273 = 300 K; Tq = 327 + 273 = 600 K. Rendimento η = 1 − Tf/Tq = 1 − 300/600 = 0,5 (50%). Logo, W = η·Qq = 0,5 × 1.200 = 600 J.',
     lawRef: '2ª Lei da Termodinâmica • Carnot',
-    examInfo: { banca: 'ITA / DCTA', orgao: 'ITA', ano: 2022, cargo: '1ª Fase', contestId: 'ita-2027' },
+    examInfo: { banca: 'Treino autoral • ITA / DCTA', orgao: 'ITA', ano: 2026, cargo: 'Treino autoral', contestId: 'ita-2027' },
   },
   {
     id: 'ITA-QUI-01',
@@ -622,10 +622,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'qui-2',
     topicTitle: 'Físico-Química — Princípio de Le Chatelier (ITA)',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'ITA / DCTA',
+    source: 'curada',
+    banca: 'Treino autoral • ITA / DCTA',
     statement:
-      '(Estilo ITA • Equilíbrio Químico) Para a síntese da amônia N₂(g) + 3 H₂(g) ⇌ 2 NH₃(g), com ΔH < 0 (exotérmica), qual alteração desloca o equilíbrio no sentido de MAIOR formação de NH₃?',
+      'Questão de treino — Para a síntese da amônia N₂(g) + 3 H₂(g) ⇌ 2 NH₃(g), com ΔH < 0 (exotérmica), qual alteração desloca o equilíbrio no sentido de MAIOR formação de NH₃?',
     options: [
       'Aumento da pressão total (redução do volume) e redução da temperatura.',
       'Aumento da temperatura e adição de gás nobre inerte a volume constante.',
@@ -637,7 +637,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       '4 mols gasosos à esquerda → 2 mols à direita: maior pressão desloca para menor volume (NH₃). Como ΔH < 0, menor temperatura favorece a reação direta exotérmica. Catalisador não desloca equilíbrio!',
     lawRef: 'Equilíbrio Químico • Le Chatelier',
-    examInfo: { banca: 'ITA / DCTA', orgao: 'ITA', ano: 2021, cargo: '1ª Fase', contestId: 'ita-2027' },
+    examInfo: { banca: 'Treino autoral • ITA / DCTA', orgao: 'ITA', ano: 2026, cargo: 'Treino autoral', contestId: 'ita-2027' },
   },
   {
     id: 'ITA-ING-01',
@@ -645,10 +645,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'ing-2',
     topicTitle: 'Grammar — Subjunctive & Prepositions (ITA)',
     difficulty: 'dificil',
-    source: 'prova_real',
-    banca: 'ITA / DCTA',
+    source: 'curada',
+    banca: 'Treino autoral • ITA / DCTA',
     statement:
-      '(Estilo ITA • English Grammar) Choose the option that correctly completes the sentence: "The safety committee insisted that the propulsion test ____ postponed ____ further notice."',
+      'Questão de treino — Choose the option that correctly completes the sentence: "The safety committee insisted that the propulsion test ____ postponed ____ further notice."',
     options: [
       'be — until',
       'is — for',
@@ -660,11 +660,12 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'Após verbos de exigência/recomendação ("insist that", "recommend that"), usa-se o Mandative Subjunctive (bare infinitive: "be", sem flexão!). E a expressão fixa é "until further notice" (até novo aviso).',
     lawRef: 'Mandative Subjunctive • ITA English',
-    examInfo: { banca: 'ITA / DCTA', orgao: 'ITA', ano: 2023, cargo: '1ª Fase', contestId: 'ita-2027' },
+    examInfo: { banca: 'Treino autoral • ITA / DCTA', orgao: 'ITA', ano: 2026, cargo: 'Treino autoral', contestId: 'ita-2027' },
   },
 
   // =========================================================================
-  // 4. QUESTÕES REAIS OAB / FGV (EXAME DE ORDEM UNIFICADO)
+  // 4. QUESTÕES DE TREINO ESTILO OAB / FGV (autorais, 5 alternativas;
+  //    o Exame de Ordem oficial usa A–D — não são prova real literal)
   // =========================================================================
   {
     id: 'OAB-FGV-ET-01',
@@ -672,10 +673,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'oab-et-1',
     topicTitle: 'Estatuto da OAB — Inviolabilidade e Prerrogativas',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Ética Profissional) Durante investigação criminal contra cliente, autoridade judiciária decreta busca e apreensão no escritório de advocacia do profissional, que é investigado por participação no delito. À luz da Lei nº 8.906/1994 (art. 7º, § 6º), a medida é:',
+      'Questão de treino — Durante investigação criminal contra cliente, autoridade judiciária decreta busca e apreensão no escritório de advocacia do profissional, que é investigado por participação no delito. À luz da Lei nº 8.906/1994 (art. 7º, § 6º), a medida é:',
     options: [
       'Permitida se houver indícios de autoria e materialidade, mediante mandado específico e pormenorizado, na presença de representante da OAB.',
       'Absolutamente vedada em qualquer hipótese, mesmo quando o advogado for investigado por crime.',
@@ -687,7 +688,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'Art. 7º, § 6º da Lei nº 8.906/94: presente indício de autoria e materialidade da prática de crime pelo advogado, a autoridade judiciária competente pode decretar quebra da inviolabilidade mediante decisão motivada, mandado específico e presença de representante da OAB.',
     lawRef: 'Lei nº 8.906/1994, art. 7º, § 6º',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2024, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-ET-02',
@@ -695,10 +696,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'oab-et-2',
     topicTitle: 'Sociedade Unipessoal de Advocacia',
     difficulty: 'facil',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Ética Profissional) Carlos, advogado regularmente inscrito na OAB/MA, deseja constituir sociedade unipessoal de advocacia em São Luís/MA e também integrar sociedade pluripessoal de advogados em Imperatriz/MA. Conforme o Estatuto da OAB (art. 15, § 4º):',
+      'Questão de treino — Carlos, advogado regularmente inscrito na OAB/MA, deseja constituir sociedade unipessoal de advocacia em São Luís/MA e também integrar sociedade pluripessoal de advogados em Imperatriz/MA. Conforme o Estatuto da OAB (art. 15, § 4º):',
     options: [
       'Não é permitido integrar mais de uma sociedade ou sociedade unipessoal com sede ou filial na mesma área territorial do respectivo Conselho Seccional.',
       'É plenamente permitido constituir ilimitadas sociedades unipessoais no mesmo Estado.',
@@ -710,7 +711,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'Art. 15, § 4º do Estatuto: nenhum advogado pode integrar mais de uma sociedade de advogados, constituir mais de uma sociedade unipessoal, ou integrar uma de cada espécie com sede ou filial na mesma área territorial do mesmo Conselho Seccional (ambas no MA!).',
     lawRef: 'Lei nº 8.906/1994, art. 15, § 4º',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2023, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-PRIV-01',
@@ -718,10 +719,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'oab-priv-3',
     topicTitle: 'CPC/2015 — Agravo de Instrumento (Taxatividade Mitigada)',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Processo Civil) Em decisão interlocutória não prevista expressamente no rol do art. 1.015 do CPC/2015, o juiz rejeitou arguição de incompetência relativa gerando urgência decorrente da inutilidade do julgamento da questão em apelação. Segundo o STJ (Tema 988 — Recursos Repetitivos):',
+      'Questão de treino — Em decisão interlocutória não prevista expressamente no rol do art. 1.015 do CPC/2015, o juiz rejeitou arguição de incompetência relativa gerando urgência decorrente da inutilidade do julgamento da questão em apelação. Segundo o STJ (Tema 988 — Recursos Repetitivos):',
     options: [
       'O rol do art. 1.015 possui taxatividade mitigada, admitindo agravo de instrumento em caso de urgência.',
       'O rol do art. 1.015 é meramente exemplificativo e aceita agravo contra qualquer despacho.',
@@ -733,7 +734,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'Tema Repetitivo 988/STJ: o rol do art. 1.015 do CPC é de taxatividade mitigada, admitindo-se agravo de instrumento quando verificada a urgência decorrente da inutilidade do julgamento da questão no recurso de apelação.',
     lawRef: 'CPC/2015, art. 1.015 • Tema 988/STJ',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2024, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-PRIV-02',
@@ -741,16 +742,16 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'oab-priv-2',
     topicTitle: 'Direito Empresarial — Recuperação Judicial (Lei 11.101/05)',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Empresarial) Para requerer recuperação judicial nos termos da Lei nº 11.101/2005 (art. 48), o devedor empresário deve exercer regularmente suas atividades há mais de:',
+      'Questão de treino — Para requerer recuperação judicial nos termos da Lei nº 11.101/2005 (art. 48), o devedor empresário deve exercer regularmente suas atividades há mais de:',
     options: ['2 anos.', '1 ano.', '3 anos.', '5 anos.', '6 meses.'],
     correctIndex: 0,
     explanation:
       'Art. 48 da Lei nº 11.101/2005: exercício regular das atividades há mais de 2 anos, além de não ser falido, não ter obtido recuperação judicial há menos de 5 anos e não ter sido condenado por crime falimentar.',
     lawRef: 'Lei nº 11.101/2005, art. 48',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2023, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-TT-01',
@@ -758,10 +759,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'oab-tt-1',
     topicTitle: 'Direito do Trabalho — Reforma Trabalhista (Horas In Itinere)',
     difficulty: 'facil',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Trabalho) Após a Reforma Trabalhista (Lei nº 13.467/2017), o tempo despendido pelo empregado desde a sua residência até a efetiva ocupação do posto de trabalho e para o seu retorno, ainda que em transporte fornecido pelo empregador (art. 58, § 2º, CLT):',
+      'Questão de treino — Após a Reforma Trabalhista (Lei nº 13.467/2017), o tempo despendido pelo empregado desde a sua residência até a efetiva ocupação do posto de trabalho e para o seu retorno, ainda que em transporte fornecido pelo empregador (art. 58, § 2º, CLT):',
     options: [
       'Não é computado na jornada de trabalho, por não ser tempo à disposição do empregador.',
       'É integralmente computado como hora extra com adicional mínimo de 100%.',
@@ -773,7 +774,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'A Reforma Trabalhista extinguiu as horas in itinere: o art. 58, § 2º da CLT dispõe expressamente que o tempo de deslocamento casa-trabalho-casa não integra a jornada, por não ser tempo à disposição.',
     lawRef: 'CLT, art. 58, § 2º (Lei 13.467/2017)',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2024, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-TT-02',
@@ -781,10 +782,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'oab-tt-3',
     topicTitle: 'Direito Tributário — Imunidade Recíproca e Templos',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Tributário) Conforme a Constituição Federal (art. 150, VI), as imunidades tributárias recíproca, religiosa, dos partidos/sindicatos e cultural (livros, jornais e periódicos) afastam a cobrança de:',
+      'Questão de treino — Conforme a Constituição Federal (art. 150, VI), as imunidades tributárias recíproca, religiosa, dos partidos/sindicatos e cultural (livros, jornais e periódicos) afastam a cobrança de:',
     options: [
       'Impostos (não abrangendo taxas nem contribuições de melhoria).',
       'Todas as espécies tributárias, inclusive taxas de coleta de lixo e contribuições previdenciárias.',
@@ -796,7 +797,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'As imunidades do art. 150, VI, da CF/88 dizem respeito exclusivamente a IMPOSTOS (não isentam taxas nem contribuições de melhoria). A Súmula Vinculante 52/STF ainda protege o IPTU de imóvel alugado de entidade imune cujo aluguel seja revertido às suas finalidades essenciais.',
     lawRef: 'CF/88, art. 150, VI • SV 52/STF',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2023, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-DIR-01',
@@ -804,10 +805,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'dir-2',
     topicTitle: 'Controle de Constitucionalidade — ADPF / ADI (OAB)',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Constitucional) Para impugnar diretamente no STF uma lei municipal ou uma lei federal anterior à Constituição de 1988 (juízo de recepção/não recepção), a ação de controle concentrado cabível é:',
+      'Questão de treino — Para impugnar diretamente no STF uma lei municipal ou uma lei federal anterior à Constituição de 1988 (juízo de recepção/não recepção), a ação de controle concentrado cabível é:',
     options: [
       'Arguição de Descumprimento de Preceito Fundamental (ADPF), por subsidiariedade.',
       'Ação Direta de Inconstitucionalidade (ADI) genérica.',
@@ -819,7 +820,7 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'ADI e ADC não alcançam leis municipais nem normas pré-constitucionais (direito anterior à CF/88). Por força do princípio da subsidiariedade (Lei 9.882/99), cabe ADPF!',
     lawRef: 'CF/88, art. 102, § 1º • Lei 9.882/99',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2024, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
   {
     id: 'OAB-FGV-PCP-01',
@@ -827,10 +828,10 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     topicId: 'pcp-4',
     topicTitle: 'Processo Penal — Acordo de Não Persecução Penal (ANPP)',
     difficulty: 'medio',
-    source: 'prova_real',
-    banca: 'OAB / FGV',
+    source: 'curada',
+    banca: 'Treino autoral • OAB / FGV',
     statement:
-      '(FGV • OAB — Processo Penal) Nos termos do art. 28-A do CPP (Pacote Anticrime), o Acordo de Não Persecução Penal (ANPP) pode ser proposto pelo Ministério Público quando não for caso de arquivamento e o investigado confessar formal e circunstancialmente infração penal sem violência ou grave ameaça e com pena mínima:',
+      'Questão de treino — Nos termos do art. 28-A do CPP (Pacote Anticrime), o Acordo de Não Persecução Penal (ANPP) pode ser proposto pelo Ministério Público quando não for caso de arquivamento e o investigado confessar formal e circunstancialmente infração penal sem violência ou grave ameaça e com pena mínima:',
     options: [
       'Inferior a 4 anos.',
       'Igual ou inferior a 2 anos.',
@@ -842,6 +843,6 @@ export const ENEM_ITA_OAB_QUESTIONS: Question[] = [
     explanation:
       'Art. 28-A, caput do CPP: crime sem violência ou grave ameaça, confissão formal e circunstancial e pena mínima INFERIOR a 4 anos (atenção: não cabe se for igual a 4 anos ou em violência doméstica contra a mulher!).',
     lawRef: 'CPP, art. 28-A (Lei 13.964/2019)',
-    examInfo: { banca: 'FGV / OAB', orgao: 'CFOAB', ano: 2024, cargo: '1ª Fase OAB', contestId: 'oab-exame-ordem' },
+    examInfo: { banca: 'Treino autoral • FGV / OAB', orgao: 'CFOAB', ano: 2026, cargo: 'Treino autoral', contestId: 'oab-exame-ordem' },
   },
 ];

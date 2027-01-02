@@ -25,6 +25,7 @@ import {
   getRealExamQuestions,
   isQuestionCompatibleWithContest,
   isQuestionDirectlyTargeted,
+  isQuestionQuarantined,
   pickExclusiveExam,
   reshuffleQuestionOptions,
   resolveQuestionTopicIdForContest,
@@ -400,6 +401,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     .filter(([, rec]) => !rec.isCorrect)
     .map(([qid]) => getQuestionById(qid, state.customQuestions))
     .filter((q): q is Question => Boolean(q))
+    // Quarentenada não volta nem no simulado só de erros.
+    .filter((q) => !isQuestionQuarantined(q.id))
     .filter((q) => activeSubjectIds.has(q.subjectId) && isQuestionCompatibleWithContest(q, contestConfig.id));
 
   // IBGE/BCB/IPREV têm pool de cadernos inéditos: o simulado completo usa

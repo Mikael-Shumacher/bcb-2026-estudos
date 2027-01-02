@@ -710,7 +710,7 @@ export const CURATED_QUESTIONS: Question[] = [
       '520 caixas.',
     ],
     correctIndex: 2,
-    explanation: 'Fórmula do Ponto de Pedido: PP = (Consumo Médio × Tempo de Reposição) + Estoque de Segurança = (40 × 8) + 100 = 320 + 100 = 420 caixas.',
+    explanation: 'Fórmula do Ponto de Pedido: PP = (Consumo Médio × Tempo de Reposição) + Estoque de Segurança = (40 × 8) + 100 = 320 + 100 = 420 caixas. O ponto de pedido é o nível de estoque que dispara uma nova compra: ele precisa cobrir o consumo durante todo o lead time (320 caixas) e ainda manter o estoque de segurança (100) para absorver atrasos ou picos de demanda. Pedir só quando o estoque zera garantiria ruptura durante a reposição.',
   },
   {
     id: 'CUR-LOG-002',

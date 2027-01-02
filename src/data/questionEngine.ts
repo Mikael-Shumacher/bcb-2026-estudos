@@ -9,6 +9,14 @@ import {
 } from './questionBankGroups';
 import type { PastExamPaper } from './realExams';
 import {
+  isQuestionQuarantined,
+  quarantinedQuestionCount,
+  quarantinedQuestionIds,
+  quarantineVersion,
+} from './questionQuarantine';
+
+export { isQuestionQuarantined };
+import {
   buildHistoryIndex,
   classifyEntries,
   orderForCorrectRedo,
@@ -121,6 +129,14 @@ let bcbExclusiveSimulados: ExclusiveExam[] = [];
 let iprevExclusiveSimulados: ExclusiveExam[] = [];
 let extraSubjectGenerator: ((subjectId: SubjectId, index: number, rng: () => number) => Question) | null =
   null;
+/** Camada de qualidade BCB (quarentena/correções/explicações do legado
+ * compartilhado), carregada junto do grupo 'bcb' p/ não pesar nos demais
+ * concursos. Null = questão fora da seleção BCB. */
+let bcbQualityOverlay: ((q: Question) => Question | null) | null = null;
+function applyContestQuality(q: Question, contestId?: string): Question | null {
+  if (contestId !== 'bcb-2026' || !bcbQualityOverlay) return q;
+  return bcbQualityOverlay(q);
+}
 
 let assembledCurated: Question[] | null = null;
 let realOrLawRefSet: Set<Question> | null = null;
@@ -142,7 +158,11 @@ interface PoolCacheEntry {
   key: string;
   customQuestions: unknown;
   contestSubjects: unknown;
+  /** Versão do registro de quarentena quando o pool foi montado. */
+  quarantineVersion: number;
   entries: SelectionEntry[];
+  /** Quarentenadas que passariam no filtro-base (contador honesto). */
+  quarantined: Question[];
 }
 const poolCache: PoolCacheEntry[] = [];
 /** Identidade estável p/ "sem questões próprias" ( [] novo a cada chamada furava o cache). */
@@ -151,10 +171,14 @@ let bankQuestionsCache: {
   customQuestions: unknown;
   contestSubjects: unknown;
   contestId?: string;
+  quarantineVersion: number;
   questions: Question[];
 } | null = null;
 let questionIdIndex: Map<string, Question> | null = null;
-const historyIndexCache = new WeakMap<object, { review: unknown; index: HistoryIndex }>();
+const historyIndexCache = new WeakMap<
+  object,
+  { review: unknown; ctxKey: string; index: HistoryIndex }
+>();
 
 function invalidateAssembledBank(): void {
   assembledCurated = null;
@@ -249,12 +273,14 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
   },
   bcb: {
     load: async () => {
-      const [bcbTargeted, bcbTreino2, curated, exclusive] = await Promise.all([
+      const [bcbTargeted, bcbTreino2, curated, exclusive, qualidade] = await Promise.all([
         import('./bcbTargetedQuestions'),
         import('./bcbQuestoesTreino2'),
         import('./curatedQuestions'),
         import('./bcbSimExclusiveSimulados'),
+        import('./bcbQualidadeBanco'),
       ]);
+      bcbQualityOverlay = qualidade.aplicarQualidadeBcb;
       registerCuratedPart('bcbTargeted', bcbTargeted.BCB_TARGETED_QUESTIONS);
       registerCuratedPart('bcbTreino2', bcbTreino2.BCB_QUESTOES_TREINO2);
       registerCuratedPart('curated', curated.CURATED_QUESTIONS);
@@ -265,6 +291,7 @@ const GROUP_LOADERS: Record<QuestionBankGroupId, QuestionBankGroupLoader> = {
       registerCuratedPart('bcbTreino2', require('./bcbQuestoesTreino2').BCB_QUESTOES_TREINO2);
       registerCuratedPart('curated', require('./curatedQuestions').CURATED_QUESTIONS);
       bcbExclusiveSimulados = require('./bcbSimExclusiveSimulados').BCB_EXCLUSIVE_SIMULADOS;
+      bcbQualityOverlay = require('./bcbQualidadeBanco').aplicarQualidadeBcb;
     },
   },
   ibge: {
@@ -430,9 +457,26 @@ export function isQuestionBankReadyForContest(contestId?: string): boolean {
   return questionBankGroupsForContest(contestId).every((group) => loadedGroups.has(group));
 }
 
-/** Questões de provas reais já carregadas (grupo 'provas-reais'). */
+let realExamFilteredCache: { source: Question[]; version: number; questions: Question[] } | null =
+  null;
+
+/** Questões de provas reais já carregadas (grupo 'provas-reais'), sem as
+ * quarentenadas: o caderno de provas reais é uma seleção como outra. */
 export function getRealExamQuestions(): Question[] {
-  return realExamQuestions;
+  if (quarantinedQuestionCount() === 0) return realExamQuestions;
+  const version = quarantineVersion();
+  if (
+    !realExamFilteredCache ||
+    realExamFilteredCache.source !== realExamQuestions ||
+    realExamFilteredCache.version !== version
+  ) {
+    realExamFilteredCache = {
+      source: realExamQuestions,
+      version,
+      questions: realExamQuestions.filter((q) => !isQuarantinedQuestion(q)),
+    };
+  }
+  return realExamFilteredCache.questions;
 }
 
 /** Cadernos de provas anteriores já carregados (grupo 'provas-reais'). */
@@ -440,12 +484,34 @@ export function getPastExamPapers(): PastExamPaper[] {
   return pastExamPapers;
 }
 
-/** Cadernos inéditos do concurso (IBGE/BCB/IPREV), ou [] se não houver pool. */
+const exclusiveFilteredCache = new WeakMap<
+  ExclusiveExam[],
+  { version: number; exams: ExclusiveExam[] }
+>();
+
+/** Cadernos inéditos do concurso (IBGE/BCB/IPREV), ou [] se não houver pool.
+ * Questão quarentenada sai do caderno (o título gravado no histórico usa a
+ * contagem real, então o simulado fica honestamente menor até a correção
+ * do dado; o verificar reprova a distribuição e força a reposição). */
 export function getExclusiveSimuladosForContest(contestId?: string): ExclusiveExam[] {
-  if (contestId === 'ibge-apm-2026') return ibgeExclusiveSimulados;
-  if (contestId === 'bcb-2026') return bcbExclusiveSimulados;
-  if (contestId === 'iprev-ma-2026') return iprevExclusiveSimulados;
-  return [];
+  const exams =
+    contestId === 'ibge-apm-2026'
+      ? ibgeExclusiveSimulados
+      : contestId === 'bcb-2026'
+        ? bcbExclusiveSimulados
+        : contestId === 'iprev-ma-2026'
+          ? iprevExclusiveSimulados
+          : [];
+  if (exams.length === 0 || quarantinedQuestionCount() === 0) return exams;
+  const version = quarantineVersion();
+  const cached = exclusiveFilteredCache.get(exams);
+  if (cached && cached.version === version) return cached.exams;
+  const filtered = exams.map((exam) => ({
+    ...exam,
+    questions: exam.questions.filter((q) => !isQuarantinedQuestion(q)),
+  }));
+  exclusiveFilteredCache.set(exams, { version, exams: filtered });
+  return filtered;
 }
 
 function generateExtraSubjectQuestion(subjectId: SubjectId, index: number, rng: () => number): Question {
@@ -2935,6 +3001,34 @@ function questionContentModelKey(q: Question): string {
   );
 }
 
+/**
+ * Quarentena (questionQuarantine.ts): id registrado OU gêmeo de conteúdo
+ * de um id registrado — copiar a questão quebrada para outro id/tópico
+ * não a traz de volta. Sem quarentena registrada, custo zero (nem a
+ * chave de conteúdo é calculada). O conjunto de chaves gêmeas é montado
+ * uma vez por versão do registro, resolvendo cada id pelo índice do
+ * banco (GEN-* inclusive); id que não resolve bloqueia só ele mesmo.
+ */
+let quarantineTwinCache: { version: number; contentKeys: Set<string> } | null = null;
+
+function isQuarantinedQuestion(q: Question): boolean {
+  if (quarantinedQuestionCount() === 0) return false;
+  if (isQuestionQuarantined(q.id)) return true;
+  const version = quarantineVersion();
+  if (!quarantineTwinCache || quarantineTwinCache.version !== version) {
+    const contentKeys = new Set<string>();
+    for (const id of quarantinedQuestionIds()) {
+      const original = getQuestionById(id);
+      if (original) contentKeys.add(questionContentKey(original));
+    }
+    quarantineTwinCache = { version, contentKeys };
+  }
+  return (
+    quarantineTwinCache.contentKeys.size > 0 &&
+    quarantineTwinCache.contentKeys.has(questionContentKey(q))
+  );
+}
+
 const uniqueIndexCache = new Map<SubjectId, number[]>();
 
 /** Índices do motor que produzem variantes realmente distintas. */
@@ -3014,7 +3108,8 @@ function getBankQuestions(
     bankQuestionsCache &&
     bankQuestionsCache.customQuestions === customKey &&
     bankQuestionsCache.contestSubjects === contestSubjects &&
-    bankQuestionsCache.contestId === contestId
+    bankQuestionsCache.contestId === contestId &&
+    bankQuestionsCache.quarantineVersion === quarantineVersion()
   ) {
     return bankQuestionsCache.questions;
   }
@@ -3022,7 +3117,12 @@ function getBankQuestions(
   const activeSet = new Set(activeSubjects.map((s) => s.id));
   const seen = new Set<string>();
   const questions: Question[] = [];
-  const add = (q: Question) => {
+  const add = (raw: Question) => {
+    const q = applyContestQuality(raw, contestId);
+    if (!q) return;
+    // Quarentenada fora do banco visível: contadores por disciplina,
+    // direcionadas e totalInBank enxergam o mesmo banco da seleção.
+    if (isQuarantinedQuestion(q)) return;
     if (q.simuladoOnly || !activeSet.has(q.subjectId) || !isQuestionCompatibleWithContest(q, contestId)) return;
     const key = questionCanonicalKey(q);
     if (seen.has(key)) return;
@@ -3036,7 +3136,13 @@ function getBankQuestions(
       add(generateQuestionAt(subject.id, index));
     }
   }
-  bankQuestionsCache = { customQuestions: customKey, contestSubjects, contestId, questions };
+  bankQuestionsCache = {
+    customQuestions: customKey,
+    contestSubjects,
+    contestId,
+    quarantineVersion: quarantineVersion(),
+    questions,
+  };
   return questions;
 }
 
@@ -3118,8 +3224,10 @@ export interface QuestionPageResult {
   totalMatched: number;
   totalInBank: number;
   targetedCount: number;
-  /** Contadores honestos do filtro atual (status ignorado). */
-  stats: SelectionStats & { favorites: number };
+  /** Contadores honestos do filtro atual (status ignorado).
+   * `quarantined`: quantas questões quarentenadas passariam neste
+   * filtro e estão fora da seleção (0 no banco são). */
+  stats: SelectionStats & { favorites: number; quarantined: number };
   /** Contadores por dimensão (cada um ignorando a própria dimensão). */
   breakdowns: {
     difficulty: Record<Difficulty, number>;
@@ -3141,7 +3249,20 @@ function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
   return copy;
 }
 
+/**
+ * A explicação cita a letra das alternativas ("E. O pois...", "na letra
+ * A", "alternativa C")? São 800+ questões dos livros em PDF comentadas
+ * na ordem original da prova. Embaralhar as alternativas dessas
+ * questões fazia a explicação apontar para a alternativa errada na
+ * tela de revisão/simulado (gabarito virava C, explicação dizia "E.").
+ */
+const EXPLANATION_CITES_LETTER =
+  /^\s*\(?[A-E][).]\s|\b(?:alternativa|letra|opção|item)\s+\(?[A-E]\)?\b/i;
+
 export function reshuffleQuestionOptions(q: Question, seed: number): Question {
+  // Sem embaralhar quem cita letra: a ordem original dessas questões já
+  // é a da prova (gabarito distribuído), e a explicação continua certa.
+  if (EXPLANATION_CITES_LETTER.test(q.explanation)) return q;
   return permuteQuestionOptions(q, seed);
 }
 
@@ -3193,7 +3314,14 @@ export function queryQuestionPage(
 
   // Filtro-base do pool: tudo exceto status/dificuldade/fonte/banca
   // (dimensões com contador próprio, aplicadas sobre o pool cacheado).
-  const baseMatches = (q: Question, allowSimuladoOnly = false): boolean => {
+  const baseMatches = (
+    q: Question,
+    allowSimuladoOnly = false,
+    ignoreQuarantine = false
+  ): boolean => {
+    // Quarentena vale em todo status (treino, Caderno de Erros,
+    // Acertadas, Favoritas): questão quebrada não volta nem p/ revisão.
+    if (!ignoreQuarantine && isQuarantinedQuestion(q)) return false;
     // Inédita (simuladoOnly) nunca entra no banco de treino; quem já a
     // respondeu num caderno a acha no Caderno de Erros / Acertadas /
     // Favoritas pelos extras abaixo.
@@ -3213,8 +3341,10 @@ export function queryQuestionPage(
       if (!hasImg) return false;
     }
     if (searchLower) {
+      // Alternativas entram na busca: termo que só aparece numa opção
+      // ("subsistência" num distrator) não encontrava a questão.
       const hay = foldText(
-        `${q.id} ${q.statement} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''} ${q.banca}`
+        `${q.id} ${q.statement} ${q.options.join(' ')} ${q.topicTitle} ${q.explanation} ${q.lawRef ?? ''} ${q.banca}`
       );
       if (!hay.includes(searchLower)) return false;
     }
@@ -3227,34 +3357,39 @@ export function queryQuestionPage(
     filter.onlyRealAndLaw ? 1 : 0, filter.onlyWithImages ? 1 : 0, filter.search,
   ].join('\u0001');
   const poolCustomKey = customQuestions.length === 0 ? EMPTY_CUSTOM_QUESTIONS : customQuestions;
-  let pool = poolCache.find(
+  const cachedPool = poolCache.find(
     (entry) =>
       entry.key === poolKey &&
       entry.customQuestions === poolCustomKey &&
-      entry.contestSubjects === contestSubjects
-  )?.entries;
+      entry.contestSubjects === contestSubjects &&
+      entry.quarantineVersion === quarantineVersion()
+  );
+  let pool = cachedPool?.entries;
+  let poolQuarantined = cachedPool?.quarantined ?? [];
   if (!pool) {
     // TODAS as listas estáticas entram e o subfiltro decide a fonte:
     // `source` não mora numa lista só — a maior parte das 'prova_real'
     // (1.762 de 2.671 no BCB) e parte das 'gerada' vivem nas folhas
     // curadas, e o recorte antigo por lista fazia o filtro "Provas
     // Reais" devolver 2 questões no BCB e 1 no IBGE.
-    const rawStatic = [
-      ...customQuestions.filter((q) => baseMatches(q)),
-      ...realExamQuestions.filter((q) => baseMatches(q)),
-      ...vadeLawQuestions.filter((q) => baseMatches(q)),
-      ...allCuratedQuestions().filter((q) => baseMatches(q)),
-    ];
+    // Quarentenadas que passariam no filtro-base são coletadas à parte
+    // (contador honesto em stats.quarantined), nunca no pool.
     const collected: Question[] = [];
+    const collectedQuarantined: Question[] = [];
     const seenStems = new Set<string>();
     const pushUnique = (q: Question) => {
       const canonicalKey = questionCanonicalKey(q);
-      if (!seenStems.has(canonicalKey)) {
-        seenStems.add(canonicalKey);
-        collected.push(q);
-      }
+      if (seenStems.has(canonicalKey)) return;
+      seenStems.add(canonicalKey);
+      if (isQuarantinedQuestion(q)) collectedQuarantined.push(q);
+      else collected.push(q);
     };
-    rawStatic.forEach(pushUnique);
+    for (const list of [customQuestions, realExamQuestions, vadeLawQuestions, allCuratedQuestions()]) {
+      for (const raw of list) {
+        const q = applyContestQuality(raw, filter.contestId);
+        if (q && baseMatches(q, false, true)) pushUnique(q);
+      }
+    }
     if (!filter.onlyRealAndLaw && !filter.onlyTargetedForContest) {
       const subjectsToScan: SubjectId[] =
         filter.subjectId === 'all' ? activeSubjects.map((s) => s.id) : [filter.subjectId];
@@ -3263,12 +3398,20 @@ export function queryQuestionPage(
         // consulta e os contadores enxergarem exatamente o mesmo banco.
         for (const localIdx of getCappedGeneratedIndices(sId)) {
           const q = ctx(generateQuestionAt(sId, localIdx));
-          if (baseMatches(q)) pushUnique(q);
+          if (baseMatches(q, false, true)) pushUnique(q);
         }
       }
     }
     pool = collected.map(toEntry);
-    poolCache.push({ key: poolKey, customQuestions: poolCustomKey, contestSubjects, entries: pool });
+    poolQuarantined = collectedQuarantined;
+    poolCache.push({
+      key: poolKey,
+      customQuestions: poolCustomKey,
+      contestSubjects,
+      quarantineVersion: quarantineVersion(),
+      entries: pool,
+      quarantined: poolQuarantined,
+    });
     if (poolCache.length > 6) poolCache.shift();
   }
 
@@ -3281,10 +3424,18 @@ export function queryQuestionPage(
     : 0;
 
   // Histórico: índice por identidade do mapa (responder gera mapa novo
-  // e reindexa em O(respostas); navegar/filtrar reusa).
+  // e reindexa em O(respostas); navegar/filtrar reusa). A chave inclui o
+  // contexto do concurso: a chave de conteúdo de questão gerada depende
+  // da contextualização (BCB × outro órgão no enunciado), e o mesmo mapa
+  // de respostas atravessa a troca de concurso sem mudar de identidade.
+  const historyCtxKey = `${filter.contestId ?? ''}\u0001${filter.contestName ?? ''}\u0001${filter.contestBanca ?? ''}`;
   let history: HistoryIndex;
   const cachedHistory = historyIndexCache.get(answeredMap);
-  if (cachedHistory && cachedHistory.review === reviewProgress) {
+  if (
+    cachedHistory &&
+    cachedHistory.review === reviewProgress &&
+    cachedHistory.ctxKey === historyCtxKey
+  ) {
     history = cachedHistory.index;
   } else {
     const customById = new Map(customQuestions.map((q) => [q.id, q]));
@@ -3292,7 +3443,7 @@ export function queryQuestionPage(
       const q = customById.get(id) ?? getQuestionById(id, customQuestions);
       return q ? questionContentKey(ctx(q)) : null;
     });
-    historyIndexCache.set(answeredMap, { review: reviewProgress, index: history });
+    historyIndexCache.set(answeredMap, { review: reviewProgress, ctxKey: historyCtxKey, index: history });
   }
 
   const matchesDifficulty = (q: Question) =>
@@ -3309,6 +3460,9 @@ export function queryQuestionPage(
   const stats = {
     ...selectionStats(inSubfilter),
     favorites: inSubfilter.filter((entry) => favSet.has(entry.question.id)).length,
+    quarantined: poolQuarantined.filter(
+      (q) => matchesDifficulty(q) && matchesSource(q) && matchesBanca(q)
+    ).length,
   };
   const breakdowns: QuestionPageResult['breakdowns'] = {
     difficulty: { facil: 0, medio: 0, dificil: 0 },
@@ -3347,7 +3501,9 @@ export function queryQuestionPage(
       if (poolIds.has(qid)) continue;
       const found = getQuestionById(qid, customQuestions);
       if (!found) continue;
-      const q = ctx(found);
+      const quality = applyContestQuality(found, filter.contestId);
+      if (!quality) continue;
+      const q = ctx(quality);
       if (!baseMatches(q, true)) continue;
       if (!matchesDifficulty(q) || !matchesSource(q) || !matchesBanca(q)) continue;
       const entry = toEntry(q);
@@ -3619,6 +3775,10 @@ export function buildSimuladoQuestions(
     q: Question,
     relax: { allowModelRepeat?: boolean; allowOptionMismatch?: boolean } = {}
   ): boolean => {
+    const quality = applyContestQuality(q, contestMeta?.id);
+    if (!quality) return false;
+    q = quality;
+    if (isQuarantinedQuestion(q)) return false;
     if (q.simuladoOnly || !isQuestionCompatibleWithContest(q, contestMeta?.id)) return false;
     if (requiredOptions && q.options.length !== requiredOptions && !relax.allowOptionMismatch) return false;
     const canonicalKey = questionContentKey(q);
@@ -3718,6 +3878,7 @@ export function buildSimuladoQuestions(
       let bestScore: [number, number, number] | null = null;
       for (const item of keyed) {
         const { q } = item;
+        if (isQuarantinedQuestion(q)) continue;
         if (q.simuladoOnly || !isQuestionCompatibleWithContest(q, contestMeta?.id)) continue;
         if (requiredOptions && q.options.length !== requiredOptions && !relax.allowOptionMismatch) continue;
         if (usedIds.has(q.id) || usedStems.has(item.canonicalKey)) continue;

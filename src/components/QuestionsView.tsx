@@ -241,7 +241,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             totalMatched: 0,
             totalInBank: 0,
             targetedCount: 0,
-            stats: { pool: 0, unseen: 0, wrongDue: 0, wrongPending: 0, wrong: 0, correct: 0, favorites: 0 },
+            stats: { pool: 0, unseen: 0, wrongDue: 0, wrongPending: 0, wrong: 0, correct: 0, favorites: 0, quarantined: 0 },
             breakdowns: {
               difficulty: { facil: 0, medio: 0, dificil: 0 },
               source: { curada: 0, gerada: 0, importada: 0, propria: 0, prova_real: 0 },
@@ -758,6 +758,12 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
                 · {queryRes.stats.correct.toLocaleString('pt-BR')} acertadas ·{' '}
                 {queryRes.stats.wrongDue.toLocaleString('pt-BR')} erradas p/ revisar ·{' '}
                 {queryRes.stats.wrongPending.toLocaleString('pt-BR')} aguardando a fila espaçada
+                {queryRes.stats.quarantined > 0 && (
+                  <>
+                    {' '}· {queryRes.stats.quarantined.toLocaleString('pt-BR')} em quarentena
+                    (fora da seleção até a correção)
+                  </>
+                )}
               </span>
             </div>
             <ProgressBar

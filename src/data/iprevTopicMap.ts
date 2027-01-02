@@ -288,7 +288,9 @@ const RLM_RULES: SubjectRules = {
     // reconhecível em poucos termos) consta e cai no G2.10 pela regra abaixo.
     ['progressões formais fora do G2', /progressao (aritmetica|geometrica)|termo geral da (pa|pg|progressao)|soma dos termos da (pa|pg|progressao)/],
     ['geometria fora do G2', /area (do|da|de) (triangulo|quadrado|retangulo|circulo)|perimetro|volume (do|da)|hipotenusa|circunferencia de raio/],
-    ['matemática financeira avançada fora do G2', /juros compostos|sistema de amortizacao|tabela price|\bsac\b|valor presente liquido|\bvpl\b|taxa interna de retorno|desconto racional composto/],
+    ['equações e sistemas fora do G2', /equacao (do|de) (1|primeiro) grau|equacao do 2|equacao quadratica|sistema de equacoes|incognita|funcao (afim|quadratica|exponencial|logaritmica)|logaritmo|trigonometria|seno de|tangente de/],
+    ['escalas e medidas fora do G2', /escala (de|do mapa|cartografica)|distancia real entre|unidades de medida de (area|volume)|conversao de unidades/],
+    ['juros fora do G2 (Anexo V não lista juros simples nem compostos)', /juros (simples|compostos)|sistema de amortizacao|tabela price|\bsac\b|valor presente liquido|\bvpl\b|taxa interna de retorno|desconto racional composto/],
   ],
   rules: [
     [RLM.dispersao, /variancia|desvio (padrao|medio)/],
@@ -296,9 +298,9 @@ const RLM_RULES: SubjectRules = {
     [RLM.histogramas, /histograma|grafico de setores|infografico|grafico de pizza/],
     [RLM.graficos, /grafico (de barras|de linhas)|interpretacao de grafico|leitura do grafico|dados (do|apresentados no) grafico/],
     [RLM.tabelas, /dados (da|apresentados na) tabela|tabela (abaixo|a seguir).{0,60}(dados|valores|quantidade|percentual)|quadro (informativo|abaixo).{0,40}(dados|valores)|leitura (da|de) tabela/],
-    [RLM.porcentagem, /porcent|percentual|%|aumentos? sucessivos|acrescimo de \d|desconto de \d|reajuste de \d|juros simples/],
+    [RLM.porcentagem, /porcent|percentual|%|aumentos? sucessivos|acrescimo de \d|desconto de \d|reajuste de \d/],
     [RLM.regra3, /regra de tres|grandezas (direta|inversa)mente proporcionais|inversamente proporcionais|diretamente proporcionais/],
-    [RLM.razao, /razao entre|proporcao|divisao proporcional|partes proporcionais|escala (de|do mapa) 1|densidade demografica/],
+    [RLM.razao, /razao entre|proporcao|divisao proporcional|partes proporcionais|densidade demografica/],
     [RLM.racionais, /fracao|fracoes|numero decimal|parte do todo|terca parte|quarta parte/],
     [RLM.inteiros, /numeros inteiros|saldo negativo|abaixo de zero|temperatura (de|negativa)|numeros negativos/],
     [RLM.naturais, /multiplos|divisores|numero primo|numeros primos|\bmdc\b|\bmmc\b|divisibilidade|resto da divisao|numeros naturais|potencia(cao|s)?\b|expoente|expressao numerica|elevado a/],
