@@ -23,10 +23,10 @@ type Seed = {
 };
 
 const EXAM_INFO = {
-  banca: 'Fundação Cesgranrio',
+  banca: 'Cesgranrio (padrão autoral)',
   orgao: 'IBGE',
-  ano: 2026,
-  cargo: 'Recenseador - 12º Censo Agro',
+  ano: 2027,
+  cargo: 'Recenseador — 12º Censo Agro',
   contestId: 'ibge-apm-2026',
 };
 
@@ -49,7 +49,7 @@ function makeQuestion(
     topicTitle,
     difficulty,
     source: 'curada',
-    banca: 'Treino autoral - Edital IBGE 03/2026',
+    banca: 'Treino autoral — Edital IBGE 03/2026',
     statement: seed.prompt,
     options,
     correctIndex,
@@ -82,7 +82,7 @@ const PORTUGUESE_SEEDS: Seed[] = [
     prompt: 'Na instrução “localize o acesso; depois, confirme o endereço”, a relação entre as duas ações é de:',
     answer: 'Sequência: a localização antecede a confirmação, em etapas distintas.',
     wrong: ['Causa: confirmar o endereço é o motivo de localizar o acesso.', 'Alternância: deve-se fazer apenas uma das duas ações.', 'Conclusão: a confirmação decorre logicamente da localização.', 'Oposição: a segunda ação contradiz a primeira.'],
-    explanation: 'O advérbio “depois” marca a ordem temporal das etapas. Não há causa, conclusão nem oposição: são duas ações em sequência operacional.',
+    explanation: 'O advérbio “depois” marca a ordem temporal das etapas. Não há causa, conclusão nem oposição: são duas ações em sequência operacional. O ponto e vírgula separa as etapas e “depois” ordena as ações no tempo. Não há relação de causa, conclusão ou oposição entre localizar o acesso e confirmar o endereço.',
   },
   {
     prompt: 'Qual frase está grafada corretamente?',
@@ -170,7 +170,7 @@ const TECHNICAL_SEEDS: Seed[] = [
     prompt: 'Em um mapa na escala 1:50.000, um segmento mede 4 cm. A distância correspondente no terreno é de, aproximadamente:',
     answer: '2 km.',
     wrong: ['200 m.', '4 km.', '20 km.', '200 km.'],
-    explanation: 'Na escala 1:50.000, cada centímetro do mapa vale 50.000 cm no terreno. Logo, 4 × 50.000 cm = 200.000 cm = 2.000 m = 2 km.',
+    explanation: 'Na escala 1:50.000, cada centímetro do mapa vale 50.000 cm no terreno. Logo, 4 × 50.000 cm = 200.000 cm = 2.000 m = 2 km. A conta é a mesma do tópico de escala: medida do mapa vezes o denominador, com conversão de centímetros para metros e quilômetros no fim. Quatro centímetros viram 2 km de terreno.',
   },
   {
     prompt: 'A estrada indicada no descritivo como limite do setor parece ter mudado de traçado. Diante da divergência, o recenseador deve:',
@@ -260,7 +260,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Uma equipe tem ${total} formulários e quer separá-los em blocos iguais de ${bloco} formulários, sem sobras. Quantos blocos serão formados?`,
         answer: `${answer} blocos.`,
         wrong: [`${answer - 2} blocos.`, `${answer + 2} blocos.`, `${answer + 4} blocos.`, `${total - bloco} blocos.`],
-        explanation: `Divida o total pelo tamanho de cada bloco: ${total} ÷ ${bloco} = ${answer}. Conferindo: ${answer} × ${bloco} = ${total}, sem sobra — ${bloco} é divisor de ${total}.`,
+        explanation: `Divida o total pelo tamanho de cada bloco: ${total} ÷ ${bloco} = ${answer}. Conferindo: ${answer} × ${bloco} = ${total}, sem sobra — ${bloco} é divisor de ${total}. Se a divisão não fosse exata, sobraria formulário e os blocos não seriam todos iguais.`,
       };
     }
     case 1: {
@@ -270,7 +270,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Uma equipe realiza ${dia} visitas por dia, sempre no mesmo ritmo. Quantas visitas realiza em ${dias} dias?`,
         answer: `${total} visitas.`,
         wrong: [`${dia + dias} visitas.`, `${total - dia} visitas.`, `${total + dias} visitas.`, `${dia * (dias + 1)} visitas.`],
-        explanation: `O total é a multiplicação do ritmo diário pelo número de dias: ${dia} × ${dias} = ${total} visitas. Somar ${dia} + ${dias} mistura grandezas diferentes.`,
+        explanation: `O total é a multiplicação do ritmo diário pelo número de dias: ${dia} × ${dias} = ${total} visitas. Somar ${dia} + ${dias} mistura grandezas diferentes: são ${dia} visitas repetidas em ${dias} dias, ou seja, grupos iguais que pedem multiplicação.`,
       };
     }
     case 2: {
@@ -280,7 +280,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Um saldo de pendências variou −${queda} unidades em um dia e +${subida} unidades no dia seguinte. Qual foi a variação líquida nos dois dias?`,
         answer: `${result > 0 ? '+' : ''}${result} unidades.`,
         wrong: [`${queda + subida} unidades.`, `${queda - subida} unidades.`, `−${queda} unidades.`, `+${subida} unidades.`],
-        explanation: `Some os números com sinal: −${queda} + ${subida} = ${result}. Na reta numérica, partir de −${queda} e andar ${subida} para a direita termina em ${result}.`,
+        explanation: `Some os números com sinal: −${queda} + ${subida} = ${result}. Na reta numérica, partir de −${queda} e andar ${subida} para a direita termina em ${result}. O sinal do resultado é o sinal da variação de maior módulo, pois as duas se compensam parcialmente.`,
       };
     }
     case 3: {
@@ -301,7 +301,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Uma cota de ${total} visitas será dividida entre três equipes na razão ${a}:${b}:${c}. Quantas visitas recebe a equipe com a maior parte?`,
         answer: `${maior}.`,
         wrong: [`${parte * a}.`, `${parte * b}.`, `${maior + parte}.`, `${maior + 2 * parte}.`],
-        explanation: `A razão soma ${a} + ${b} + ${c} = ${a + b + c} partes; cada parte vale ${total} ÷ ${a + b + c} = ${parte}. A maior parte tem ${c} partes: ${c} × ${parte} = ${maior}.`,
+        explanation: `A razão soma ${a} + ${b} + ${c} = ${a + b + c} partes; cada parte vale ${total} ÷ ${a + b + c} = ${parte}. A maior parte tem ${c} partes: ${c} × ${parte} = ${maior}. O passo decisivo é achar o valor de uma parte antes de multiplicar pelo termo pedido.`,
       };
     }
     case 5: {
@@ -311,7 +311,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `${agentes} agentes concluem uma etapa em ${dias} dias, trabalhando no mesmo ritmo. Em quantos dias ${novos} agentes concluiriam a mesma etapa?`,
         answer: `${result} dias.`,
         wrong: [`${dias + 3} dias.`, `${dias} dias.`, `${result + 3} dias.`, `${novos + dias} dias.`],
-        explanation: `É grandeza inversa: mais agentes, menos dias. O trabalho total é ${agentes} × ${dias} = ${agentes * dias} agente-dias; dividindo por ${novos} agentes: ${agentes * dias} ÷ ${novos} = ${result} dias.`,
+        explanation: `É grandeza inversa: mais agentes, menos dias. O trabalho total é ${agentes} × ${dias} = ${agentes * dias} agente-dias; dividindo por ${novos} agentes: ${agentes * dias} ÷ ${novos} = ${result} dias. Tratar como proporção direta aumentaria o prazo com mais gente, o que não faz sentido.`,
       };
     }
     case 6: {
@@ -331,7 +331,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Resolva a equação ${k}x − ${n} = ${rhs}.`,
         answer: `x = ${x}.`,
         wrong: [`x = ${n}.`, `x = ${k}.`, `x = ${x + 1}.`, `x = ${rhs}.`],
-        explanation: `Isole o termo com x somando ${n} aos dois lados: ${k}x = ${rhs} + ${n} = ${k * x}. Divida por ${k}: x = ${x}. Conferindo: ${k} × ${x} − ${n} = ${rhs}.`,
+        explanation: `Isole o termo com x somando ${n} aos dois lados: ${k}x = ${rhs} + ${n} = ${k * x}. Divida por ${k}: x = ${x}. Conferindo: ${k} × ${x} − ${n} = ${rhs}. Isolar o x desfaz as operações na ordem inversa: primeiro a soma, depois a multiplicação.`,
       };
     }
     case 8: {
@@ -342,7 +342,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Uma equipe percorreu ${kmTxt} km e, depois, mais ${metros} m. Qual foi a distância total, em metros?`,
         answer: `${total.toLocaleString('pt-BR')} m.`,
         wrong: [`${(km * 100 + metros).toLocaleString('pt-BR')} m.`, `${(total + 250).toLocaleString('pt-BR')} m.`, `${metros} m.`, `${(km * 1000).toLocaleString('pt-BR')} m.`],
-        explanation: `Converta antes de somar: ${kmTxt} km = ${km * 1000} m. Total: ${km * 1000} + ${metros} = ${total} m. Multiplicar km por 100 (em vez de 1.000) é o erro clássico aqui.`,
+        explanation: `Converta antes de somar: ${kmTxt} km = ${km * 1000} m. Total: ${km * 1000} + ${metros} = ${total} m. Multiplicar km por 100 (em vez de 1.000) é o erro clássico aqui. Só se somam medidas na mesma unidade, por isso a conversão vem antes da soma.`,
       };
     }
     case 9: {
@@ -395,7 +395,7 @@ function rlmSeed(topicIndex: number, round: 0 | 1): Seed {
         prompt: `Em um mapa na escala 1:${escala.toLocaleString('pt-BR')}, um percurso mede ${cm} cm. Qual é a distância aproximada no terreno?`,
         answer: `${kmTxt} km.`,
         wrong: [`${String(km / 10).replace('.', ',')} km.`, `${cm} km.`, `${km * 10} km.`, `${escala / 1000} km.`],
-        explanation: `Multiplique a medida do mapa pelo denominador da escala: ${cm} × ${escala.toLocaleString('pt-BR')} = ${(cm * escala).toLocaleString('pt-BR')} cm. Convertendo: ${(cm * escala).toLocaleString('pt-BR')} cm = ${(cm * escala) / 100} m = ${kmTxt} km.`,
+        explanation: `Multiplique a medida do mapa pelo denominador da escala: ${cm} × ${escala.toLocaleString('pt-BR')} = ${(cm * escala).toLocaleString('pt-BR')} cm. Convertendo: ${(cm * escala).toLocaleString('pt-BR')} cm = ${(cm * escala) / 100} m = ${kmTxt} km. Errar o denominador da escala ou a conversão de centímetros para metros gera os distratores.`,
       };
     }
   }

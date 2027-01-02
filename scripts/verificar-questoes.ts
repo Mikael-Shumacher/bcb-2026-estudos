@@ -1,5 +1,7 @@
 import {
   buildSimuladoQuestions,
+  getExclusiveSimuladosForContest,
+  getQuestionById,
   pickExclusiveExam,
   pickIbgeExclusiveExam,
   generateQuestionAt,
@@ -65,6 +67,23 @@ import {
   QUESTION_BANK_GROUP_CHUNK_PREFIX,
   questionBankGroupsForContest,
 } from '../src/data/questionBankGroups';
+import {
+  explanationLetterDivergence,
+  foldQuality,
+  hasCitationPrefixResidue,
+  hasEquivalentOptions,
+  isTemplateExplanation,
+  loteBiases,
+  missingBaseTextSuspect,
+  similarPairs,
+  vocabularyIssues,
+} from './bancoQualidade';
+import {
+  isQuestionQuarantined,
+  quarantineReason,
+  quarantinedQuestionIds,
+} from '../src/data/questionQuarantine';
+import { existsSync, readFileSync } from 'node:fs';
 
 const erros: string[] = [];
 let totalVariantes = 0;
@@ -1036,7 +1055,9 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   for (const contestId of ['bcb-2026', 'enem-2026']) {
     const contest = BUILTIN_CONTEST_CONFIGS[contestId];
     const legacy = runQuery(contest, { subjectId: 'portugues', topicId: 'pt-3', pageSize: 1 });
-    if (legacy.totalMatched < 700) {
+    // 600 (era 700): a quarentena de qualidade tirou fragmentos sem
+    // texto-base do legado pt-3; o filtro continua farto e honesto.
+    if (legacy.totalMatched < 600) {
       erros.push(`${contestId}: filtro legado pt-3 caiu para ${legacy.totalMatched} questões`);
     }
   }
@@ -1619,6 +1640,288 @@ if (generatedVariants.items.some((question) => question.id === 'GEN-MA-0006')) {
   }
   if (new Set(PDF_BOOK_QUESTIONS.map((q) => q.id)).size !== PDF_BOOK_QUESTIONS.length) {
     erros.push('PDF: ids duplicados entre as fatias de Português/RLM');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Qualidade do banco (rodada qualidade): travas por classe de bug sobre a
+// UNIÃO do que o usuário pode encontrar (bancos visíveis de todos os
+// concursos + cadernos inéditos), relatório de saúde e trava de chunks
+// offline. Calibração em scripts/bancoQualidade.ts: classe zerada = erro;
+// classe com violação pré-existente = aviso quantificado com ids (não
+// afrouxar limiar p/ o aviso sumir; ao zerar, promover p/ erro).
+// Questão quarentenada (questionQuarantine.ts) fica fora das travas — é o
+// defeito reconhecido e fora de seleção — mas entra no relatório com
+// motivo, e quarentena órfã (id inexistente) reprova.
+// ---------------------------------------------------------------------------
+{
+  const avisos: string[] = [];
+  const aviso = (label: string, ids: string[]) => {
+    if (ids.length === 0) return;
+    avisos.push(
+      `${label}: ${ids.length} (${ids.slice(0, 12).join(', ')}${ids.length > 12 ? ', …' : ''})`
+    );
+  };
+
+  const byId = new Map<string, Question>();
+  const bankByContest = new Map<string, Question[]>();
+  for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
+    const bank = runQuery(contest, { pageSize: 100000 }).items;
+    bankByContest.set(contest.id, bank);
+    for (const q of bank) if (!byId.has(q.id)) byId.set(q.id, q);
+    for (const q of getExclusiveSimuladosForContest(contest.id).flatMap((e) => e.questions)) {
+      if (!byId.has(q.id)) byId.set(q.id, q);
+    }
+  }
+  const universe = [...byId.values()];
+  const quarantinedIds = quarantinedQuestionIds();
+  for (const id of quarantinedIds) {
+    // Órfã de verdade: nem na união selecionável nem resolvível pelo
+    // índice do banco. Id que existe no dado bruto mas já estava fora
+    // da união (deduplicação canônica/compatibilidade) é quarentena
+    // válida — ela também bloqueia o gêmeo que o representava.
+    if (!byId.has(id) && !getQuestionById(id)) {
+      erros.push(`Quarentena órfã: ${id} não existe no banco (erro de digitação?)`);
+    }
+  }
+  const active = universe.filter((q) => !isQuestionQuarantined(q.id));
+  const validContestIds = new Set(Object.keys(BUILTIN_CONTEST_CONFIGS));
+
+  // Tópico válido: syllabus da disciplina ou edital de algum concurso
+  // que usa a disciplina (genérico pt-* e mapeados convivem por desenho).
+  const topicsBySubject = new Map<string, Set<string>>();
+  const noteTopic = (subjectId: string, topicId: string) => {
+    const set = topicsBySubject.get(subjectId) ?? new Set<string>();
+    set.add(topicId);
+    topicsBySubject.set(subjectId, set);
+  };
+  for (const subject of ALL_SUBJECTS) subject.topics.forEach((t) => noteTopic(subject.id, t.id));
+  for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
+    for (const subject of contest.subjects) subject.topics.forEach((t) => noteTopic(subject.id, t.id));
+  }
+  const topicOwnerSubjects = new Map<string, Set<string>>();
+  for (const [subjectId, topics] of topicsBySubject) {
+    for (const topicId of topics) {
+      const set = topicOwnerSubjects.get(topicId) ?? new Set<string>();
+      set.add(subjectId);
+      topicOwnerSubjects.set(topicId, set);
+    }
+  }
+
+  const contentSeen = new Map<string, string>();
+  const letterDivergent: string[] = [];
+  const missingBase: string[] = [];
+  const citationResidue: string[] = [];
+  const templateExpl: string[] = [];
+  let shortExpl = 0;
+  for (const q of active) {
+    const label = `Banco/${q.id}`;
+    if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+      erros.push(`${label}: gabarito fora do intervalo (${q.correctIndex}/${q.options.length})`);
+    }
+    if (q.options.length < 2 || q.options.length > 5) {
+      erros.push(`${label}: ${q.options.length} alternativas (esperado 2–5)`);
+    }
+    if (q.options.some((option) => !option.trim())) erros.push(`${label}: alternativa vazia`);
+    if (hasEquivalentOptions(q)) {
+      erros.push(`${label}: alternativas equivalentes após normalização conservadora`);
+    }
+    if (!q.explanation?.trim()) erros.push(`${label}: explicação vazia`);
+    if (q.statement.trim().length < 12 && !(q.images && q.images.length > 0)) {
+      erros.push(`${label}: enunciado fragmento (${q.statement.trim().length} caracteres)`);
+    }
+    for (const issue of vocabularyIssues(q, validContestIds)) {
+      erros.push(`${label}: ${issue}`);
+    }
+    if (!topicsBySubject.get(q.subjectId)?.has(q.topicId)) {
+      const owners = topicOwnerSubjects.get(q.topicId);
+      erros.push(
+        owners
+          ? `${label}: tópico ${q.topicId} é de outra disciplina (${[...owners].join(', ')})`
+          : `${label}: tópico inexistente ${q.topicId} na disciplina ${q.subjectId}`
+      );
+    }
+    const contentKey =
+      foldQuality(q.statement) + '||' + q.options.map(foldQuality).sort().join('|');
+    const previousContent = contentSeen.get(contentKey);
+    if (previousContent && previousContent !== q.id) {
+      erros.push(`${label}: conteúdo idêntico ao de ${previousContent} (enunciado+alternativas)`);
+    } else {
+      contentSeen.set(contentKey, q.id);
+    }
+    const divergent = explanationLetterDivergence(q);
+    if (divergent) letterDivergent.push(`${q.id} (gabarito ${'ABCDE'[q.correctIndex]}, explicação afirma ${divergent})`);
+    if (missingBaseTextSuspect(q)) missingBase.push(q.id);
+    if (hasCitationPrefixResidue(q)) citationResidue.push(q.id);
+    if (isTemplateExplanation(q)) templateExpl.push(q.id);
+    if (q.explanation.trim().length < 80) shortExpl += 1;
+  }
+  for (const bias of loteBiases(active)) {
+    erros.push(
+      `Banco/lote ${bias.lote}: viés extremo de gabarito (${bias.n} questões, ` +
+        `${bias.shares.map((s) => `${Math.round(s * 100)}%`).join('/')})`
+    );
+  }
+  aviso('Explicação afirmando letra diferente do gabarito', letterDivergent);
+  aviso('Enunciado provavelmente sem texto-base (referência "acima" sem citação)', missingBase);
+  aviso('Resíduo de citação da prova no início do enunciado', citationResidue);
+  aviso('Explicação-template "Gabarito oficial da fonte" (livros em PDF)', templateExpl);
+  const similar = similarPairs(active);
+  if (similar.count > 0) {
+    avisos.push(
+      `Pares quase idênticos no mesmo tópico (Jaccard >= 0,95, estáticas): ${similar.count} ` +
+        `(${similar.samples.join('; ')}${similar.count > similar.samples.length ? '; …' : ''})`
+    );
+  }
+
+  // Trava de chunks/offline (lição PR #22/#27): toda folha alcançável de
+  // um grupo do banco precisa cair no chunk manual do grupo (prefixo do
+  // manifesto offline) ou num chunk compartilhado leve conhecido. Módulo
+  // alcançável sem manualChunk vira chunk com nome próprio e o plano
+  // offline do concurso não o baixa — o banco some offline em silêncio.
+  {
+    const root = process.cwd();
+    const viteConfig = readFileSync(`${root}/vite.config.ts`, 'utf8');
+    const engineSource = readFileSync(`${root}/src/data/questionEngine.ts`, 'utf8');
+    const chunkByFile = new Map<string, string>();
+    for (const match of viteConfig.matchAll(
+      /\/\\\/src\\\/data\\\/\(([^)]+)\)\\\.(?:ts|json)\$\/\.test\(\s*id,?\s*\)\s*\)?\s*return '([^']+)'/g
+    )) {
+      match[1].split('|').forEach((file) => chunkByFile.set(file, match[2]));
+    }
+    for (const match of viteConfig.matchAll(
+      /\/\\\/src\\\/data\\\/([A-Za-z0-9]+)\\\.(?:ts|json)\$\/\.test\(id\)\) return '([^']+)'/g
+    )) {
+      chunkByFile.set(match[1], match[2]);
+    }
+    if (chunkByFile.size === 0) erros.push('Chunks: não consegui ler o manualChunks do vite.config.ts');
+    // Módulos leves/compartilhados que o Rollup hospeda no chunk do
+    // importador ou no contest-programs sem quebrar o plano offline.
+    const LIGHT_SHARED = new Set([
+      'questionBalancer', 'questionBankGroups', 'questionQuarantine',
+      'ibgePortuguesTopicMap', 'iprevTopicMap',
+    ]);
+    const loaders = engineSource.slice(
+      engineSource.indexOf('const GROUP_LOADERS'),
+      engineSource.indexOf('const loadedGroups')
+    );
+    const groupStarts: [string, number][] = [];
+    for (const match of loaders.matchAll(/^\s{2}'?([a-z-]+)'?: \{/gm)) {
+      groupStarts.push([match[1], match.index]);
+    }
+    const importsOf = (name: string): string[] | null => {
+      for (const ext of ['.ts', '.tsx', '.json']) {
+        const path = `${root}/src/data/${name}${ext}`;
+        if (existsSync(path)) {
+          if (ext === '.json') return [];
+          const text = readFileSync(path, 'utf8');
+          return [...text.matchAll(/from\s+'\.\/([A-Za-z0-9]+)'|import\('\.\/([A-Za-z0-9]+)'\)/g)].map(
+            (m) => m[1] ?? m[2]
+          );
+        }
+      }
+      return null;
+    };
+    groupStarts.forEach(([group, start], index) => {
+      const segment = loaders.slice(start, groupStarts[index + 1]?.[1]);
+      const loadSegment = segment.slice(0, segment.indexOf('loadSyncNode'));
+      const leaves = [...loadSegment.matchAll(/import\('\.\/([A-Za-z0-9]+)(?:\.json)?'\)/g)].map(
+        (m) => m[1]
+      );
+      const expectedChunk =
+        QUESTION_BANK_GROUP_CHUNK_PREFIX[group as keyof typeof QUESTION_BANK_GROUP_CHUNK_PREFIX];
+      if (!expectedChunk) {
+        erros.push(`Chunks: grupo ${group} do questionEngine sem prefixo em questionBankGroups`);
+        return;
+      }
+      if (leaves.length === 0) erros.push(`Chunks: grupo ${group} sem folhas no GROUP_LOADERS`);
+      const seen = new Set<string>();
+      const queue = [...leaves];
+      while (queue.length > 0) {
+        const name = queue.pop() as string;
+        if (seen.has(name)) continue;
+        seen.add(name);
+        const chunk = chunkByFile.get(name);
+        if (chunk !== expectedChunk && chunk !== 'contest-programs' && !LIGHT_SHARED.has(name)) {
+          erros.push(
+            `Chunks: ${name} (grupo ${group}) cai em ${chunk ?? 'chunk próprio sem manualChunk'}, ` +
+              `esperado ${expectedChunk} — o plano offline não o baixaria`
+          );
+        }
+        const imports = importsOf(name);
+        if (imports === null) erros.push(`Chunks: folha ${name} do grupo ${group} não existe em src/data`);
+        else queue.push(...imports.filter((item) => !seen.has(item)));
+      }
+    });
+  }
+
+  // Relatório de saúde do banco (leve: só imprime, nada vai p/ o bundle).
+  const pct = (part: number, total: number) =>
+    total === 0 ? '0%' : `${Math.round((part / total) * 100)}%`;
+  console.log('\n— Saúde do banco de questões —');
+  console.log(
+    `União selecionável: ${universe.length} ids (já sem as ${quarantinedIds.length} em quarentena) | ` +
+      `explicação <80 chars: ${shortExpl} (${pct(shortExpl, active.length)})`
+  );
+  for (const contest of Object.values(BUILTIN_CONTEST_CONFIGS)) {
+    const bank = bankByContest.get(contest.id) ?? [];
+    const exclusive = getExclusiveSimuladosForContest(contest.id).flatMap((e) => e.questions);
+    const five = bank.filter((q) => q.options.length === 5);
+    const gabarito = [0, 0, 0, 0, 0];
+    five.forEach((q) => { gabarito[q.correctIndex] += 1; });
+    const difficulty = { facil: 0, medio: 0, dificil: 0 };
+    bank.forEach((q) => { difficulty[q.difficulty] += 1; });
+    const short = bank.filter((q) => q.explanation.trim().length < 80).length;
+    console.log(
+      `${contest.id}: banco ${bank.length} + inéditas ${exclusive.length} | ` +
+        `expl. curta ${pct(short, bank.length)} | dificuldade ` +
+        `${pct(difficulty.facil, bank.length)}/${pct(difficulty.medio, bank.length)}/${pct(difficulty.dificil, bank.length)} | ` +
+        `gabarito 5 alt. ${gabarito.map((n) => pct(n, five.length)).join('/')}`
+    );
+  }
+  for (const contestId of ['ibge-apm-2026', 'bcb-2026', 'iprev-ma-2026']) {
+    const contest = BUILTIN_CONTEST_CONFIGS[contestId];
+    const bank = bankByContest.get(contestId) ?? [];
+    const perTopic = new Map<string, number>();
+    for (const subject of contest.subjects) {
+      for (const topic of subject.topics) {
+        perTopic.set(
+          topic.id,
+          runQuery(contest, { subjectId: subject.id, topicId: topic.id, pageSize: 1 }).totalMatched
+        );
+      }
+    }
+    const counts = [...perTopic.values()];
+    const thin = [...perTopic.entries()].filter(([, n]) => n < 5);
+    console.log(
+      `${contestId} tópicos: ${counts.length} | mín ${Math.min(...counts)} máx ${Math.max(...counts)} | ` +
+        `<5 questões: ${thin.length}${thin.length ? ` (${thin.slice(0, 8).map(([id, n]) => `${id}:${n}`).join(', ')})` : ''} | banco ${bank.length}`
+    );
+  }
+  const bySource = new Map<string, { n: number; short: number }>();
+  for (const q of active) {
+    const entry = bySource.get(q.source) ?? { n: 0, short: 0 };
+    entry.n += 1;
+    if (q.explanation.trim().length < 80) entry.short += 1;
+    bySource.set(q.source, entry);
+  }
+  console.log(
+    'Por fonte: ' +
+      [...bySource.entries()]
+        .sort((a, b) => b[1].n - a[1].n)
+        .map(([source, e]) => `${source} ${e.n} (expl. curta ${pct(e.short, e.n)})`)
+        .join(' | ')
+  );
+  if (quarantinedIds.length > 0) {
+    console.log('Quarentena:');
+    for (const id of quarantinedIds) {
+      const entry = quarantineReason(id);
+      console.log(`  ${id} — ${entry?.reason ?? '?'} (desde ${entry?.since ?? '?'})`);
+    }
+  }
+  if (avisos.length > 0) {
+    console.log('Avisos de qualidade (dado pré-existente, não reprova):');
+    for (const line of avisos) console.log(`  ⚠ ${line}`);
   }
 }
 

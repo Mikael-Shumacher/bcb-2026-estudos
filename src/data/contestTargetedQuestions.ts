@@ -365,7 +365,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     ],
     correctIndex: 1,
     explanation:
-      'Média ponderada = (5,4 × 1 + 7,8 × 2) / (1 + 2) = (5,4 + 15,6) / 3 = 21,0 / 3 = 7,00. Como 7,00 ≥ 6,00, o candidato está habilitado.',
+      'Média ponderada = (5,4 × 1 + 7,8 × 2) / (1 + 2) = (5,4 + 15,6) / 3 = 21,0 / 3 = 7,00. Como 7,00 ≥ 6,00, o candidato está habilitado. Se a média fosse simples, daria (5,4 + 7,8) / 2 = 6,60 — é exatamente o distrator da alternativa A. O peso 2 dos Específicos puxa a nota final para cima.',
     lawRef: 'Edital nº 01/2026 SEAD-MA, Cap. 9',
     examInfo: { banca: 'FCC', orgao: 'IPREV-MA', ano: 2027, cargo: 'Técnico Previdenciário', contestId: 'iprev-ma-2026' },
   },
@@ -950,7 +950,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['R$ 36,00.', 'R$ 48,00.', 'R$ 60,00.', 'R$ 72,00.', 'R$ 96,00.'],
     correctIndex: 1,
     explanation:
-      'Potência P = 4.000 W = 4 kW. Tempo total = 0,5 h/dia × 30 dias = 15 h. Energia E = 4 × 15 = 60 kWh. Custo = 60 × 0,80 = R$ 48,00.',
+      'Potência P = 4.000 W = 4 kW. Tempo total = 0,5 h/dia × 30 dias = 15 h. Energia E = 4 × 15 = 60 kWh. Custo = 60 × 0,80 = R$ 48,00. O erro clássico é esquecer de converter W para kW ou minutos para horas: a tarifa é por kWh, então potência e tempo precisam estar em kW e em horas.',
     lawRef: 'Matriz ENEM • Física (C6/H21)',
     examInfo: { banca: 'INEP', orgao: 'ENEM', ano: 2026, cargo: '2º Dia — Natureza', contestId: 'enem-2026' },
   },
@@ -1063,7 +1063,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['16.', '−16.', '16i.', '−16i.', '8 + 8i.'],
     correctIndex: 0,
     explanation:
-      'Módulo |z| = √2 e argumento θ = π/4. Logo z⁸ = (√2)⁸ · (cos 2π + i sen 2π) = 2⁴ · (1 + 0) = 16.',
+      'Módulo |z| = √2 e argumento θ = π/4. Logo z⁸ = (√2)⁸ · (cos 2π + i sen 2π) = 2⁴ · (1 + 0) = 16. Conferindo por multiplicação direta: (1+i)² = 2i, (2i)² = −4 e (−4)² = 16. O argumento múltiplo de 2π confirma resultado real positivo.',
     lawRef: 'ITA • Números Complexos',
     examInfo: { banca: 'ITA', orgao: 'ITA', ano: 2027, cargo: '1ª/2ª Fase — Exatas', contestId: 'ita-2027' },
   },
@@ -1080,7 +1080,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['12.', '14.', '16.', '22.', '36.'],
     correctIndex: 1,
     explanation:
-      'Por Girard: r₁+r₂+r₃ = 6 e r₁r₂+r₁r₃+r₂r₃ = 11. Como (r₁+r₂+r₃)² = Σrᵢ² + 2Σrᵢrⱼ → 36 = Σrᵢ² + 22 → Σrᵢ² = 14 (raízes 1, 2 e 3: 1+4+9 = 14).',
+      'Por Girard: r₁+r₂+r₃ = 6 e r₁r₂+r₁r₃+r₂r₃ = 11. Como (r₁+r₂+r₃)² = Σrᵢ² + 2Σrᵢrⱼ → 36 = Σrᵢ² + 22 → Σrᵢ² = 14 (raízes 1, 2 e 3: 1+4+9 = 14). Girard evita resolver a cúbica: soma e soma dos produtos dois a dois saem direto dos coeficientes, com sinais alternados.',
     lawRef: 'ITA • Polinômios / Girard',
     examInfo: { banca: 'ITA', orgao: 'ITA', ano: 2027, cargo: '1ª/2ª Fase — Exatas', contestId: 'ita-2027' },
   },
@@ -1097,7 +1097,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['6.', '12.', '15.', '20.', '30.'],
     correctIndex: 2,
     explanation:
-      'Termo geral: C(6, p) · (x²)^(6−p) · (x⁻¹)^p = C(6, p) · x^(12−3p). Para 12 − 3p = 0 → p = 4. Coeficiente: C(6, 4) = C(6, 2) = 15.',
+      'Termo geral: C(6, p) · (x²)^(6−p) · (x⁻¹)^p = C(6, p) · x^(12−3p). Para 12 − 3p = 0 → p = 4. Coeficiente: C(6, 4) = C(6, 2) = 15. Termo independente é o de expoente zero em x; montar o termo geral e igualar o expoente a zero é o caminho padrão do ITA.',
     lawRef: 'ITA • Binômio de Newton',
     examInfo: { banca: 'ITA', orgao: 'ITA', ano: 2027, cargo: '1ª/2ª Fase — Exatas', contestId: 'ita-2027' },
   },
@@ -1114,7 +1114,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['25%.', '40%.', '50%.', '60%.', '91,7%.'],
     correctIndex: 2,
     explanation:
-      'Em Kelvin: Tq = 327 + 273 = 600 K e Tf = 27 + 273 = 300 K. Rendimento η = 1 − (Tf / Tq) = 1 − (300/600) = 0,5 = 50%.',
+      'Em Kelvin: Tq = 327 + 273 = 600 K e Tf = 27 + 273 = 300 K. Rendimento η = 1 − (Tf / Tq) = 1 − (300/600) = 0,5 = 50%. Usar Celsius direto daria 1 − 27/327 ≈ 92%, valor impossível para esse ciclo: rendimento de Carnot só funciona em temperatura absoluta.',
     lawRef: 'ITA • Termodinâmica (Carnot)',
     examInfo: { banca: 'ITA', orgao: 'ITA', ano: 2027, cargo: '1ª/2ª Fase — Exatas', contestId: 'ita-2027' },
   },
@@ -1137,7 +1137,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     ],
     correctIndex: 0,
     explanation:
-      'Kp = Kc · (RT)^Δn, onde Δn = n(produtos gasosos) − n(reagentes gasosos) = 2 − (1 + 3) = −2. Logo, Kp = Kc · (RT)⁻².',
+      'Kp = Kc · (RT)^Δn, onde Δn = n(produtos gasosos) − n(reagentes gasosos) = 2 − (1 + 3) = −2. Logo, Kp = Kc · (RT)⁻². O sinal do expoente segue a variação de mols gasosos: como o número de mols diminui, Δn é negativo e Kp fica menor que Kc para RT > 1.',
     lawRef: 'ITA • Físico-Química (Equilíbrio)',
     examInfo: { banca: 'ITA', orgao: 'ITA', ano: 2027, cargo: '1ª/2ª Fase — Exatas', contestId: 'ita-2027' },
   },
@@ -1328,7 +1328,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['3 anos.', '5 anos.', '10 anos.', '15 anos.', '2 anos.'],
     correctIndex: 2,
     explanation:
-      'Art. 147, § 2º do CTB: 10 anos (<50 anos); 5 anos (50 a 69 anos); 3 anos (≥70 anos).',
+      'Art. 147, § 2º do CTB: 10 anos (<50 anos); 5 anos (50 a 69 anos); 3 anos (≥70 anos). A faixa etária é o critério: quanto maior a idade do condutor, menor o prazo de validade do exame — 10, 5 e 3 anos, nessa ordem.',
     lawRef: 'CTB, art. 147, § 2º',
     examInfo: { banca: 'FCC', orgao: 'DETRAN-MA', ano: 2026, cargo: 'Assistente de Trânsito', contestId: 'detran-ma-assistente' },
   },
@@ -1385,7 +1385,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     options: ['Corrupção passiva.', 'Concussão.', 'Peculato-desvio.', 'Prevaricação.', 'Advocacia administrativa.'],
     correctIndex: 1,
     explanation:
-      'Concussão (art. 316 CP) = EXIGIR vantagem indevida. Corrupção passiva (art. 317 CP) = SOLICITAR, receber ou aceitar promessa.',
+      'Concussão (art. 316 CP) = EXIGIR vantagem indevida. Corrupção passiva (art. 317 CP) = SOLICITAR, receber ou aceitar promessa. O verbo do enunciado decide: exigir (impor, coagir) é concussão; solicitar/receber vantagem é corrupção passiva.',
     lawRef: 'Código Penal, art. 316',
     examInfo: { banca: 'FCC', orgao: 'TJ-MA', ano: 2026, cargo: 'Técnico Judiciário', contestId: 'tj-ma-tecnico' },
   },
@@ -1408,7 +1408,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     ],
     correctIndex: 0,
     explanation:
-      'Art. 219 do CPC/2015: computam-se somente os dias úteis na contagem de prazos processuais (excluindo-se o dia do começo e incluindo o do vencimento).',
+      'Art. 219 do CPC/2015: computam-se somente os dias úteis na contagem de prazos processuais (excluindo-se o dia do começo e incluindo o do vencimento). Prazo processual civil não corre em fim de semana nem feriado; já prazos materiais e de direito penal seguem contagem própria, não confundir.',
     lawRef: 'CPC/2015, art. 219',
     examInfo: { banca: 'FCC', orgao: 'TJ-MA', ano: 2026, cargo: 'Técnico Judiciário', contestId: 'tj-ma-tecnico' },
   },
@@ -1431,7 +1431,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     ],
     correctIndex: 1,
     explanation:
-      'Art. 17 do CPP: o delegado não pode arquivar inquérito policial. O inquérito é escrito, sigiloso, inquisitivo, dispensável e indisponível.',
+      'Art. 17 do CPP: o delegado não pode arquivar inquérito policial. O inquérito é escrito, sigiloso, inquisitivo, dispensável e indisponível. Arquivamento de inquérito é ato do Ministério Público com controle judicial; à polícia cabe investigar e relatar, não encerrar por conta própria.',
     lawRef: 'CPP, art. 17',
     examInfo: { banca: 'FCC', orgao: 'MP-MA', ano: 2026, cargo: 'Técnico Ministerial', contestId: 'mp-ma-tecnico' },
   },
@@ -1454,7 +1454,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     ],
     correctIndex: 0,
     explanation:
-      'Art. 127, § 1º da CF/88: são princípios institucionais do Ministério Público a unidade, a indivisibilidade e a independência funcional.',
+      'Art. 127, § 1º da CF/88: são princípios institucionais do Ministério Público a unidade, a indivisibilidade e a independência funcional. Unidade e indivisibilidade tratam da instituição como um todo; independência funcional protege a atuação de cada membro no caso concreto.',
     lawRef: 'CF/88, art. 127, § 1º',
     examInfo: { banca: 'FCC', orgao: 'MP-MA', ano: 2026, cargo: 'Técnico Ministerial', contestId: 'mp-ma-tecnico' },
   },
@@ -1563,7 +1563,7 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     ],
     correctIndex: 0,
     explanation:
-      'O CMN é órgão normativo (não executivo) composto pelo Ministro da Fazenda (presidente), Ministro do Planejamento e Presidente do Banco Central.',
+      'O CMN é órgão normativo (não executivo) composto pelo Ministro da Fazenda (presidente), Ministro do Planejamento e Presidente do Banco Central. Quem executa a política monetária é o Banco Central; quem a formula, como órgão normativo máximo do SFN, é o CMN.',
     lawRef: 'Lei nº 4.595/1964',
     examInfo: { banca: 'Cesgranrio', orgao: 'Banco do Brasil', ano: 2026, cargo: 'Escriturário', contestId: 'bb-escriturario' },
   },
@@ -1591,16 +1591,25 @@ export const CONTEST_TARGETED_QUESTIONS: Question[] = ([
     examInfo: { banca: 'Cesgranrio', orgao: 'Banco do Brasil', ano: 2026, cargo: 'Escriturário', contestId: 'bb-escriturario' },
   },
 ].map((question) => {
-  if (!['iprev-ma-2026', 'ibge-apm-2026', 'bcb-2026'].includes(question.examInfo?.contestId ?? '')) {
+  const contestId = question.examInfo?.contestId ?? '';
+  // IBGE histórico: fora do escopo desta frente, sem alteração.
+  if (contestId === 'ibge-historico-2021') {
     return question;
   }
-  const contestId = question.examInfo?.contestId;
+  if (contestId === 'bcb-2026') {
+    return {
+      ...question,
+      source: 'gerada',
+      statement: question.statement.replace(/^\([^)]*(?:FCC|FGV)[^)]*\)\s*/i, 'Questão de treino — '),
+    };
+  }
+  // IPREV + secundários: questões autorais de treino. Fonte honesta
+  // ('curada', não 'gerada' nem prova real), sem prefixo de banca no
+  // enunciado fingindo questão oficial; a banca vira referência de estilo.
   return {
     ...question,
-    source: 'gerada',
-    statement: question.statement.replace(/^\([^)]*(?:FCC|FGV)[^)]*\)\s*/i, 'Questão de treino — '),
-    examInfo: contestId === 'ibge-apm-2026'
-      ? { ...question.examInfo!, ano: 2021, cargo: 'Recenseador' }
-      : question.examInfo,
+    source: 'curada',
+    banca: `Treino autoral • ${question.banca}`,
+    statement: question.statement.replace(/^\([^)]*\)\s*/, 'Questão de treino — '),
   };
 }) as Question[]);

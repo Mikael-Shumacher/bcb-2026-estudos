@@ -294,7 +294,7 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       prompt: 'O instrumento de planejamento orçamentário que estabelece diretrizes, objetivos e metas da Administração Pública para um período de quatro anos é:',
       answer: 'Plano Plurianual (PPA).',
       wrong: ['Lei de Diretrizes Orçamentárias (LDO).', 'Lei Orçamentária Anual (LOA).', 'Relatório Resumido da Execução Orçamentária (RREO).', 'Plano de Contas do Tesouro.'],
-      explanation: 'O PPA (art. 165, § 1º, CF/88) abrange quatro anos e define diretrizes, objetivos e metas para despesas de capital e programas de duração continuada.',
+      explanation: 'O PPA (art. 165, § 1º, CF/88) abrange quatro anos e define diretrizes, objetivos e metas para despesas de capital e programas de duração continuada. A LDO orienta um exercício e a LOA estima receita e fixa despesa do ano; o horizonte quadrienal, que atravessa mandatos, é a marca do PPA.',
       difficulty: 'facil',
     },
     {
@@ -349,7 +349,7 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       prompt: 'A Lei Complementar nº 101/2000 (LRF) estabelece limites para a despesa total com pessoal em relação à:',
       answer: 'Receita Corrente Líquida (RCL).',
       wrong: ['Receita de Capital.', 'Patrimônio Líquido.', 'Valor Total da Dívida Mobiliária.', 'Fundo de Participação dos Municípios exclusivamente.'],
-      explanation: 'A LRF utiliza a Receita Corrente Líquida como base de cálculo dos limites de despesa com pessoal e de endividamento dos entes federativos.',
+      explanation: 'A LRF utiliza a Receita Corrente Líquida como base de cálculo dos limites de despesa com pessoal e de endividamento dos entes federativos. A RCL é a base porque mede a receita efetivamente disponível do ente, já deduzidas as transferências constitucionais; receita de capital e patrimônio não servem de parâmetro.',
       difficulty: 'facil',
     },
     {
@@ -418,7 +418,7 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       prompt: 'A diferença entre receitas e despesas (incluídos os custos) apurada em determinado período corresponde ao:',
       answer: 'resultado do período, que pode ser superávit ou déficit.',
       wrong: ['patrimônio líquido acumulado desde a criação da entidade.', 'saldo de caixa no último dia do mês.', 'valor total do ativo imobilizado.', 'montante das dotações suplementares.'],
-      explanation: 'O resultado é o fluxo de receitas, custos e despesas de um período; o patrimônio líquido é o saldo acumulado de posição em determinada data.',
+      explanation: 'O resultado é o fluxo de receitas, custos e despesas de um período; o patrimônio líquido é o saldo acumulado de posição em determinada data. Não confunda fluxo com posição: caixa é dinheiro disponível, patrimônio líquido é o acumulado histórico e dotação é autorização orçamentária — nenhum deles mede o desempenho do período.',
       difficulty: 'facil',
     },
   ],
@@ -454,14 +454,14 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       prompt: 'O processo de atrair candidatos internos ou externos interessados em integrar a organização denomina-se:',
       answer: 'recrutamento.',
       wrong: ['seleção.', 'treinamento.', 'avaliação de desempenho.', 'desenvolvimento de carreira.'],
-      explanation: 'Recrutamento é a fase de atração; seleção é a escolha, segundo critérios previamente definidos, do candidato mais adequado à vaga.',
+      explanation: 'Recrutamento é a fase de atração; seleção é a escolha, segundo critérios previamente definidos, do candidato mais adequado à vaga. A sequência ajuda a memorizar: primeiro recruta-se (atrai-se o universo de candidatos), depois seleciona-se (escolhe-se entre eles); treinamento e avaliação vêm após o ingresso.',
       difficulty: 'facil',
     },
     {
       prompt: 'Um servidor recém-admitido participa de curso prático sobre o procedimento de concessão de benefícios do RPPS, necessário ao desempenho imediato de suas atribuições. Essa ação caracteriza:',
       answer: 'treinamento.',
       wrong: ['desenvolvimento para futura progressão de carreira.', 'seleção por competências.', 'recrutamento interno.', 'avaliação de descriptivo de cargos.'],
-      explanation: 'Treinamento volta-se a habilidades específicas do cargo atual; desenvolvimento amplia competências para desafios futuros e trajetória profissional.',
+      explanation: 'Treinamento volta-se a habilidades específicas do cargo atual; desenvolvimento amplia competências para desafios futuros e trajetória profissional. O critério é o horizonte: necessidade imediata do cargo atual é treinamento; preparo para funções futuras e progressão é desenvolvimento.',
     },
     {
       prompt: 'Para que a avaliação de desempenho cumpra sua função na gestão de pessoas, ela deve:',
@@ -493,7 +493,7 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
       prompt: 'Na comunicação interpessoal, o retorno dado pelo receptor ao emitente, permitindo confirmar a compreensão da mensagem e ajustar condutas, é:',
       answer: 'feedback.',
       wrong: ['ruído.', 'ruína organizacional.', 'hierarquia.', 'recrutamento.'],
-      explanation: 'Feedback é o retorno estruturado sobre a mensagem, conduta ou resultado; ruído é qualquer fator que interfere na transmissão ou interpretação.',
+      explanation: 'Feedback é o retorno estruturado sobre a mensagem, conduta ou resultado; ruído é qualquer fator que interfere na transmissão ou interpretação. Feedback não é sinônimo de elogio nem de crítica: é informação de retorno que fecha o ciclo da comunicação e permite corrigir rota.',
       difficulty: 'facil',
     },
     {
@@ -566,7 +566,7 @@ const QUESTION_SEEDS: Record<string, Seed[]> = {
         'Não precisam de proteção quando estão em planilha.',
         'Podem ser usadas para qualquer finalidade futura.',
       ],
-      explanation: 'Confidencialidade exige controle de acesso, finalidade determinada e proteção das informações, inclusive em ambientes digitais.',
+      explanation: 'Confidencialidade exige controle de acesso, finalidade determinada e proteção das informações, inclusive em ambientes digitais. Ausência de oposição do beneficiário não autoriza divulgação: dado previdenciário é protegido por sigilo e pela LGPD, e planilha ou grupo de mensagens não é ambiente seguro de compartilhamento.',
       difficulty: 'facil',
     },
     {
