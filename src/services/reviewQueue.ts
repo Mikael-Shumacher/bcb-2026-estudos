@@ -53,6 +53,7 @@ import type {
   UserStudyState,
 } from '../types';
 import { INITIAL_FLASHCARDS } from '../data/reviewContent';
+import { isQuestionQuarantined } from '../data/questionQuarantine';
 import { buildFlashcardProgress, type Sm2Rating } from './spacedRepetition';
 import { DAY_MS } from './shared';
 
@@ -102,6 +103,9 @@ export interface DueReviews {
   nextDueAt: number | null;
   /** Questões já dominadas e fora da fila. */
   masteredQuestionCount: number;
+  /** Questões quarentenadas com registro ativo, fora da fila (o
+   * histórico fica; a questão quebrada não volta p/ revisão). */
+  quarantinedCount: number;
 }
 
 export interface ReviewQueueOptions {
@@ -541,6 +545,7 @@ export function getDueReviews(
   let upcomingCount = 0;
   let nextDueAt: number | null = null;
   let masteredQuestionCount = 0;
+  let quarantinedCount = 0;
   let questionCount = 0;
   let overdueCount = 0;
   const noteUpcoming = (dueAt: number) => {
@@ -573,6 +578,13 @@ export function getDueReviews(
     );
     if (!record) return;
     if (!inScope(answer?.subjectId)) return;
+    // Quarentena: fora da fila e das contagens de vencimento, sem tocar
+    // em answers/questionReview — ao sair da quarentena, volta ao
+    // degrau e vencimento que já tinha.
+    if (isQuestionQuarantined(questionId)) {
+      quarantinedCount += 1;
+      return;
+    }
     if (record.masteredAt) {
       masteredQuestionCount += 1;
       return;
@@ -656,6 +668,7 @@ export function getDueReviews(
     upcomingCount,
     nextDueAt,
     masteredQuestionCount,
+    quarantinedCount,
   };
 }
 
